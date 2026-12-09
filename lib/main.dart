@@ -3,119 +3,2199 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
 const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
-const navy = Color(0xFF123B70);
-const blue = Color(0xFF2475B9);
-const gold = Color(0xFFE7C77A);
-final db = Supabase.instance.client;
-bool get connected => supabaseUrl.isNotEmpty && supabaseKey.isNotEmpty;
+
+final supabase = Supabase.instance.client;
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  if (connected) {
-    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseKey);
+
+  if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
+    runApp(const LamhahApp(configError: true));
+    return;
   }
-  runApp(const LamhahApp());
+
+  try {
+    await Supabase.initialize(
+      url: supabaseUrl,
+      publishableKey: supabaseKey,
+    );
+    runApp(const LamhahApp());
+  } catch (_) {
+    runApp(const LamhahApp(configError: true));
+  }
 }
 
 class LamhahApp extends StatelessWidget {
-  const LamhahApp({super.key});
+  final bool configError;
+
+  const LamhahApp({super.key, this.configError = false});
+
+  static const navy = Color(0xFF123B70);
+  static const blue = Color(0xFF2475B9);
+  static const gold = Color(0xFFE7C77A);
+
   @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    title: 'أكاديمية لمحة',
-    theme: ThemeData(useMaterial3: true, colorScheme: ColorScheme.fromSeed(seedColor: navy), scaffoldBackgroundColor: const Color(0xFFF5F7FB), appBarTheme: const AppBarTheme(backgroundColor: Colors.white, foregroundColor: navy, centerTitle: true), cardTheme: CardThemeData(color: Colors.white, elevation: 1, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))), inputDecorationTheme: InputDecorationTheme(border: OutlineInputBorder(borderRadius: BorderRadius.circular(13)), filled: true, fillColor: Colors.white),
-    ),
-    home: Directionality(textDirection: TextDirection.rtl, child: connected ? const AuthGate() : const SetupPage()),
-  );
-}
-
-class SetupPage extends StatelessWidget {
-  const SetupPage({super.key});
-  @override
-  Widget build(BuildContext context) => const Scaffold(body: Center(child: Padding(padding: EdgeInsets.all(24), child: Text('لم يتم ضبط الاتصال بقاعدة البيانات. أضف SUPABASE_URL و SUPABASE_PUBLISHABLE_KEY في متغيرات البناء في Netlify ثم أعد النشر.', textAlign: TextAlign.center))));
-}
-
-class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
-  @override
-  Widget build(BuildContext context) => StreamBuilder<AuthState>(
-    stream: db.auth.onAuthStateChange,
-    builder: (context, snap) {
-      if (db.auth.currentUser == null) return const AuthPage();
-      return const AcademyShell();
-    },
-  );
-}
-
-void snack(BuildContext c, String text) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(text)));
-String errText(Object e) => e.toString().replaceFirst('Exception: ', '');
-String slugify(String s) => s.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9\u0600-\u06ff]+'), '-').replaceAll(RegExp('-+'), '-').replaceAll(RegExp(r'^-|-$'), '');
-
-class AuthPage extends StatefulWidget { const AuthPage({super.key}); @override State<AuthPage> createState()=>_AuthPageState(); }
-class _AuthPageState extends State<AuthPage> {
-  final email=TextEditingController(), pass=TextEditingController(), name=TextEditingController(), phone=TextEditingController(); bool signup=false, busy=false;
-  Future<void> submit() async { setState(()=>busy=true); try { if(signup){ await db.auth.signUp(email:email.text.trim(),password:pass.text, data:{'full_name':name.text.trim(),'phone':phone.text.trim()}); if(mounted) snack(context,'تم إنشاء الحساب. إذا طُلب تأكيد البريد فتحقق من بريدك.'); } else { await db.auth.signInWithPassword(email:email.text.trim(),password:pass.text); } } catch(e){if(mounted) snack(context,errText(e));} finally{if(mounted)setState(()=>busy=false);} }
-  @override Widget build(BuildContext context)=>Scaffold(body:Center(child:SingleChildScrollView(padding:const EdgeInsets.all(22),child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:440),child:Card(child:Padding(padding:const EdgeInsets.all(24),child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[const Icon(Icons.auto_stories,color:navy,size:54),const SizedBox(height:12),const Text('أكاديمية لمحة',textAlign:TextAlign.center,style:TextStyle(fontSize:26,fontWeight:FontWeight.bold,color:navy)),const Text('تعلّم اليوم… واصنع مستقبلك',textAlign:TextAlign.center),const SizedBox(height:24),if(signup)...[TextField(controller:name,decoration:const InputDecoration(labelText:'الاسم الكامل')),const SizedBox(height:12),TextField(controller:phone,decoration:const InputDecoration(labelText:'رقم الهاتف')),const SizedBox(height:12)],TextField(controller:email,keyboardType:TextInputType.emailAddress,decoration:const InputDecoration(labelText:'البريد الإلكتروني')),const SizedBox(height:12),TextField(controller:pass,obscureText:true,decoration:const InputDecoration(labelText:'كلمة المرور')),const SizedBox(height:18),FilledButton(onPressed:busy?null:submit,child:Text(busy?'يرجى الانتظار':signup?'إنشاء حساب':'تسجيل الدخول')),TextButton(onPressed:()=>setState(()=>signup=!signup),child:Text(signup?'لديك حساب؟ تسجيل الدخول':'إنشاء حساب جديد'))])))))));
-}
-
-class AcademyShell extends StatefulWidget { const AcademyShell({super.key}); @override State<AcademyShell> createState()=>_AcademyShellState(); }
-class _AcademyShellState extends State<AcademyShell> {
-  Map<String,dynamic>? profile; bool loading=true; int tab=0;
-  @override void initState(){super.initState();loadProfile();}
-  Future<void> loadProfile() async { try { final p=await db.from('profiles').select().eq('id',db.auth.currentUser!.id).maybeSingle(); if(mounted)setState(()=>profile=p); }catch(e){if(mounted)snack(context,errText(e));} finally{if(mounted)setState(()=>loading=false);} }
-  @override Widget build(BuildContext context){ if(loading)return const Scaffold(body:Center(child:CircularProgressIndicator())); final role=profile?['role']??'student'; final admin=role=='admin', instructor=role=='instructor'; final pages=<Widget>[const CatalogPage(),const MyLearningPage(),if(instructor||admin)const InstructorPage(),if(admin)const AdminPage(),const AccountPage()]; final labels=<String>['الدورات','مكتبتي',if(instructor||admin)'إدارة الدورات',if(admin)'الإدارة','حسابي']; final icons=<IconData>[Icons.explore,Icons.local_library,if(instructor||admin)Icons.co_present,if(admin)Icons.admin_panel_settings,Icons.person]; if(tab>=pages.length)tab=0;
-    return Scaffold(appBar:AppBar(title:const Text('أكاديمية لمحة'),actions:[IconButton(onPressed:loadProfile,icon:const Icon(Icons.refresh))]),body:Column(children:[if(profile?['account_status']=='suspended')const MaterialBanner(content:Text('حسابك موقوف مؤقتاً. تواصل مع الإدارة.'),actions:[SizedBox.shrink()]),Expanded(child:pages[tab])]),bottomNavigationBar:NavigationBar(selectedIndex:tab,onDestinationSelected:(i)=>setState(()=>tab=i),destinations:List.generate(labels.length,(i)=>NavigationDestination(icon:Icon(icons[i]),label:labels[i]))));
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'أكاديمية لمحة',
+      theme: ThemeData(
+        useMaterial3: true,
+        fontFamily: 'Arial',
+        colorScheme: ColorScheme.fromSeed(seedColor: navy),
+        scaffoldBackgroundColor: const Color(0xFFF5F7FB),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: Colors.white,
+          foregroundColor: navy,
+          centerTitle: true,
+        ),
+      ),
+      home: configError ? const ErrorPage() : const AuthGate(),
+    );
   }
 }
 
-class AccountPage extends StatelessWidget { const AccountPage({super.key}); @override Widget build(BuildContext context)=>FutureBuilder<Map<String,dynamic>?>(future:db.from('profiles').select().eq('id',db.auth.currentUser!.id).maybeSingle(),builder:(c,s){final p=s.data??{};return ListView(padding:const EdgeInsets.all(18),children:[Card(child:ListTile(leading:const CircleAvatar(child:Icon(Icons.person)),title:Text(p['full_name']??'مستخدم لمحة'),subtitle:Text(db.auth.currentUser?.email??''),)),Card(child:ListTile(title:const Text('نوع الحساب'),subtitle:Text(p['role']??'student'))),Card(child:ListTile(title:const Text('حالة الحساب'),subtitle:Text(p['account_status']??'active'))),FilledButton.tonal(onPressed:()=>db.auth.signOut(),child:const Text('تسجيل الخروج'))]);}); }
+InputDecoration appInput(String label, IconData icon) {
+  return InputDecoration(
+    labelText: label,
+    prefixIcon: Icon(icon, color: LamhahApp.blue),
+    filled: true,
+    fillColor: const Color(0xFFF7F9FC),
+    border: OutlineInputBorder(
+      borderRadius: BorderRadius.circular(14),
+      borderSide: BorderSide.none,
+    ),
+  );
+}
 
-class CatalogPage extends StatefulWidget { const CatalogPage({super.key}); @override State<CatalogPage> createState()=>_CatalogPageState(); }
-class _CatalogPageState extends State<CatalogPage>{final search=TextEditingController();String category='';List<Map<String,dynamic>> rows=[];List<Map<String,dynamic>> cats=[];bool busy=true;@override void initState(){super.initState();load();}Future<void> load()async{setState(()=>busy=true);try{final a=await db.from('courses').select('*').eq('status','published').order('created_at',ascending:false);final b=await db.from('categories').select().eq('is_active',true).order('sort_order');if(mounted)setState((){rows=a.map((e)=>Map<String,dynamic>.from(e)).toList();cats=b.map((e)=>Map<String,dynamic>.from(e)).toList();});}catch(e){if(mounted)snack(context,errText(e));}finally{if(mounted)setState(()=>busy=false);}}
-@override Widget build(BuildContext context){final q=search.text.trim().toLowerCase();final list=rows.where((r)=>(category.isEmpty||r['category_id']==category)&&('${r['title']} ${r['short_description']}'.toLowerCase().contains(q))).toList();return RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(gradient:const LinearGradient(colors:[navy,blue]),borderRadius:BorderRadius.circular(22)),child:const Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text('مرحباً بك في لمحة',style:TextStyle(color:Colors.white,fontSize:23,fontWeight:FontWeight.bold)),SizedBox(height:7),Text('مساحة معرفية تجمعك بدورات وخبرات تصنع مستقبلك.',style:TextStyle(color:Colors.white)),SizedBox(height:12),Icon(Icons.auto_stories,color:gold,size:38)])),const SizedBox(height:14),TextField(controller:search,onChanged:(_)=>setState((){}),decoration:const InputDecoration(prefixIcon:Icon(Icons.search),hintText:'ابحث عن دورة...')),const SizedBox(height:10),Wrap(spacing:8,children:[ChoiceChip(label:const Text('الكل'),selected:category.isEmpty,onSelected:(_)=>setState(()=>category='')), ...cats.map((c)=>ChoiceChip(label:Text(c['name']),selected:category==c['id'],onSelected:(_)=>setState(()=>category=c['id']))) ]),const SizedBox(height:12),if(busy)const Center(child:CircularProgressIndicator()) else if(list.isEmpty)const Center(child:Padding(padding:EdgeInsets.all(30),child:Text('لا توجد دورات منشورة حالياً.'))) else ...list.map((r)=>CourseCard(row:r,onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CourseDetailPage(course:r))).then((_)=>load()))) ]));}}
+void showMessage(BuildContext context, String text) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(text),
+      behavior: SnackBarBehavior.floating,
+    ),
+  );
+}
 
-class CourseCard extends StatelessWidget {final Map<String,dynamic> row;final VoidCallback onTap;const CourseCard({super.key,required this.row,required this.onTap});@override Widget build(BuildContext context)=>Card(child:ListTile(onTap:onTap,contentPadding:const EdgeInsets.all(14),leading:const CircleAvatar(backgroundColor:Color(0xFFEAF1FA),child:Icon(Icons.menu_book,color:navy)),title:Text(row['title']??'',style:const TextStyle(fontWeight:FontWeight.bold)),subtitle:Text(row['short_description']??'',maxLines:2,overflow:TextOverflow.ellipsis),trailing:Text((row['price']??0)==0?'مجانية':'${row['price']} ${row['currency']??'USD'}',style:const TextStyle(color:navy,fontWeight:FontWeight.bold))));}
+Widget pageLoading() {
+  return const Scaffold(
+    body: Center(child: CircularProgressIndicator()),
+  );
+}
 
-class CourseDetailPage extends StatefulWidget{final Map<String,dynamic> course;const CourseDetailPage({super.key,required this.course});@override State<CourseDetailPage> createState()=>_CourseDetailPageState();}
-class _CourseDetailPageState extends State<CourseDetailPage>{List<Map<String,dynamic>> sections=[];bool enrolled=false,busy=true,fav=false;@override void initState(){super.initState();load();}Future<void> load()async{try{final s=await db.from('course_sections').select('*, lessons(*)').eq('course_id',widget.course['id']).order('sort_order');final e=await db.from('enrollments').select('id,status').eq('course_id',widget.course['id']).eq('student_id',db.auth.currentUser!.id).maybeSingle();final f=await db.from('course_favorites').select('id').eq('course_id',widget.course['id']).eq('student_id',db.auth.currentUser!.id).maybeSingle();if(mounted)setState((){sections=s.map((x)=>Map<String,dynamic>.from(x)).toList();enrolled=e!=null&&['active','completed'].contains(e['status']);fav=f!=null;});}catch(e){if(mounted)snack(context,errText(e));}finally{if(mounted)setState(()=>busy=false);}}
-Future<void> enroll()async{try{await db.from('enrollments').insert({'student_id':db.auth.currentUser!.id,'course_id':widget.course['id'],'status':'active'});if(mounted){snack(context,'تم تسجيلك في الدورة.');load();}}catch(e){if(mounted)snack(context,'تعذر التسجيل: ${errText(e)}');}}
-Future<void> favorite()async{try{final q=db.from('course_favorites');if(fav){await q.delete().eq('course_id',widget.course['id']).eq('student_id',db.auth.currentUser!.id);}else{await q.insert({'course_id':widget.course['id'],'student_id':db.auth.currentUser!.id});}setState(()=>fav=!fav);}catch(e){snack(context,errText(e));}}
-Future<void> buy()async{final methods=await db.from('payment_methods').select().eq('is_active',true).order('sort_order');if(!mounted)return;if(methods.isEmpty){snack(context,'لا توجد طريقة دفع مفعلة حالياً.');return;}String? selected=methods.first['id'];final ref=TextEditingController();final receipt=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('طلب شراء الدورة'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[DropdownButtonFormField<String>(value:selected,items:methods.map<DropdownMenuItem<String>>((m)=>DropdownMenuItem(value:m['id'],child:Text(m['name']))).toList(),onChanged:(v)=>selected=v,decoration:const InputDecoration(labelText:'طريقة الدفع')),const SizedBox(height:10),Text(methods.firstWhere((m)=>m['id']==selected)['instructions']??''),Text(methods.firstWhere((m)=>m['id']==selected)['account_details']??''),TextField(controller:ref,decoration:const InputDecoration(labelText:'رقم الحوالة / المرجع')),TextField(controller:receipt,decoration:const InputDecoration(labelText:'رابط إيصال الدفع (اختياري)'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('إرسال الطلب'))]));if(ok!=true)return;try{await db.from('payment_orders').insert({'student_id':db.auth.currentUser!.id,'course_id':widget.course['id'],'amount':widget.course['price'],'currency':widget.course['currency']??'USD','payment_method':methods.firstWhere((m)=>m['id']==selected)['name'],'payment_method_id':selected,'payment_reference':ref.text.trim(),'receipt_path':receipt.text.trim().isEmpty?null:receipt.text.trim(),'status':'pending'});if(mounted)snack(context,'تم إرسال طلب الدفع. سيُفتح محتوى الدورة بعد مراجعة الإدارة.');}catch(e){if(mounted)snack(context,errText(e));}}
-@override Widget build(BuildContext context){final c=widget.course;return Scaffold(appBar:AppBar(title:const Text('تفاصيل الدورة'),actions:[IconButton(onPressed:favorite,icon:Icon(fav?Icons.favorite:Icons.favorite_border,color:fav?Colors.red:null))]),body:ListView(padding:const EdgeInsets.all(16),children:[Container(height:140,decoration:BoxDecoration(borderRadius:BorderRadius.circular(18),gradient:const LinearGradient(colors:[navy,blue])),child:const Icon(Icons.school,color:gold,size:60)),const SizedBox(height:14),Text(c['title']??'',style:const TextStyle(fontSize:23,fontWeight:FontWeight.bold,color:navy)),Text(c['short_description']??''),const SizedBox(height:8),Text(c['description']??''),const SizedBox(height:8),Text('السعر: ${(c['price']??0)==0?'مجانية':'${c['price']} ${c['currency']??'USD'}'}'),const SizedBox(height:14),if((c['price']??0)==0&&!enrolled)FilledButton(onPressed:enroll,child:const Text('الالتحاق بالدورة مجاناً')) else if((c['price']??0)>0&&!enrolled)FilledButton(onPressed:buy,child:const Text('طلب شراء الدورة')) else if(enrolled)const Chip(label:Text('أنت مسجل في هذه الدورة')),const Divider(height:28),const Text('محتوى الدورة',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),if(busy)const Center(child:CircularProgressIndicator()) else ...sections.map((s)=>ExpansionTile(title:Text(s['title']),children:(s['lessons'] as List? ?? []).map((l)=>ListTile(leading:Icon(Icons.play_circle_outline,color:(enrolled||l['is_preview']==true)?navy:Colors.grey),title:Text(l['title']),subtitle:Text(l['content_type']),onTap:()=>((enrolled||l['is_preview']==true)?Navigator.push(context,MaterialPageRoute(builder:(_)=>LessonPage(lesson:Map<String,dynamic>.from(l),courseId:c['id']))):snack(context,'هذه الوحدة متاحة للمسجلين في الدورة فقط.')))).toList())),const SizedBox(height:16),ReviewPanel(courseId:c['id'])]));}}
+// ======================================================
+// AUTH GATE
+// ======================================================
 
-class LessonPage extends StatefulWidget{final Map<String,dynamic> lesson;final String courseId;const LessonPage({super.key,required this.lesson,required this.courseId});@override State<LessonPage> createState()=>_LessonPageState();}
-class _LessonPageState extends State<LessonPage>{bool done=false;@override void initState(){super.initState();load();}Future<void> load()async{try{final r=await db.from('lesson_progress').select('completed').eq('lesson_id',widget.lesson['id']).eq('student_id',db.auth.currentUser!.id).maybeSingle();if(mounted)setState(()=>done=r?['completed']==true);}catch(_){}}
-Future<void> mark()async{try{await db.from('lesson_progress').upsert({'lesson_id':widget.lesson['id'],'student_id':db.auth.currentUser!.id,'completed':!done,'last_position_seconds':0},onConflict:'student_id,lesson_id');setState(()=>done=!done);snack(context,'تم تحديث تقدمك.');}catch(e){snack(context,errText(e));}}
-@override Widget build(BuildContext context){final l=widget.lesson;final type=l['content_type'];return Scaffold(appBar:AppBar(title:Text(l['title']??'الدرس')),body:ListView(padding:const EdgeInsets.all(18),children:[Text(l['description']??''),const SizedBox(height:14),if(type=='text')SelectableText(l['body']??'لا يوجد محتوى نصي.') else if(type=='external_link'||type=='video'||type=='audio'||type=='pdf'||type=='image')SelectableText('رابط المحتوى: ${l['external_url']??l['storage_path']??'لم يتم إضافة رابط بعد.'}\n\nافتح الرابط في المتصفح لعرض المحتوى.'),const SizedBox(height:20),FilledButton.icon(onPressed:mark,icon:Icon(done?Icons.check_circle:Icons.check),label:Text(done?'إلغاء إكمال الدرس':'تحديد الدرس كمكتمل'))]));}}
+class AuthGate extends StatelessWidget {
+  const AuthGate({super.key});
 
-class ReviewPanel extends StatefulWidget{final String courseId;const ReviewPanel({super.key,required this.courseId});@override State<ReviewPanel> createState()=>_ReviewPanelState();}
-class _ReviewPanelState extends State<ReviewPanel>{List<Map<String,dynamic>> reviews=[];int rating=5;final text=TextEditingController();@override void initState(){super.initState();load();}Future<void> load()async{try{final r=await db.from('course_reviews').select('*').eq('course_id',widget.courseId).eq('is_visible',true).order('created_at',ascending:false);if(mounted)setState(()=>reviews=r.map((e)=>Map<String,dynamic>.from(e)).toList());}catch(_){}}
-Future<void> send()async{try{await db.from('course_reviews').insert({'course_id':widget.courseId,'student_id':db.auth.currentUser!.id,'rating':rating,'review':text.text.trim()});text.clear();load();snack(context,'تم إرسال تقييمك.');}catch(e){snack(context,errText(e));}}
-@override Widget build(BuildContext context)=>Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('تقييمات الطلاب',style:TextStyle(fontSize:18,fontWeight:FontWeight.bold)),...reviews.map((r)=>ListTile(leading:const Icon(Icons.star,color:gold),title:Text('${r['profiles']?['full_name']??'طالب'} • ${r['rating']}/5'),subtitle:Text(r['review']??''))),const SizedBox(height:8),DropdownButtonFormField<int>(value:rating,items:List.generate(5,(i)=>DropdownMenuItem(value:i+1,child:Text('${i+1} نجوم'))),onChanged:(v)=>setState(()=>rating=v??5),decoration:const InputDecoration(labelText:'تقييمك')),const SizedBox(height:8),TextField(controller:text,maxLines:3,decoration:const InputDecoration(labelText:'اكتب رأيك')),const SizedBox(height:8),FilledButton(onPressed:send,child:const Text('إرسال التقييم'))]);}
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<AuthState>(
+      stream: supabase.auth.onAuthStateChange,
+      builder: (context, snapshot) {
+        final session = supabase.auth.currentSession;
 
-class MyLearningPage extends StatefulWidget{const MyLearningPage({super.key});@override State<MyLearningPage> createState()=>_MyLearningPageState();}
-class _MyLearningPageState extends State<MyLearningPage>{List<Map<String,dynamic>> rows=[];List<Map<String,dynamic>> favorites=[];bool busy=true;@override void initState(){super.initState();load();}Future<void> load()async{try{final uid=db.auth.currentUser!.id;final e=await db.from('enrollments').select('*, courses(*)').eq('student_id',uid).inFilter('status',['active','completed']).order('enrolled_at',ascending:false);final f=await db.from('course_favorites').select('*, courses(*)').eq('student_id',uid);if(mounted)setState((){rows=e.map((x)=>Map<String,dynamic>.from(x)).toList();favorites=f.map((x)=>Map<String,dynamic>.from(x)).toList();});}catch(e){if(mounted)snack(context,errText(e));}finally{if(mounted)setState(()=>busy=false);}}
-@override Widget build(BuildContext context)=>busy?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[const Text('دوراتي',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),if(rows.isEmpty)const Padding(padding:EdgeInsets.all(18),child:Text('لم تلتحق بأي دورة بعد.')),...rows.where((e)=>e['courses']!=null).map((e)=>CourseCard(row:Map<String,dynamic>.from(e['courses']),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CourseDetailPage(course:Map<String,dynamic>.from(e['courses'])))).then((_)=>load()))),const Divider(height:30),const Text('المفضلة',style:TextStyle(fontSize:20,fontWeight:FontWeight.bold)),if(favorites.isEmpty)const Text('لا توجد دورات في المفضلة.'),...favorites.where((e)=>e['courses']!=null).map((e)=>CourseCard(row:Map<String,dynamic>.from(e['courses']),onTap:()=>Navigator.push(context,MaterialPageRoute(builder:(_)=>CourseDetailPage(course:Map<String,dynamic>.from(e['courses'])))).then((_)=>load())))]));}
+        if (session == null) {
+          return const LoginPage();
+        }
 
-class InstructorPage extends StatefulWidget{const InstructorPage({super.key});@override State<InstructorPage> createState()=>_InstructorPageState();}
-class _InstructorPageState extends State<InstructorPage>{List<Map<String,dynamic>> courses=[];Map<String,dynamic>? wallet;bool busy=true;@override void initState(){super.initState();load();}Future<void> load()async{try{final uid=db.auth.currentUser!.id;final role=await db.from('profiles').select('role').eq('id',uid).single();final q=db.from('courses').select().order('created_at',ascending:false);final data=role['role']=='admin'?await q:await q.eq('instructor_id',uid);final w=await db.from('instructor_wallets').select().eq('instructor_id',uid).maybeSingle();if(mounted)setState((){courses=data.map((e)=>Map<String,dynamic>.from(e)).toList();wallet=w;});}catch(e){if(mounted)snack(context,errText(e));}finally{if(mounted)setState(()=>busy=false);}}
-Future<void> editCourse([Map<String,dynamic>? old])async{final title=TextEditingController(text:old?['title']??''),short=TextEditingController(text:old?['short_description']??''),desc=TextEditingController(text:old?['description']??''),price=TextEditingController(text:'${old?['price']??0}'),commission=TextEditingController(text:'${old?['academy_commission_rate']??20}');final cats=await db.from('categories').select().eq('is_active',true);String? cat=old?['category_id']??(cats.isNotEmpty?cats.first['id']:null);String level=old?['level']??'beginner';if(!mounted)return;final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:Text(old==null?'إنشاء دورة':'تعديل الدورة'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:title,decoration:const InputDecoration(labelText:'عنوان الدورة')),TextField(controller:short,decoration:const InputDecoration(labelText:'وصف مختصر')),TextField(controller:desc,maxLines:3,decoration:const InputDecoration(labelText:'الوصف الكامل')),DropdownButtonFormField<String>(value:cat,decoration:const InputDecoration(labelText:'التصنيف'),items:cats.map<DropdownMenuItem<String>>((x)=>DropdownMenuItem(value:x['id'],child:Text(x['name']))).toList(),onChanged:(v)=>cat=v),DropdownButtonFormField<String>(value:level,decoration:const InputDecoration(labelText:'المستوى'),items:const ['beginner','intermediate','advanced','all'].map((x)=>DropdownMenuItem(value:x,child:Text({'beginner':'مبتدئ','intermediate':'متوسط','advanced':'متقدم','all':'كل المستويات'}[x]!))).toList(),onChanged:(v)=>level=v??'beginner'),TextField(controller:price,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'السعر (0 للدورة المجانية)')),if((await db.from('profiles').select('role').eq('id',db.auth.currentUser!.id).single())['role']=='admin')TextField(controller:commission,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'عمولة الأكاديمية %'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))]));if(ok!=true)return;try{final data={'title':title.text.trim(),'slug':'${slugify(title.text)}-${DateTime.now().millisecondsSinceEpoch}','short_description':short.text.trim(),'description':desc.text.trim(),'category_id':cat,'level':level,'price':double.tryParse(price.text)??0,'is_free':(double.tryParse(price.text)??0)==0,'academy_commission_rate':double.tryParse(commission.text)??20,'status':'draft'};if(old==null)data['instructor_id']=db.auth.currentUser!.id;if(old==null){await db.from('courses').insert(data);}else{data.remove('instructor_id');await db.from('courses').update(data).eq('id',old['id']);}if(mounted)snack(context,'تم حفظ الدورة كمسودة.');load();}catch(e){if(mounted)snack(context,errText(e));}}
-Future<void> structure(Map<String,dynamic> course)async{await Navigator.push(context,MaterialPageRoute(builder:(_)=>CourseBuilderPage(course:course)));load();}
-Future<void> submit(Map<String,dynamic> c)async{try{await db.from('courses').update({'status':'pending_review'}).eq('id',c['id']);snack(context,'أُرسلت الدورة للمراجعة.');load();}catch(e){snack(context,errText(e));}}
-Future<void> payout()async{final amount=TextEditingController();final method=TextEditingController();final details=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('طلب سحب الأرباح'),content:Column(mainAxisSize:MainAxisSize.min,children:[Text('المتاح: ${wallet?['available_balance']??0} ${wallet?['currency']??'USD'}'),TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ')),TextField(controller:method,decoration:const InputDecoration(labelText:'طريقة الاستلام')),TextField(controller:details,decoration:const InputDecoration(labelText:'بيانات الاستلام'))]),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('إرسال'))]));if(ok!=true)return;try{await db.from('payout_requests').insert({'instructor_id':db.auth.currentUser!.id,'amount':double.tryParse(amount.text),'payout_method':method.text.trim(),'payout_details':details.text.trim(),'currency':wallet?['currency']??'USD','status':'pending'});snack(context,'تم إرسال طلب السحب للمراجعة.');}catch(e){snack(context,'تعذر إرسال الطلب: ${errText(e)}');}}
-@override Widget build(BuildContext context)=>busy?const Center(child:CircularProgressIndicator()):RefreshIndicator(onRefresh:load,child:ListView(padding:const EdgeInsets.all(16),children:[Card(child:Padding(padding:const EdgeInsets.all(16),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('محفظتي',style:TextStyle(fontWeight:FontWeight.bold,fontSize:18)),Text('الرصيد المتاح: ${wallet?['available_balance']??0} ${wallet?['currency']??'USD'}'),Text('الرصيد المعلق: ${wallet?['pending_balance']??0}'),Text('إجمالي الأرباح: ${wallet?['total_earned']??0}'),const SizedBox(height:8),OutlinedButton(onPressed:payout,child:const Text('طلب سحب'))]))),Row(mainAxisAlignment:MainAxisAlignment.spaceBetween,children:[const Text('دوراتي التعليمية',style:TextStyle(fontSize:19,fontWeight:FontWeight.bold)),FilledButton.icon(onPressed:()=>editCourse(),icon:const Icon(Icons.add),label:const Text('دورة جديدة'))]),if(courses.isEmpty)const Text('لم تنشئ دورات بعد.'),...courses.map((c)=>Card(child:ListTile(title:Text(c['title']),subtitle:Text('الحالة: ${c['status']} • السعر: ${c['price']} ${c['currency']}'),trailing:PopupMenuButton<String>(onSelected:(v){if(v=='edit')editCourse(c);if(v=='content')structure(c);if(v=='submit')submit(c);},itemBuilder:(_)=>const [PopupMenuItem(value:'edit',child:Text('تعديل')),PopupMenuItem(value:'content',child:Text('الأقسام والدروس')),PopupMenuItem(value:'submit',child:Text('إرسال للمراجعة'))]))))]));}
+        return UserDashboard(
+          key: ValueKey(session.user.id),
+        );
+      },
+    );
+  }
+}
 
-class CourseBuilderPage extends StatefulWidget{final Map<String,dynamic> course;const CourseBuilderPage({super.key,required this.course});@override State<CourseBuilderPage> createState()=>_CourseBuilderPageState();}
-class _CourseBuilderPageState extends State<CourseBuilderPage>{List<Map<String,dynamic>> sections=[];bool busy=true;@override void initState(){super.initState();load();}Future<void> load()async{try{final x=await db.from('course_sections').select('*, lessons(*)').eq('course_id',widget.course['id']).order('sort_order');if(mounted)setState(()=>sections=x.map((e)=>Map<String,dynamic>.from(e)).toList());}catch(e){snack(context,errText(e));}finally{if(mounted)setState(()=>busy=false);}}
-Future<void> addSection()async{final t=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('قسم جديد'),content:TextField(controller:t,decoration:const InputDecoration(labelText:'اسم القسم')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('إضافة'))]));if(ok==true&&t.text.trim().isNotEmpty){try{await db.from('course_sections').insert({'course_id':widget.course['id'],'title':t.text.trim(),'sort_order':sections.length});load();}catch(e){snack(context,errText(e));}}}
-Future<void> addLesson(Map<String,dynamic> s)async{final t=TextEditingController(),desc=TextEditingController(),body=TextEditingController(),url=TextEditingController();String type='text';bool preview=false;final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,set)=>AlertDialog(title:const Text('درس جديد'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:t,decoration:const InputDecoration(labelText:'عنوان الدرس')),TextField(controller:desc,decoration:const InputDecoration(labelText:'وصف')),DropdownButtonFormField<String>(value:type,items:const ['text','video','audio','pdf','image','external_link'].map((x)=>DropdownMenuItem(value:x,child:Text(x))).toList(),onChanged:(v)=>set(()=>type=v??'text'),decoration:const InputDecoration(labelText:'نوع المحتوى')),TextField(controller:body,maxLines:4,decoration:const InputDecoration(labelText:'النص التعليمي (للمحتوى النصي)')),TextField(controller:url,decoration:const InputDecoration(labelText:'رابط المحتوى الخارجي')),CheckboxListTile(value:preview,onChanged:(v)=>set(()=>preview=v??false),title:const Text('درس مجاني للمعاينة'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))])));if(ok==true){try{await db.from('lessons').insert({'section_id':s['id'],'title':t.text.trim(),'description':desc.text.trim(),'content_type':type,'body':body.text,'external_url':url.text.trim().isEmpty?null:url.text.trim(),'is_preview':preview,'sort_order':(s['lessons'] as List? ?? []).length});load();}catch(e){snack(context,errText(e));}}}
-@override Widget build(BuildContext context)=>Scaffold(appBar:AppBar(title:const Text('بناء محتوى الدورة')),floatingActionButton:FloatingActionButton.extended(onPressed:addSection,icon:const Icon(Icons.add),label:const Text('إضافة قسم')),body:busy?const Center(child:CircularProgressIndicator()):ListView(padding:const EdgeInsets.all(14),children:[Text(widget.course['title'],style:const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),...sections.map((s)=>ExpansionTile(title:Text(s['title']),children:[...(s['lessons'] as List? ?? []).map((l)=>ListTile(title:Text(l['title']),subtitle:Text(l['content_type']))),TextButton.icon(onPressed:()=>addLesson(s),icon:const Icon(Icons.add),label:const Text('إضافة درس'))]))]));}
+// ======================================================
+// LOGIN PAGE
+// ======================================================
 
-class AdminPage extends StatefulWidget{const AdminPage({super.key});@override State<AdminPage> createState()=>_AdminPageState();}
-class _AdminPageState extends State<AdminPage>{List<Map<String,dynamic>> courses=[],orders=[],methods=[],payouts=[],wallets=[];bool busy=true;@override void initState(){super.initState();load();}Future<void> load()async{try{final a=await db.from('courses').select('*').eq('status','pending_review').order('created_at');final b=await db.from('payment_orders').select('*').inFilter('status',['pending','under_review']).order('created_at');final m=await db.from('payment_methods').select().order('sort_order');final p=await db.from('payout_requests').select('*').eq('status','pending').order('created_at');final w=await db.from('instructor_wallets').select('*').order('updated_at',ascending:false);if(mounted)setState((){wallets=w.map((x)=>Map<String,dynamic>.from(x)).toList();courses=a.map((x)=>Map<String,dynamic>.from(x)).toList();orders=b.map((x)=>Map<String,dynamic>.from(x)).toList();methods=m.map((x)=>Map<String,dynamic>.from(x)).toList();payouts=p.map((x)=>Map<String,dynamic>.from(x)).toList();});}catch(e){if(mounted)snack(context,errText(e));}finally{if(mounted)setState(()=>busy=false);}}
-Future<void> reviewCourse(Map<String,dynamic> c,bool approve)async{final note=TextEditingController();final ok=await showDialog<bool>(context:context,builder:(x)=>AlertDialog(title:Text(approve?'نشر الدورة':'رفض الدورة'),content:TextField(controller:note,decoration:const InputDecoration(labelText:'ملاحظة للمدرّس')),actions:[TextButton(onPressed:()=>Navigator.pop(x,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(x,true),child:const Text('تأكيد'))]));if(ok!=true)return;try{await db.from('courses').update({'status':approve?'published':'rejected','review_note':note.text.trim(),'published_at':approve?DateTime.now().toUtc().toIso8601String():null}).eq('id',c['id']);snack(context,'تم تحديث حالة الدورة.');load();}catch(e){snack(context,errText(e));}}
-Future<void> reviewOrder(Map<String,dynamic> o,bool paid)async{try{await db.from('payment_orders').update({'status':paid?'paid':'rejected','reviewed_by':db.auth.currentUser!.id,'reviewed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',o['id']);snack(context,paid?'تم اعتماد الدفع وتفعيل التسجيل':'تم رفض طلب الدفع.');load();}catch(e){snack(context,errText(e));}}
-Future<void> methodDialog([Map<String,dynamic>? old])async{final name=TextEditingController(text:old?['name']??''),ins=TextEditingController(text:old?['instructions']??''),details=TextEditingController(text:old?['account_details']??''),currency=TextEditingController(text:old?['currency']??'USD');bool active=old?['is_active']??true;final ok=await showDialog<bool>(context:context,builder:(c)=>StatefulBuilder(builder:(c,set)=>AlertDialog(title:Text(old==null?'إضافة وسيلة دفع':'تعديل وسيلة دفع'),content:SingleChildScrollView(child:Column(mainAxisSize:MainAxisSize.min,children:[TextField(controller:name,decoration:const InputDecoration(labelText:'الاسم')),TextField(controller:ins,maxLines:2,decoration:const InputDecoration(labelText:'تعليمات الدفع')),TextField(controller:details,maxLines:2,decoration:const InputDecoration(labelText:'بيانات الحساب')),TextField(controller:currency,decoration:const InputDecoration(labelText:'العملة')),SwitchListTile(value:active,onChanged:(v)=>set(()=>active=v),title:const Text('مفعلة'))])),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('حفظ'))])));if(ok==true){try{final d={'name':name.text.trim(),'instructions':ins.text.trim(),'account_details':details.text.trim(),'currency':currency.text.trim(),'is_active':active};if(old==null)await db.from('payment_methods').insert(d);else await db.from('payment_methods').update(d).eq('id',old['id']);load();}catch(e){snack(context,errText(e));}}}
-Future<void> release(Map<String,dynamic> w)async{final amount=TextEditingController(text:'${w['pending_balance']}');final ok=await showDialog<bool>(context:context,builder:(c)=>AlertDialog(title:const Text('اعتماد الأرباح المعلقة'),content:TextField(controller:amount,keyboardType:TextInputType.number,decoration:const InputDecoration(labelText:'المبلغ المراد تحويله للمتاح')),actions:[TextButton(onPressed:()=>Navigator.pop(c,false),child:const Text('إلغاء')),FilledButton(onPressed:()=>Navigator.pop(c,true),child:const Text('اعتماد'))]));if(ok!=true)return;try{await db.rpc('admin_release_instructor_earnings',params:{'p_instructor_id':w['instructor_id'],'p_amount':double.tryParse(amount.text)});snack(context,'تم تحويل الأرباح إلى الرصيد المتاح.');load();}catch(e){snack(context,errText(e));}}
-Future<void> payoutReview(Map<String,dynamic> p,bool paid)async{try{await db.from('payout_requests').update({'status':paid?'paid':'rejected','reviewed_by':db.auth.currentUser!.id,'reviewed_at':DateTime.now().toUtc().toIso8601String()}).eq('id',p['id']);snack(context,'تم تحديث طلب السحب.');load();}catch(e){snack(context,errText(e));}}
-@override Widget build(BuildContext context)=>busy?const Center(child:CircularProgressIndicator()):DefaultTabController(length:5,child:Column(children:[const TabBar(isScrollable:true,tabs:[Tab(text:'مراجعة الدورات'),Tab(text:'المدفوعات'),Tab(text:'وسائل الدفع'),Tab(text:'الأرباح'),Tab(text:'السحب')]),Expanded(child:TabBarView(children:[ListView(children:courses.map((c)=>Card(child:ListTile(title:Text(c['title']),subtitle:Text(c['instructor_id']??''),trailing:PopupMenuButton<String>(onSelected:(v)=>reviewCourse(c,v=='approve'),itemBuilder:(_)=>const [PopupMenuItem(value:'approve',child:Text('نشر')),PopupMenuItem(value:'reject',child:Text('رفض'))])))).toList()),ListView(children:orders.map((o)=>Card(child:ListTile(title:Text('طلب شراء • ${o['course_id']}'),subtitle:Text('${o['amount']} ${o['currency']} • ${o['student_id']??''}\n${o['payment_reference']??''}'),isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(v)=>reviewOrder(o,v=='paid'),itemBuilder:(_)=>const [PopupMenuItem(value:'paid',child:Text('اعتماد الدفع')),PopupMenuItem(value:'reject',child:Text('رفض'))])))).toList()),ListView(padding:const EdgeInsets.all(12),children:[Align(alignment:Alignment.centerLeft,child:FilledButton.icon(onPressed:()=>methodDialog(),icon:const Icon(Icons.add),label:const Text('إضافة وسيلة'))),...methods.map((m)=>Card(child:ListTile(title:Text(m['name']),subtitle:Text(m['account_details']),trailing:IconButton(icon:const Icon(Icons.edit),onPressed:()=>methodDialog(m)))))]),ListView(padding:const EdgeInsets.all(12),children:wallets.map((w)=>Card(child:ListTile(title:Text('المدرّس: ${w['instructor_id']}'),subtitle:Text('معلق: ${w['pending_balance']} • متاح: ${w['available_balance']} ${w['currency']}'),trailing:FilledButton(onPressed:()=>release(w),child:const Text('اعتماد المعلق'))))).toList()),ListView(children:payouts.map((p)=>Card(child:ListTile(title:Text('${p['amount']} ${p['currency']}'),subtitle:Text('${p['instructor_id']??''}\n${p['payout_method']} • ${p['payout_details']}'),isThreeLine:true,trailing:PopupMenuButton<String>(onSelected:(v)=>payoutReview(p,v=='paid'),itemBuilder:(_)=>const [PopupMenuItem(value:'paid',child:Text('اعتماد الصرف')),PopupMenuItem(value:'reject',child:Text('رفض'))])))).toList())]))]));}
+class LoginPage extends StatefulWidget {
+  const LoginPage({super.key});
+
+  @override
+  State<LoginPage> createState() => _LoginPageState();
+}
+
+class _LoginPageState extends State<LoginPage> {
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+
+  bool loading = false;
+  bool hidePassword = true;
+
+  Future<void> login() async {
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+
+    if (email.isEmpty || password.isEmpty) {
+      showMessage(context, 'أدخل البريد الإلكتروني وكلمة المرور');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      await supabase.auth.signInWithPassword(
+        email: email,
+        password: password,
+      );
+    } on AuthException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'تعذر تسجيل الدخول. تحقق من اتصالك بالإنترنت.');
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    emailController.dispose();
+    passwordController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 440),
+              child: Column(
+                children: [
+                  Container(
+                    width: 90,
+                    height: 90,
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [LamhahApp.blue, LamhahApp.navy],
+                      ),
+                      borderRadius: BorderRadius.circular(26),
+                      boxShadow: [
+                        BoxShadow(
+                          color: LamhahApp.navy.withOpacity(.2),
+                          blurRadius: 20,
+                          offset: const Offset(0, 8),
+                        ),
+                      ],
+                    ),
+                    child: const Icon(
+                      Icons.auto_stories_rounded,
+                      size: 48,
+                      color: LamhahApp.gold,
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'أكاديمية لمحة',
+                    style: TextStyle(
+                      fontSize: 29,
+                      fontWeight: FontWeight.bold,
+                      color: LamhahApp.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'تعلّم اليوم… واصنع مستقبلك',
+                    style: TextStyle(fontSize: 16, color: Colors.black54),
+                  ),
+                  const SizedBox(height: 35),
+                  Card(
+                    elevation: 2,
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(24),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Text(
+                            'تسجيل الدخول',
+                            style: TextStyle(
+                              fontSize: 23,
+                              fontWeight: FontWeight.bold,
+                              color: LamhahApp.navy,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'أدخل بيانات حسابك للمتابعة',
+                            style: TextStyle(color: Colors.black54),
+                          ),
+                          const SizedBox(height: 25),
+                          TextField(
+                            controller: emailController,
+                            keyboardType: TextInputType.emailAddress,
+                            decoration: appInput(
+                              'البريد الإلكتروني',
+                              Icons.email_outlined,
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          TextField(
+                            controller: passwordController,
+                            obscureText: hidePassword,
+                            onSubmitted: (_) => login(),
+                            decoration: appInput(
+                              'كلمة المرور',
+                              Icons.lock_outline,
+                            ).copyWith(
+                              suffixIcon: IconButton(
+                                onPressed: () {
+                                  setState(() {
+                                    hidePassword = !hidePassword;
+                                  });
+                                },
+                                icon: Icon(
+                                  hidePassword
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 25),
+                          SizedBox(
+                            height: 54,
+                            child: FilledButton(
+                              onPressed: loading ? null : login,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: LamhahApp.navy,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                              ),
+                              child: loading
+                                  ? const CircularProgressIndicator(
+                                      color: Colors.white,
+                                    )
+                                  : const Text(
+                                      'دخول إلى الأكاديمية',
+                                      style: TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                            ),
+                          ),
+                          const SizedBox(height: 18),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const RegisterPage(),
+                                ),
+                              );
+                            },
+                            icon: const Icon(Icons.person_add_alt_1),
+                            label: const Text('إنشاء حساب طالب جديد'),
+                          ),
+                          const SizedBox(height: 8),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const InstructorApplicationPage(),
+                                ),
+                              );
+                            },
+                            child: const Text('أريد الانضمام كمدرّس'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  const Text(
+                    'منصة تعليمية تصنع مستقبلك',
+                    style: TextStyle(color: Colors.black45),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// STUDENT REGISTRATION
+// ======================================================
+
+class RegisterPage extends StatefulWidget {
+  const RegisterPage({super.key});
+
+  @override
+  State<RegisterPage> createState() => _RegisterPageState();
+}
+
+class _RegisterPageState extends State<RegisterPage> {
+  final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final emailController = TextEditingController();
+  final passwordController = TextEditingController();
+  final confirmController = TextEditingController();
+
+  bool loading = false;
+  bool hidePassword = true;
+
+  Future<void> register() async {
+    final name = nameController.text.trim();
+    final phone = phoneController.text.trim();
+    final email = emailController.text.trim();
+    final password = passwordController.text;
+    final confirm = confirmController.text;
+
+    if (name.isEmpty || email.isEmpty || password.isEmpty) {
+      showMessage(context, 'يرجى تعبئة الاسم والبريد وكلمة المرور');
+      return;
+    }
+
+    if (password.length < 6) {
+      showMessage(context, 'يجب ألا تقل كلمة المرور عن 6 أحرف');
+      return;
+    }
+
+    if (password != confirm) {
+      showMessage(context, 'كلمتا المرور غير متطابقتين');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final result = await supabase.auth.signUp(
+        email: email,
+        password: password,
+        data: {
+          'full_name': name,
+          'phone': phone,
+        },
+      );
+
+      if (!mounted) return;
+
+      if (result.session != null) {
+        showMessage(context, 'تم إنشاء الحساب بنجاح');
+        Navigator.pop(context);
+      } else {
+        showMessage(
+          context,
+          'تم إنشاء الحساب. تحقق من بريدك الإلكتروني لتأكيد التسجيل.',
+        );
+        Navigator.pop(context);
+      }
+    } on AuthException catch (e) {
+      if (mounted) showMessage(context, e.message);
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'تعذر إنشاء الحساب. حاول مرة أخرى.');
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    phoneController.dispose();
+    emailController.dispose();
+    passwordController.dispose();
+    confirmController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('إنشاء حساب طالب')),
+        body: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(20),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 500),
+              child: Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(22),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(
+                        Icons.school_rounded,
+                        size: 55,
+                        color: LamhahApp.blue,
+                      ),
+                      const SizedBox(height: 15),
+                      const Text(
+                        'مرحباً بك في أكاديمية لمحة',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 21,
+                          fontWeight: FontWeight.bold,
+                          color: LamhahApp.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      TextField(
+                        controller: nameController,
+                        decoration: appInput('الاسم الكامل', Icons.person),
+                      ),
+                      const SizedBox(height: 13),
+                      TextField(
+                        controller: phoneController,
+                        keyboardType: TextInputType.phone,
+                        decoration: appInput('رقم الهاتف', Icons.phone),
+                      ),
+                      const SizedBox(height: 13),
+                      TextField(
+                        controller: emailController,
+                        keyboardType: TextInputType.emailAddress,
+                        decoration: appInput(
+                          'البريد الإلكتروني',
+                          Icons.email,
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      TextField(
+                        controller: passwordController,
+                        obscureText: hidePassword,
+                        decoration: appInput(
+                          'كلمة المرور',
+                          Icons.lock,
+                        ).copyWith(
+                          suffixIcon: IconButton(
+                            onPressed: () {
+                              setState(() => hidePassword = !hidePassword);
+                            },
+                            icon: Icon(
+                              hidePassword
+                                  ? Icons.visibility
+                                  : Icons.visibility_off,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 13),
+                      TextField(
+                        controller: confirmController,
+                        obscureText: true,
+                        decoration: appInput(
+                          'تأكيد كلمة المرور',
+                          Icons.lock_outline,
+                        ),
+                      ),
+                      const SizedBox(height: 22),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: loading ? null : register,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: LamhahApp.navy,
+                          ),
+                          child: loading
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text('إنشاء الحساب'),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'سيتم إنشاء الحساب بصلاحية طالب تلقائياً.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// INSTRUCTOR APPLICATION
+// ======================================================
+
+class InstructorApplicationPage extends StatefulWidget {
+  const InstructorApplicationPage({super.key});
+
+  @override
+  State<InstructorApplicationPage> createState() =>
+      _InstructorApplicationPageState();
+}
+
+class _InstructorApplicationPageState
+    extends State<InstructorApplicationPage> {
+  final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final specialtyController = TextEditingController();
+  final qualificationsController = TextEditingController();
+  final experienceController = TextEditingController();
+  final bioController = TextEditingController();
+  final portfolioController = TextEditingController();
+  final linkedinController = TextEditingController();
+  final sampleController = TextEditingController();
+
+  bool acceptedTerms = false;
+  bool loading = false;
+
+  Future<void> submitApplication() async {
+    final user = supabase.auth.currentUser;
+
+    if (user == null) {
+      showMessage(context, 'يجب إنشاء حساب وتسجيل الدخول أولاً');
+      return;
+    }
+
+    if (nameController.text.trim().isEmpty ||
+        phoneController.text.trim().isEmpty ||
+        specialtyController.text.trim().isEmpty ||
+        qualificationsController.text.trim().isEmpty ||
+        bioController.text.trim().isEmpty) {
+      showMessage(context, 'يرجى تعبئة الحقول الأساسية');
+      return;
+    }
+
+    if (!acceptedTerms) {
+      showMessage(context, 'يجب الموافقة على شروط الانضمام');
+      return;
+    }
+
+    final years = int.tryParse(experienceController.text.trim()) ?? 0;
+
+    if (years < 0 || years > 60) {
+      showMessage(context, 'أدخل عدد سنوات خبرة صحيحاً');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final existing = await supabase
+          .from('instructor_applications')
+          .select('id,status')
+          .eq('user_id', user.id)
+          .maybeSingle();
+
+      final data = {
+        'user_id': user.id,
+        'bio': bioController.text.trim(),
+        'expertise': [specialtyController.text.trim()],
+        'phone': phoneController.text.trim(),
+        'qualifications': qualificationsController.text.trim(),
+        'experience_years': years,
+        'portfolio_url': _nullable(portfolioController.text),
+        'linkedin_url': _nullable(linkedinController.text),
+        'sample_work_url': _nullable(sampleController.text),
+        'terms_accepted': true,
+        'status': 'pending',
+      };
+
+      if (existing != null) {
+        final status = existing['status']?.toString();
+
+        if (status == 'approved') {
+          throw Exception('تمت الموافقة على طلبك مسبقاً');
+        }
+
+        await supabase
+            .from('instructor_applications')
+            .update(data)
+            .eq('id', existing['id'].toString());
+      } else {
+        await supabase.from('instructor_applications').insert(data);
+      }
+
+      await supabase.from('profiles').update({
+        'full_name': nameController.text.trim(),
+        'phone': phoneController.text.trim(),
+      }).eq('id', user.id);
+
+      if (!mounted) return;
+
+      showMessage(context, 'تم إرسال طلب الانضمام للمراجعة');
+      Navigator.pop(context);
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, 'تعذر إرسال الطلب: ${e.message}');
+    } catch (e) {
+      if (mounted) {
+        showMessage(
+          context,
+          e.toString().replaceFirst('Exception: ', ''),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  String? _nullable(String value) {
+    final v = value.trim();
+    return v.isEmpty ? null : v;
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    phoneController.dispose();
+    specialtyController.dispose();
+    qualificationsController.dispose();
+    experienceController.dispose();
+    bioController.dispose();
+    portfolioController.dispose();
+    linkedinController.dispose();
+    sampleController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(title: const Text('طلب الانضمام كمدرّس')),
+        body: SingleChildScrollView(
+          padding: const EdgeInsets.all(18),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 600),
+              child: Card(
+                color: Colors.white,
+                child: Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Icon(
+                        Icons.workspace_premium,
+                        color: LamhahApp.gold,
+                        size: 55,
+                      ),
+                      const SizedBox(height: 12),
+                      const Text(
+                        'انضم إلى نخبة مدرّسي لمحة',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 22,
+                          fontWeight: FontWeight.bold,
+                          color: LamhahApp.navy,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'أرسل بياناتك المهنية وسيقوم فريق الأكاديمية بمراجعتها.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.black54),
+                      ),
+                      const SizedBox(height: 22),
+                      _field(nameController, 'الاسم الكامل', Icons.person),
+                      _field(phoneController, 'رقم الهاتف', Icons.phone),
+                      _field(
+                        specialtyController,
+                        'التخصص أو المجال',
+                        Icons.school,
+                      ),
+                      _field(
+                        qualificationsController,
+                        'المؤهلات والشهادات',
+                        Icons.workspace_premium,
+                        maxLines: 3,
+                      ),
+                      _field(
+                        experienceController,
+                        'سنوات الخبرة',
+                        Icons.timeline,
+                        keyboard: TextInputType.number,
+                      ),
+                      _field(
+                        bioController,
+                        'نبذة مهنية عنك',
+                        Icons.description,
+                        maxLines: 4,
+                      ),
+                      _field(
+                        portfolioController,
+                        'رابط معرض الأعمال (اختياري)',
+                        Icons.link,
+                        keyboard: TextInputType.url,
+                      ),
+                      _field(
+                        linkedinController,
+                        'رابط LinkedIn (اختياري)',
+                        Icons.business,
+                        keyboard: TextInputType.url,
+                      ),
+                      _field(
+                        sampleController,
+                        'رابط نموذج من أعمالك (اختياري)',
+                        Icons.video_library,
+                        keyboard: TextInputType.url,
+                      ),
+                      const SizedBox(height: 12),
+                      CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        value: acceptedTerms,
+                        onChanged: (v) {
+                          setState(() => acceptedTerms = v ?? false);
+                        },
+                        title: const Text(
+                          'أقر بصحة البيانات وأوافق على مراجعة طلبي وشروط الأكاديمية.',
+                        ),
+                        controlAffinity: ListTileControlAffinity.leading,
+                      ),
+                      const SizedBox(height: 15),
+                      SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: loading ? null : submitApplication,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: LamhahApp.navy,
+                          ),
+                          child: loading
+                              ? const CircularProgressIndicator(
+                                  color: Colors.white,
+                                )
+                              : const Text('إرسال طلب الانضمام'),
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      const Text(
+                        'إرسال الطلب لا يمنح صلاحية المدرّس تلقائياً. '
+                        'تفعيل الصلاحية يتطلب موافقة إدارة الأكاديمية.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.black54,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(
+    TextEditingController controller,
+    String label,
+    IconData icon, {
+    int maxLines = 1,
+    TextInputType? keyboard,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 13),
+      child: TextField(
+        controller: controller,
+        maxLines: maxLines,
+        keyboardType: keyboard,
+        decoration: appInput(label, icon),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// USER DASHBOARD
+// ======================================================
+
+class UserDashboard extends StatefulWidget {
+  const UserDashboard({super.key});
+
+  @override
+  State<UserDashboard> createState() => _UserDashboardState();
+}
+
+class _UserDashboardState extends State<UserDashboard> {
+  Map<String, dynamic>? profile;
+  Map<String, dynamic>? application;
+
+  bool loading = true;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    loadProfile();
+  }
+
+  Future<void> loadProfile() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return;
+
+      final result = await supabase
+          .from('profiles')
+          .select('full_name, role, account_status')
+          .eq('id', user.id)
+          .single();
+
+      if (result['account_status'] != 'active') {
+        await supabase.auth.signOut();
+        return;
+      }
+
+      Map<String, dynamic>? app;
+
+      if (result['role'] == 'student') {
+        app = await supabase
+            .from('instructor_applications')
+            .select(
+              'id,status,admin_note,created_at,'
+              'specialty:expertise,experience_years',
+            )
+            .eq('user_id', user.id)
+            .maybeSingle();
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        profile = result;
+        application = app;
+        loading = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          error = 'تعذر تحميل بيانات الحساب. تحقق من الاتصال والصلاحيات.';
+          loading = false;
+        });
+      }
+    }
+  }
+
+  Future<void> logout() async {
+    await supabase.auth.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return pageLoading();
+
+    if (error != null || profile == null) {
+      return Scaffold(
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(25),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, size: 55, color: Colors.red),
+                const SizedBox(height: 15),
+                Text(error ?? 'تعذر تحميل الحساب'),
+                const SizedBox(height: 20),
+                FilledButton(
+                  onPressed: logout,
+                  child: const Text('العودة إلى تسجيل الدخول'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final role = profile!['role'] as String;
+    final name = (profile!['full_name'] ?? '').toString();
+
+    final title = switch (role) {
+      'admin' => 'لوحة المدير',
+      'instructor' => 'لوحة المدرّس',
+      _ => 'لوحة الطالب',
+    };
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'أكاديمية لمحة',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            IconButton(
+              tooltip: 'تسجيل الخروج',
+              onPressed: logout,
+              icon: const Icon(Icons.logout_rounded),
+            ),
+          ],
+        ),
+        body: RefreshIndicator(
+          onRefresh: loadProfile,
+          child: ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              Container(
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [LamhahApp.blue, LamhahApp.navy],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'مرحباً ${name.isEmpty ? 'بك' : name}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 23,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white70,
+                        fontSize: 17,
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'تعلّم اليوم… واصنع مستقبلك',
+                      style: TextStyle(color: LamhahApp.gold),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 25),
+              Text(
+                title,
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.bold,
+                  color: LamhahApp.navy,
+                ),
+              ),
+              const SizedBox(height: 15),
+
+              if (role == 'admin') ...[
+                dashboardItem(
+                  Icons.menu_book_rounded,
+                  'إدارة الدورات',
+                  'إضافة الدورات ومراجعتها ونشرها',
+                ),
+                dashboardItem(
+                  Icons.people_alt_rounded,
+                  'إدارة المستخدمين',
+                  'متابعة الطلاب والمدرّسين',
+                ),
+                dashboardItem(
+                  Icons.category_rounded,
+                  'التصنيفات',
+                  'تنظيم المجالات التعليمية',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CategoriesPage(),
+                    ),
+                  ),
+                ),
+                dashboardItem(
+                  Icons.verified_user,
+                  'طلبات انضمام المدرّسين',
+                  'مراجعة الطلبات واتخاذ قرار القبول',
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const AdminApplicationsPage(),
+                    ),
+                  ),
+                ),
+                dashboardItem(
+                  Icons.payments_rounded,
+                  'طلبات الدفع',
+                  'مراجعة طلبات الاشتراك',
+                ),
+              ] else if (role == 'instructor') ...[
+                dashboardItem(
+                  Icons.menu_book_rounded,
+                  'دوراتي',
+                  'إدارة المحتوى التعليمي',
+                ),
+                dashboardItem(
+                  Icons.people_alt_rounded,
+                  'الطلاب',
+                  'متابعة المتعلمين',
+                ),
+              ] else ...[
+                if (application != null)
+                  ApplicationStatusCard(application: application!),
+                dashboardItem(
+                  Icons.school_rounded,
+                  'الدورات التعليمية',
+                  'اكتشف الدورات المتاحة',
+                ),
+                dashboardItem(
+                  Icons.video_library_rounded,
+                  'مكتبتي التعليمية',
+                  'تابع المواد والدروس',
+                ),
+                dashboardItem(
+                  Icons.quiz_rounded,
+                  'الاختبارات',
+                  'اختبر معلوماتك',
+                ),
+                dashboardItem(
+                  Icons.workspace_premium_rounded,
+                  'شهاداتي',
+                  'شهاداتك وإنجازاتك',
+                ),
+                if (application == null ||
+                    application!['status'] == 'rejected' ||
+                    application!['status'] == 'needs_more_info')
+                  dashboardItem(
+                    Icons.school,
+                    'التقديم كمدرّس',
+                    'انضم إلى فريق مدرّسي الأكاديمية',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const InstructorApplicationPage(),
+                      ),
+                    ),
+                  ),
+              ],
+
+              const SizedBox(height: 20),
+              const Center(
+                child: Text(
+                  'أكاديمية لمحة ©',
+                  style: TextStyle(color: Colors.black45),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget dashboardItem(
+    IconData icon,
+    String title,
+    String subtitle, {
+    VoidCallback? onTap,
+  }) {
+    return Card(
+      color: Colors.white,
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        leading: CircleAvatar(
+          backgroundColor: const Color(0xFFEAF1FA),
+          child: Icon(icon, color: LamhahApp.navy),
+        ),
+        title: Text(
+          title,
+          style: const TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: Text(subtitle),
+        trailing: const Icon(Icons.chevron_left),
+        onTap: onTap ??
+            () {
+              showMessage(
+                context,
+                'هذه الوظيفة لم يتم تفعيلها بعد.',
+              );
+            },
+      ),
+    );
+  }
+}
+
+// ======================================================
+// APPLICATION STATUS CARD
+// ======================================================
+
+class ApplicationStatusCard extends StatelessWidget {
+  final Map<String, dynamic> application;
+
+  const ApplicationStatusCard({
+    super.key,
+    required this.application,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final status = application['status']?.toString() ?? 'pending';
+
+    final info = switch (status) {
+      'approved' => (
+          'تمت الموافقة على طلبك',
+          'أصبحت صلاحية المدرّس مفعّلة في حسابك.',
+          Colors.green,
+          Icons.check_circle,
+        ),
+      'rejected' => (
+          'لم تتم الموافقة على الطلب',
+          'يمكنك مراجعة الملاحظة والتقديم مجدداً.',
+          Colors.red,
+          Icons.cancel,
+        ),
+      'needs_more_info' => (
+          'الطلب يحتاج إلى استكمال',
+          'يرجى مراجعة ملاحظة الإدارة وتحديث بياناتك.',
+          Colors.orange,
+          Icons.info,
+        ),
+      _ => (
+          'طلبك قيد المراجعة',
+          'سيقوم فريق الأكاديمية بمراجعة بياناتك.',
+          LamhahApp.blue,
+          Icons.hourglass_top,
+        ),
+    };
+
+    final note = application['admin_note']?.toString() ?? '';
+
+    return Card(
+      color: Colors.white,
+      child: Padding(
+        padding: const EdgeInsets.all(17),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(info.$4, color: info.$3),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    info.$1,
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: info.$3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 9),
+            Text(info.$2),
+            if (note.isNotEmpty) ...[
+              const Divider(height: 24),
+              const Text(
+                'ملاحظة الإدارة:',
+                style: TextStyle(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 5),
+              Text(note),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// ADMIN INSTRUCTOR APPLICATIONS
+// ======================================================
+
+class AdminApplicationsPage extends StatefulWidget {
+  const AdminApplicationsPage({super.key});
+
+  @override
+  State<AdminApplicationsPage> createState() =>
+      _AdminApplicationsPageState();
+}
+
+class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
+  List<Map<String, dynamic>> applications = [];
+  Map<String, Map<String, dynamic>> profiles = {};
+
+  bool loading = true;
+  bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    loadApplications();
+  }
+
+  Future<void> loadApplications() async {
+    setState(() => loading = true);
+
+    try {
+      final rows = await supabase
+          .from('instructor_applications')
+          .select('*')
+          .order('created_at', ascending: false);
+
+      final list = List<Map<String, dynamic>>.from(rows);
+
+      final ids = list
+          .map((e) => e['user_id'].toString())
+          .toList();
+
+      Map<String, Map<String, dynamic>> profileMap = {};
+
+      if (ids.isNotEmpty) {
+        final profileRows = await supabase
+            .from('profiles')
+            .select('id,full_name,phone,role,account_status')
+            .inFilter('id', ids);
+
+        for (final row in profileRows) {
+          final item = Map<String, dynamic>.from(row);
+          profileMap[item['id'].toString()] = item;
+        }
+      }
+
+      if (!mounted) return;
+
+      setState(() {
+        applications = list;
+        profiles = profileMap;
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      showMessage(
+        context,
+        'تعذر تحميل الطلبات. تحقق من صلاحيات قاعدة البيانات.',
+      );
+    }
+  }
+
+  Future<String?> askAdminNote(String initial) async {
+    final controller = TextEditingController(text: initial);
+
+    final result = await showDialog<String>(
+      context: context,
+      builder: (dialogContext) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('ملاحظة الإدارة'),
+          content: TextField(
+            controller: controller,
+            maxLines: 4,
+            decoration: const InputDecoration(
+              labelText: 'اكتب ملاحظة للمتقدم',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              onPressed: () {
+                Navigator.pop(dialogContext, controller.text.trim());
+              },
+              child: const Text('متابعة'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    controller.dispose();
+    return result;
+  }
+
+  Future<void> review(
+    Map<String, dynamic> application,
+    String newStatus,
+  ) async {
+    final userId = application['user_id'].toString();
+
+    final note = await askAdminNote(
+      application['admin_note']?.toString() ?? '',
+    );
+
+    if (note == null || !mounted) return;
+
+    setState(() => saving = true);
+
+    try {
+      final adminId = supabase.auth.currentUser!.id;
+
+      if (newStatus == 'approved') {
+        // تفعيل صلاحية المدرّس يتم من حساب المدير فقط.
+        await supabase
+            .from('profiles')
+            .update({'role': 'instructor'})
+            .eq('id', userId);
+      }
+
+      if (newStatus == 'rejected') {
+        await supabase
+            .from('profiles')
+            .update({'role': 'student'})
+            .eq('id', userId);
+      }
+
+      await supabase
+          .from('instructor_applications')
+          .update({
+            'status': newStatus,
+            'admin_note': note,
+            'reviewed_by': adminId,
+            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', application['id'].toString());
+
+      if (!mounted) return;
+
+      showMessage(context, 'تم تحديث حالة الطلب');
+      await loadApplications();
+    } on PostgrestException catch (e) {
+      if (mounted) {
+        showMessage(context, 'تعذر تحديث الطلب: ${e.message}');
+      }
+    } catch (_) {
+      if (mounted) showMessage(context, 'حدث خطأ أثناء مراجعة الطلب');
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  String statusLabel(String status) {
+    return switch (status) {
+      'approved' => 'مقبول',
+      'rejected' => 'مرفوض',
+      'needs_more_info' => 'يحتاج استكمال',
+      _ => 'قيد المراجعة',
+    };
+  }
+
+  Color statusColor(String status) {
+    return switch (status) {
+      'approved' => Colors.green,
+      'rejected' => Colors.red,
+      'needs_more_info' => Colors.orange,
+      _ => LamhahApp.blue,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('طلبات المدرّسين'),
+          actions: [
+            IconButton(
+              onPressed: loading ? null : loadApplications,
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : RefreshIndicator(
+                onRefresh: loadApplications,
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [LamhahApp.blue, LamhahApp.navy],
+                        ),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'إدارة طلبات الانضمام',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: 21,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'إجمالي الطلبات: ${applications.length}',
+                            style: const TextStyle(color: Colors.white70),
+                          ),
+                          Text(
+                            'قيد المراجعة: ${applications.where((a) => a['status'] == 'pending').length}',
+                            style: const TextStyle(color: LamhahApp.gold),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    if (applications.isEmpty)
+                      const Padding(
+                        padding: EdgeInsets.all(30),
+                        child: Center(
+                          child: Text('لا توجد طلبات انضمام حتى الآن'),
+                        ),
+                      ),
+                    ...applications.map((application) {
+                      final userId = application['user_id'].toString();
+                      final profile = profiles[userId] ?? {};
+                      final status =
+                          application['status']?.toString() ?? 'pending';
+                      final expertise = application['expertise'];
+
+                      return Card(
+                        color: Colors.white,
+                        margin: const EdgeInsets.only(bottom: 15),
+                        child: Padding(
+                          padding: const EdgeInsets.all(15),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const CircleAvatar(
+                                    backgroundColor: Color(0xFFEAF1FA),
+                                    child: Icon(
+                                      Icons.person,
+                                      color: LamhahApp.navy,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      profile['full_name']?.toString() ??
+                                          'مستخدم',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 17,
+                                      ),
+                                    ),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: statusColor(status).withOpacity(.1),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      statusLabel(status),
+                                      style: TextStyle(
+                                        color: statusColor(status),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 25),
+                              _detail('الهاتف', application['phone']),
+                              _detail(
+                                'التخصص',
+                                expertise is List
+                                    ? expertise.join('، ')
+                                    : expertise?.toString(),
+                              ),
+                              _detail(
+                                'المؤهلات',
+                                application['qualifications'],
+                              ),
+                              _detail(
+                                'سنوات الخبرة',
+                                application['experience_years']?.toString(),
+                              ),
+                              _detail('النبذة', application['bio']),
+                              _detail(
+                                'معرض الأعمال',
+                                application['portfolio_url'],
+                              ),
+                              _detail(
+                                'LinkedIn',
+                                application['linkedin_url'],
+                              ),
+                              _detail(
+                                'نموذج الأعمال',
+                                application['sample_work_url'],
+                              ),
+                              if ((application['admin_note'] ?? '')
+                                  .toString()
+                                  .isNotEmpty)
+                                _detail(
+                                  'ملاحظة سابقة',
+                                  application['admin_note'],
+                                ),
+                              if (status != 'approved') ...[
+                                const Divider(height: 25),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: [
+                                    FilledButton.icon(
+                                      onPressed: saving
+                                          ? null
+                                          : () => review(
+                                                application,
+                                                'approved',
+                                              ),
+                                      icon: const Icon(Icons.check),
+                                      label: const Text('قبول'),
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    ),
+                                    OutlinedButton.icon(
+                                      onPressed: saving
+                                          ? null
+                                          : () => review(
+                                                application,
+                                                'needs_more_info',
+                                              ),
+                                      icon: const Icon(Icons.edit_note),
+                                      label: const Text('طلب استكمال'),
+                                    ),
+                                    TextButton.icon(
+                                      onPressed: saving
+                                          ? null
+                                          : () => review(
+                                                application,
+                                                'rejected',
+                                              ),
+                                      icon: const Icon(
+                                        Icons.close,
+                                        color: Colors.red,
+                                      ),
+                                      label: const Text(
+                                        'رفض',
+                                        style: TextStyle(color: Colors.red),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _detail(String label, dynamic value) {
+    final text = value?.toString() ?? '';
+    if (text.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 9),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+              color: LamhahApp.navy,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 3),
+          SelectableText(text),
+        ],
+      ),
+    );
+  }
+}
+
+// ======================================================
+// CATEGORIES MANAGEMENT
+// ======================================================
+
+class CategoriesPage extends StatefulWidget {
+  const CategoriesPage({super.key});
+
+  @override
+  State<CategoriesPage> createState() => _CategoriesPageState();
+}
+
+class _CategoriesPageState extends State<CategoriesPage> {
+  List<Map<String, dynamic>> categories = [];
+
+  bool loading = true;
+  bool saving = false;
+  String? error;
+
+  @override
+  void initState() {
+    super.initState();
+    loadCategories();
+  }
+
+  Future<void> loadCategories() async {
+    setState(() {
+      loading = true;
+      error = null;
+    });
+
+    try {
+      final result = await supabase
+          .from('categories')
+          .select('id, name, slug, description, is_active, sort_order')
+          .order('sort_order')
+          .order('name');
+
+      if (!mounted) return;
+
+      setState(() {
+        categories = List<Map<String, dynamic>>.from(result);
+        loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        loading = false;
+        error = 'تعذر تحميل التصنيفات. تحقق من الاتصال والصلاحيات.';
+      });
+    }
+  }
+
+  Future<Map<String, dynamic>?> showCategoryForm({
+    Map<String, dynamic>? category,
+  }) async {
+    final isEdit = category != null;
+
+    final nameController = TextEditingController(
+      text: category?['name']?.toString() ?? '',
+    );
+    final slugController = TextEditingController(
+      text: category?['slug']?.toString() ?? '',
+    );
+    final descriptionController = TextEditingController(
+      text: category?['description']?.toString() ?? '',
+    );
+    final orderController = TextEditingController(
+      text: (category?['sort_order'] ?? 0).toString(),
+    );
+
+    bool active = category?['is_active'] ?? true;
+    final formKey = GlobalKey<FormState>();
+
+    final result = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (dialogContext) {
+        return StatefulBuilder(
+          builder: (context, refreshDialog) {
+            return Directionality(
+              textDirection: TextDirection.rtl,
+              child: AlertDialog(
+                title: Text(
+                  isEdit ? 'تعديل التصنيف' : 'إضافة تصنيف جديد',
+                  style: const TextStyle(
+                    color: LamhahApp.navy,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                content: SingleChildScrollView(
+                  child: Form(
+                    key: formKey,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        TextFormField(
+                          controller: nameController,
+                          decoration: const InputDecoration(
+                            labelText: 'اسم التصنيف',
+                            prefixIcon: Icon(Icons.category_outlined),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'أدخل اسم التصنيف';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: slugController,
+                          decoration: const InputDecoration(
+                            labelText: 'الرابط المختصر',
+                            hintText: 'medical-science',
+                            prefixIcon: Icon(Icons.link),
+                          ),
+                          validator: (value) {
+                            if (value == null || value.trim().isEmpty) {
+                              return 'أدخل رابطاً مختصراً';
+                            }
+                            if (!RegExp(r'^[a-z0-9-]+$')
+                                .hasMatch(value.trim())) {
+                              return 'استخدم أحرفاً إنجليزية صغيرة وأرقاماً وشرطة فقط';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: descriptionController,
+                          maxLines: 3,
+                          decoration: const InputDecoration(
+                            labelText: 'وصف التصنيف',
+                            prefixIcon: Icon(Icons.description_outlined),
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: orderController,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'ترتيب العرض',
+                            prefixIcon: Icon(Icons.sort),
+                          ),
+                          validator: (value) {
+                            if (int.tryParse(value ?? '') == null) {
+                              return 'أدخل رقماً صحيحاً';
+                            }
+                            return null;
+                          },
+                        ),
+                        const SizedBox(height: 12),
+                        SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: const Text('تصنيف نشط'),
+                          value: active,
+                          activeColor: LamhahApp.blue,
+                          onChanged: (value) {
+                            refreshDialog(() => active = value);
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(dialogContext),
+                    child: const Text('إلغاء'),
+                  ),
+                  FilledButton(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: LamhahApp.navy,
+                    ),
+                    onPressed: () {
+                      if (!formKey.currentState!.validate()) return;
+                      Navigator.pop(
+                        dialogContext,
+                        {
+                          'name': nameController.text.trim(),
+                          'slug': slugController.text.trim(),
+                          'description': descriptionController.text.trim(),
+                          'sort_order':
+                              int.parse(orderController.text.trim()),
+                          'is_active': active,
+                        },
+                      );
+                    },
+                    child: const Text('حفظ'),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    nameController.dispose();
+    slugController.dispose();
+    descriptionController.dispose();
+    orderController.dispose();
+
+    return result;
+  }
+
+  Future<void> addCategory() async {
+    final data = await showCategoryForm();
+    if (data == null || !mounted) return;
+    await saveCategory(data);
+  }
+
+  Future<void> editCategory(Map<String, dynamic> category) async {
+    final data = await showCategoryForm(category: category);
+    if (data == null || !mounted) return;
+    await saveCategory(data, id: category['id'].toString());
+  }
+
+  Future<void> saveCategory(
+    Map<String, dynamic> data, {
+    String? id,
+  }) async {
+    setState(() => saving = true);
+
+    try {
+      if (id == null) {
+        await supabase.from('categories').insert(data);
+      } else {
+        await supabase.from('categories').update(data).eq('id', id);
+      }
+
+      if (!mounted) return;
+
+      showMessage(
+        context,
+        id == null ? 'تمت إضافة التصنيف بنجاح' : 'تم تحديث التصنيف بنجاح',
+      );
+
+      await loadCategories();
+    } catch (_) {
+      if (mounted) {
+        showMessage(
+          context,
+          'تعذر حفظ التصنيف. تحقق من البيانات أو الرابط المختصر.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  Future<void> toggleCategory(Map<String, dynamic> category) async {
+    try {
+      final newStatus = !(category['is_active'] as bool);
+
+      await supabase
+          .from('categories')
+          .update({'is_active': newStatus})
+          .eq('id', category['id'].toString());
+
+      if (!mounted) return;
+
+      showMessage(
+        context,
+        newStatus ? 'تم تفعيل التصنيف' : 'تم إيقاف التصنيف',
+      );
+
+      await loadCategories();
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر تغيير حالة التصنيف');
+    }
+  }
+
+  Future<void> deleteCategory(Map<String, dynamic> category) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        return AlertDialog(
+          title: const Text('حذف التصنيف'),
+          content: Text(
+            'هل أنت متأكد من حذف تصنيف "${category['name']}"؟',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('حذف'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    try {
+      await supabase
+          .from('categories')
+          .delete()
+          .eq('id', category['id'].toString());
+
+      if (!mounted) return;
+
+      showMessage(context, 'تم حذف التصنيف');
+      await loadCategories();
+    } catch (_) {
+      if (mounted) {
+        showMessage(
+          context,
+          'تعذر الحذف. ربما توجد دورات مرتبطة بهذا التصنيف.',
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text(
+            'إدارة التصنيفات',
+            style: TextStyle(fontWeight: FontWeight.bold),
+          ),
+          actions: [
+            IconButton(
+              onPressed: loading ? null : loadCategories,
+              icon: const Icon(Icons.refresh),
+              tooltip: 'تحديث',
+            ),
+          ],
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: saving ? null : addCategory,
+          backgroundColor: LamhahApp.navy,
+          foregroundColor: Colors.white,
+          icon: const Icon(Icons.add),
+          label: const Text('إضافة تصنيف'),
+        ),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : error != null
+                ? Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.error_outline,
+                          color: Colors.red,
+                          size: 45,
+                        ),
+                        const SizedBox(height: 12),
+                        Text(error!),
+                        const SizedBox(height: 15),
+                        FilledButton(
+                          onPressed: loadCategories,
+                          child: const Text('إعادة المحاولة'),
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: loadCategories,
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(16, 18, 16, 100),
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [LamhahApp.blue, LamhahApp.navy],
+                            ),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'التصنيفات التعليمية',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 21,
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'إجمالي التصنيفات: ${categories.length}',
+                                style: const TextStyle(color: Colors.white70),
+                              ),
+                              const SizedBox(height: 5),
+                              Text(
+                                'النشطة: ${categories.where((c) => c['is_active'] == true).length}',
+                                style: const TextStyle(
+                                  color: LamhahApp.gold,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        if (categories.isEmpty)
+                          const Padding(
+                            padding: EdgeInsets.all(30),
+                            child: Center(
+                              child: Text('لا توجد تصنيفات حتى الآن'),
+                            ),
+                          ),
+                        ...categories.map((category) {
+                          final active = category['is_active'] == true;
+
+                          return Card(
+                            color: Colors.white,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                children: [
+                                  ListTile(
+                                    contentPadding: EdgeInsets.zero,
+                                    leading: const CircleAvatar(
+                                      backgroundColor: Color(0xFFEAF1FA),
+                                      child: Icon(
+                                        Icons.category,
+                                        color: LamhahApp.navy,
+                                      ),
+                                    ),
+                                    title: Text(
+                                      category['name'].toString(),
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
+                                    subtitle: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          category['description']?.toString() ??
+                                              '',
+                                        ),
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          'الرابط: ${category['slug']}',
+                                          style: const TextStyle(
+                                            color: Colors.black45,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          'ترتيب العرض: ${category['sort_order']}',
+                                          style: const TextStyle(
+                                            color: Colors.black45,
+                                            fontSize: 12,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  const Divider(),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Row(
+                                          children: [
+                                            Icon(
+                                              active
+                                                  ? Icons.check_circle
+                                                  : Icons.pause_circle,
+                                              color: active
+                                                  ? Colors.green
+                                                  : Colors.orange,
+                                              size: 19,
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Text(active ? 'نشط' : 'متوقف'),
+                                          ],
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'تعديل',
+                                        onPressed: saving
+                                            ? null
+                                            : () => editCategory(category),
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          color: LamhahApp.blue,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: active ? 'إيقاف' : 'تفعيل',
+                                        onPressed: saving
+                                            ? null
+                                            : () => toggleCategory(category),
+                                        icon: Icon(
+                                          active
+                                              ? Icons.toggle_on
+                                              : Icons.toggle_off,
+                                          color: active
+                                              ? Colors.green
+                                              : Colors.grey,
+                                          size: 29,
+                                        ),
+                                      ),
+                                      IconButton(
+                                        tooltip: 'حذف',
+                                        onPressed: saving
+                                            ? null
+                                            : () => deleteCategory(category),
+                                        icon: const Icon(
+                                          Icons.delete_outline,
+                                          color: Colors.red,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+      ),
+    );
+  }
+}
+
+// ======================================================
+// CONFIGURATION ERROR PAGE
+// ======================================================
+
+class ErrorPage extends StatelessWidget {
+  const ErrorPage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Center(
+          child: Padding(
+            padding: EdgeInsets.all(25),
+            child: Text(
+              'تعذر تهيئة الاتصال بقاعدة البيانات.\n'
+              'يرجى مراجعة إعدادات Supabase في Netlify.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 18),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
