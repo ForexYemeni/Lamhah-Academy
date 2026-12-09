@@ -27,6 +27,10 @@ Future<void> main() async {
 class LamhahApp extends StatelessWidget {
   final bool configError;
 
+  static const navy = LamhahColors.navy;
+  static const blue = LamhahColors.blue;
+  static const gold = LamhahColors.gold;
+
   const LamhahApp({super.key, this.configError = false});
 
   @override
