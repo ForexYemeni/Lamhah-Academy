@@ -28,6 +28,8 @@ jobs:
         with:
           channel: stable
           cache: true
+      - name: Enable Web
+        run: flutter create --platforms=web .
 
       - name: Install dependencies
         run: flutter pub get
