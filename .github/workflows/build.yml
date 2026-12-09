@@ -15,6 +15,13 @@ concurrency:
   group: pages
   cancel-in-progress: true
 
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+  # Public, publishable Supabase values (safe to embed in a client app).
+  # NEVER put the service_role / secret key here or in the Flutter code.
+  SUPABASE_URL: "https://ebsnhvrdabbvtcmzenqo.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_Z1Ezcu-KlHdIeVyjgi5zqQ_8FjZxY0f"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -28,21 +35,31 @@ jobs:
         with:
           channel: stable
           cache: true
+
       - name: Enable Web
         run: flutter create --platforms=web .
 
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze Dart code
+        run: flutter analyze --no-fatal-infos
+
       - name: Build Web
-        run: flutter build web --release --base-href /Lamhah-Academy/
+        run: >-
+          flutter build web --release
+          --base-href /Lamhah-Academy/
+          --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}'
+          --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
 
       - name: Upload Web
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
 
   deploy:
+    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
