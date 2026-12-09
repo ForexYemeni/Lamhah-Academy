@@ -50,14 +50,7 @@ jobs:
           fi
 
       - name: Build release APK
-        run: |
-          flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}' 2>&1 | tee apk_build.log
-          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            while IFS= read -r line; do
-              echo "::error::${line}"
-            done < <(grep -iE "error:|exception|failed|what went wrong" apk_build.log | tail -n 15)
-            exit 1
-          fi
+        run: flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
