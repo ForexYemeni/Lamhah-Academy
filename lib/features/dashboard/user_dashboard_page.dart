@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
-
-// Stubs/imports that Stage 4 will expand seamlessly; Stage 3 already wires Core pages!
 import '../categories/categories_page.dart';
 import '../certificates/verify_certificate_page.dart';
+import '../courses/courses_pages.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../notifications/notifications_and_profile_page.dart';
+import '../payments/payments_and_wallet_page.dart';
+import '../quizzes/quizzes_and_assignments_page.dart';
 
 class UserDashboard extends StatefulWidget {
   const UserDashboard({super.key});
@@ -147,7 +148,7 @@ class _UserDashboardState extends State<UserDashboard> {
     final name = (profile!['full_name'] ?? '').toString();
 
     final title = switch (role) {
-      'admin' => 'لوحة المدير',
+      'admin' => 'لوحة المدير العام',
       'instructor' => 'لوحة المدرّس',
       _ => 'لوحة الطالب',
     };
@@ -267,9 +268,20 @@ class _UserDashboardState extends State<UserDashboard> {
             const SizedBox(height: 15),
             if (role == 'admin') ...[
               dashboardItem(
+                Icons.menu_book_rounded,
+                'إدارة ومراجعة الدورات',
+                'إضافة الدورات ومراجعة محتوى المدرّسين ونشرها',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ManageCoursesPage(isAdmin: true),
+                  ),
+                ),
+              ),
+              dashboardItem(
                 Icons.category_rounded,
-                'التصنيفات',
-                'تنظيم المجالات التعليمية',
+                'التصنيفات التعليمية',
+                'إضافة وتنظيم المجالات التعليمية',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(builder: (_) => const CategoriesPage()),
@@ -278,7 +290,7 @@ class _UserDashboardState extends State<UserDashboard> {
               dashboardItem(
                 Icons.verified_user,
                 'طلبات انضمام المدرّسين',
-                'مراجعة الطلبات واتخاذ قرار القبول',
+                'مراجعة الطلبات واتخاذ قرار القبول أو الاستكمال',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -286,11 +298,32 @@ class _UserDashboardState extends State<UserDashboard> {
                   ),
                 ),
               ),
-            ] else if (role == 'instructor') ...[
               dashboardItem(
-                Icons.workspace_premium_rounded,
+                Icons.payments_rounded,
+                'طلبات ووسائل الدفع',
+                'مراجعة إيصالات الاشتراك وتفعيل الدورات للطلاب',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AdminPaymentsPage(),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.people_alt_rounded,
+                'المستخدمون ومحافظ الأرباح والإعلانات',
+                'إدارة الحسابات وتحرير أرباح المدرّسين ونشر الإعلانات',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AdminUsersAndFinancePage(),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.verified_outlined,
                 'التحقق من الشهادات',
-                'التحقق الفوري من صحة الشهادات',
+                'التأكد من صحة الشهادات الصادرة',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -298,13 +331,92 @@ class _UserDashboardState extends State<UserDashboard> {
                   ),
                 ),
               ),
+            ] else if (role == 'instructor') ...[
+              dashboardItem(
+                Icons.menu_book_rounded,
+                'دوراتي والمحتوى التعليمي',
+                'إنشاء الدورات وإدارة الأقسام والدروس والاختبارات والواجبات',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const ManageCoursesPage(isAdmin: false),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.people_alt_rounded,
+                'طلابي المشتركون',
+                'متابعة الطلاب المسجلين في دوراتك التدريبية',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const InstructorStudentsPage(),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.account_balance_wallet_rounded,
+                'محفظة الأرباح وطلبات السحب',
+                'متابعة إيرادات دوراتك وطلب سحب الرصيد المتاح',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const InstructorWalletPage(),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.school_rounded,
+                'تصفح كتالوج الدورات',
+                'استعراض جميع الدورات المنشورة في الأكاديمية',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CoursesCatalogPage(),
+                  ),
+                ),
+              ),
             ] else ...[
               if (application != null)
                 ApplicationStatusCard(application: application!),
               dashboardItem(
+                Icons.school_rounded,
+                'الدورات التعليمية',
+                'اكتشف الدورات المتاحة واشترك فيها',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CoursesCatalogPage(),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.video_library_rounded,
+                'مكتبتي التعليمية',
+                'تابع الدورات المشترك بها وتقدمك في الدروس',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const CoursesCatalogPage(myLibraryOnly: true),
+                  ),
+                ),
+              ),
+              dashboardItem(
+                Icons.quiz_rounded,
+                'الاختبارات التقييمية',
+                'أدِّ الاختبارات المنشورة لدوراتك واطّلع على درجاتك',
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const StudentQuizzesHubPage(),
+                  ),
+                ),
+              ),
+              dashboardItem(
                 Icons.workspace_premium_rounded,
                 'شهاداتي',
-                'شهاداتك وإنجازاتك',
+                'شهاداتك المعتمدة ورموز التحقق الخاصة بها',
                 onTap: () => Navigator.push(
                   context,
                   MaterialPageRoute(
@@ -316,9 +428,9 @@ class _UserDashboardState extends State<UserDashboard> {
                   application!['status'] == 'rejected' ||
                   application!['status'] == 'needs_more_info')
                 dashboardItem(
-                  Icons.school,
+                  Icons.workspace_premium_outlined,
                   'التقديم كمدرّس',
-                  'انضم إلى فريق مدرّسي الأكاديمية',
+                  'انضم إلى فريق مدرّسي أكاديمية لمحة',
                   onTap: () async {
                     final submitted = await Navigator.push<bool>(
                       context,
@@ -347,7 +459,7 @@ class _UserDashboardState extends State<UserDashboard> {
     IconData icon,
     String title,
     String subtitle, {
-    VoidCallback? onTap,
+    required VoidCallback onTap,
   }) {
     return Card(
       color: Colors.white,
