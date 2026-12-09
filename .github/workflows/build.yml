@@ -42,15 +42,10 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Analyze Dart code
+      - name: Analyze & Test Dart code
         run: |
-          flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tee analyze.log
-          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            while IFS= read -r line; do
-              echo "::error::${line}"
-            done < <(grep -E "error •" analyze.log | head -n 15)
-            exit 1
-          fi
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
 
       - name: Build Web
         run: >-
