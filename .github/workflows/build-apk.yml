@@ -1,0 +1,55 @@
+name: Build Lamhah Academy APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+  # Public, publishable Supabase values (safe to embed in a client app).
+  # NEVER put the service_role / secret key here or in the Flutter code.
+  SUPABASE_URL: "https://ebsnhvrdabbvtcmzenqo.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_Z1Ezcu-KlHdIeVyjgi5zqQ_8FjZxY0f"
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Add Android platform
+        run: flutter create --platforms=android .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Configure Android manifest (Arabic label + INTERNET permission)
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          echo "Editing $f"
+          # Arabic app name on the device launcher
+          sed -i 's#android:label="[^"]*"#android:label="أكاديمية لمحة"#' "$f"
+          # Guarantee network access in release builds
+          if ! grep -q 'android.permission.INTERNET' "$f"; then
+            sed -i 's#\(<manifest[^>]*>\)#\1\n    <uses-permission android:name="android.permission.INTERNET" />#' "$f"
+          fi
+
+      - name: Build release APK
+        run: flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: lamhah-academy-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
