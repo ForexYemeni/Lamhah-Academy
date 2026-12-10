@@ -1,13 +1,77 @@
+import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:video_player/video_player.dart';
 
 import '../../core/app_core.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
 
+String lessonTypeLabelAr(String? type) {
+  switch (type) {
+    case 'video':
+      return 'فيديو تعليمي';
+    case 'audio':
+      return 'درس صوتي';
+    case 'pdf':
+      return 'ملف PDF';
+    case 'image':
+      return 'صورة توضيحية';
+    case 'text':
+      return 'مقالة نصية';
+    case 'external_link':
+      return 'مرجع خارجي';
+    default:
+      return 'درس تعليمي';
+  }
+}
+
+IconData lessonTypeIcon(String? type) {
+  switch (type) {
+    case 'video':
+      return Icons.play_circle_fill_rounded;
+    case 'audio':
+      return Icons.headphones_rounded;
+    case 'pdf':
+      return Icons.picture_as_pdf_rounded;
+    case 'image':
+      return Icons.image_rounded;
+    case 'text':
+      return Icons.menu_book_rounded;
+    case 'external_link':
+      return Icons.link_rounded;
+    default:
+      return Icons.play_lesson_rounded;
+  }
+}
+
+Color lessonTypeColor(String? type) {
+  switch (type) {
+    case 'video':
+      return const Color(0xFF2563EB);
+    case 'audio':
+      return const Color(0xFF7C3AED);
+    case 'pdf':
+      return const Color(0xFFDC2626);
+    case 'image':
+      return const Color(0xFF059669);
+    case 'text':
+      return LamhahColors.navy;
+    default:
+      return LamhahColors.blue;
+  }
+}
+
+String formatDurationAr(int? seconds) {
+  final s = seconds ?? 0;
+  if (s <= 0) return '';
+  final mins = (s / 60).ceil();
+  return '$mins د';
+}
+
 // ======================================================
-// STUDENT COURSES CATALOG & MY LIBRARY
+// STUDENT COURSES CATALOG & MY LIBRARY (PREMIUM REDESIGN)
 // ======================================================
 
 class CoursesCatalogPage extends StatefulWidget {
@@ -26,8 +90,11 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
   Set<String> enrolledCourseIds = {};
   Set<String> favoriteIds = {};
   Map<String, String> instructorNames = {};
+  Map<String, double> avgRatings = {};
+  Map<String, int> reviewCounts = {};
 
   String? selectedCategoryId;
+  String? selectedLevel;
   String searchQuery = '';
 
   @override
@@ -39,7 +106,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
   Future<void> loadCatalog() async {
     setState(() => loading = true);
     try {
-      final uid = supabase.auth.currentUser!.id;
+      final user = supabase.auth.currentUser;
+      final uid = user?.id;
 
       final catRows = await supabase
           .from('categories')
@@ -47,22 +115,27 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           .eq('is_active', true)
           .order('sort_order');
 
-      final enrollRows = await supabase
-          .from('enrollments')
-          .select('course_id')
-          .eq('student_id', uid)
-          .inFilter('status', ['active', 'completed']);
+      final enrolledSet = <String>{};
+      final favSet = <String>{};
 
-      final favRows = await supabase
-          .from('course_favorites')
-          .select('course_id')
-          .eq('student_id', uid);
+      if (uid != null) {
+        final enrollRows = await supabase
+            .from('enrollments')
+            .select('course_id')
+            .eq('student_id', uid)
+            .inFilter('status', ['active', 'completed']);
+        enrolledSet.addAll(
+          (enrollRows as List).map((e) => e['course_id'].toString()),
+        );
 
-      final enrolledSet = (enrollRows as List)
-          .map((e) => e['course_id'].toString())
-          .toSet();
-      final favSet =
-          (favRows as List).map((e) => e['course_id'].toString()).toSet();
+        final favRows = await supabase
+            .from('course_favorites')
+            .select('course_id')
+            .eq('student_id', uid);
+        favSet.addAll(
+          (favRows as List).map((e) => e['course_id'].toString()),
+        );
+      }
 
       List<Map<String, dynamic>> courseList = [];
       if (!widget.myLibraryOnly || enrolledSet.isNotEmpty) {
@@ -93,6 +166,31 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         }
       }
 
+      final ratingSum = <String, double>{};
+      final ratingCount = <String, int>{};
+      if (courseList.isNotEmpty) {
+        try {
+          final cids = courseList.map((c) => c['id'].toString()).toList();
+          final rRows = await supabase
+              .from('course_reviews')
+              .select('course_id, rating')
+              .eq('is_visible', true)
+              .inFilter('course_id', cids);
+          for (final r in (rRows as List)) {
+            final cid = r['course_id'].toString();
+            final val = (num.tryParse(r['rating'].toString()) ?? 0).toDouble();
+            ratingSum[cid] = (ratingSum[cid] ?? 0) + val;
+            ratingCount[cid] = (ratingCount[cid] ?? 0) + 1;
+          }
+        } catch (_) {}
+      }
+
+      final avgMap = <String, double>{};
+      ratingSum.forEach((cid, sum) {
+        final cnt = ratingCount[cid] ?? 1;
+        avgMap[cid] = sum / cnt;
+      });
+
       if (!mounted) return;
       setState(() {
         categories = List<Map<String, dynamic>>.from(catRows);
@@ -100,6 +198,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         enrolledCourseIds = enrolledSet;
         favoriteIds = favSet;
         instructorNames = instMap;
+        avgRatings = avgMap;
+        reviewCounts = ratingCount;
         loading = false;
       });
     } catch (_) {
@@ -110,7 +210,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
   }
 
   Future<void> toggleFavorite(String courseId) async {
-    final uid = supabase.auth.currentUser!.id;
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
     final isFav = favoriteIds.contains(courseId);
     try {
       if (isFav) {
@@ -137,6 +238,9 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           c['category_id']?.toString() != selectedCategoryId) {
         return false;
       }
+      if (selectedLevel != null && c['level']?.toString() != selectedLevel) {
+        return false;
+      }
       if (searchQuery.trim().isNotEmpty) {
         final q = searchQuery.trim().toLowerCase();
         final title = c['title'].toString().toLowerCase();
@@ -149,245 +253,579 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     return Scaffold(
       appBar: AppBar(
         title: Text(
-          widget.myLibraryOnly ? 'مكتبتي التعليمية' : 'الدورات التعليمية',
+          widget.myLibraryOnly ? 'مكتبتي التعليمية' : 'تصفّح الدورات التدريبية',
         ),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: loadCatalog,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  TextField(
-                    onChanged: (v) => setState(() => searchQuery = v),
-                    decoration: appInput('ابحث عن دورة...', Icons.search),
-                  ),
-                  if (categories.isNotEmpty && !widget.myLibraryOnly) ...[
-                    const SizedBox(height: 12),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
+              child: CustomScrollView(
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Padding(
-                            padding: const EdgeInsets.only(left: 8),
-                            child: ChoiceChip(
-                              label: const Text('الكل'),
-                              selected: selectedCategoryId == null,
-                              onSelected: (_) =>
-                                  setState(() => selectedCategoryId = null),
-                            ),
-                          ),
-                          ...categories.map((cat) {
-                            final cid = cat['id'].toString();
-                            return Padding(
-                              padding: const EdgeInsets.only(left: 8),
-                              child: ChoiceChip(
-                                label: Text(cat['name'].toString()),
-                                selected: selectedCategoryId == cid,
-                                onSelected: (_) =>
-                                    setState(() => selectedCategoryId = cid),
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(24),
+                              gradient: const LinearGradient(
+                                colors: [LamhahColors.navy, LamhahColors.blue],
+                                begin: Alignment.topRight,
+                                end: Alignment.bottomLeft,
                               ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 16),
-                  if (filtered.isEmpty)
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Center(
-                          child: Text(
-                            widget.myLibraryOnly
-                                ? 'لم تشترك في أي دورة بعد. تصفح قسم "الدورات التعليمية" وابدأ رحلتك!'
-                                : 'لا توجد دورات مطابقة للبحث حالياً.',
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ...filtered.map((course) {
-                    final cid = course['id'].toString();
-                    final enrolled = enrolledCourseIds.contains(cid);
-                    final isFav = favoriteIds.contains(cid);
-                    final price = num.tryParse(course['price'].toString()) ?? 0;
-                    final isFree = course['is_free'] == true || price == 0;
-                    final catName =
-                        ((course['categories'] as Map?)?['name'] ?? 'عام')
-                            .toString();
-                    final instName =
-                        instructorNames[course['instructor_id'].toString()] ??
-                            'مدرّس الأكاديمية';
-                    final coverUrl = publicStorageUrl(
-                      'course-covers',
-                      course['cover_path']?.toString(),
-                    );
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      clipBehavior: Clip.antiAlias,
-                      child: InkWell(
-                        onTap: () async {
-                          await Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => CourseDetailPage(
-                                course: course,
-                                instructorName: instName,
-                              ),
-                            ),
-                          );
-                          loadCatalog();
-                        },
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (coverUrl != null)
-                              SizedBox(
-                                height: 155,
-                                child: Image.network(
-                                  coverUrl,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) =>
-                                      _defaultCoverBanner(catName),
+                              boxShadow: [
+                                BoxShadow(
+                                  color:
+                                      LamhahColors.navy.withValues(alpha: 0.18),
+                                  blurRadius: 16,
+                                  offset: const Offset(0, 8),
                                 ),
-                              )
-                            else
-                              _defaultCoverBanner(catName),
-                            Padding(
-                              padding: const EdgeInsets.all(15),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Chip(
-                                        label: Text(
-                                          catName,
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
+                              ],
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(14),
                                       ),
-                                      const SizedBox(width: 8),
-                                      Chip(
-                                        label: Text(
-                                          levelLabelAr(
-                                            course['level']?.toString(),
-                                          ),
-                                          style: const TextStyle(fontSize: 12),
-                                        ),
+                                      child: Icon(
+                                        widget.myLibraryOnly
+                                            ? Icons.local_library_rounded
+                                            : Icons.auto_awesome_rounded,
+                                        color: LamhahColors.gold,
+                                        size: 26,
                                       ),
-                                      const Spacer(),
-                                      IconButton(
-                                        onPressed: () => toggleFavorite(cid),
-                                        icon: Icon(
-                                          isFav
-                                              ? Icons.favorite
-                                              : Icons.favorite_border,
-                                          color:
-                                              isFav ? Colors.red : Colors.grey,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    course['title'].toString(),
-                                    style: const TextStyle(
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.bold,
-                                      color: LamhahColors.navy,
                                     ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'المدرّس: $instName',
-                                    style: const TextStyle(
-                                      color: Colors.black54,
-                                      fontSize: 13,
-                                    ),
-                                  ),
-                                  if ((course['short_description'] ?? '')
-                                      .toString()
-                                      .isNotEmpty) ...[
-                                    const SizedBox(height: 6),
-                                    Text(
-                                      course['short_description'].toString(),
-                                      maxLines: 2,
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ],
-                                  const Divider(height: 22),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(
-                                        enrolled
-                                            ? 'مشترك بالفعل'
-                                            : isFree
-                                                ? 'مجانية'
-                                                : '$price ${course['currency'] ?? 'USD'}',
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: enrolled || isFree
-                                              ? Colors.green
-                                              : LamhahColors.navy,
-                                        ),
-                                      ),
-                                      const Row(
+                                    const SizedBox(width: 12),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
-                                            'التفاصيل والدروس',
-                                            style: TextStyle(
-                                              color: LamhahColors.blue,
+                                            widget.myLibraryOnly
+                                                ? 'دوراتي المشترك بها (${courses.length})'
+                                                : 'اكتشف مسارك التعليمي القادم',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 19,
                                               fontWeight: FontWeight.bold,
                                             ),
                                           ),
-                                          Icon(
-                                            Icons.chevron_right,
-                                            color: LamhahColors.blue,
+                                          const SizedBox(height: 3),
+                                          Text(
+                                            widget.myLibraryOnly
+                                                ? 'تابع دروسك المرئية والصوتية وملفات الـ PDF وأكمل تقدمك لإصدار الشهادة'
+                                                : '${filtered.length} دورة تدريبية متكاملة بالصوت والفيديو والتطبيق العملي',
+                                            style: const TextStyle(
+                                              color: Colors.white70,
+                                              fontSize: 13,
+                                            ),
                                           ),
                                         ],
                                       ),
-                                    ],
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 16),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(16),
                                   ),
+                                  child: TextField(
+                                    onChanged: (v) =>
+                                        setState(() => searchQuery = v),
+                                    decoration: InputDecoration(
+                                      hintText:
+                                          'ابحث باسم الدورة أو المهارة...',
+                                      prefixIcon: const Icon(
+                                        Icons.search_rounded,
+                                        color: LamhahColors.navy,
+                                      ),
+                                      border: OutlineInputBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                        borderSide: BorderSide.none,
+                                      ),
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                        horizontal: 14,
+                                        vertical: 13,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (!widget.myLibraryOnly &&
+                              categories.isNotEmpty) ...[
+                            const SizedBox(height: 14),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _filterPill(
+                                    label: 'جميع المجالات',
+                                    selected: selectedCategoryId == null,
+                                    onTap: () => setState(
+                                      () => selectedCategoryId = null,
+                                    ),
+                                  ),
+                                  ...categories.map((cat) {
+                                    final cid = cat['id'].toString();
+                                    return _filterPill(
+                                      label: cat['name'].toString(),
+                                      selected: selectedCategoryId == cid,
+                                      onTap: () => setState(
+                                        () => selectedCategoryId = cid,
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              child: Row(
+                                children: [
+                                  _levelChip(null, 'كل المستويات'),
+                                  _levelChip('beginner', 'مبتدئ'),
+                                  _levelChip('intermediate', 'متوسط'),
+                                  _levelChip('advanced', 'متقدم'),
                                 ],
                               ),
                             ),
                           ],
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (filtered.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(32),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                widget.myLibraryOnly
+                                    ? Icons.school_outlined
+                                    : Icons.search_off_rounded,
+                                size: 64,
+                                color: Colors.black26,
+                              ),
+                              const SizedBox(height: 12),
+                              Text(
+                                widget.myLibraryOnly
+                                    ? 'لم تشترك في أي دورة بعد.\nاستكشف الدورات التعليمية وابدأ التعلم الآن!'
+                                    : 'لا توجد دورات مطابقة لفلتر البحث الحالي.',
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  color: Colors.black54,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    );
-                  }),
+                    )
+                  else
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
+                      sliver: SliverGrid(
+                        gridDelegate:
+                            const SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 430,
+                          mainAxisExtent: 348,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                        ),
+                        delegate: SliverChildBuilderDelegate(
+                          (context, idx) => _buildCourseCard(filtered[idx]),
+                          childCount: filtered.length,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
     );
   }
 
+  Widget _filterPill({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? LamhahColors.navy : Colors.white,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected ? LamhahColors.navy : Colors.black12,
+            ),
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? Colors.white : LamhahColors.navy,
+              fontWeight: FontWeight.bold,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _levelChip(String? val, String label) {
+    final selected = selectedLevel == val;
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: ChoiceChip(
+        label: Text(label, style: const TextStyle(fontSize: 12)),
+        selected: selected,
+        selectedColor: LamhahColors.gold.withValues(alpha: 0.35),
+        onSelected: (_) => setState(() => selectedLevel = val),
+      ),
+    );
+  }
+
+  Widget _buildCourseCard(Map<String, dynamic> course) {
+    final cid = course['id'].toString();
+    final enrolled = enrolledCourseIds.contains(cid);
+    final isFav = favoriteIds.contains(cid);
+    final price = num.tryParse(course['price'].toString()) ?? 0;
+    final isFree = course['is_free'] == true || price == 0;
+    final catName = ((course['categories'] as Map?)?['name'] ?? 'عام').toString();
+    final instName =
+        instructorNames[course['instructor_id'].toString()] ?? 'مدرّس الأكاديمية';
+    final coverUrl =
+        publicStorageUrl('course-covers', course['cover_path']?.toString());
+    final avg = avgRatings[cid];
+    final revCount = reviewCounts[cid] ?? 0;
+
+    return Card(
+      elevation: 3,
+      shadowColor: Colors.black12,
+      clipBehavior: Clip.antiAlias,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: InkWell(
+        onTap: () async {
+          await Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => CourseDetailPage(
+                course: course,
+                instructorName: instName,
+              ),
+            ),
+          );
+          loadCatalog();
+        },
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              height: 158,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (coverUrl != null)
+                    Image.network(
+                      coverUrl,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => _defaultCoverBanner(catName),
+                    )
+                  else
+                    _defaultCoverBanner(catName),
+                  DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.black.withValues(alpha: 0.28),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.62),
+                        ],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Text(
+                        catName,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    left: 6,
+                    child: Material(
+                      color: Colors.white.withValues(alpha: 0.9),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => toggleFavorite(cid),
+                        child: Padding(
+                          padding: const EdgeInsets.all(7),
+                          child: Icon(
+                            isFav ? Icons.favorite : Icons.favorite_border,
+                            size: 20,
+                            color: isFav ? Colors.red : LamhahColors.navy,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 10,
+                    right: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: enrolled
+                            ? Colors.green.shade600
+                            : isFree
+                                ? const Color(0xFF0D9488)
+                                : LamhahColors.gold,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        enrolled
+                            ? 'مشترك ✓'
+                            : isFree
+                                ? 'مجانية'
+                                : '$price ${course['currency'] ?? 'USD'}',
+                        style: TextStyle(
+                          color: enrolled || isFree
+                              ? Colors.white
+                              : LamhahColors.navy,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: 10,
+                    left: 10,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        levelLabelAr(course['level']?.toString()),
+                        style: const TextStyle(
+                          color: LamhahColors.navy,
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      course['title'].toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.bold,
+                        color: LamhahColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      (course['short_description'] ?? '').toString().isEmpty
+                          ? 'دورة تدريبية تطبيقية شاملة مقدمة عبر أكاديمية لمحة.'
+                          : course['short_description'].toString(),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 13,
+                        height: 1.35,
+                      ),
+                    ),
+                    const Spacer(),
+                    Row(
+                      children: [
+                        CircleAvatar(
+                          radius: 13,
+                          backgroundColor: LamhahColors.softBlue,
+                          child: Text(
+                            instName.isNotEmpty ? instName.characters.first : 'م',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            instName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.black87,
+                            ),
+                          ),
+                        ),
+                        if (avg != null) ...[
+                          const Icon(Icons.star_rounded,
+                              color: Colors.amber, size: 17),
+                          Text(
+                            '${avg.toStringAsFixed(1)} ($revCount)',
+                            style: const TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      decoration: BoxDecoration(
+                        color: enrolled
+                            ? Colors.green.withValues(alpha: 0.12)
+                            : LamhahColors.softBlue,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(
+                            enrolled
+                                ? Icons.play_circle_fill_rounded
+                                : Icons.visibility_outlined,
+                            size: 18,
+                            color: enrolled
+                                ? Colors.green.shade700
+                                : LamhahColors.navy,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            enrolled
+                                ? 'متابعة الدروس الآن'
+                                : 'عرض المنهج والتفاصيل',
+                            style: TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 13,
+                              color: enrolled
+                                  ? Colors.green.shade800
+                                  : LamhahColors.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _defaultCoverBanner(String category) {
     return Container(
-      height: 110,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [LamhahColors.blue, LamhahColors.navy],
+          colors: [LamhahColors.navy, LamhahColors.blue],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
         ),
       ),
       alignment: Alignment.center,
-      child: const Icon(
-        Icons.menu_book_rounded,
-        size: 46,
-        color: LamhahColors.gold,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.ondemand_video_rounded,
+            size: 44,
+            color: LamhahColors.gold,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            category,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 // ======================================================
-// COURSE DETAIL, ENROLLMENT, LESSONS PLAYER & REVIEWS
+// COURSE DETAIL, PROGRESS BAR, CURRICULUM & INLINE PLAYER LAUNCHER
 // ======================================================
 
 class CourseDetailPage extends StatefulWidget {
@@ -408,8 +846,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   bool loading = true;
   bool enrolling = false;
   bool isEnrolled = false;
+  bool isAdmin = false;
   List<Map<String, dynamic>> sections = [];
   Map<String, List<Map<String, dynamic>>> lessonsBySection = {};
+  List<Map<String, dynamic>> flatLessons = [];
   Set<String> completedLessonIds = {};
   List<Map<String, dynamic>> reviews = [];
 
@@ -422,18 +862,30 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   Future<void> loadDetails() async {
     setState(() => loading = true);
     try {
-      final uid = supabase.auth.currentUser!.id;
+      final user = supabase.auth.currentUser;
+      final uid = user?.id;
       final cid = widget.course['id'].toString();
 
-      final enroll = await supabase
-          .from('enrollments')
-          .select('id, status')
-          .eq('student_id', uid)
-          .eq('course_id', cid)
-          .maybeSingle();
+      bool enrolled = false;
+      bool admin = false;
 
-      final enrolled = enroll != null &&
-          (enroll['status'] == 'active' || enroll['status'] == 'completed');
+      if (uid != null) {
+        final prof = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', uid)
+            .maybeSingle();
+        admin = prof?['role'] == 'admin';
+
+        final enroll = await supabase
+            .from('enrollments')
+            .select('id, status')
+            .eq('student_id', uid)
+            .eq('course_id', cid)
+            .maybeSingle();
+        enrolled = enroll != null &&
+            (enroll['status'] == 'active' || enroll['status'] == 'completed');
+      }
 
       final secRows = await supabase
           .from('course_sections')
@@ -444,31 +896,49 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       final secList = List<Map<String, dynamic>>.from(secRows);
       final secIds = secList.map((s) => s['id'].toString()).toList();
 
-      final lMap = <String, List<Map<String, dynamic>>>{};
-      final allLessonIds = <String>[];
+      final outlineRows = await supabase.rpc(
+        'get_course_curriculum_outline',
+        params: {'p_course_id': cid},
+      );
 
+      final fullById = <String, Map<String, dynamic>>{};
       if (secIds.isNotEmpty) {
-        final lRows = await supabase
+        final fullRows = await supabase
             .from('lessons')
             .select('*')
             .inFilter('section_id', secIds)
             .order('sort_order');
-        for (final l in (lRows as List)) {
-          final item = Map<String, dynamic>.from(l);
-          final sid = item['section_id'].toString();
-          lMap.putIfAbsent(sid, () => []).add(item);
-          allLessonIds.add(item['id'].toString());
+        for (final r in (fullRows as List)) {
+          final m = Map<String, dynamic>.from(r);
+          fullById[m['id'].toString()] = m;
+        }
+      }
+
+      final lMap = <String, List<Map<String, dynamic>>>{};
+      final orderedLessons = <Map<String, dynamic>>[];
+
+      if (outlineRows is List) {
+        for (final row in outlineRows) {
+          final outlineMap = Map<String, dynamic>.from(row);
+          final lid = outlineMap['id'].toString();
+          final merged = fullById[lid] ?? outlineMap;
+          final sid = merged['section_id'].toString();
+          lMap.putIfAbsent(sid, () => []).add(merged);
+          orderedLessons.add(merged);
         }
       }
 
       final doneSet = <String>{};
-      if (enrolled && allLessonIds.isNotEmpty) {
+      if (enrolled && uid != null && orderedLessons.isNotEmpty) {
         final progRows = await supabase
             .from('lesson_progress')
             .select('lesson_id')
             .eq('student_id', uid)
             .eq('completed', true)
-            .inFilter('lesson_id', allLessonIds);
+            .inFilter(
+              'lesson_id',
+              orderedLessons.map((l) => l['id'].toString()).toList(),
+            );
         for (final p in (progRows as List)) {
           doneSet.add(p['lesson_id'].toString());
         }
@@ -484,8 +954,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       if (!mounted) return;
       setState(() {
         isEnrolled = enrolled;
+        isAdmin = admin;
         sections = secList;
         lessonsBySection = lMap;
+        flatLessons = orderedLessons;
         completedLessonIds = doneSet;
         reviews = List<Map<String, dynamic>>.from(revRows);
         loading = false;
@@ -497,10 +969,15 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   }
 
   Future<void> enrollFree() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) {
+      showMessage(context, 'يرجى تسجيل الدخول أولاً للاشتراك', isError: true);
+      return;
+    }
     setState(() => enrolling = true);
     try {
       await supabase.from('enrollments').insert({
-        'student_id': supabase.auth.currentUser!.id,
+        'student_id': uid,
         'course_id': widget.course['id'].toString(),
         'status': 'active',
       });
@@ -557,6 +1034,32 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
     }
   }
 
+  Future<void> openLessonAtIndex(int index) async {
+    final unlockedList = flatLessons.where((l) {
+      final isOwner =
+          widget.course['instructor_id'] == supabase.auth.currentUser?.id;
+      return isEnrolled || isOwner || isAdmin || l['is_preview'] == true;
+    }).toList();
+
+    final targetId = flatLessons[index]['id'].toString();
+    final unlockedIndex =
+        unlockedList.indexWhere((l) => l['id'].toString() == targetId);
+    if (unlockedIndex < 0) return;
+
+    await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LessonViewerPage(
+          lessons: unlockedList,
+          initialIndex: unlockedIndex,
+          isEnrolled: isEnrolled,
+          completedIds: Set<String>.from(completedLessonIds),
+        ),
+      ),
+    );
+    loadDetails();
+  }
+
   @override
   Widget build(BuildContext context) {
     final price = num.tryParse(widget.course['price'].toString()) ?? 0;
@@ -564,38 +1067,156 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
     final cid = widget.course['id'].toString();
     final isOwner =
         widget.course['instructor_id'] == supabase.auth.currentUser?.id;
+    final coverUrl = publicStorageUrl(
+      'course-covers',
+      widget.course['cover_path']?.toString(),
+    );
 
-    final totalLessons = lessonsBySection.values
-        .fold<int>(0, (sum, list) => sum + list.length);
+    final totalLessons = flatLessons.length;
+    final doneCount = completedLessonIds.length;
+    final progressRatio =
+        totalLessons == 0 ? 0.0 : (doneCount / totalLessons).clamp(0.0, 1.0);
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.course['title'].toString())),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
               children: [
-                buildGradientBanner(
-                  title: widget.course['title'].toString(),
-                  subtitle:
-                      'المدرّس: ${widget.instructorName}  •  المستوى: ${levelLabelAr(widget.course['level']?.toString())}',
-                  badge: isEnrolled
-                      ? 'التقدم: ${completedLessonIds.length} من $totalLessons دروس'
-                      : isFree
-                          ? 'دورة مجانية'
-                          : 'السعر: $price ${widget.course['currency'] ?? 'USD'}',
+                // Hero Cover + Summary Card
+                Card(
+                  clipBehavior: Clip.antiAlias,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (coverUrl != null)
+                        SizedBox(
+                          height: 190,
+                          child: Image.network(
+                            coverUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                          ),
+                        ),
+                      Container(
+                        padding: const EdgeInsets.all(20),
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [LamhahColors.navy, LamhahColors.blue],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                _heroBadge(
+                                  Icons.stairs_outlined,
+                                  levelLabelAr(
+                                    widget.course['level']?.toString(),
+                                  ),
+                                ),
+                                _heroBadge(
+                                  Icons.play_lesson_rounded,
+                                  '$totalLessons درس',
+                                ),
+                                _heroBadge(
+                                  Icons.folder_copy_outlined,
+                                  '${sections.length} أقسام',
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Text(
+                              widget.course['title'].toString(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 22,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'تقديم المدرّس: ${widget.instructorName}',
+                              style: const TextStyle(
+                                color: LamhahColors.gold,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14,
+                              ),
+                            ),
+                            if (isEnrolled) ...[
+                              const SizedBox(height: 16),
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text(
+                                    'نسبة إنجازك في الدورة',
+                                    style: TextStyle(
+                                      color: Colors.white70,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${(progressRatio * 100).round()}% ($doneCount/$totalLessons)',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 13,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 7),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(10),
+                                child: LinearProgressIndicator(
+                                  value: progressRatio,
+                                  minHeight: 9,
+                                  backgroundColor:
+                                      Colors.white.withValues(alpha: 0.2),
+                                  color: Colors.greenAccent.shade400,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const SizedBox(height: 14),
-                if (!isEnrolled && !isOwner)
+
+                // Primary CTA
+                if (!isEnrolled && !isOwner && !isAdmin)
                   SizedBox(
-                    height: 50,
+                    height: 52,
                     child: FilledButton.icon(
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.green.shade700,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
                       ),
                       onPressed: enrolling
                           ? null
                           : () async {
+                              if (supabase.auth.currentUser == null) {
+                                showMessage(
+                                  context,
+                                  'سجّل الدخول أولاً للاشتراك في الدورة',
+                                  isError: true,
+                                );
+                                return;
+                              }
                               if (isFree) {
                                 await enrollFree();
                               } else {
@@ -610,14 +1231,51 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                 loadDetails();
                               }
                             },
-                      icon: const Icon(Icons.play_circle_fill),
+                      icon: const Icon(Icons.play_circle_fill_rounded, size: 24),
                       label: Text(
                         isFree
-                            ? 'اشترك مجاناً وابدأ التعلم الآن'
+                            ? 'اشترك مجاناً وابدأ مشاهدة الدروس فوراً'
                             : 'الاشتراك وشراء الدورة ($price ${widget.course['currency'] ?? 'USD'})',
+                        style: const TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.bold,
+                        ),
                       ),
                     ),
                   ),
+
+                if (isEnrolled && flatLessons.isNotEmpty) ...[
+                  SizedBox(
+                    height: 50,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: LamhahColors.navy,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                      ),
+                      onPressed: () {
+                        final nextIdx = flatLessons.indexWhere(
+                          (l) =>
+                              !completedLessonIds.contains(l['id'].toString()),
+                        );
+                        openLessonAtIndex(nextIdx >= 0 ? nextIdx : 0);
+                      },
+                      icon: const Icon(
+                        Icons.play_arrow_rounded,
+                        color: LamhahColors.gold,
+                      ),
+                      label: Text(
+                        doneCount == 0
+                            ? 'ابدأ الدرس الأول الآن'
+                            : 'متابعة التعلم من حيث توقفت',
+                        style: const TextStyle(fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+
                 if (isEnrolled) ...[
                   Wrap(
                     spacing: 8,
@@ -641,135 +1299,278 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                       ),
                       OutlinedButton.icon(
                         onPressed: addReview,
-                        icon: const Icon(Icons.star_outline),
+                        icon: const Icon(Icons.star_outline_rounded),
                         label: const Text('تقييم الدورة'),
                       ),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          backgroundColor: LamhahColors.navy,
+                          backgroundColor: const Color(0xFF0D9488),
                         ),
                         onPressed: claimCertificate,
-                        icon: const Icon(
-                          Icons.workspace_premium,
-                          color: LamhahColors.gold,
-                        ),
-                        label: const Text('إصدار الشهادة'),
+                        icon: const Icon(Icons.workspace_premium_rounded),
+                        label: const Text('إصدار الشهادة المعتمدة'),
                       ),
                     ],
                   ),
                 ],
-                const SizedBox(height: 16),
+
+                const SizedBox(height: 18),
                 if ((widget.course['description'] ?? '')
                     .toString()
                     .isNotEmpty) ...[
                   Card(
                     child: Padding(
-                      padding: const EdgeInsets.all(16),
+                      padding: const EdgeInsets.all(18),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text(
-                            'عن الدورة',
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 17,
-                              color: LamhahColors.navy,
-                            ),
+                          const Row(
+                            children: [
+                              Icon(Icons.info_outline_rounded,
+                                  color: LamhahColors.navy),
+                              SizedBox(width: 8),
+                              Text(
+                                'نبذة تفصيلية عن الدورة',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 17,
+                                  color: LamhahColors.navy,
+                                ),
+                              ),
+                            ],
                           ),
-                          const SizedBox(height: 8),
-                          Text(widget.course['description'].toString()),
+                          const SizedBox(height: 10),
+                          Text(
+                            widget.course['description'].toString(),
+                            style: const TextStyle(height: 1.6, fontSize: 14.5),
+                          ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                 ],
-                const Text(
-                  'محتوى الدورة والدروس',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.bold,
-                    color: LamhahColors.navy,
-                  ),
+
+                // Structured Curriculum Accordion
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'منهج الدورة والدروس',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: LamhahColors.navy,
+                      ),
+                    ),
+                    Text(
+                      '$totalLessons درس في ${sections.length} أقسام',
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 13,
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 10),
                 if (sections.isEmpty)
                   const Card(
                     child: Padding(
-                      padding: EdgeInsets.all(20),
-                      child: Text('سيتم رفع أقسام ودروس هذه الدورة قريباً.'),
+                      padding: EdgeInsets.all(22),
+                      child: Center(
+                        child: Text('جاري إعداد أقسام ودروس هذه الدورة قريباً.'),
+                      ),
                     ),
                   ),
-                ...sections.map((sec) {
+                ...sections.asMap().entries.map((entry) {
+                  final sIndex = entry.key + 1;
+                  final sec = entry.value;
                   final sid = sec['id'].toString();
                   final secLessons = lessonsBySection[sid] ?? [];
+
                   return Card(
                     margin: const EdgeInsets.only(bottom: 12),
-                    child: ExpansionTile(
-                      initiallyExpanded: true,
-                      title: Text(
-                        sec['title'].toString(),
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      children: secLessons.isEmpty
-                          ? const [
-                              ListTile(
-                                title: Text(
-                                  'لا توجد دروس متاحة للعرض قبل الاشتراك.',
-                                  style: TextStyle(
-                                    color: Colors.black54,
-                                    fontSize: 13,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(18),
+                    ),
+                    child: Theme(
+                      data: Theme.of(context)
+                          .copyWith(dividerColor: Colors.transparent),
+                      child: ExpansionTile(
+                        initiallyExpanded: true,
+                        leading: CircleAvatar(
+                          radius: 16,
+                          backgroundColor: LamhahColors.softBlue,
+                          child: Text(
+                            '$sIndex',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                        ),
+                        title: Text(
+                          sec['title'].toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: LamhahColors.navy,
+                          ),
+                        ),
+                        subtitle: Text(
+                          '${secLessons.length} دروس',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: Colors.black54,
+                          ),
+                        ),
+                        children: secLessons.isEmpty
+                            ? const [
+                                Padding(
+                                  padding: EdgeInsets.all(16),
+                                  child: Text(
+                                    'لا توجد دروس مضافة في هذا القسم بعد.',
+                                    style: TextStyle(color: Colors.black54),
                                   ),
                                 ),
-                              ),
-                            ]
-                          : secLessons.map((lesson) {
-                              final lid = lesson['id'].toString();
-                              final done = completedLessonIds.contains(lid);
-                              final preview = lesson['is_preview'] == true;
-                              final canOpen = isEnrolled || preview || isOwner;
+                              ]
+                            : secLessons.map((lesson) {
+                                final lid = lesson['id'].toString();
+                                final done = completedLessonIds.contains(lid);
+                                final preview = lesson['is_preview'] == true;
+                                final canOpen =
+                                    isEnrolled || preview || isOwner || isAdmin;
+                                final cType =
+                                    lesson['content_type']?.toString();
+                                final durText = formatDurationAr(
+                                  lesson['duration_seconds'] as int?,
+                                );
+                                final globalIdx = flatLessons.indexWhere(
+                                  (x) => x['id'].toString() == lid,
+                                );
 
-                              return ListTile(
-                                leading: Icon(
-                                  done
-                                      ? Icons.check_circle
-                                      : canOpen
-                                          ? Icons.play_circle_outline
-                                          : Icons.lock_outline,
-                                  color: done
-                                      ? Colors.green
-                                      : canOpen
-                                          ? LamhahColors.blue
-                                          : Colors.grey,
-                                ),
-                                title: Text(lesson['title'].toString()),
-                                subtitle: Text(
-                                  'النوع: ${lesson['content_type']}${preview && !isEnrolled ? ' • معاينة مجانية' : ''}',
-                                ),
-                                onTap: canOpen
-                                    ? () async {
-                                        await Navigator.push(
-                                          context,
-                                          MaterialPageRoute(
-                                            builder: (_) => LessonViewerPage(
-                                              lesson: lesson,
-                                              isEnrolled: isEnrolled,
-                                              isCompleted: done,
+                                return Container(
+                                  margin: const EdgeInsets.fromLTRB(
+                                    12,
+                                    0,
+                                    12,
+                                    10,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: done
+                                        ? Colors.green.withValues(alpha: 0.06)
+                                        : const Color(0xFFF8FAFC),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: done
+                                          ? Colors.green.withValues(alpha: 0.3)
+                                          : Colors.black12,
+                                    ),
+                                  ),
+                                  child: ListTile(
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                    leading: Container(
+                                      width: 42,
+                                      height: 42,
+                                      decoration: BoxDecoration(
+                                        color: lessonTypeColor(cType)
+                                            .withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Icon(
+                                        lessonTypeIcon(cType),
+                                        color: lessonTypeColor(cType),
+                                      ),
+                                    ),
+                                    title: Text(
+                                      lesson['title'].toString(),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w700,
+                                        color: canOpen
+                                            ? LamhahColors.navy
+                                            : Colors.black54,
+                                      ),
+                                    ),
+                                    subtitle: Padding(
+                                      padding: const EdgeInsets.only(top: 4),
+                                      child: Wrap(
+                                        spacing: 8,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
+                                        children: [
+                                          Text(
+                                            lessonTypeLabelAr(cType),
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: lessonTypeColor(cType),
+                                              fontWeight: FontWeight.w600,
                                             ),
                                           ),
-                                        );
-                                        loadDetails();
-                                      }
-                                    : null,
-                              );
-                            }).toList(),
+                                          if (durText.isNotEmpty)
+                                            Text(
+                                              '• $durText',
+                                              style: const TextStyle(
+                                                fontSize: 12,
+                                                color: Colors.black54,
+                                              ),
+                                            ),
+                                          if (preview && !isEnrolled)
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                horizontal: 7,
+                                                vertical: 2,
+                                              ),
+                                              decoration: BoxDecoration(
+                                                color: Colors.teal
+                                                    .withValues(alpha: 0.14),
+                                                borderRadius:
+                                                    BorderRadius.circular(8),
+                                              ),
+                                              child: const Text(
+                                                'معاينة مجانية',
+                                                style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: Colors.teal,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              ),
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                    trailing: Icon(
+                                      done
+                                          ? Icons.check_circle_rounded
+                                          : canOpen
+                                              ? Icons.play_circle_outline_rounded
+                                              : Icons.lock_outline_rounded,
+                                      color: done
+                                          ? Colors.green
+                                          : canOpen
+                                              ? LamhahColors.blue
+                                              : Colors.grey,
+                                    ),
+                                    onTap: canOpen && globalIdx >= 0
+                                        ? () => openLessonAtIndex(globalIdx)
+                                        : () => showMessage(
+                                              context,
+                                              'اشترك في الدورة لفتح هذا الدرس ومشاهدته بالكامل',
+                                            ),
+                                  ),
+                                );
+                              }).toList(),
+                      ),
                     ),
                   );
                 }),
+
                 if (reviews.isNotEmpty) ...[
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 16),
                   const Text(
-                    'تقييمات المتدربين',
+                    'آراء وتقييمات الطلاب',
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
@@ -780,12 +1581,29 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                   ...reviews.map(
                     (r) => Card(
                       child: ListTile(
-                        leading: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.star, color: Colors.amber),
-                            Text('${r['rating']}/5'),
-                          ],
+                        leading: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.star_rounded,
+                                  color: Colors.amber, size: 18),
+                              const SizedBox(width: 3),
+                              Text(
+                                '${r['rating']}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
                         title: Text(r['review'].toString()),
                       ),
@@ -794,6 +1612,31 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                 ],
               ],
             ),
+    );
+  }
+
+  Widget _heroBadge(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 15, color: Colors.white),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -860,16 +1703,22 @@ class _ReviewDialogState extends State<_ReviewDialog> {
   }
 }
 
+// ======================================================
+// RICH INLINE LESSON PLAYER (VIDEO, AUDIO, IMAGE, PDF, TEXT + NEXT/PREV)
+// ======================================================
+
 class LessonViewerPage extends StatefulWidget {
-  final Map<String, dynamic> lesson;
+  final List<Map<String, dynamic>> lessons;
+  final int initialIndex;
   final bool isEnrolled;
-  final bool isCompleted;
+  final Set<String> completedIds;
 
   const LessonViewerPage({
     super.key,
-    required this.lesson,
+    required this.lessons,
+    required this.initialIndex,
     required this.isEnrolled,
-    required this.isCompleted,
+    required this.completedIds,
   });
 
   @override
@@ -877,141 +1726,719 @@ class LessonViewerPage extends StatefulWidget {
 }
 
 class _LessonViewerPageState extends State<LessonViewerPage> {
-  late bool completed;
-  bool saving = false;
-  String? signedStorageUrl;
+  late int currentIndex;
+  late Set<String> doneIds;
+  bool savingProgress = false;
+  bool loadingMedia = false;
+  String? resolvedMediaUrl;
+
+  VideoPlayerController? _videoController;
+  bool _videoReady = false;
+  String? _videoError;
+
+  final AudioPlayer _audioPlayer = AudioPlayer();
+  bool _audioPlaying = false;
+  Duration _audioPosition = Duration.zero;
+  Duration _audioDuration = Duration.zero;
+
+  Map<String, dynamic> get lesson => widget.lessons[currentIndex];
 
   @override
   void initState() {
     super.initState();
-    completed = widget.isCompleted;
-    _loadSignedFileIfAny();
+    currentIndex = widget.initialIndex;
+    doneIds = Set<String>.from(widget.completedIds);
+
+    _audioPlayer.onPlayerStateChanged.listen((state) {
+      if (mounted) {
+        setState(() => _audioPlaying = state == PlayerState.playing);
+      }
+    });
+    _audioPlayer.onDurationChanged.listen((d) {
+      if (mounted) setState(() => _audioDuration = d);
+    });
+    _audioPlayer.onPositionChanged.listen((p) {
+      if (mounted) setState(() => _audioPosition = p);
+    });
+
+    _prepareLessonMedia();
   }
 
-  Future<void> _loadSignedFileIfAny() async {
-    final path = (widget.lesson['storage_path'] ?? '').toString();
-    if (path.isEmpty) return;
-    try {
-      final url = await supabase.storage
-          .from('lesson-content')
-          .createSignedUrl(path, 3600);
-      if (mounted) setState(() => signedStorageUrl = url);
-    } catch (_) {}
+  @override
+  void dispose() {
+    _disposeVideo();
+    _audioPlayer.dispose();
+    super.dispose();
+  }
+
+  void _disposeVideo() {
+    _videoController?.dispose();
+    _videoController = null;
+    _videoReady = false;
+    _videoError = null;
+  }
+
+  bool _isYoutubeUrl(String url) {
+    final u = url.toLowerCase();
+    return u.contains('youtube.com/') || u.contains('youtu.be/');
+  }
+
+  Future<void> _prepareLessonMedia() async {
+    _disposeVideo();
+    await _audioPlayer.stop();
+    setState(() {
+      loadingMedia = true;
+      resolvedMediaUrl = null;
+      _audioPosition = Duration.zero;
+      _audioDuration = Duration.zero;
+    });
+
+    final storagePath = (lesson['storage_path'] ?? '').toString();
+    final extUrl = (lesson['external_url'] ?? '').toString();
+    final cType = (lesson['content_type'] ?? 'text').toString();
+
+    String? mediaUrl;
+    if (storagePath.isNotEmpty) {
+      try {
+        mediaUrl = await supabase.storage
+            .from('lesson-content')
+            .createSignedUrl(storagePath, 7200);
+      } catch (_) {}
+    }
+    mediaUrl ??= extUrl.isNotEmpty ? extUrl : null;
+
+    if (!mounted) return;
+    setState(() {
+      resolvedMediaUrl = mediaUrl;
+      loadingMedia = false;
+    });
+
+    if (mediaUrl != null && cType == 'video' && !_isYoutubeUrl(mediaUrl)) {
+      try {
+        final ctrl = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
+        _videoController = ctrl;
+        await ctrl.initialize();
+        ctrl.addListener(() {
+          if (mounted) setState(() {});
+        });
+        if (mounted) {
+          setState(() => _videoReady = true);
+        }
+      } catch (_) {
+        if (mounted) {
+          setState(
+            () => _videoError =
+                'تعذر تشغيل الفيديو مباشرةً داخل المشغل، يمكنك فتحه بالزر أدناه.',
+          );
+        }
+      }
+    }
+  }
+
+  Future<void> _switchToIndex(int newIdx) async {
+    if (newIdx < 0 || newIdx >= widget.lessons.length) return;
+    setState(() => currentIndex = newIdx);
+    await _prepareLessonMedia();
   }
 
   Future<void> toggleComplete() async {
     if (!widget.isEnrolled) return;
-    setState(() => saving = true);
+    final lid = lesson['id'].toString();
+    final completed = doneIds.contains(lid);
+    setState(() => savingProgress = true);
     try {
       final next = !completed;
       await supabase.from('lesson_progress').upsert(
         {
           'student_id': supabase.auth.currentUser!.id,
-          'lesson_id': widget.lesson['id'].toString(),
+          'lesson_id': lid,
           'completed': next,
           'updated_at': DateTime.now().toUtc().toIso8601String(),
         },
         onConflict: 'student_id,lesson_id',
       );
       if (!mounted) return;
-      setState(() => completed = next);
-      showMessage(context, next ? 'تم تسجيل إكمال الدرس' : 'تم إلغاء الإكمال');
+      setState(() {
+        if (next) {
+          doneIds.add(lid);
+        } else {
+          doneIds.remove(lid);
+        }
+      });
+      showMessage(context, next ? 'تم تسجيل إكمال الدرس ✓' : 'تم إلغاء الإكمال');
     } catch (_) {
       if (mounted) {
         showMessage(context, 'تعذر تحديث حالة الدرس', isError: true);
       }
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted) setState(() => savingProgress = false);
     }
+  }
+
+  String _fmtClock(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    if (d.inHours > 0) {
+      return '${d.inHours}:$m:$s';
+    }
+    return '$m:$s';
   }
 
   @override
   Widget build(BuildContext context) {
-    final extUrl = (widget.lesson['external_url'] ?? '').toString();
-    final body = (widget.lesson['body'] ?? '').toString();
-    final desc = (widget.lesson['description'] ?? '').toString();
+    final lid = lesson['id'].toString();
+    final isDone = doneIds.contains(lid);
+    final cType = (lesson['content_type'] ?? 'text').toString();
+    final body = (lesson['body'] ?? '').toString();
+    final desc = (lesson['description'] ?? '').toString();
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.lesson['title'].toString())),
+      appBar: AppBar(
+        title: Text(
+          'درس ${currentIndex + 1} من ${widget.lessons.length}',
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(18),
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          // Media Player Stage
+          if (loadingMedia)
+            Container(
+              height: 210,
+              decoration: BoxDecoration(
+                color: LamhahColors.navy,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: const Center(
+                child: CircularProgressIndicator(color: LamhahColors.gold),
+              ),
+            )
+          else if (cType == 'video' && resolvedMediaUrl != null)
+            _buildVideoStage(resolvedMediaUrl!)
+          else if (cType == 'audio' && resolvedMediaUrl != null)
+            _buildAudioStage(resolvedMediaUrl!)
+          else if (cType == 'image' && resolvedMediaUrl != null)
+            _buildImageStage(resolvedMediaUrl!)
+          else if (cType == 'pdf' && resolvedMediaUrl != null)
+            _buildPdfStage(resolvedMediaUrl!)
+          else if (resolvedMediaUrl != null)
+            _buildExternalStage(resolvedMediaUrl!),
+
+          const SizedBox(height: 16),
+
+          // Lesson Header & Body Card
           Card(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+            ),
             child: Padding(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(20),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: lessonTypeColor(cType).withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              lessonTypeIcon(cType),
+                              size: 16,
+                              color: lessonTypeColor(cType),
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              lessonTypeLabelAr(cType),
+                              style: TextStyle(
+                                color: lessonTypeColor(cType),
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      if (isDone)
+                        const Chip(
+                          label: Text(
+                            'مكتمل ✓',
+                            style: TextStyle(
+                              color: Colors.green,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
                   Text(
-                    widget.lesson['title'].toString(),
+                    lesson['title'].toString(),
                     style: const TextStyle(
-                      fontSize: 20,
+                      fontSize: 21,
                       fontWeight: FontWeight.bold,
                       color: LamhahColors.navy,
                     ),
                   ),
                   if (desc.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Text(desc, style: const TextStyle(color: Colors.black54)),
-                  ],
-                  if (extUrl.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: LamhahColors.blue,
+                    Text(
+                      desc,
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 14.5,
+                        height: 1.5,
                       ),
-                      onPressed: () => openExternalLink(context, extUrl),
-                      icon: const Icon(Icons.open_in_new),
-                      label: const Text('فتح محتوى الدرس / الفيديو الخارجي'),
-                    ),
-                  ],
-                  if (signedStorageUrl != null) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton.icon(
-                      onPressed: () =>
-                          openExternalLink(context, signedStorageUrl!),
-                      icon: const Icon(Icons.cloud_download_outlined),
-                      label: const Text('فتح المرفق المرفوع للدرس'),
                     ),
                   ],
                   if (body.isNotEmpty) ...[
-                    const Divider(height: 28),
+                    const Divider(height: 30),
+                    const Text(
+                      'الشرح والمادة العلمية:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: LamhahColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     SelectableText(
                       body,
-                      style: const TextStyle(fontSize: 16, height: 1.6),
+                      style: const TextStyle(
+                        fontSize: 16,
+                        height: 1.75,
+                        color: Colors.black87,
+                      ),
                     ),
                   ],
                 ],
               ),
             ),
           ),
-          if (widget.isEnrolled) ...[
-            const SizedBox(height: 18),
+
+          const SizedBox(height: 16),
+
+          // Mark Complete Button
+          if (widget.isEnrolled)
             SizedBox(
-              height: 50,
+              height: 52,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor:
-                      completed ? Colors.green : LamhahColors.navy,
+                      isDone ? Colors.green.shade700 : LamhahColors.navy,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
                 ),
-                onPressed: saving ? null : toggleComplete,
+                onPressed: savingProgress ? null : toggleComplete,
                 icon: Icon(
-                  completed ? Icons.check_circle : Icons.check_circle_outline,
+                  isDone
+                      ? Icons.check_circle_rounded
+                      : Icons.check_circle_outline_rounded,
                 ),
                 label: Text(
-                  completed ? 'مكتمل ✓' : 'تحديد هذا الدرس كمكتمل',
+                  isDone
+                      ? 'تم إكمال هذا الدرس بنجاح ✓'
+                      : 'تحديد هذا الدرس كمكتمل',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15.5,
+                  ),
                 ),
               ),
             ),
-          ],
+
+          const SizedBox(height: 14),
+
+          // Previous / Next Lesson Navigation Bar
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: currentIndex > 0
+                      ? () => _switchToIndex(currentIndex - 1)
+                      : null,
+                  icon: const Icon(Icons.arrow_back_rounded),
+                  label: const Text('الدرس السابق'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: LamhahColors.blue,
+                  ),
+                  onPressed: currentIndex < widget.lessons.length - 1
+                      ? () => _switchToIndex(currentIndex + 1)
+                      : null,
+                  icon: const Icon(Icons.arrow_forward_rounded),
+                  label: const Text('الدرس التالي'),
+                ),
+              ),
+            ],
+          ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildVideoStage(String url) {
+    if (_videoReady && _videoController != null) {
+      final ctrl = _videoController!;
+      final pos = ctrl.value.position;
+      final dur = ctrl.value.duration;
+      final playing = ctrl.value.isPlaying;
+
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio:
+                  ctrl.value.aspectRatio > 0 ? ctrl.value.aspectRatio : 16 / 9,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  VideoPlayer(ctrl),
+                  if (!playing)
+                    IconButton(
+                      iconSize: 64,
+                      onPressed: () => ctrl.play(),
+                      icon: const Icon(
+                        Icons.play_circle_fill_rounded,
+                        color: Colors.white,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Container(
+              color: LamhahColors.navy,
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              child: Column(
+                children: [
+                  VideoProgressIndicator(
+                    ctrl,
+                    allowScrubbing: true,
+                    colors: const VideoProgressColors(
+                      playedColor: LamhahColors.gold,
+                      bufferedColor: Colors.white38,
+                      backgroundColor: Colors.white12,
+                    ),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: () =>
+                            playing ? ctrl.pause() : ctrl.play(),
+                        icon: Icon(
+                          playing
+                              ? Icons.pause_rounded
+                              : Icons.play_arrow_rounded,
+                          color: Colors.white,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          final target = pos - const Duration(seconds: 10);
+                          ctrl.seekTo(
+                            target < Duration.zero ? Duration.zero : target,
+                          );
+                        },
+                        icon: const Icon(
+                          Icons.replay_10_rounded,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: () {
+                          final target = pos + const Duration(seconds: 10);
+                          ctrl.seekTo(target > dur ? dur : target);
+                        },
+                        icon: const Icon(
+                          Icons.forward_10_rounded,
+                          color: Colors.white70,
+                        ),
+                      ),
+                      const Spacer(),
+                      Text(
+                        '${_fmtClock(pos)} / ${_fmtClock(dur)}',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12,
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'فتح بشاشة خارجية كاملة',
+                        onPressed: () => openExternalLink(context, url),
+                        icon: const Icon(
+                          Icons.open_in_new_rounded,
+                          color: Colors.white70,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [LamhahColors.navy, LamhahColors.blue],
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        children: [
+          const Icon(
+            Icons.ondemand_video_rounded,
+            size: 56,
+            color: LamhahColors.gold,
+          ),
+          const SizedBox(height: 10),
+          Text(
+            _videoError ??
+                (_isYoutubeUrl(url)
+                    ? 'هذا الدرس مرتبط بفيديو خارجي (YouTube)'
+                    : 'جاري تجهيز مشغل الفيديو...'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: Colors.white, fontSize: 14.5),
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: LamhahColors.gold,
+              foregroundColor: LamhahColors.navy,
+            ),
+            onPressed: () => openExternalLink(context, url),
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('تشغيل الفيديو الآن'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAudioStage(String url) {
+    final maxSec = _audioDuration.inSeconds > 0
+        ? _audioDuration.inSeconds.toDouble()
+        : 1.0;
+    final curSec =
+        _audioPosition.inSeconds.toDouble().clamp(0.0, maxSec);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF312E81), Color(0xFF4F46E5)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: const Icon(
+                  Icons.headphones_rounded,
+                  color: LamhahColors.gold,
+                  size: 32,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'المشغّل الصوتي المدمج',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    Text(
+                      lesson['title'].toString(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton.filled(
+                style: IconButton.styleFrom(
+                  backgroundColor: LamhahColors.gold,
+                  foregroundColor: LamhahColors.navy,
+                ),
+                iconSize: 32,
+                onPressed: () async {
+                  if (_audioPlaying) {
+                    await _audioPlayer.pause();
+                  } else {
+                    await _audioPlayer.play(UrlSource(url));
+                  }
+                },
+                icon: Icon(
+                  _audioPlaying
+                      ? Icons.pause_rounded
+                      : Icons.play_arrow_rounded,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Slider(
+            value: curSec,
+            max: maxSec,
+            activeColor: LamhahColors.gold,
+            inactiveColor: Colors.white24,
+            onChanged: (v) {
+              _audioPlayer.seek(Duration(seconds: v.round()));
+            },
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                _fmtClock(_audioPosition),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Text(
+                _fmtClock(_audioDuration),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildImageStage(String url) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: Image.network(
+        url,
+        fit: BoxFit.contain,
+        errorBuilder: (_, __, ___) => _buildExternalStage(url),
+      ),
+    );
+  }
+
+  Widget _buildPdfStage(String url) {
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFEF2F2),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.red.shade600,
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: const Icon(
+              Icons.picture_as_pdf_rounded,
+              color: Colors.white,
+              size: 32,
+            ),
+          ),
+          const SizedBox(width: 14),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'ملف PDF تعليمي مرفوع',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                    color: LamhahColors.navy,
+                  ),
+                ),
+                SizedBox(height: 4),
+                Text(
+                  'اضغط لفتح وقراءة أو تنزيل مذكرة الدرس بصيغة PDF.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54),
+                ),
+              ],
+            ),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: Colors.red.shade700,
+            ),
+            onPressed: () => openExternalLink(context, url),
+            icon: const Icon(Icons.visibility_rounded),
+            label: const Text('فتح الـ PDF'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildExternalStage(String url) {
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: const CircleAvatar(
+          backgroundColor: LamhahColors.softBlue,
+          child: Icon(Icons.link_rounded, color: LamhahColors.navy),
+        ),
+        title: const Text(
+          'مرفق / مرجع الدرس',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        subtitle: const Text('اضغط لفتح الملف أو الرابط المرفق بالدرس'),
+        trailing: FilledButton(
+          onPressed: () => openExternalLink(context, url),
+          child: const Text('فتح'),
+        ),
       ),
     );
   }
 }
 
 // ======================================================
-// INSTRUCTOR & ADMIN COURSE MANAGEMENT + CURRICULUM BUILDER
+// INSTRUCTOR & ADMIN COURSE MANAGEMENT + DIRECT MEDIA UPLOAD BUILDER
 // ======================================================
 
 class ManageCoursesPage extends StatefulWidget {
@@ -1096,7 +2523,8 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.isAdmin ? 'إدارة ومراجعة الدورات' : 'دوراتي التدريبية'),
+        title:
+            Text(widget.isAdmin ? 'إدارة ومراجعة الدورات' : 'دوراتي التدريبية'),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openCourseEditor(),
@@ -1178,7 +2606,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                OutlinedButton.icon(
+                                FilledButton.tonalIcon(
                                   onPressed: () {
                                     Navigator.push(
                                       context,
@@ -1190,8 +2618,8 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                                       ),
                                     );
                                   },
-                                  icon: const Icon(Icons.video_library_outlined),
-                                  label: const Text('الأقسام والدروس'),
+                                  icon: const Icon(Icons.cloud_upload_outlined),
+                                  label: const Text('رفع الأقسام والدروس'),
                                 ),
                                 OutlinedButton.icon(
                                   onPressed: () {
@@ -1399,7 +2827,8 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.course == null ? 'إنشاء دورة جديدة' : 'تعديل الدورة'),
+        title:
+            Text(widget.course == null ? 'إنشاء دورة جديدة' : 'تعديل الدورة'),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -1428,13 +2857,16 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                     if (widget.categories.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
                         value: categoryId,
-                        decoration: appInput('التصنيف', Icons.category_outlined),
-                        items: widget.categories.map((c) {
-                          return DropdownMenuItem(
-                            value: c['id'].toString(),
-                            child: Text(c['name'].toString()),
-                          );
-                        }).toList(),
+                        decoration:
+                            appInput('التصنيف', Icons.category_outlined),
+                        items: widget.categories
+                            .map(
+                              (c) => DropdownMenuItem(
+                                value: c['id'].toString(),
+                                child: Text(c['name'].toString()),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (v) => setState(() => categoryId = v),
                       ),
                       const SizedBox(height: 12),
@@ -1443,12 +2875,18 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                       value: level,
                       decoration: appInput('المستوى', Icons.stairs_outlined),
                       items: const [
-                        DropdownMenuItem(value: 'beginner', child: Text('مبتدئ')),
+                        DropdownMenuItem(
+                          value: 'beginner',
+                          child: Text('مبتدئ'),
+                        ),
                         DropdownMenuItem(
                           value: 'intermediate',
                           child: Text('متوسط'),
                         ),
-                        DropdownMenuItem(value: 'advanced', child: Text('متقدم')),
+                        DropdownMenuItem(
+                          value: 'advanced',
+                          child: Text('متقدم'),
+                        ),
                         DropdownMenuItem(
                           value: 'all',
                           child: Text('جميع المستويات'),
@@ -1595,21 +3033,23 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
     await loadCurriculum();
   }
 
-  Future<void> addLesson(String sectionId, int nextOrder) async {
-    final payload = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => _LessonFormDialog(defaultOrder: nextOrder),
+  Future<void> openLessonEditor({
+    required String sectionId,
+    required int nextOrder,
+    Map<String, dynamic>? existingLesson,
+  }) async {
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LessonEditorPage(
+          courseId: widget.courseId,
+          sectionId: sectionId,
+          defaultOrder: nextOrder,
+          existingLesson: existingLesson,
+        ),
+      ),
     );
-    if (payload == null || !mounted) return;
-    try {
-      await supabase.from('lessons').insert({
-        ...payload,
-        'section_id': sectionId,
-      });
-      await loadCurriculum();
-    } on PostgrestException catch (e) {
-      if (mounted) showMessage(context, e.message, isError: true);
-    }
+    if (saved == true) await loadCurriculum();
   }
 
   @override
@@ -1621,19 +3061,28 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
         backgroundColor: LamhahColors.navy,
         foregroundColor: Colors.white,
         icon: const Icon(Icons.create_new_folder_outlined),
-        label: const Text('إضافة قسم'),
+        label: const Text('إضافة قسم جديد'),
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
               children: [
+                buildGradientBanner(
+                  title: 'إدارة أقسام ودروس الدورة',
+                  subtitle:
+                      'ارفع ملفات الفيديو، الصوتيات، ملفات الـ PDF، أو الصور مباشرةً من جهازك إلى سحابة الأكاديمية.',
+                ),
+                const SizedBox(height: 14),
                 if (sections.isEmpty)
                   const Card(
                     child: Padding(
                       padding: EdgeInsets.all(24),
                       child: Center(
-                        child: Text('ابدأ بإضافة القسم الأول للدورة ثم أضف الدروس.'),
+                        child: Text(
+                          'ابدأ بإضافة القسم الأول للدورة (مثل: المقدمة والأساسيات) ثم ارفع الدروس داخله.',
+                          textAlign: TextAlign.center,
+                        ),
                       ),
                     ),
                   ),
@@ -1641,9 +3090,9 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
                   final sid = s['id'].toString();
                   final secLessons = lessons[sid] ?? [];
                   return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
+                    margin: const EdgeInsets.only(bottom: 14),
                     child: Padding(
-                      padding: const EdgeInsets.all(14),
+                      padding: const EdgeInsets.all(15),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1654,42 +3103,86 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
                                   s['title'].toString(),
                                   style: const TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 16.5,
+                                    color: LamhahColors.navy,
                                   ),
                                 ),
                               ),
-                              TextButton.icon(
-                                onPressed: () =>
-                                    addLesson(sid, secLessons.length),
-                                icon: const Icon(Icons.add),
-                                label: const Text('إضافة درس'),
+                              FilledButton.tonalIcon(
+                                onPressed: () => openLessonEditor(
+                                  sectionId: sid,
+                                  nextOrder: secLessons.length,
+                                ),
+                                icon: const Icon(Icons.upload_file_rounded),
+                                label: const Text('إضافة / رفع درس'),
                               ),
                             ],
                           ),
-                          const Divider(),
+                          const Divider(height: 22),
+                          if (secLessons.isEmpty)
+                            const Padding(
+                              padding: EdgeInsets.symmetric(vertical: 8),
+                              child: Text(
+                                'لا توجد دروس في هذا القسم بعد.',
+                                style: TextStyle(color: Colors.black54),
+                              ),
+                            ),
                           ...secLessons.map((l) {
+                            final cType = l['content_type']?.toString();
+                            final hasUploaded = (l['storage_path'] ?? '')
+                                .toString()
+                                .isNotEmpty;
                             return ListTile(
                               contentPadding: EdgeInsets.zero,
-                              leading: const Icon(
-                                Icons.play_lesson_outlined,
-                                color: LamhahColors.blue,
-                              ),
-                              title: Text(l['title'].toString()),
-                              subtitle: Text(
-                                '${l['content_type']}${l['is_preview'] == true ? ' • معاينة مجانية' : ''}',
-                              ),
-                              trailing: IconButton(
-                                icon: const Icon(
-                                  Icons.delete_outline,
-                                  color: Colors.red,
+                              leading: CircleAvatar(
+                                backgroundColor: lessonTypeColor(cType)
+                                    .withValues(alpha: 0.12),
+                                child: Icon(
+                                  lessonTypeIcon(cType),
+                                  color: lessonTypeColor(cType),
                                 ),
-                                onPressed: () async {
-                                  await supabase
-                                      .from('lessons')
-                                      .delete()
-                                      .eq('id', l['id'].toString());
-                                  loadCurriculum();
-                                },
+                              ),
+                              title: Text(
+                                l['title'].toString(),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${lessonTypeLabelAr(cType)}'
+                                '${hasUploaded ? ' • ملف مرفوع سحابياً ✓' : ''}'
+                                '${l['is_preview'] == true ? ' • معاينة مجانية' : ''}',
+                              ),
+                              trailing: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    tooltip: 'تعديل الدرس',
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      color: LamhahColors.blue,
+                                    ),
+                                    onPressed: () => openLessonEditor(
+                                      sectionId: sid,
+                                      nextOrder: l['sort_order'] as int? ?? 0,
+                                      existingLesson: l,
+                                    ),
+                                  ),
+                                  IconButton(
+                                    tooltip: 'حذف الدرس',
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      color: Colors.red,
+                                    ),
+                                    onPressed: () async {
+                                      await supabase
+                                          .from('lessons')
+                                          .delete()
+                                          .eq('id', l['id'].toString());
+                                      loadCurriculum();
+                                    },
+                                  ),
+                                ],
                               ),
                             );
                           }),
@@ -1745,113 +3238,484 @@ class _SimpleTitleDialogState extends State<_SimpleTitleDialog> {
   }
 }
 
-class _LessonFormDialog extends StatefulWidget {
-  final int defaultOrder;
+// ======================================================
+// FULL-SCREEN LESSON EDITOR WITH DIRECT FILE UPLOAD (VIDEO / AUDIO / PDF / IMAGE / TEXT)
+// ======================================================
 
-  const _LessonFormDialog({required this.defaultOrder});
+class LessonEditorPage extends StatefulWidget {
+  final String courseId;
+  final String sectionId;
+  final int defaultOrder;
+  final Map<String, dynamic>? existingLesson;
+
+  const LessonEditorPage({
+    super.key,
+    required this.courseId,
+    required this.sectionId,
+    required this.defaultOrder,
+    this.existingLesson,
+  });
 
   @override
-  State<_LessonFormDialog> createState() => _LessonFormDialogState();
+  State<LessonEditorPage> createState() => _LessonEditorPageState();
 }
 
-class _LessonFormDialogState extends State<_LessonFormDialog> {
-  final titleCtrl = TextEditingController();
-  final urlCtrl = TextEditingController();
-  final bodyCtrl = TextEditingController();
-  String contentType = 'text';
+class _LessonEditorPageState extends State<LessonEditorPage> {
+  late final TextEditingController titleCtrl;
+  late final TextEditingController descCtrl;
+  late final TextEditingController durationMinCtrl;
+  late final TextEditingController urlCtrl;
+  late final TextEditingController bodyCtrl;
+
+  String contentType = 'video';
+  bool useDirectUpload = true;
   bool isPreview = false;
+  PlatformFile? selectedFile;
+  bool saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    final l = widget.existingLesson;
+    titleCtrl = TextEditingController(text: l?['title']?.toString() ?? '');
+    descCtrl = TextEditingController(text: l?['description']?.toString() ?? '');
+    final durSec = (l?['duration_seconds'] as int?) ?? 0;
+    durationMinCtrl = TextEditingController(
+      text: durSec > 0 ? (durSec / 60).ceil().toString() : '',
+    );
+    urlCtrl = TextEditingController(text: l?['external_url']?.toString() ?? '');
+    bodyCtrl = TextEditingController(text: l?['body']?.toString() ?? '');
+    contentType = l?['content_type']?.toString() ?? 'video';
+    isPreview = l?['is_preview'] == true;
+    if ((l?['external_url'] ?? '').toString().isNotEmpty &&
+        (l?['storage_path'] ?? '').toString().isEmpty) {
+      useDirectUpload = false;
+    }
+  }
 
   @override
   void dispose() {
     titleCtrl.dispose();
+    descCtrl.dispose();
+    durationMinCtrl.dispose();
     urlCtrl.dispose();
     bodyCtrl.dispose();
     super.dispose();
   }
 
+  Future<void> pickLessonFile() async {
+    FileType pickerType = FileType.any;
+    List<String>? allowedExt;
+
+    if (contentType == 'video') {
+      pickerType = FileType.video;
+    } else if (contentType == 'audio') {
+      pickerType = FileType.audio;
+    } else if (contentType == 'image') {
+      pickerType = FileType.image;
+    } else if (contentType == 'pdf') {
+      pickerType = FileType.custom;
+      allowedExt = ['pdf'];
+    }
+
+    final res = await FilePicker.platform.pickFiles(
+      type: pickerType,
+      allowedExtensions: allowedExt,
+      withData: true,
+    );
+
+    if (res != null && res.files.isNotEmpty) {
+      setState(() => selectedFile = res.files.first);
+    }
+  }
+
+  String _guessMime(String ext) {
+    switch (ext.toLowerCase()) {
+      case 'mp4':
+        return 'video/mp4';
+      case 'mov':
+        return 'video/quicktime';
+      case 'webm':
+        return 'video/webm';
+      case 'mp3':
+        return 'audio/mpeg';
+      case 'm4a':
+        return 'audio/mp4';
+      case 'wav':
+        return 'audio/wav';
+      case 'ogg':
+        return 'audio/ogg';
+      case 'pdf':
+        return 'application/pdf';
+      case 'png':
+        return 'image/png';
+      case 'webp':
+        return 'image/webp';
+      case 'jpg':
+      case 'jpeg':
+        return 'image/jpeg';
+      default:
+        return 'application/octet-stream';
+    }
+  }
+
+  Future<void> saveLesson() async {
+    final title = titleCtrl.text.trim();
+    if (title.isEmpty) {
+      showMessage(context, 'يرجى إدخال عنوان الدرس', isError: true);
+      return;
+    }
+    if (contentType == 'text' && bodyCtrl.text.trim().isEmpty) {
+      showMessage(context, 'يرجى كتابة محتوى الدرس النصي', isError: true);
+      return;
+    }
+
+    final existingStorage =
+        (widget.existingLesson?['storage_path'] ?? '').toString();
+    final needsMedia = ['video', 'audio', 'pdf', 'image'].contains(contentType);
+
+    if (needsMedia && useDirectUpload) {
+      if (selectedFile == null && existingStorage.isEmpty) {
+        showMessage(
+          context,
+          'يرجى اختيار ملف (${lessonTypeLabelAr(contentType)}) لرفعه من جهازك',
+          isError: true,
+        );
+        return;
+      }
+    } else if ((needsMedia && !useDirectUpload) ||
+        contentType == 'external_link') {
+      if (urlCtrl.text.trim().isEmpty) {
+        showMessage(context, 'يرجى إدخال الرابط', isError: true);
+        return;
+      }
+    }
+
+    setState(() => saving = true);
+    try {
+      String? storagePath = existingStorage.isEmpty ? null : existingStorage;
+      String? extUrl =
+          urlCtrl.text.trim().isEmpty ? null : urlCtrl.text.trim();
+
+      if (needsMedia && useDirectUpload && selectedFile != null) {
+        if (selectedFile!.bytes == null) {
+          showMessage(
+            context,
+            'تعذر قراءة بيانات الملف المختار، حاول ملفاً آخر.',
+            isError: true,
+          );
+          setState(() => saving = false);
+          return;
+        }
+        final ext = (selectedFile!.extension ?? 'bin').toLowerCase();
+        final objectPath =
+            '${widget.courseId}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+
+        await supabase.storage.from('lesson-content').uploadBinary(
+              objectPath,
+              selectedFile!.bytes!,
+              fileOptions: FileOptions(
+                upsert: true,
+                contentType: _guessMime(ext),
+              ),
+            );
+        storagePath = objectPath;
+        extUrl = null;
+      } else if (!useDirectUpload) {
+        storagePath = null;
+      }
+
+      final mins = int.tryParse(durationMinCtrl.text.trim()) ?? 0;
+      final payload = {
+        'section_id': widget.sectionId,
+        'title': title,
+        'description': descCtrl.text.trim(),
+        'content_type': contentType,
+        'storage_path': storagePath,
+        'external_url': extUrl,
+        'body': contentType == 'text'
+            ? bodyCtrl.text.trim()
+            : (bodyCtrl.text.trim().isEmpty ? null : bodyCtrl.text.trim()),
+        'duration_seconds': mins > 0 ? mins * 60 : 0,
+        'is_preview': isPreview,
+        'sort_order': widget.defaultOrder,
+      };
+
+      if (widget.existingLesson == null) {
+        await supabase.from('lessons').insert(payload);
+      } else {
+        await supabase
+            .from('lessons')
+            .update(payload)
+            .eq('id', widget.existingLesson!['id'].toString());
+      }
+
+      if (!mounted) return;
+      showMessage(context, 'تم رفع وحفظ الدرس بنجاح!');
+      Navigator.pop(context, true);
+    } on StorageException catch (e) {
+      if (mounted) {
+        showMessage(
+          context,
+          'تعذر رفع الملف إلى السحابة: ${e.message}',
+          isError: true,
+        );
+      }
+    } on PostgrestException catch (e) {
+      if (mounted) {
+        showMessage(context, 'تعذر حفظ الدرس: ${e.message}', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('إضافة درس جديد'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: titleCtrl,
-              decoration: appInput('عنوان الدرس', Icons.play_lesson_outlined),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: contentType,
-              decoration: appInput('نوع الدرس', Icons.perm_media_outlined),
-              items: const [
-                DropdownMenuItem(value: 'text', child: Text('درس نصي / مقالة')),
-                DropdownMenuItem(
-                  value: 'video',
-                  child: Text('فيديو (رابط يوتيوب / خارجي)'),
-                ),
-                DropdownMenuItem(value: 'pdf', child: Text('ملف PDF / مرجع')),
-                DropdownMenuItem(
-                  value: 'external_link',
-                  child: Text('رابط خارجي'),
-                ),
-              ],
-              onChanged: (v) => setState(() => contentType = v ?? 'text'),
-            ),
-            const SizedBox(height: 10),
-            if (contentType != 'text')
-              TextField(
-                controller: urlCtrl,
-                decoration: appInput('رابط الفيديو أو الملف', Icons.link),
-              ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: bodyCtrl,
-              maxLines: 4,
-              decoration: appInput(
-                contentType == 'text'
-                    ? 'محتوى الدرس النصي *'
-                    : 'ملاحظات وشرح نصي للدرس (اختياري)',
-                Icons.article_outlined,
-              ),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('إتاحة كمعاينة مجانية قبل الاشتراك'),
-              value: isPreview,
-              onChanged: (v) => setState(() => isPreview = v),
-            ),
-          ],
+    final supportsUpload =
+        ['video', 'audio', 'pdf', 'image'].contains(contentType);
+    final existingStorage =
+        (widget.existingLesson?['storage_path'] ?? '').toString();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(
+          widget.existingLesson == null
+              ? 'إضافة ورفع درس جديد'
+              : 'تعديل بيانات الدرس',
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(18),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 620),
+            child: Card(
+              child: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      '1. اختر نوع مادة الدرس:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        color: LamhahColors.navy,
+                        fontSize: 15.5,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _typeChoice('video', 'فيديو', Icons.videocam_rounded),
+                        _typeChoice('audio', 'صوتي', Icons.mic_rounded),
+                        _typeChoice(
+                          'pdf',
+                          'ملف PDF',
+                          Icons.picture_as_pdf_rounded,
+                        ),
+                        _typeChoice('image', 'صورة', Icons.image_rounded),
+                        _typeChoice('text', 'مقال نصي', Icons.article_rounded),
+                        _typeChoice(
+                          'external_link',
+                          'رابط خارجي',
+                          Icons.link_rounded,
+                        ),
+                      ],
+                    ),
+                    const Divider(height: 28),
+                    TextField(
+                      controller: titleCtrl,
+                      decoration:
+                          appInput('عنوان الدرس *', Icons.play_lesson_outlined),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          flex: 2,
+                          child: TextField(
+                            controller: descCtrl,
+                            decoration: appInput(
+                              'وصف قصير للدرس (اختياري)',
+                              Icons.short_text_rounded,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: TextField(
+                            controller: durationMinCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: appInput(
+                              'المدة (دقائق)',
+                              Icons.timer_outlined,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+
+                    // Direct Upload vs External URL selector
+                    if (supportsUpload) ...[
+                      SegmentedButton<bool>(
+                        segments: const [
+                          ButtonSegment(
+                            value: true,
+                            icon: Icon(Icons.cloud_upload_rounded),
+                            label: Text('رفع ملف مباشر من جهازي'),
+                          ),
+                          ButtonSegment(
+                            value: false,
+                            icon: Icon(Icons.link_rounded),
+                            label: Text('استخدام رابط خارجي'),
+                          ),
+                        ],
+                        selected: {useDirectUpload},
+                        onSelectionChanged: (s) =>
+                            setState(() => useDirectUpload = s.first),
+                      ),
+                      const SizedBox(height: 14),
+                      if (useDirectUpload)
+                        InkWell(
+                          borderRadius: BorderRadius.circular(18),
+                          onTap: saving ? null : pickLessonFile,
+                          child: Container(
+                            padding: const EdgeInsets.all(22),
+                            decoration: BoxDecoration(
+                              color: LamhahColors.softBlue,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(
+                                color: LamhahColors.blue.withValues(alpha: 0.4),
+                                width: 1.5,
+                              ),
+                            ),
+                            child: Column(
+                              children: [
+                                Icon(
+                                  lessonTypeIcon(contentType),
+                                  size: 44,
+                                  color: lessonTypeColor(contentType),
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  selectedFile != null
+                                      ? 'الملف المختار: ${selectedFile!.name} (${(selectedFile!.size / (1024 * 1024)).toStringAsFixed(2)} MB)'
+                                      : existingStorage.isNotEmpty
+                                          ? 'يوجد ملف مرفوع مسبقاً ✓ (اضغط لاستبداله بملف جديد)'
+                                          : 'اضغط هنا لاختيار ورفع (${lessonTypeLabelAr(contentType)}) من الهاتف أو الكمبيوتر',
+                                  textAlign: TextAlign.center,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: LamhahColors.navy,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      else
+                        TextField(
+                          controller: urlCtrl,
+                          decoration: appInput(
+                            'الرابط المباشر (يوتيوب / ملف خارجي)',
+                            Icons.link_rounded,
+                          ),
+                        ),
+                      const SizedBox(height: 14),
+                    ] else if (contentType == 'external_link') ...[
+                      TextField(
+                        controller: urlCtrl,
+                        decoration: appInput(
+                          'الرابط الخارجي *',
+                          Icons.link_rounded,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                    ],
+
+                    TextField(
+                      controller: bodyCtrl,
+                      maxLines: contentType == 'text' ? 7 : 4,
+                      decoration: appInput(
+                        contentType == 'text'
+                            ? 'محتوى الدرس النصي الكامل *'
+                            : 'ملاحظات نصية وشرح إضافي أسفل الدرس (اختياري)',
+                        Icons.notes_rounded,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'إتاحة هذا الدرس كمعاينة مجانية للطلاب قبل الاشتراك',
+                      ),
+                      value: isPreview,
+                      onChanged: (v) => setState(() => isPreview = v),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: LamhahColors.navy,
+                        ),
+                        onPressed: saving ? null : saveLesson,
+                        icon: saving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child: CircularProgressIndicator(
+                                  color: Colors.white,
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.cloud_done_rounded),
+                        label: Text(
+                          saving
+                              ? 'جاري رفع الملف وحفظ الدرس...'
+                              : 'رفع وحفظ الدرس الآن',
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
-          onPressed: () {
-            if (titleCtrl.text.trim().isEmpty) return;
-            if (contentType == 'text' && bodyCtrl.text.trim().isEmpty) return;
-            Navigator.pop(context, {
-              'title': titleCtrl.text.trim(),
-              'content_type': contentType,
-              'external_url':
-                  urlCtrl.text.trim().isEmpty ? null : urlCtrl.text.trim(),
-              'body': contentType == 'text'
-                  ? bodyCtrl.text.trim()
-                  : (bodyCtrl.text.trim().isEmpty
-                      ? null
-                      : bodyCtrl.text.trim()),
-              'is_preview': isPreview,
-              'sort_order': widget.defaultOrder,
-            });
-          },
-          child: const Text('حفظ الدرس'),
-        ),
-      ],
+      ),
+    );
+  }
+
+  Widget _typeChoice(String val, String label, IconData icon) {
+    final selected = contentType == val;
+    return ChoiceChip(
+      avatar: Icon(
+        icon,
+        size: 18,
+        color: selected ? Colors.white : lessonTypeColor(val),
+      ),
+      label: Text(label),
+      selected: selected,
+      selectedColor: LamhahColors.navy,
+      labelStyle: TextStyle(
+        color: selected ? Colors.white : LamhahColors.navy,
+        fontWeight: FontWeight.bold,
+      ),
+      onSelected: (_) {
+        setState(() {
+          contentType = val;
+          selectedFile = null;
+        });
+      },
     );
   }
 }
@@ -1942,7 +3806,8 @@ class _InstructorStudentsPageState extends State<InstructorStudentsPage> {
               children: [
                 buildGradientBanner(
                   title: 'متابعة المتعلمين',
-                  subtitle: 'إجمالي الاشتراكات في دوراتك: ${enrollments.length}',
+                  subtitle:
+                      'إجمالي الاشتراكات في دوراتك: ${enrollments.length}',
                 ),
                 const SizedBox(height: 14),
                 if (enrollments.isEmpty)
@@ -1978,3 +3843,4 @@ class _InstructorStudentsPageState extends State<InstructorStudentsPage> {
     );
   }
 }
+
