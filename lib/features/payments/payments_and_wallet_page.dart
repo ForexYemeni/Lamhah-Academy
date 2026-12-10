@@ -1,5 +1,6 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
@@ -2114,6 +2115,48 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                                           style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
                                     ]),
                                   ),
+                                // Copyable User ID
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 2),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(6),
+                                    onTap: () {
+                                      final uid = u['id']?.toString() ?? '';
+                                      Clipboard.setData(ClipboardData(text: uid));
+                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                                        content: Text('✅ تم نسخ المعرف: ${uid.substring(0, 8)}...'),
+                                        duration: const Duration(seconds: 2),
+                                        backgroundColor: LamhahColors.emerald,
+                                      ));
+                                    },
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: LamhahColors.navy.withValues(alpha: 0.05),
+                                        borderRadius: BorderRadius.circular(6),
+                                        border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.1)),
+                                      ),
+                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                        Icon(Icons.fingerprint_rounded, size: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
+                                        const SizedBox(width: 4),
+                                        Flexible(
+                                          child: Text(
+                                            'ID: ${(u['id']?.toString() ?? '').substring(0, (u['id']?.toString() ?? '').length > 13 ? 13 : (u['id']?.toString() ?? '').length)}...',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontFamily: 'monospace',
+                                              color: LamhahColors.navy.withValues(alpha: 0.7),
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Icon(Icons.copy_rounded, size: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
+                                      ]),
+                                    ),
+                                  ),
+                                ),
                               ],
                             ),
                             isThreeLine: true,

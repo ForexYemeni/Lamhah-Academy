@@ -1,6 +1,4 @@
-// ai-test-connection v15 — ZERO imports (native Deno only).
-// Only tests the key against xAI; does NOT touch the DB.
-// Saving is done in Dart client using admin session.
+// ai-test-connection v16 — ZERO imports. Lenient key validation (no prefix check — let xAI decide).
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -20,27 +18,20 @@ async function verifyAdmin(req) {
   const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
   if (!authHeader.startsWith("Bearer ")) return { ok: false, message: "يجب تسجيل الدخول" };
-  const token = authHeader.slice(7);
   try {
-    // Verify JWT and check admin role via PostgREST RPC (requires SECURITY DEFINER function is_admin_jwt)
-    // Simpler: call our own get-profile endpoint using the user's JWT
     const meResp = await fetch(supabaseUrl + "/auth/v1/user", {
       headers: { Authorization: authHeader, apikey: anonKey },
     });
     if (!meResp.ok) return { ok: false, message: "جلسة غير صالحة" };
     const me = await meResp.json();
-    const userId = me.id;
-    // Check role via profiles table (RLS allows self-read)
     const profResp = await fetch(
-      supabaseUrl + "/rest/v1/profiles?id=eq." + encodeURIComponent(userId) + "&select=role",
+      supabaseUrl + "/rest/v1/profiles?id=eq." + encodeURIComponent(me.id) + "&select=role",
       { headers: { Authorization: authHeader, apikey: anonKey } },
     );
     if (!profResp.ok) return { ok: false, message: "تعذر التحقق من الصلاحيات" };
     const profArr = await profResp.json();
     const role = (profArr && profArr[0] && profArr[0].role) || "";
-    if (role !== "admin" && role !== "superadmin") {
-      return { ok: false, message: "للمديرين فقط" };
-    }
+    if (role !== "admin" && role !== "superadmin") return { ok: false, message: "للمديرين فقط" };
     return { ok: true };
   } catch (e) {
     return { ok: false, message: "auth_error: " + (e.message || String(e)) };
@@ -58,55 +49,53 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     apiKey = String(body?.api_key ?? "").trim();
-  } catch { /* no body */ }
+  } catch {}
 
-  if (!apiKey) {
-    return json({ ok: false, message: "المفتاح فارغ" });
-  }
+  if (!apiKey) return json({ ok: false, message: "المفتاح فارغ. الصق المفتاح من console.x.ai" });
 
-  // Accept both xai- (current) and xpl_ (legacy) xAI key prefixes
-  if (!apiKey.startsWith("xai-") && !apiKey.startsWith("xpl_")) {
-    return json({
-      ok: false,
-      message: "صيغة المفتاح غير صحيحة. مفاتيح xAI تبدأ بـ xai- (أو xpl_ للمفاتيح القديمة).",
-    });
-  }
-
-  try {
-    const resp = await fetch("https://api.x.ai/v1/chat/completions", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: "Bearer " + apiKey,
-      },
-      body: JSON.stringify({
-        model: "grok-2-1212",
-        messages: [{ role: "user", content: "ping" }],
-        max_tokens: 5,
-        temperature: 0,
-      }),
-    });
-    const text = await resp.text();
-    if (!resp.ok) {
-      // Parse xAI error JSON for a friendlier message
-      let detail = text.slice(0, 400);
-      try {
-        const err = JSON.parse(text);
-        if (err?.error) detail = String(err.error);
-        if (err?.message) detail = String(err.message);
-      } catch {}
-      return json({ ok: false, message: "xAI " + resp.status + ": " + detail });
-    }
-    let model = "grok-2-1212";
+  const modelsToTry = ["grok-2-1212", "grok-3", "grok-3-mini"];
+  let lastErr = "";
+  for (const model of modelsToTry) {
     try {
-      const d = JSON.parse(text);
-      if (d?.model) model = String(d.model);
-    } catch {}
-    return json({ ok: true, model, provider: "xai" });
-  } catch (e) {
-    return json({
-      ok: false,
-      message: "فشل الاتصال بـ xAI: " + (e?.message || String(e)),
-    });
+      const resp = await fetch("https://api.x.ai/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: "Bearer " + apiKey,
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{ role: "user", content: "ping" }],
+          max_tokens: 5,
+          temperature: 0,
+        }),
+      });
+      const text = await resp.text();
+      if (!resp.ok) {
+        let detail = text.slice(0, 500);
+        try {
+          const err = JSON.parse(text);
+          if (err?.error) detail = typeof err.error === "string" ? err.error : JSON.stringify(err.error);
+          if (err?.message) detail = String(err.message);
+        } catch {}
+        // Model not found → try next
+        const lc = detail.toLowerCase();
+        if (lc.includes("model") && (lc.includes("not found") || lc.includes("exist") || lc.includes("invalid"))) {
+          lastErr = "xAI " + resp.status + ": " + detail;
+          continue;
+        }
+        return json({ ok: false, message: "xAI " + resp.status + ": " + detail });
+      }
+      let respModel = model;
+      try {
+        const d = JSON.parse(text);
+        if (d?.model) respModel = String(d.model);
+      } catch {}
+      return json({ ok: true, model: respModel, provider: "xai" });
+    } catch (e) {
+      lastErr = "فشل الاتصال بـ xAI: " + (e?.message || String(e));
+    }
   }
+
+  return json({ ok: false, message: lastErr });
 });

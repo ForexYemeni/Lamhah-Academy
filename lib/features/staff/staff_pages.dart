@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
@@ -358,13 +359,44 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
                     if (widget.member == null) ...[
                       TextField(
                         controller: userIdCtrl,
-                        decoration: appInput('معرف المستخدم User ID *', Icons.badge_outlined),
+                        decoration: appInput('معرف المستخدم User ID *', Icons.badge_outlined).copyWith(
+                          suffixIcon: SizedBox(
+                            width: 96,
+                            child: Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                              IconButton(
+                                tooltip: 'لصق من الحافظة',
+                                icon: const Icon(Icons.content_paste_rounded, size: 20),
+                                onPressed: () async {
+                                  final d = await Clipboard.getData(Clipboard.kTextPlain);
+                                  final t = (d?.text ?? '').trim();
+                                  if (t.isNotEmpty) {
+                                    userIdCtrl.text = t;
+                                    if (mounted) showMessage(context, '✅ تم اللصق بنجاح');
+                                  } else {
+                                    if (mounted) showMessage(context, 'الحافظة فارغة', isError: true);
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                tooltip: 'مسح',
+                                icon: const Icon(Icons.clear_rounded, size: 20),
+                                onPressed: () => userIdCtrl.clear(),
+                              ),
+                            ]),
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 4),
-                      const Text(
-                        'انسخ معرف المستخدم من قسم الأعضاء في لوحة الإدارة.',
-                        style: TextStyle(fontSize: 11.5, color: Colors.black54),
-                      ),
+                      Row(children: [
+                        Icon(Icons.info_outline_rounded, size: 13, color: Colors.grey.shade600),
+                        const SizedBox(width: 4),
+                        const Expanded(
+                          child: Text(
+                            'انسخ المعرف من صفحة المستخدمين (زر النسخ بجانب كل مستخدم) ثم الصقه هنا.',
+                            style: TextStyle(fontSize: 11.5, color: Colors.black54),
+                          ),
+                        ),
+                      ]),
                       const SizedBox(height: 12),
                     ],
                     if (widget.roles.isNotEmpty)
