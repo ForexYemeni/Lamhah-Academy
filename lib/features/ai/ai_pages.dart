@@ -676,12 +676,40 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                         Text('آخر خطأ: $lastError', style: const TextStyle(color: Colors.red, fontSize: 11.5)),
                       ],
                       const SizedBox(height: 16),
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        margin: const EdgeInsets.only(bottom: 10),
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Colors.green.shade50, Colors.teal.shade50],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.green.shade200),
+                        ),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Icon(Icons.auto_awesome_rounded, color: Colors.green.shade700, size: 22),
+                          const SizedBox(width: 10),
+                          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            const Text('💎 ذكاء اصطناعي مجاني 100%',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B5E20))),
+                            const SizedBox(height: 4),
+                            Text('1. افتح ➜ aistudio.google.com/apikey',
+                                style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
+                            Text('2. اضغط Create API Key واختر مشروعاً جديداً',
+                                style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
+                            Text('3. انسخ المفتاح (يبدأ بـ AIza) والصقه أدناه',
+                                style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
+                          ])),
+                        ]),
+                      ),
                       TextField(controller: keyCtrl, obscureText: false,
-                          decoration: appInput('مفتاح API جديد (من console.x.ai)', Icons.vpn_key_rounded)),
+                          decoration: appInput('مفتاح API من Google AI Studio (AIza...)', Icons.vpn_key_rounded)),
                       Padding(
                         padding: const EdgeInsets.only(top: 4, right: 4),
                         child: Text(
-                          'احصل على مفتاح مجاني/مدفوع من ➜ console.x.ai',
+                          'النظام يقبل تلقائياً مفاتيح Google Gemini (مجاني) و xAI Grok',
                           style: TextStyle(fontSize: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
                         ),
                       ),
