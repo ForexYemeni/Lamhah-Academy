@@ -78,10 +78,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final entRows = await supabase.rpc('get_ai_entitlement', params: {'p_uid': uid});
       final ent = (entRows is List && entRows.isNotEmpty) ? entRows.first : null;
       if (!mounted) return;
+      final serverUsed = ((ent?['daily_used'] as num?) ?? 0).toInt();
       setState(() {
         connected = ps?['ai_connected'] == true;
         enabled = tog?['is_enabled'] == true;
-        dailyUsed = ((ent?['daily_used'] as num?) ?? 0).toInt();
+        // Use the larger of local counter and server counter to avoid going backwards
+        dailyUsed = dailyUsed > serverUsed ? dailyUsed : serverUsed;
         dailyCap = ((ent?['daily_cap'] as num?) ?? 10).toInt();
         planName = ent?['plan_slug']?.toString();
       });
@@ -503,8 +505,9 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                                   setS(() => uploadingReceipt = true);
                                   final file = result.files.first;
                                   final uid = supabase.auth.currentUser!.id;
-                                  final ext = file.extension ?? 'jpg';
-                                  final path = 'receipts/$uid/ai_${DateTime.now().millisecondsSinceEpoch}.$ext';
+                                  final ext = (file.extension ?? 'jpg').toLowerCase();
+                                  final ts = DateTime.now().millisecondsSinceEpoch;
+                                  final path = '$uid/ai_sub_$ts.$ext';
                                   final contentType = ext == 'png' ? 'image/png' : 'image/jpeg';
                                   await supabase.storage.from('payment-receipts').uploadBinary(path, file.bytes!, fileOptions: FileOptions(contentType: contentType));
                                   final url = supabase.storage.from('payment-receipts').getPublicUrl(path);
