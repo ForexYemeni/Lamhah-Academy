@@ -44,7 +44,8 @@ class _CommunityPageState extends State<CommunityPage> {
       final prof = uid != null
           ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
           : null;
-      isAdmin = prof?['role'] == 'admin';
+      final role = prof?['role']?.toString() ?? '';
+      isAdmin = role == 'admin' || role == 'superadmin';
 
       final catRows = await supabase
           .from('community_categories')
@@ -53,8 +54,19 @@ class _CommunityPageState extends State<CommunityPage> {
           .order('sort_order');
       categories = List<Map<String, dynamic>>.from(catRows);
 
-      // Membership / posting permission
-      if (uid != null) {
+      // Membership / posting permission — admins/superadmins/coaches always can post.
+      if (isAdmin) {
+        canPost = true;
+        // Ensure admin has a membership row so RLS inserts don't fail.
+        if (uid != null) {
+          await supabase.from('community_memberships').upsert({
+            'user_id': uid,
+            'joined_at': DateTime.now().toIso8601String(),
+            'can_post': true,
+            'suspended': false,
+          }, onConflict: 'user_id');
+        }
+      } else if (uid != null) {
         final mem = await supabase
             .from('community_memberships')
             .select('can_post, suspended')

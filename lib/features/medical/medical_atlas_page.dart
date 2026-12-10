@@ -29,6 +29,17 @@ const Map<String, String> kAtlasOrganImages = {
   'skull': 'assets/atlas/organs/skull.jpg',
   'spinal-cord': 'assets/atlas/organs/spinal_cord.jpg',
   'femur': 'assets/atlas/organs/femur.jpg',
+  // Batch 2 (10 more)
+  'skin': 'assets/atlas/organs/skin.jpg',
+  'diaphragm': 'assets/atlas/organs/diaphragm.jpg',
+  'spleen': 'assets/atlas/organs/spleen.jpg',
+  'pancreas': 'assets/atlas/organs/pancreas.jpg',
+  'small-intestine': 'assets/atlas/organs/small_intestine.jpg',
+  'large-intestine': 'assets/atlas/organs/large_intestine.jpg',
+  'bladder': 'assets/atlas/organs/bladder.jpg',
+  'trachea': 'assets/atlas/organs/trachea.jpg',
+  'thyroid': 'assets/atlas/organs/thyroid.jpg',
+  'cerebellum': 'assets/atlas/organs/cerebellum.jpg',
 };
 
 // ======================================================
