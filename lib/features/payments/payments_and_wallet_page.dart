@@ -612,7 +612,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
         final pRows = await supabase
             .from('profiles')
             .select('id, full_name, phone')
-            .inFilter('id', uids);
+            .inFilter('id', uids.toList());
         for (final p in (pRows as List)) {
           names[p['id'].toString()] =
               '${p['full_name'] ?? 'طالب'} (${p['phone'] ?? '-'})';
