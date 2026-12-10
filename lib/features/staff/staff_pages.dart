@@ -54,7 +54,8 @@ const _permissionLabels = <String, String>{
 // ======================================================
 
 class StaffAdminPage extends StatefulWidget {
-  const StaffAdminPage({super.key});
+  final bool embedded;
+  const StaffAdminPage({super.key, this.embedded = false});
 
   @override
   State<StaffAdminPage> createState() => _StaffAdminPageState();
@@ -78,18 +79,28 @@ class _StaffAdminPageState extends State<StaffAdminPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('المشرفون والموظفون'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(icon: Icon(Icons.groups_rounded), text: 'الموظفون'),
-            Tab(icon: Icon(Icons.badge_rounded), text: 'الأدوار والصلاحيات'),
-            Tab(icon: Icon(Icons.wallet_rounded), text: 'الرواتب والمستحقات'),
-          ],
-        ),
+    final tabs = const [
+      Tab(icon: Icon(Icons.groups_rounded), text: 'الموظفون'),
+      Tab(icon: Icon(Icons.badge_rounded), text: 'الأدوار والصلاحيات'),
+      Tab(icon: Icon(Icons.wallet_rounded), text: 'الرواتب والمستحقات'),
+    ];
+    final body = Column(children: [
+      Material(
+        color: Theme.of(context).appBarTheme.backgroundColor ?? LamhahColors.navy,
+        child: TabBar(controller: _tabController, tabs: tabs),
       ),
+      Expanded(child: TabBarView(
+        controller: _tabController,
+        children: const [
+          _StaffMembersTab(),
+          _StaffRolesTab(),
+          _StaffPaymentsTab(),
+        ],
+      )),
+    ]);
+    if (widget.embedded) return body;
+    return Scaffold(
+      appBar: AppBar(title: const Text('المشرفون والموظفون'), bottom: TabBar(controller: _tabController, tabs: tabs)),
       body: TabBarView(
         controller: _tabController,
         children: const [

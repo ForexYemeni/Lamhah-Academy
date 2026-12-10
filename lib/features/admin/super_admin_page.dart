@@ -8,6 +8,7 @@ import '../library/library_page.dart';
 import '../live/live_sessions_page.dart';
 import '../medical/medical_atlas_page.dart';
 import '../medical/medical_cases_page.dart';
+import '../staff/staff_pages.dart' show StaffAdminPage;
 
 // ======================================================
 // LAMHAH SUPER ADMIN — CENTRAL CONTROL CENTER
@@ -32,7 +33,11 @@ class _SuperAdminPageState extends State<SuperAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: 8, vsync: this);
+    _tabController.addListener(() {
+      // Refresh stats when returning to overview
+      if (_tabController.index == 0 && !_tabController.indexIsChanging) loadStats();
+    });
     loadStats();
   }
 
@@ -63,16 +68,21 @@ class _SuperAdminPageState extends State<SuperAdminPage>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('لوحة الإدارة الخارقة'),
+        title: const Text('لوحة الإدارة'),
         actions: const [CurrencySelectorAction()],
         bottom: TabBar(
           controller: _tabController,
           isScrollable: true,
+          tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(icon: Icon(Icons.dashboard_rounded), text: 'نظرة عامة'),
-            Tab(icon: Icon(Icons.tune_rounded), text: 'التحكم الكامل'),
+            Tab(icon: Icon(Icons.people_alt_rounded), text: 'الموظفون'),
+            Tab(icon: Icon(Icons.smart_toy_rounded), text: 'الذكاء الاصطناعي'),
+            Tab(icon: Icon(Icons.app_registration_rounded), text: 'الأنظمة'),
+            Tab(icon: Icon(Icons.tune_rounded), text: 'مفاتيح التشغيل'),
             Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات العامة'),
             Tab(icon: Icon(Icons.fact_check_rounded), text: 'سجل التدقيق'),
+            Tab(icon: Icon(Icons.dashboard_customize_rounded), text: 'الموقع'),
           ],
         ),
       ),
@@ -80,9 +90,13 @@ class _SuperAdminPageState extends State<SuperAdminPage>
         controller: _tabController,
         children: [
           _buildOverview(),
+          const _EmbeddedStaffAdmin(),
+          const _EmbeddedAiAdmin(),
+          const _SystemContentHub(),
           const _SystemTogglesTab(),
           const _GeneralSettingsTab(),
           const _AuditLogTab(),
+          const _SiteManagementTab(),
         ],
       ),
     );
@@ -339,50 +353,21 @@ class _SystemTogglesTabState extends State<_SystemTogglesTab> {
             );
           }),
           const SizedBox(height: 20),
-          const _AdminShortcutsCard(),
-        ],
-      ),
-    );
-  }
-}
-
-class _AdminShortcutsCard extends StatelessWidget {
-  const _AdminShortcutsCard();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget btn(IconData icon, String label, Widget page) => OutlinedButton.icon(
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
-          icon: Icon(icon, size: 18),
-          label: Text(label, style: const TextStyle(fontSize: 12)),
-        );
-
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text('لوحات إدارة الأنظمة',
-                style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
-            const SizedBox(height: 6),
-            const Text('انتقل إلى صفحات إدارة كل نظام لتعديل المحتوى والمراجعات والصلاحيات.',
-                style: TextStyle(fontSize: 12, color: Colors.black54)),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                btn(Icons.forum_rounded, 'إدارة المجتمع', const CommunityAdminPage()),
-                btn(Icons.live_tv_rounded, 'إدارة الجلسات', const LiveAdminPage()),
-                btn(Icons.menu_book_rounded, 'إدارة المكتبة', const LibraryAdminPage()),
-                btn(Icons.medical_services_rounded, 'إدارة الحالات الطبية', const MedicalCasesAdminPage()),
-                btn(Icons.personal_injury_rounded, 'معاينة الأطلس', const MedicalAtlasPage()),
-                btn(Icons.smart_toy_rounded, 'إدارة الذكاء الاصطناعي', const AiAdminPage()),
-              ],
+          Card(
+            color: LamhahColors.softBlue,
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(children: const [
+                Icon(Icons.info_outline_rounded, color: LamhahColors.navy, size: 20),
+                SizedBox(width: 10),
+                Expanded(child: Text(
+                  'لإدارة محتوى كل نظام (المجتمع، الجلسات، المكتبة، الحالات، الأطلس، الذكاء الاصطناعي) انتقل إلى التبويبات المخصصة في شريط الأعلى.',
+                  style: TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5),
+                )),
+              ]),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -623,6 +608,125 @@ class _AuditLogTabState extends State<_AuditLogTab> {
           );
         },
       ),
+    );
+  }
+}
+
+// ======================================================
+// Embedded Staff Admin (no outer Scaffold so it fits in tab)
+// ======================================================
+
+class _EmbeddedStaffAdmin extends StatelessWidget {
+  const _EmbeddedStaffAdmin();
+  @override
+  Widget build(BuildContext context) {
+    return const StaffAdminPage(embedded: true);
+  }
+}
+
+class _EmbeddedAiAdmin extends StatelessWidget {
+  const _EmbeddedAiAdmin();
+  @override
+  Widget build(BuildContext context) {
+    return const AiAdminPage(embedded: true);
+  }
+}
+
+// ======================================================
+// Content systems hub — quick links to each system's
+// dedicated admin/moderation page.
+// ======================================================
+
+class _SystemContentHub extends StatelessWidget {
+  const _SystemContentHub();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget card(IconData icon, String title, String subtitle, Widget page, Color color) {
+      return Card(
+        margin: const EdgeInsets.only(bottom: 12),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => page)),
+          child: Padding(
+            padding: const EdgeInsets.all(18),
+            child: Row(children: [
+              Container(
+                width: 54, height: 54,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(icon, color: color, size: 28),
+              ),
+              const SizedBox(width: 14),
+              Expanded(child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                  const SizedBox(height: 4),
+                  Text(subtitle, style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
+                ],
+              )),
+              const Icon(Icons.chevron_left_rounded, color: Colors.black45),
+            ]),
+          ),
+        ),
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(bottom: 10),
+          child: Text('إدارة محتوى الأنظمة',
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+        ),
+        card(Icons.forum_rounded, 'المجتمع', 'مراجعة البلاغات، إدارة العضويات، تعديل التصنيفات، حذف/إخفاء المحتوى', const CommunityAdminPage(), const Color(0xFF0891B2)),
+        card(Icons.live_tv_rounded, 'الجلسات المباشرة', 'اعتماد الجلسات، صلاحيات المدربين، إعدادات مزود البث', const LiveAdminPage(), const Color(0xFFDC2626)),
+        card(Icons.menu_book_rounded, 'مكتبة المعرفة', 'إدارة الكتب والتصنيفات، مراجعة المشتريات واعتماد الدفع', const LibraryAdminPage(), const Color(0xFF7C3AED)),
+        card(Icons.medical_services_rounded, 'الحالات الطبية اليومية', 'مراجعة الحالات ونشرها، تعيين حالة اليوم، تثبيت الحالات', const MedicalCasesAdminPage(), const Color(0xFF0F766E)),
+        card(Icons.personal_injury_rounded, 'الأطلس الطبي', 'معاينة الأطلس وإضافة الأعضاء والاختبارات (من أدوات المطور حالياً)', const MedicalAtlasPage(), const Color(0xFF4F46E5)),
+      ],
+    );
+  }
+}
+
+// ======================================================
+// Site management tab (placeholder for future site-wide
+// tools — banners, pages, menu, announcements).
+// ======================================================
+
+class _SiteManagementTab extends StatelessWidget {
+  const _SiteManagementTab();
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: const [
+        Card(
+          child: Padding(
+            padding: EdgeInsets.all(20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Icon(Icons.web_rounded, color: LamhahColors.navy),
+                  SizedBox(width: 10),
+                  Text('إدارة الموقع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                ]),
+                SizedBox(height: 10),
+                Text(
+                  'من هذه الصفحة يمكنك التحكم في محتوى الواجهة الرئيسية، الإعلانات، الصفحات الثابتة، والإشعارات العامة. هذه الأدوات ستُضاف في التحديثات القادمة.',
+                  style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -276,7 +276,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 // ---------------- AI ADMIN PAGE ----------------
 
 class AiAdminPage extends StatefulWidget {
-  const AiAdminPage({super.key});
+  final bool embedded;
+  const AiAdminPage({super.key, this.embedded = false});
 
   @override
   State<AiAdminPage> createState() => _AiAdminPageState();
@@ -297,29 +298,33 @@ class _AiAdminPageState extends State<AiAdminPage>
 
   @override
   Widget build(BuildContext context) {
+    final tabs = const [
+      Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات'),
+      Tab(icon: Icon(Icons.api_rounded), text: 'الاتصال'),
+      Tab(icon: Icon(Icons.subscriptions_rounded), text: 'الباقات'),
+      Tab(icon: Icon(Icons.analytics_outlined), text: 'السجل والإحصائيات'),
+    ];
+    final children = const [
+      _AiSettingsTab(),
+      _AiConnectionTab(),
+      _AiPlansTab(),
+      _AiUsageTab(),
+    ];
+    if (widget.embedded) {
+      return Column(children: [
+        Material(
+          color: Theme.of(context).appBarTheme.backgroundColor ?? LamhahColors.navy,
+          child: TabBar(controller: _tab, isScrollable: true, tabs: tabs),
+        ),
+        Expanded(child: TabBarView(controller: _tab, children: children)),
+      ]);
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text('إدارة الذكاء الاصطناعي'),
-        bottom: TabBar(
-          controller: _tab,
-          isScrollable: true,
-          tabs: const [
-            Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات'),
-            Tab(icon: Icon(Icons.api_rounded), text: 'الاتصال'),
-            Tab(icon: Icon(Icons.subscriptions_rounded), text: 'الباقات'),
-            Tab(icon: Icon(Icons.analytics_outlined), text: 'السجل والإحصائيات'),
-          ],
-        ),
+        bottom: TabBar(controller: _tab, isScrollable: true, tabs: tabs),
       ),
-      body: TabBarView(
-        controller: _tab,
-        children: const [
-          _AiSettingsTab(),
-          _AiConnectionTab(),
-          _AiPlansTab(),
-          _AiUsageTab(),
-        ],
-      ),
+      body: TabBarView(controller: _tab, children: children),
     );
   }
 }
@@ -410,10 +415,11 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
                     value: provider,
                     decoration: appInput('مزود الخدمة', Icons.cloud_outlined),
                     items: const [
+                      DropdownMenuItem(value: 'xai', child: Text('xAI (Grok)')),
                       DropdownMenuItem(value: 'openai', child: Text('OpenAI (GPT)')),
                       DropdownMenuItem(value: 'custom', child: Text('مزود مخصص (متوافق مع OpenAI)')),
                     ],
-                    onChanged: (v) => setState(() => provider = v ?? 'openai'),
+                    onChanged: (v) => setState(() => provider = v ?? 'xai'),
                   ),
                   const SizedBox(height: 12),
                   TextField(controller: modelCtrl, decoration: appInput('اسم النموذج', Icons.smart_toy_outlined)),
@@ -495,18 +501,26 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
     if (newKey.isEmpty) { showMessage(context, 'أدخل مفتاح API', isError: true); return; }
     setState(() => testing = true);
     try {
-      // Save secret server-side via connector
-      // (handled by admin panel action; here we invoke the test function
-      // after saving through the secrets API via the platform.)
-      // We'll call the connector directly from here using supabase service:
-      // For now, store secret via create_secrets tool is outside Dart; we
-      // inform the user instead and let them save the secret externally
-      // then press test. Since we cannot call the connector from the UI,
-      // we'll save the secret via Supabase RPC is not possible without
-      // service key. Instead, test assumes secret is already set; we
-      // provide clear instructions.
+      // The Edge Function saves the key directly to platform_settings.ai_api_key
+      // (service role bypasses RLS). This is intentional: admin controls the key
+      // from the panel. The key column is NOT selectable by non-admins.
+      final res = await supabase.functions.invoke('ai-test-connection', body: {
+        'api_key': newKey,
+      });
+      final data = res.data;
+      final ok = data is Map && data['ok'] == true;
       if (!mounted) return;
-      showMessage(context, 'لحفظ المفتاح الجديد، استخدم حقل "إضافة مفتاح" من لوحة إدارة المشاريع في Supabase ثم اضغط اختبار الاتصال. في بيئة الإنتاج يتم ربط زر الحفظ مباشرة بواجهة آمنة.', isError: true);
+      if (ok) {
+        showMessage(context, '✅ تم حفظ المفتاح والاتصال بنجاح بالنموذج ${data['model']}');
+        keyCtrl.clear();
+        await _toggleSystem('ai_enabled', true);
+        await load();
+      } else {
+        showMessage(context, 'فشل الاتصال: ${data is Map ? (data['message'] ?? data['error']) : 'خطأ'}', isError: true);
+        await load();
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر حفظ المفتاح أو اختبار الاتصال', isError: true);
     } finally {
       if (mounted) setState(() => testing = false);
     }
