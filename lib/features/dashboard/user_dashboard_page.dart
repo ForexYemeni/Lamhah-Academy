@@ -668,7 +668,8 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF1D4ED8),
             title: 'إدارة واعتماد الدورات',
             subtitle: 'إنشاء الدورات ورفع الدروس ومراجعة محتوى المدرّسين ونشره',
-            if ( pendingCourses > 0 ) '$pendingCourses بانتظار المراجعة' : null,
+            badge:
+                pendingCourses > 0 ? '$pendingCourses بانتظار المراجعة' : null,
             onTap: () => _openAndRefresh(const ManageCoursesPage(isAdmin: true)),
           ),
           _LuxuryTileData(
