@@ -847,6 +847,8 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   bool enrolling = false;
   bool isEnrolled = false;
   bool isAdmin = false;
+  int activeTab = 0; // 0 = المنهج والوحدات (أعلى الشاشة افتراضياً), 1 = عن الدورة, 2 = التقييمات
+  String? selectedSectionFilter;
   List<Map<String, dynamic>> sections = [];
   Map<String, List<Map<String, dynamic>>> lessonsBySection = {};
   List<Map<String, dynamic>> flatLessons = [];
@@ -1314,272 +1316,386 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                   ),
                 ],
 
-                const SizedBox(height: 18),
-                if ((widget.course['description'] ?? '')
-                    .toString()
-                    .isNotEmpty) ...[
+                const SizedBox(height: 16),
+
+                // Top Luxury Segmented Navigation: المنهج والوحدات FIRST at the top!
+                Container(
+                  padding: const EdgeInsets.all(5),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: LamhahColors.navy.withValues(alpha: 0.06),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Row(
+                    children: [
+                      _detailTabButton(
+                        index: 0,
+                        icon: Icons.view_module_rounded,
+                        label: 'الوحدات والدروس ($totalLessons)',
+                      ),
+                      _detailTabButton(
+                        index: 1,
+                        icon: Icons.info_outline_rounded,
+                        label: 'نبذة عن الدورة',
+                      ),
+                      _detailTabButton(
+                        index: 2,
+                        icon: Icons.star_outline_rounded,
+                        label: 'التقييمات (${reviews.length})',
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 14),
+
+                // TAB 0: CURRICULUM & UNITS RIGHT AT THE TOP!
+                if (activeTab == 0) ...[
+                  if (sections.length > 1) ...[
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(left: 8),
+                            child: ChoiceChip(
+                              label: const Text('كل الوحدات'),
+                              selected: selectedSectionFilter == null,
+                              selectedColor: LamhahColors.navy,
+                              labelStyle: TextStyle(
+                                color: selectedSectionFilter == null
+                                    ? Colors.white
+                                    : LamhahColors.navy,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 12.5,
+                              ),
+                              onSelected: (_) => setState(
+                                () => selectedSectionFilter = null,
+                              ),
+                            ),
+                          ),
+                          ...sections.asMap().entries.map((e) {
+                            final idx = e.key + 1;
+                            final sec = e.value;
+                            final sid = sec['id'].toString();
+                            final sel = selectedSectionFilter == sid;
+                            return Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: ChoiceChip(
+                                label: Text('الوحدة $idx: ${sec['title']}'),
+                                selected: sel,
+                                selectedColor: LamhahColors.navy,
+                                labelStyle: TextStyle(
+                                  color: sel ? Colors.white : LamhahColors.navy,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12.5,
+                                ),
+                                onSelected: (_) => setState(
+                                  () => selectedSectionFilter = sid,
+                                ),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                  ],
+                  if (sections.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(
+                          child: Text(
+                            'جاري إعداد وحدات ودروس هذه الدورة قريباً.',
+                          ),
+                        ),
+                      ),
+                    ),
+                  ...sections.asMap().entries.where((entry) {
+                    if (selectedSectionFilter == null) return true;
+                    return entry.value['id'].toString() ==
+                        selectedSectionFilter;
+                  }).map((entry) {
+                    final sIndex = entry.key + 1;
+                    final sec = entry.value;
+                    final sid = sec['id'].toString();
+                    final secLessons = lessonsBySection[sid] ?? [];
+                    final secCompleted = secLessons
+                        .where(
+                          (l) => completedLessonIds.contains(l['id'].toString()),
+                        )
+                        .length;
+
+                    return Card(
+                      elevation: 2,
+                      shadowColor: Colors.black12,
+                      margin: const EdgeInsets.only(bottom: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Theme(
+                        data: Theme.of(context)
+                            .copyWith(dividerColor: Colors.transparent),
+                        child: ExpansionTile(
+                          initiallyExpanded: true,
+                          tilePadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 6,
+                          ),
+                          leading: Container(
+                            width: 40,
+                            height: 40,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                colors: [LamhahColors.navy, LamhahColors.blue],
+                              ),
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                            child: Text(
+                              '$sIndex',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: LamhahColors.gold,
+                                fontSize: 16,
+                              ),
+                            ),
+                          ),
+                          title: Text(
+                            'الوحدة $sIndex: ${sec['title']}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                          subtitle: Text(
+                            isEnrolled
+                                ? 'أنجزت $secCompleted من ${secLessons.length} دروس'
+                                : '${secLessons.length} دروس تعليمية',
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.black54,
+                            ),
+                          ),
+                          children: secLessons.isEmpty
+                              ? const [
+                                  Padding(
+                                    padding: EdgeInsets.all(16),
+                                    child: Text(
+                                      'لا توجد دروس مضافة في هذه الوحدة بعد.',
+                                      style: TextStyle(color: Colors.black54),
+                                    ),
+                                  ),
+                                ]
+                              : secLessons.map((lesson) {
+                                  final lid = lesson['id'].toString();
+                                  final done = completedLessonIds.contains(lid);
+                                  final preview = lesson['is_preview'] == true;
+                                  final canOpen = isEnrolled ||
+                                      preview ||
+                                      isOwner ||
+                                      isAdmin;
+                                  final cType =
+                                      lesson['content_type']?.toString();
+                                  final durText = formatDurationAr(
+                                    lesson['duration_seconds'] as int?,
+                                  );
+                                  final globalIdx = flatLessons.indexWhere(
+                                    (x) => x['id'].toString() == lid,
+                                  );
+
+                                  return Container(
+                                    margin: const EdgeInsets.fromLTRB(
+                                      12,
+                                      0,
+                                      12,
+                                      10,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: done
+                                          ? Colors.green.withValues(alpha: 0.06)
+                                          : const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: done
+                                            ? Colors.green
+                                                .withValues(alpha: 0.35)
+                                            : const Color(0xFFE2E8F0),
+                                      ),
+                                    ),
+                                    child: ListTile(
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(14),
+                                      ),
+                                      leading: Container(
+                                        width: 44,
+                                        height: 44,
+                                        decoration: BoxDecoration(
+                                          color: lessonTypeColor(cType)
+                                              .withValues(alpha: 0.12),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: Icon(
+                                          lessonTypeIcon(cType),
+                                          color: lessonTypeColor(cType),
+                                        ),
+                                      ),
+                                      title: Text(
+                                        lesson['title'].toString(),
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w700,
+                                          color: canOpen
+                                              ? LamhahColors.navy
+                                              : Colors.black54,
+                                        ),
+                                      ),
+                                      subtitle: Padding(
+                                        padding: const EdgeInsets.only(top: 4),
+                                        child: Wrap(
+                                          spacing: 8,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          children: [
+                                            Text(
+                                              lessonTypeLabelAr(cType),
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                color: lessonTypeColor(cType),
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                            if (durText.isNotEmpty)
+                                              Text(
+                                                '• $durText',
+                                                style: const TextStyle(
+                                                  fontSize: 12,
+                                                  color: Colors.black54,
+                                                ),
+                                              ),
+                                            if (preview && !isEnrolled)
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 7,
+                                                  vertical: 2,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: Colors.teal
+                                                      .withValues(alpha: 0.14),
+                                                  borderRadius:
+                                                      BorderRadius.circular(8),
+                                                ),
+                                                child: const Text(
+                                                  'معاينة مجانية',
+                                                  style: TextStyle(
+                                                    fontSize: 11,
+                                                    color: Colors.teal,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      trailing: Icon(
+                                        done
+                                            ? Icons.check_circle_rounded
+                                            : canOpen
+                                                ? Icons
+                                                    .play_circle_fill_rounded
+                                                : Icons.lock_outline_rounded,
+                                        color: done
+                                            ? Colors.green
+                                            : canOpen
+                                                ? LamhahColors.blue
+                                                : Colors.grey,
+                                      ),
+                                      onTap: canOpen && globalIdx >= 0
+                                          ? () => openLessonAtIndex(globalIdx)
+                                          : () => showMessage(
+                                                context,
+                                                'اشترك في الدورة لفتح هذا الدرس ومشاهدته بالكامل',
+                                              ),
+                                    ),
+                                  );
+                                }).toList(),
+                        ),
+                      ),
+                    );
+                  }),
+                ]
+
+                // TAB 1: COURSE DESCRIPTION & OVERVIEW
+                else if (activeTab == 1) ...[
                   Card(
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                     child: Padding(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const Row(
                             children: [
-                              Icon(Icons.info_outline_rounded,
-                                  color: LamhahColors.navy),
+                              Icon(
+                                Icons.menu_book_rounded,
+                                color: LamhahColors.navy,
+                              ),
                               SizedBox(width: 8),
                               Text(
                                 'نبذة تفصيلية عن الدورة',
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  fontSize: 17,
+                                  fontSize: 17.5,
                                   color: LamhahColors.navy,
                                 ),
                               ),
                             ],
                           ),
-                          const SizedBox(height: 10),
+                          const Divider(height: 24),
                           Text(
-                            widget.course['description'].toString(),
-                            style: const TextStyle(height: 1.6, fontSize: 14.5),
+                            (widget.course['description'] ?? '')
+                                    .toString()
+                                    .trim()
+                                    .isEmpty
+                                ? 'لم يتم إدراج وصف مطوّل لهذه الدورة بعد.'
+                                : widget.course['description'].toString(),
+                            style: const TextStyle(
+                              height: 1.75,
+                              fontSize: 15,
+                              color: Colors.black87,
+                            ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(height: 18),
-                ],
+                ]
 
-                // Structured Curriculum Accordion
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'منهج الدورة والدروس',
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: LamhahColors.navy,
-                      ),
-                    ),
-                    Text(
-                      '$totalLessons درس في ${sections.length} أقسام',
-                      style: const TextStyle(
-                        color: Colors.black54,
-                        fontSize: 13,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                if (sections.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(22),
-                      child: Center(
-                        child: Text('جاري إعداد أقسام ودروس هذه الدورة قريباً.'),
-                      ),
-                    ),
-                  ),
-                ...sections.asMap().entries.map((entry) {
-                  final sIndex = entry.key + 1;
-                  final sec = entry.value;
-                  final sid = sec['id'].toString();
-                  final secLessons = lessonsBySection[sid] ?? [];
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18),
-                    ),
-                    child: Theme(
-                      data: Theme.of(context)
-                          .copyWith(dividerColor: Colors.transparent),
-                      child: ExpansionTile(
-                        initiallyExpanded: true,
-                        leading: CircleAvatar(
-                          radius: 16,
-                          backgroundColor: LamhahColors.softBlue,
-                          child: Text(
-                            '$sIndex',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: LamhahColors.navy,
-                            ),
-                          ),
+                // TAB 2: STUDENT REVIEWS
+                else ...[
+                  if (reviews.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(
+                          child: Text('لا توجد تقييمات لهذه الدورة حتى الآن.'),
                         ),
-                        title: Text(
-                          sec['title'].toString(),
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: LamhahColors.navy,
-                          ),
-                        ),
-                        subtitle: Text(
-                          '${secLessons.length} دروس',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black54,
-                          ),
-                        ),
-                        children: secLessons.isEmpty
-                            ? const [
-                                Padding(
-                                  padding: EdgeInsets.all(16),
-                                  child: Text(
-                                    'لا توجد دروس مضافة في هذا القسم بعد.',
-                                    style: TextStyle(color: Colors.black54),
-                                  ),
-                                ),
-                              ]
-                            : secLessons.map((lesson) {
-                                final lid = lesson['id'].toString();
-                                final done = completedLessonIds.contains(lid);
-                                final preview = lesson['is_preview'] == true;
-                                final canOpen =
-                                    isEnrolled || preview || isOwner || isAdmin;
-                                final cType =
-                                    lesson['content_type']?.toString();
-                                final durText = formatDurationAr(
-                                  lesson['duration_seconds'] as int?,
-                                );
-                                final globalIdx = flatLessons.indexWhere(
-                                  (x) => x['id'].toString() == lid,
-                                );
-
-                                return Container(
-                                  margin: const EdgeInsets.fromLTRB(
-                                    12,
-                                    0,
-                                    12,
-                                    10,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: done
-                                        ? Colors.green.withValues(alpha: 0.06)
-                                        : const Color(0xFFF8FAFC),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: done
-                                          ? Colors.green.withValues(alpha: 0.3)
-                                          : Colors.black12,
-                                    ),
-                                  ),
-                                  child: ListTile(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(14),
-                                    ),
-                                    leading: Container(
-                                      width: 42,
-                                      height: 42,
-                                      decoration: BoxDecoration(
-                                        color: lessonTypeColor(cType)
-                                            .withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                      child: Icon(
-                                        lessonTypeIcon(cType),
-                                        color: lessonTypeColor(cType),
-                                      ),
-                                    ),
-                                    title: Text(
-                                      lesson['title'].toString(),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        color: canOpen
-                                            ? LamhahColors.navy
-                                            : Colors.black54,
-                                      ),
-                                    ),
-                                    subtitle: Padding(
-                                      padding: const EdgeInsets.only(top: 4),
-                                      child: Wrap(
-                                        spacing: 8,
-                                        crossAxisAlignment:
-                                            WrapCrossAlignment.center,
-                                        children: [
-                                          Text(
-                                            lessonTypeLabelAr(cType),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              color: lessonTypeColor(cType),
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                          if (durText.isNotEmpty)
-                                            Text(
-                                              '• $durText',
-                                              style: const TextStyle(
-                                                fontSize: 12,
-                                                color: Colors.black54,
-                                              ),
-                                            ),
-                                          if (preview && !isEnrolled)
-                                            Container(
-                                              padding:
-                                                  const EdgeInsets.symmetric(
-                                                horizontal: 7,
-                                                vertical: 2,
-                                              ),
-                                              decoration: BoxDecoration(
-                                                color: Colors.teal
-                                                    .withValues(alpha: 0.14),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: const Text(
-                                                'معاينة مجانية',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: Colors.teal,
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                    trailing: Icon(
-                                      done
-                                          ? Icons.check_circle_rounded
-                                          : canOpen
-                                              ? Icons.play_circle_outline_rounded
-                                              : Icons.lock_outline_rounded,
-                                      color: done
-                                          ? Colors.green
-                                          : canOpen
-                                              ? LamhahColors.blue
-                                              : Colors.grey,
-                                    ),
-                                    onTap: canOpen && globalIdx >= 0
-                                        ? () => openLessonAtIndex(globalIdx)
-                                        : () => showMessage(
-                                              context,
-                                              'اشترك في الدورة لفتح هذا الدرس ومشاهدته بالكامل',
-                                            ),
-                                  ),
-                                );
-                              }).toList(),
                       ),
                     ),
-                  );
-                }),
-
-                if (reviews.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  const Text(
-                    'آراء وتقييمات الطلاب',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: LamhahColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
                   ...reviews.map(
                     (r) => Card(
+                      margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: Container(
                           padding: const EdgeInsets.symmetric(
@@ -1593,8 +1709,11 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.star_rounded,
-                                  color: Colors.amber, size: 18),
+                              const Icon(
+                                Icons.star_rounded,
+                                color: Colors.amber,
+                                size: 18,
+                              ),
                               const SizedBox(width: 3),
                               Text(
                                 '${r['rating']}',
@@ -1610,6 +1729,59 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                     ),
                   ),
                 ],
+              ],
+            ),
+    );
+  }
+
+  Widget _detailTabButton({
+    required int index,
+    required IconData icon,
+    required String label,
+  }) {
+    final selected = activeTab == index;
+    return Expanded(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => setState(() => activeTab = index),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
+          decoration: BoxDecoration(
+            gradient: selected
+                ? const LinearGradient(
+                    colors: [LamhahColors.navy, LamhahColors.blue],
+                  )
+                : null,
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? LamhahColors.gold : Colors.black54,
+              ),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                    color: selected ? Colors.white : LamhahColors.navy,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
               ],
             ),
     );
