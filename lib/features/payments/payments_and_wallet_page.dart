@@ -1878,10 +1878,8 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     setState(() => loading = true);
     try {
       await PlatformConfig.instance.refresh();
-      final uRows = await supabase
-          .from('profiles')
-          .select('*')
-          .order('created_at', ascending: false);
+      // Use SECURITY DEFINER RPC to get users with emails (excludes admin accounts)
+      final uRows = await supabase.rpc('admin_list_users');
       final wRows = await supabase.from('instructor_wallets').select('*');
       final pRows = await supabase
           .from('payout_requests')
@@ -2031,41 +2029,124 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                     itemBuilder: (context, index) {
                       final u = users[index];
                       final active = u['account_status'] == 'active';
+                      final role = (u['role'] ?? 'student').toString();
+                      final roleLabel = role == 'instructor'
+                          ? 'مدرّب'
+                          : role == 'student'
+                              ? 'طالب'
+                              : role;
+                      final email = (u['email'] ?? '').toString();
+                      final phone = (u['phone'] ?? '').toString();
                       return Card(
                         margin: const EdgeInsets.only(bottom: 10),
-                        child: ListTile(
-                          leading: CircleAvatar(
-                            backgroundColor: LamhahColors.softBlue,
-                            child: Text(
-                              (u['role'] ?? 'S')
-                                  .toString()
-                                  .substring(0, 1)
-                                  .toUpperCase(),
-                            ),
+                        elevation: 2,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(
+                            color: active ? Colors.green.shade100 : Colors.red.shade100,
+                            width: 1,
                           ),
-                          title: Text(
-                            (u['full_name'] ?? 'مستخدم').toString(),
-                            style: const TextStyle(fontWeight: FontWeight.bold),
-                          ),
-                          subtitle: Text(
-                            'الصلاحية: ${u['role']}  •  الهاتف: ${u['phone'] ?? '-'}',
-                          ),
-                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                            TextButton(
-                              onPressed: () => toggleUserStatus(u),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: role == 'instructor'
+                                  ? LamhahColors.gold.withValues(alpha: 0.2)
+                                  : LamhahColors.softBlue,
                               child: Text(
-                                active ? 'نشط (إيقاف)' : 'موقوف (تفعيل)',
+                                role.substring(0, 1).toUpperCase(),
                                 style: TextStyle(
-                                  color: active ? Colors.green : Colors.red,
+                                  fontWeight: FontWeight.bold,
+                                  color: role == 'instructor'
+                                      ? LamhahColors.gold.shade800
+                                      : LamhahColors.navy,
                                 ),
                               ),
                             ),
-                            IconButton(
-                              tooltip: 'حذف المستخدم',
-                              onPressed: () => _deleteUser(u),
-                              icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade700, size: 20),
+                            title: Text(
+                              (u['full_name'] ?? 'مستخدم').toString(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                color: LamhahColors.navy,
+                              ),
                             ),
-                          ]),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const SizedBox(height: 2),
+                                Row(children: [
+                                  Icon(Icons.verified_user_rounded,
+                                      size: 13,
+                                      color: active ? Colors.green : Colors.red),
+                                  const SizedBox(width: 4),
+                                  Text(
+                                    '$roleLabel • ${active ? 'نشط' : 'موقوف'}',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: active ? Colors.green.shade700 : Colors.red.shade700,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ]),
+                                if (email.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 2),
+                                    child: Row(children: [
+                                      const Icon(Icons.email_rounded, size: 12, color: Colors.black54),
+                                      const SizedBox(width: 4),
+                                      Expanded(
+                                        child: Text(
+                                          email,
+                                          style: const TextStyle(fontSize: 11.5, color: Colors.black54),
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ]),
+                                  ),
+                                if (phone.isNotEmpty)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: 1),
+                                    child: Row(children: [
+                                      const Icon(Icons.phone_rounded, size: 12, color: Colors.black54),
+                                      const SizedBox(width: 4),
+                                      Text(phone,
+                                          style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+                                    ]),
+                                  ),
+                              ],
+                            ),
+                            isThreeLine: true,
+                            trailing: PopupMenuButton<String>(
+                              icon: const Icon(Icons.more_vert_rounded),
+                              onSelected: (v) {
+                                if (v == 'toggle') toggleUserStatus(u);
+                                if (v == 'delete') _deleteUser(u);
+                              },
+                              itemBuilder: (ctx) => [
+                                PopupMenuItem(
+                                  value: 'toggle',
+                                  child: Row(children: [
+                                    Icon(
+                                      active ? Icons.block_rounded : Icons.check_circle_rounded,
+                                      color: active ? Colors.orange : Colors.green,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
+                                  ]),
+                                ),
+                                PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(children: [
+                                    Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 18),
+                                    const SizedBox(width: 8),
+                                    Text('حذف نهائي', style: TextStyle(color: Colors.red.shade700)),
+                                  ]),
+                                ),
+                              ],
+                            ),
+                          ),
                         ),
                       );
                     },
