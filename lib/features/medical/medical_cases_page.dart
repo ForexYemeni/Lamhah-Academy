@@ -876,47 +876,6 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     }
   }
 
-  Future<bool> _confirmPassword() async {
-    final ctrl = TextEditingController();
-    bool obscure = true;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
-        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف النهائي.',
-            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6), textAlign: TextAlign.center),
-          const SizedBox(height: 14),
-          TextField(controller: ctrl, obscureText: obscure,
-            decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setDlg(() => obscure = !obscure)),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد الحذف')),
-        ],
-      )),
-    );
-    if (result != true) return false;
-    final pw = ctrl.text.trim();
-    if (pw.isEmpty) { if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true); return false; }
-    try {
-      final email = supabase.auth.currentUser?.email;
-      if (email == null) return false;
-      await supabase.auth.signInWithPassword(email: email, password: pw);
-      return true;
-    } catch (e) {
-      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
-      return false;
-    }
-  }
-
   Future<void> _deleteCase(Map<String, dynamic> c) async {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
@@ -930,10 +889,9 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
       ],
     ));
     if (ok != true) return;
-    if (!await _confirmPassword()) return;
     try {
-      final res = await invokeEdgeFunction('admin-delete', body: {'entity': 'medical_case', 'id': c['id'].toString()});
-      if (res['ok'] != true) throw Exception(res['error']?.toString() ?? 'فشل الحذف');
+      // Direct delete via RLS policy (admin has DELETE permission via med_cases_delete_admin)
+      await supabase.from('medical_cases').delete().eq('id', c['id'].toString());
       if (mounted) { showMessage(context, '✅ تم حذف الحالة بنجاح'); load(); }
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);

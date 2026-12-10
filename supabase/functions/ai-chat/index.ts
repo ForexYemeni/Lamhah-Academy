@@ -1,78 +1,132 @@
-import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+// ai-chat v8 - same pattern as working library-access
+import "https://esm.sh/@supabase/supabase-js@2";
 
-var corsHeaders = {
+const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-function jsonReply(body, status) {
-  status = status || 200;
+function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
-    status: status,
-    headers: Object.assign({}, corsHeaders, { "Content-Type": "application/json" }),
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
-serve(async (req) => {
+Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  try {
-    var authHeader = req.headers.get("Authorization") || "";
-    var apiKeyHeader = req.headers.get("apikey") || "";
-    var url = Deno.env.get("SUPABASE_URL") || "";
-    var serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    var client = createClient(url, apiKeyHeader, { global: { headers: { Authorization: authHeader } } });
-    var ur = await client.auth.getUser();
-    if (ur.error || !ur.data.user) return jsonReply({ error: "auth_required" }, 401);
-    var user = ur.data.user;
-    var tRes = await client.from("system_toggles").select("is_enabled").eq("key", "ai_enabled").maybeSingle();
-    if (!tRes.data || !tRes.data.is_enabled) return jsonReply({ error: "ai_disabled" }, 403);
-    var admin = createClient(url, serviceKey, { auth: { persistSession: false } });
-    var sRes = await admin.from("platform_settings").select("ai_api_key, ai_connected, ai_model").eq("id", 1).maybeSingle();
-    var s = sRes.data || {};
-    if (!s.ai_connected || !s.ai_api_key) return jsonReply({ error: "ai_not_connected" }, 503);
-    var pRes = await client.from("profiles").select("role, subscription_tier").eq("id", user.id).maybeSingle();
-    var p = pRes.data || {};
-    var isAdmin = p.role === "admin" || p.role === "superadmin";
-    var isPremium = isAdmin || p.subscription_tier === "premium" || p.subscription_tier === "pro";
-    var limit = isPremium ? 200 : 20;
-    var today = new Date().toISOString().slice(0, 10);
-    var uRes = await admin.from("ai_daily_usage").select("messages_used").eq("user_id", user.id).eq("usage_date", today).maybeSingle();
-    var used = (uRes.data && uRes.data.messages_used) || 0;
-    if (used >= limit && !isAdmin) return jsonReply({ error: "daily_limit_reached" }, 429);
-    var bodyObj = {};
-    try { bodyObj = await req.json(); } catch (_) {}
-    var userMessage = (bodyObj.message || "").trim();
-    if (!userMessage) return jsonReply({ error: "empty" }, 400);
-    var history = Array.isArray(bodyObj.history) ? bodyObj.history.slice(-20) : [];
-    var messages = [
-      { role: "system", content: "أنت مساعد طبي تعليمي لأكاديمية لمحة الطبية. أجب بالعربية بدقة ووضوح." },
-    ];
-    for (var i = 0; i < history.length; i++) {
-      messages.push({ role: history[i].role || "user", content: String(history[i].content || "") });
-    }
-    messages.push({ role: "user", content: userMessage });
-    var reply = "", tokens = 0;
-    try {
-      var resp = await fetch("https://api.x.ai/v1/chat/completions", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + s.ai_api_key },
-        body: JSON.stringify({ model: s.ai_model || "grok-2-1212", messages: messages, temperature: 0.5, max_tokens: 1024 }),
-      });
-      if (!resp.ok) { var t = await resp.text(); return jsonReply({ error: "upstream", detail: t.slice(0, 300) }, 502); }
-      var data = await resp.json();
-      reply = data.choices && data.choices[0] ? (data.choices[0].message.content || "") : "";
-      tokens = data.usage ? (data.usage.total_tokens || 0) : 0;
-    } catch (e) {
-      return jsonReply({ error: "upstream", detail: e.message || String(e) }, 502);
-    }
-    await admin.from("ai_daily_usage").upsert({
-      user_id: user.id, usage_date: today, messages_used: used + 1, total_tokens: tokens,
-    }, { onConflict: "user_id,usage_date" });
-    try { await admin.from("ai_usage_log").insert({ user_id: user.id, user_message: userMessage.slice(0, 2000), assistant_reply: reply.slice(0, 4000), tokens_used: tokens }); } catch (_) {}
-    return jsonReply({ reply: reply });
-  } catch (e) {
-    return jsonReply({ error: "internal", detail: e.message || String(e) }, 500);
+  if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
+
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceKey) return json({ error: "server_not_configured" }, 500);
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData?.user) return json({ error: "auth_required" }, 401);
+  const userId = userData.user.id;
+
+  // Check AI toggle
+  const { data: toggle } = await userClient
+    .from("system_toggles")
+    .select("is_enabled")
+    .eq("key", "ai_enabled")
+    .maybeSingle();
+  if (!toggle?.is_enabled) return json({ error: "ai_disabled" }, 403);
+
+  // Get settings using service role
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  const { data: settings } = await admin
+    .from("platform_settings")
+    .select("ai_api_key, ai_connected, ai_model")
+    .eq("id", 1)
+    .maybeSingle();
+  if (!settings?.ai_connected || !settings.ai_api_key) {
+    return json({ error: "ai_not_connected" }, 503);
   }
+
+  // Get role
+  const { data: profile } = await userClient
+    .from("profiles")
+    .select("role, subscription_tier")
+    .eq("id", userId)
+    .maybeSingle();
+  const role = profile?.role ?? "student";
+  const tier = profile?.subscription_tier ?? "";
+  const isAdmin = role === "admin" || role === "superadmin";
+  const isPremium = isAdmin || tier === "premium" || tier === "pro";
+  const limit = isPremium ? 200 : 20;
+
+  // Daily usage
+  const today = new Date().toISOString().slice(0, 10);
+  const { data: usageRow } = await admin
+    .from("ai_daily_usage")
+    .select("messages_used")
+    .eq("user_id", userId)
+    .eq("usage_date", today)
+    .maybeSingle();
+  const used = usageRow?.messages_used ?? 0;
+  if (used >= limit && !isAdmin) return json({ error: "daily_limit_reached" }, 429);
+
+  // Parse body
+  let body: { message?: string; history?: Array<{ role?: string; content?: string }> } = {};
+  try { body = await req.json(); } catch { /* ignore */ }
+  const userMessage = (body.message ?? "").toString().trim();
+  if (!userMessage) return json({ error: "empty" }, 400);
+
+  const history = Array.isArray(body.history) ? body.history.slice(-20) : [];
+  const messages: Array<{ role: string; content: string }> = [
+    { role: "system", content: "أنت مساعد طبي تعليمي لأكاديمية لمحة الطبية. أجب بالعربية بدقة ووضوح." },
+  ];
+  for (const h of history) {
+    messages.push({ role: h.role ?? "user", content: String(h.content ?? "") });
+  }
+  messages.push({ role: "user", content: userMessage });
+
+  let reply = "";
+  let tokens = 0;
+  try {
+    const r = await fetch("https://api.x.ai/v1/chat/completions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + settings.ai_api_key },
+      body: JSON.stringify({
+        model: settings.ai_model ?? "grok-2-1212",
+        messages,
+        temperature: 0.5,
+        max_tokens: 1024,
+      }),
+    });
+    if (!r.ok) {
+      const t = await r.text();
+      return json({ error: "upstream", detail: t.slice(0, 300) }, 502);
+    }
+    const d = await r.json();
+    if (d.choices?.[0]) reply = d.choices[0].message?.content ?? "";
+    tokens = d.usage?.total_tokens ?? 0;
+  } catch (e: unknown) {
+    return json({ error: "upstream", detail: e instanceof Error ? e.message : String(e) }, 502);
+  }
+
+  await admin.from("ai_daily_usage").upsert({
+    user_id: userId,
+    usage_date: today,
+    messages_used: used + 1,
+    total_tokens: tokens,
+  }, { onConflict: "user_id,usage_date" });
+
+  try {
+    await admin.from("ai_usage_log").insert({
+      user_id: userId,
+      user_message: userMessage.slice(0, 2000),
+      assistant_reply: reply.slice(0, 4000),
+      tokens_used: tokens,
+    });
+  } catch { /* ignore */ }
+
+  return json({ reply });
 });

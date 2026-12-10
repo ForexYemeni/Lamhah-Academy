@@ -3455,49 +3455,12 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
     }
   }
 
-  Future<bool> _confirmPasswordDialog() async {
-    final ctrl = TextEditingController();
-    bool obscure = true;
-    final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
-      builder: (ctx, setDlg) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 44),
-        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text('هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف النهائي.',
-            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6), textAlign: TextAlign.center),
-          const SizedBox(height: 14),
-          TextField(controller: ctrl, obscureText: obscure,
-            decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setDlg(() => obscure = !obscure)),
-              border: const OutlineInputBorder())),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد الحذف')),
-        ],
-      )));
-    if (result != true) return false;
-    final pw = ctrl.text.trim();
-    if (pw.isEmpty) { if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true); return false; }
-    try {
-      final email = supabase.auth.currentUser?.email;
-      if (email == null) return false;
-      await supabase.auth.signInWithPassword(email: email, password: pw);
-      return true;
-    } catch (e) {
-      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
-      return false;
-    }
-  }
-
   Future<void> deleteCourse(Map<String, dynamic> c) async {
     final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
       icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
       title: Text('حذف الدورة: ${c['title']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
       content: Text(widget.isAdmin
-          ? 'سيتم حذف الدورة نهائياً مع جميع دروسها واختباراتها واشتراكات الطلاب. هذا الإجراء لا يمكن التراجع.'
+          ? 'سيتم حذف الدورة نهائياً مع جميع دروسها واختباراتها. هذا الإجراء لا يمكن التراجع.'
           : 'سيتم حذف مسودة الدورة نهائياً.',
         style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
       actions: [
@@ -3506,16 +3469,9 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
           onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
       ]));
     if (ok != true) return;
-    if (widget.isAdmin) {
-      if (!await _confirmPasswordDialog()) return;
-    }
     try {
-      if (widget.isAdmin) {
-        final res = await invokeEdgeFunction('admin-delete', body: {'entity': 'course', 'id': c['id'].toString()});
-        if (res['ok'] != true) throw Exception(res['error']?.toString() ?? 'فشل الحذف');
-      } else {
-        await supabase.from('courses').delete().eq('id', c['id'].toString());
-      }
+      // Use direct delete via RLS - admin policy allows DELETE; instructor policy allows own draft delete
+      await supabase.from('courses').delete().eq('id', c['id'].toString());
       if (mounted) { showMessage(context, '✅ تم حذف الدورة بنجاح'); loadCourses(); }
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);

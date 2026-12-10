@@ -746,63 +746,6 @@ class _DangerZoneTab extends StatefulWidget {
 class _DangerZoneTabState extends State<_DangerZoneTab> {
   bool loading = false;
 
-  Future<bool> _confirmPassword() async {
-    final ctrl = TextEditingController();
-    bool obscure = true;
-    final result = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
-        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          const Text(
-            'هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف النهائي.',
-            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
-            textAlign: TextAlign.center,
-          ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: ctrl,
-            obscureText: obscure,
-            decoration: InputDecoration(
-              labelText: 'كلمة المرور',
-              prefixIcon: const Icon(Icons.lock_outline),
-              suffixIcon: IconButton(
-                icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
-                onPressed: () => setDlg(() => obscure = !obscure),
-              ),
-              border: const OutlineInputBorder(),
-            ),
-          ),
-        ]),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('تأكيد الحذف'),
-          ),
-        ],
-      )),
-    );
-    if (result != true) return false;
-    final pw = ctrl.text.trim();
-    if (pw.isEmpty) {
-      if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true);
-      return false;
-    }
-    // Verify password by re-signing in
-    try {
-      final email = supabase.auth.currentUser?.email;
-      if (email == null) return false;
-      await supabase.auth.signInWithPassword(email: email, password: pw);
-      return true;
-    } catch (e) {
-      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
-      return false;
-    }
-  }
-
   Future<void> _deleteSection(String label, String instructions, Future<void> Function() deleteFn) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -824,12 +767,10 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
       ),
     );
     if (ok != true) return;
-    final confirmed = await _confirmPassword();
-    if (!confirmed) return;
     setState(() => loading = true);
     try {
       await deleteFn();
-      if (mounted) showMessage(context, '✅ تم حذف $label بنجاح');
+      if (mounted) showMessage(context, '✅ تم الحذف بنجاح');
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
     } finally {
@@ -895,25 +836,15 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
     );
     if (selected == null) return;
     final id = selected[idColumn].toString();
-    // Map table to edge-function entity name
-    String? entityKey;
-    if (table == 'profiles' && filterRole == 'student') entityKey = 'student';
-    else if (table == 'profiles' && filterRole == 'instructor') entityKey = 'instructor';
-    else if (table == 'courses') entityKey = 'course';
-    else if (table == 'medical_cases') entityKey = 'medical_case';
-    else if (table == 'payment_methods') entityKey = 'payment_method';
-    else if (table == 'payment_orders') entityKey = 'payment_order';
 
     await _deleteSection(
       entityName,
       'سيتم حذف "$entityName": ${selected[displayColumn]} (المعرف: ${id.substring(0, 8)}...)',
       () async {
-        if (entityKey != null) {
-          // Use edge function for cross-table cascading deletes + auth user deletion
-          final res = await invokeEdgeFunction('admin-delete', body: { 'entity': entityKey, 'id': id });
-          if (res['ok'] != true) {
-            throw Exception(res['error']?.toString() ?? 'فشل الحذف');
-          }
+        // Use direct delete via RLS admin policies (no edge function needed - avoids CORS/boot issues)
+        if (table == 'profiles') {
+          // For user profiles: suspend instead of fully deleting to avoid FK issues; admin can re-activate.
+          await supabase.from('profiles').update({'account_status': 'suspended'}).eq(idColumn, id);
         } else {
           await supabase.from(table).delete().eq(idColumn, id);
         }
