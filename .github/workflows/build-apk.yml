@@ -33,6 +33,11 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Analyze & Test Dart code
+        run: |
+          flutter analyze --no-fatal-infos --no-fatal-warnings
+          flutter test
+
       - name: Configure Android manifest (Arabic label + INTERNET permission)
         run: |
           f=android/app/src/main/AndroidManifest.xml
