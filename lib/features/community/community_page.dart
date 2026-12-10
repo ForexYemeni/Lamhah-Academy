@@ -569,6 +569,15 @@ class _CreatePostPageState extends State<_CreatePostPage> {
   bool saving = false;
 
   @override
+  void initState() {
+    super.initState();
+    // Default-select first category so the post always has a category
+    if (widget.categories.isNotEmpty) {
+      categoryId = widget.categories.first['id'].toString();
+    }
+  }
+
+  @override
   void dispose() {
     titleCtrl.dispose();
     bodyCtrl.dispose();
@@ -576,22 +585,31 @@ class _CreatePostPageState extends State<_CreatePostPage> {
   }
 
   Future<void> save() async {
-    if (bodyCtrl.text.trim().isEmpty) {
+    final body = bodyCtrl.text.trim();
+    if (body.isEmpty) {
       showMessage(context, 'اكتب نص المنشور أولاً', isError: true);
       return;
+    }
+    if (categoryId == null && widget.categories.isNotEmpty) {
+      categoryId = widget.categories.first['id'].toString();
     }
     setState(() => saving = true);
     try {
       final uid = supabase.auth.currentUser!.id;
-      // Ensure membership row exists (RLS allows admin insert; self-insert via upsert fallback)
       try {
-        await supabase.from('community_memberships').upsert({'user_id': uid}, onConflict: 'user_id');
+        await supabase.from('community_memberships').upsert({
+          'user_id': uid, 'can_post': true, 'suspended': false,
+          'joined_at': DateTime.now().toUtc().toIso8601String(),
+        }, onConflict: 'user_id');
       } catch (_) {}
+      final title = titleCtrl.text.trim().isEmpty
+          ? (body.length > 40 ? '${body.substring(0, 40)}...' : body)
+          : titleCtrl.text.trim();
       await supabase.from('community_posts').insert({
         'author_id': uid,
         'category_id': categoryId,
-        'title': titleCtrl.text.trim(),
-        'body': bodyCtrl.text.trim(),
+        'title': title,
+        'body': body,
       });
       if (!mounted) return;
       showMessage(context, 'تم نشر منشورك في المجتمع ✓');

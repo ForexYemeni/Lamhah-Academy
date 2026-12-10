@@ -721,13 +721,16 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     load();
   }
 
+  String? loadError;
   Future<void> load() async {
-    setState(() => loading = true);
+    setState(() { loading = true; loadError = null; });
     try {
       final rows = await supabase.from('medical_cases').select('*').order('created_at', ascending: false).limit(200);
       if (!mounted) return;
       setState(() { cases = List<Map<String, dynamic>>.from(rows); loading = false; });
-    } catch (_) { if (mounted) setState(() => loading = false); }
+    } catch (e) {
+      if (mounted) setState(() { loading = false; loadError = e.toString(); });
+    }
   }
 
   Future<void> setStatus(Map<String, dynamic> c, String status, {bool caseOfDay = false, bool pinned = false}) async {
@@ -752,7 +755,19 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
       appBar: AppBar(title: const Text('إدارة الحالات الطبية')),
       body: RefreshIndicator(
         onRefresh: load,
-        child: ListView.builder(
+        child: loadError != null
+          ? ListView(children: [
+              Padding(padding: const EdgeInsets.all(24), child: Column(children: [
+                const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
+                const SizedBox(height: 12),
+                const Text('تعذر تحميل الحالات الطبية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+                const SizedBox(height: 8),
+                Text(loadError!, style: const TextStyle(fontSize: 12, color: Colors.red)),
+                const SizedBox(height: 16),
+                FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')),
+              ])),
+            ])
+          : ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: cases.length,
           itemBuilder: (context, i) {
