@@ -856,14 +856,14 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
     setState(() => loading = true);
     List<Map<String, dynamic>> items = [];
     try {
-      var q = supabase.from(table).select('$idColumn, $displayColumn${filterRole != null ? ', role' : ''}').order(displayColumn);
+      // Apply filters BEFORE order() because PostgrestTransformBuilder doesn't support eq() after order()
+      var q = supabase.from(table).select('$idColumn, $displayColumn${filterRole != null ? ', role' : ''}');
       if (filterRole != null) q = q.eq('role', filterRole);
       if (filterExtra != null) {
-        // filterExtra format: "col:val"
         final parts = filterExtra.split(':');
         if (parts.length == 2) q = q.eq(parts[0], parts[1]);
       }
-      final rows = await q;
+      final rows = await q.order(displayColumn);
       items = List<Map<String, dynamic>>.from(rows);
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ في التحميل: $e', isError: true);
