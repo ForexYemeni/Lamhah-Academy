@@ -676,12 +676,12 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                         Text('آخر خطأ: $lastError', style: const TextStyle(color: Colors.red, fontSize: 11.5)),
                       ],
                       const SizedBox(height: 16),
-                      TextField(controller: keyCtrl, obscureText: true,
-                          decoration: appInput('مفتاح API جديد (يبدأ بـ xai- أو xpl_)', Icons.vpn_key_rounded)),
+                      TextField(controller: keyCtrl, obscureText: false,
+                          decoration: appInput('مفتاح API جديد (من console.x.ai)', Icons.vpn_key_rounded)),
                       Padding(
                         padding: const EdgeInsets.only(top: 4, right: 4),
                         child: Text(
-                          'احصل على المفتاح من ➜ console.x.ai',
+                          'احصل على مفتاح مجاني/مدفوع من ➜ console.x.ai',
                           style: TextStyle(fontSize: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
                         ),
                       ),
