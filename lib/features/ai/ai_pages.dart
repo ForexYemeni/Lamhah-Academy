@@ -540,14 +540,14 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         }).eq('id', 1);
       }
       if (ok) {
-        final providerLabel = providerName == 'gemini' ? 'Google Gemini (مجاني)' : 'xAI Grok';
-        showMessage(context, '✅ تم الاتصال بنجاح عبر $providerLabel — النموذج: $detectedModel');
+        final labels = {'gemini': 'Google Gemini (مجاني)', 'groq': 'Groq Llama (مجاني سريع)', 'xai': 'xAI Grok (مدفوع)'};
+        final label = labels[providerName] ?? providerName;
+        showMessage(context, '✅ تم الاتصال بنجاح عبر $label — النموذج: $detectedModel');
         keyCtrl.clear();
         await _toggleSystem('ai_enabled', true);
         await load();
       } else {
-        // Don't save failed keys to avoid replacing a working key with a bad one
-        showMessage(context, '❌ فشل الاتصال:\n${data['message'] ?? 'خطأ غير معروف'}\n\nتأكد من أن المفتاح كاملاً وصحيحاً من aistudio.google.com/apikey', isError: true);
+        showMessage(context, '❌ فشل الاتصال:\n${data['message'] ?? 'خطأ غير معروف'}\n\nتأكد من لصق المفتاح كاملاً من صفحة المزود.', isError: true);
         await load();
       }
     } catch (e) {
@@ -688,37 +688,35 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                         margin: const EdgeInsets.only(bottom: 10),
                         decoration: BoxDecoration(
                           gradient: LinearGradient(
-                            colors: [Colors.green.shade50, Colors.teal.shade50],
+                            colors: [Colors.purple.shade50, Colors.indigo.shade50],
                             begin: Alignment.topRight,
                             end: Alignment.bottomLeft,
                           ),
                           borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.green.shade200),
+                          border: Border.all(color: Colors.purple.shade200),
                         ),
                         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Icon(Icons.auto_awesome_rounded, color: Colors.green.shade700, size: 22),
+                          Icon(Icons.auto_awesome_rounded, color: Colors.purple.shade700, size: 22),
                           const SizedBox(width: 10),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const Text('💎 ذكاء اصطناعي مجاني 100% (بدون بطاقة دفع)',
-                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B5E20))),
+                            const Text('🚀 الصق أي مفتاح والذكاء يعمل فوراً',
+                                style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF4A148C))),
+                            const SizedBox(height: 6),
+                            const Text('🆓 Groq (الأسرع والمجاني): console.groq.com (يبدأ بـ gsk_)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('🆓 Google Gemini (مجاني): aistudio.google.com/apikey (يبدأ بـ AIza أو AQ.)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('💰 xAI Grok (مدفوع): console.x.ai (يبدأ بـ xai-)', style: TextStyle(fontSize: 11, color: Color(0xFF6A1B9A), height: 1.5)),
                             const SizedBox(height: 4),
-                            Text('1. افتح ➜ aistudio.google.com/apikey',
-                                style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
-                            Text('2. سجّل دخولك بحساب Google واضغط Create API Key',
-                                style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
-                            Text('3. المفتاح الصحيح يبدأ عادة بـ AIza (طويل حوالي 40 حرف)',
-                                style: TextStyle(fontSize: 11, color: Colors.green.shade900, fontWeight: FontWeight.w600)),
-                            Text('4. الصقه كاملاً أدناه ثم اضغط اختبار الاتصال',
-                                style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
+                            Text('سيتم التعرف على المزود تلقائياً وتجربة اتصاله.',
+                                style: TextStyle(fontSize: 10.5, color: Colors.purple.shade900, fontStyle: FontStyle.italic)),
                           ])),
                         ]),
                       ),
                       TextField(controller: keyCtrl, obscureText: false,
-                          decoration: appInput('مفتاح API من Google AI Studio (AIza...)', Icons.vpn_key_rounded)),
+                          decoration: appInput('مفتاح AI (أي مزود — الصق هنا مباشرة)', Icons.vpn_key_rounded)),
                       Padding(
                         padding: const EdgeInsets.only(top: 4, right: 4),
                         child: Text(
-                          'النظام يقبل تلقائياً مفاتيح Google Gemini (مجاني) و xAI Grok',
+                          'الصق المفتاح كاملاً ولا تعدل شيئاً — النظام يكتشف المزود تلقائياً.',
                           style: TextStyle(fontSize: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
                         ),
                       ),

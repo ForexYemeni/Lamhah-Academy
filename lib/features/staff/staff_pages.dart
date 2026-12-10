@@ -925,8 +925,11 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
           .from('staff_members')
           .select('*, staff_roles(name, permissions)')
           .eq('user_id', uid)
-          .eq('is_active', true)
+          .order('created_at', ascending: false)
+          .limit(1)
           .maybeSingle();
+      // If the list endpoint returns an array, grab first item
+      // (some Supabase SDK versions return list even with maybeSingle after limit(1))
       if (m == null) {
         if (!mounted) return;
         setState(() => loading = false);
