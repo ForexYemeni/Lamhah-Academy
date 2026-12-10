@@ -2058,9 +2058,9 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                                 role.substring(0, 1).toUpperCase(),
                                 style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: role == 'instructor'
-                                      ? LamhahColors.gold.shade800
-                                      : LamhahColors.navy,
+                                color: role == 'instructor'
+                                    ? const Color(0xFFB7791F)
+                                    : LamhahColors.navy,
                                 ),
                               ),
                             ),
