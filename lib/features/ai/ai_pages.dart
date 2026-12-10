@@ -498,14 +498,15 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                           : InkWell(
                               onTap: () async {
                                 try {
-                                  final result = await FilePicker.platform.pickFiles(type: FileType.image, imageQuality: 70);
+                                  final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
                                   if (result == null || result.files.isEmpty || result.files.first.bytes == null) return;
                                   setS(() => uploadingReceipt = true);
                                   final file = result.files.first;
                                   final uid = supabase.auth.currentUser!.id;
                                   final ext = file.extension ?? 'jpg';
                                   final path = 'receipts/$uid/ai_${DateTime.now().millisecondsSinceEpoch}.$ext';
-                                  await supabase.storage.from('payment-receipts').uploadBinary(path, file.bytes!, fileOptions: FileOptions(contentType: 'image/$ext'));
+                                  final contentType = ext == 'png' ? 'image/png' : 'image/jpeg';
+                                  await supabase.storage.from('payment-receipts').uploadBinary(path, file.bytes!, fileOptions: FileOptions(contentType: contentType));
                                   final url = supabase.storage.from('payment-receipts').getPublicUrl(path);
                                   setS(() { receiptUrl = url; uploadingReceipt = false; });
                                 } catch(e) {
