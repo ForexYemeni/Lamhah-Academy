@@ -511,13 +511,18 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         'api_key': newKey,
       });
       final ok = data['ok'] == true;
+      final provider = (data['provider'] ?? '').toString();
+      final detectedModel = (data['model'] ?? (provider == 'xai' ? 'grok-2-1212' : 'gemini-2.0-flash')).toString();
+      // Determine provider for direct fallback
+      final looksLikeXAI = newKey.startsWith('xai-') || newKey.startsWith('xpl_') || newKey.startsWith('grok_');
+      final providerName = provider.isNotEmpty ? provider : (looksLikeXAI ? 'xai' : 'gemini');
       if (!mounted) return;
       // Step 2: Save result to DB via RPC (uses client's admin session)
       try {
         await supabase.rpc('admin_set_ai_status', params: {
           'p_api_key': newKey,
           'p_connected': ok,
-          'p_model': (data['model'] ?? 'grok-2-1212').toString(),
+          'p_model': detectedModel,
           'p_last_error': ok ? '' : (data['message'] ?? '').toString(),
         });
       } catch (dbErr) {
@@ -525,7 +530,9 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         await supabase.from('platform_settings').update({
           'ai_api_key': newKey,
           'ai_connected': ok,
-          'ai_model': (data['model'] ?? 'grok-2-1212').toString(),
+          'ai_provider': providerName,
+          'ai_model': detectedModel,
+          'ai_base_url': providerName == 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.x.ai/v1',
           'ai_last_error': ok ? '' : (data['message'] ?? '').toString(),
           'ai_key_masked': newKey.length > 12 ? (newKey.substring(0, 8) + '...' + newKey.substring(newKey.length - 4)) : newKey,
           'ai_last_test_at': DateTime.now().toUtc().toIso8601String(),
@@ -533,14 +540,14 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         }).eq('id', 1);
       }
       if (ok) {
-        showMessage(context, '✅ تم حفظ المفتاح والاتصال بنجاح بالنموذج ${data['model']}');
+        final providerLabel = providerName == 'gemini' ? 'Google Gemini (مجاني)' : 'xAI Grok';
+        showMessage(context, '✅ تم الاتصال بنجاح عبر $providerLabel — النموذج: $detectedModel');
         keyCtrl.clear();
         await _toggleSystem('ai_enabled', true);
         await load();
       } else {
-        // Still save the key (admin might want to save it and fix later)
-        showMessage(context, '⚠️ تم حفظ المفتاح لكن فشل الاتصال: ${data['message'] ?? 'خطأ'}\nتأكد من صحة المفتاح من console.x.ai', isError: true);
-        keyCtrl.clear();
+        // Don't save failed keys to avoid replacing a working key with a bad one
+        showMessage(context, '❌ فشل الاتصال:\n${data['message'] ?? 'خطأ غير معروف'}\n\nتأكد من أن المفتاح كاملاً وصحيحاً من aistudio.google.com/apikey', isError: true);
         await load();
       }
     } catch (e) {
@@ -692,14 +699,16 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                           Icon(Icons.auto_awesome_rounded, color: Colors.green.shade700, size: 22),
                           const SizedBox(width: 10),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const Text('💎 ذكاء اصطناعي مجاني 100%',
+                            const Text('💎 ذكاء اصطناعي مجاني 100% (بدون بطاقة دفع)',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B5E20))),
                             const SizedBox(height: 4),
                             Text('1. افتح ➜ aistudio.google.com/apikey',
                                 style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
-                            Text('2. اضغط Create API Key واختر مشروعاً جديداً',
+                            Text('2. سجّل دخولك بحساب Google واضغط Create API Key',
                                 style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
-                            Text('3. انسخ المفتاح (يبدأ بـ AIza) والصقه أدناه',
+                            Text('3. المفتاح الصحيح يبدأ عادة بـ AIza (طويل حوالي 40 حرف)',
+                                style: TextStyle(fontSize: 11, color: Colors.green.shade900, fontWeight: FontWeight.w600)),
+                            Text('4. الصقه كاملاً أدناه ثم اضغط اختبار الاتصال',
                                 style: TextStyle(fontSize: 11, color: Colors.green.shade900)),
                           ])),
                         ]),
