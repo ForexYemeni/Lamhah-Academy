@@ -332,18 +332,15 @@ class _AiSettingsTab extends StatefulWidget {
 class _AiSettingsTabState extends State<_AiSettingsTab> {
   bool loading = true;
   bool saving = false;
-  final modelCtrl = TextEditingController();
-  final baseUrlCtrl = TextEditingController();
   final sysPromptCtrl = TextEditingController();
   final dailyFreeCtrl = TextEditingController();
   double temp = 0.3;
   int maxTokens = 800;
-  String provider = 'openai';
 
   @override
   void initState() { super.initState(); load(); }
   @override
-  void dispose() { modelCtrl.dispose(); baseUrlCtrl.dispose(); sysPromptCtrl.dispose(); dailyFreeCtrl.dispose(); super.dispose(); }
+  void dispose() { sysPromptCtrl.dispose(); dailyFreeCtrl.dispose(); super.dispose(); }
 
   Future<void> load() async {
     try {
@@ -352,9 +349,6 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
           .eq('id', 1).maybeSingle();
       if (r == null || !mounted) { if (mounted) setState(() => loading = false); return; }
       setState(() {
-        provider = (r['ai_provider'] ?? 'xai').toString();
-        modelCtrl.text = (r['ai_model'] ?? 'grok-2-1212').toString();
-        baseUrlCtrl.text = (r['ai_base_url'] ?? 'https://api.x.ai/v1').toString();
         sysPromptCtrl.text = (r['ai_system_prompt'] ?? '').toString();
         dailyFreeCtrl.text = ((r['ai_daily_free_messages'] ?? 10) as num).toString();
         temp = ((r['ai_temperature'] ?? 0.3) as num).toDouble();
@@ -370,9 +364,6 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
     setState(() => saving = true);
     try {
       await supabase.from('platform_settings').update({
-        'ai_provider': provider,
-        'ai_model': modelCtrl.text.trim(),
-        'ai_base_url': baseUrlCtrl.text.trim(),
         'ai_temperature': temp,
         'ai_max_tokens': maxTokens,
         'ai_daily_free_messages': int.tryParse(dailyFreeCtrl.text.trim()) ?? 10,
@@ -402,34 +393,33 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Row(children: [
-                    Icon(Icons.security_rounded, color: LamhahColors.navy),
-                    SizedBox(width: 8),
-                    Expanded(child: Text(
-                      'المفاتيح تُحفظ على الخادم فقط ولا تُرسل إلى التطبيق. استخدم زر الاتصال للاختبار قبل التفعيل.',
-                      style: TextStyle(fontSize: 12, color: Colors.black54, height: 1.5),
-                    )),
-                  ]),
-                  const SizedBox(height: 14),
-                  DropdownButtonFormField<String>(
-                    value: provider,
-                    decoration: appInput('مزود الخدمة', Icons.cloud_outlined),
-                    items: const [
-                      DropdownMenuItem(value: 'xai', child: Text('xAI (Grok)')),
-                      DropdownMenuItem(value: 'openai', child: Text('OpenAI (GPT)')),
-                      DropdownMenuItem(value: 'custom', child: Text('مزود مخصص (متوافق مع OpenAI)')),
-                    ],
-                    onChanged: (v) => setState(() => provider = v ?? 'xai'),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [Colors.green.shade50, Colors.teal.shade50]),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: Colors.green.shade200),
+                    ),
+                    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Icon(Icons.auto_fix_high_rounded, color: Colors.green.shade700, size: 22),
+                      const SizedBox(width: 10),
+                      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        const Text('إعدادات ذكية — النظام يتعرف على المزود تلقائياً',
+                            style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF1B5E20))),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'لا تحتاج لتحديد المزود أو اسم النموذج. فقط الصق المفتاح في تبويب "الاتصال" وسيكتشف النظام كل شيء تلقائياً.',
+                          style: TextStyle(fontSize: 11, color: Color(0xFF2E7D32), height: 1.5),
+                        ),
+                      ])),
+                    ]),
                   ),
-                  const SizedBox(height: 12),
-                  TextField(controller: modelCtrl, decoration: appInput('اسم النموذج', Icons.smart_toy_outlined)),
-                  const SizedBox(height: 12),
-                  TextField(controller: baseUrlCtrl, decoration: appInput('رابط الـ API الأساسي', Icons.link_rounded)),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 16),
                   TextField(controller: dailyFreeCtrl, keyboardType: TextInputType.number,
-                      decoration: appInput('عدد الرسائل المجانية اليومية', Icons.free_cancellation_rounded)),
+                      decoration: appInput('عدد الرسائل المجانية اليومية للمستخدمين', Icons.free_cancellation_rounded)),
                   const SizedBox(height: 14),
                   Text('درجة الإبداع (Temperature): ${temp.toStringAsFixed(2)}', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text('0 = إجابات دقيقة ومحددة، 1.5 = إجابات إبداعية ومتنوعة', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                   Slider(value: temp, min: 0, max: 1.5, divisions: 30,
                       label: temp.toStringAsFixed(2), onChanged: (v) => setState(() => temp = v)),
                   const SizedBox(height: 8),
@@ -437,8 +427,8 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
                   Slider(value: maxTokens.toDouble(), min: 100, max: 4000, divisions: 39,
                       label: '$maxTokens', onChanged: (v) => setState(() => maxTokens = v.round())),
                   const SizedBox(height: 12),
-                  TextField(controller: sysPromptCtrl, maxLines: 4,
-                      decoration: appInput('System Prompt (تعليمات المساعد)', Icons.psychology_alt_rounded)),
+                  TextField(controller: sysPromptCtrl, maxLines: 5,
+                      decoration: appInput('System Prompt (تعليمات المساعد الشخصي)', Icons.psychology_alt_rounded)),
                   const SizedBox(height: 20),
                   SizedBox(height: 48, child: FilledButton(
                     style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
@@ -506,48 +496,54 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
     if (newKey.isEmpty) { showMessage(context, 'أدخل مفتاح API', isError: true); return; }
     setState(() => testing = true);
     try {
-      // Step 1: Test key with xAI via edge function (no DB access needed)
+      // Step 1: Universal auto-detect via v22 edge function
       final data = await invokeEdgeFunction('ai-test-connection', body: {
         'api_key': newKey,
       });
-      final ok = data['ok'] == true;
-      final provider = (data['provider'] ?? '').toString();
-      final detectedModel = (data['model'] ?? (provider == 'xai' ? 'grok-2-1212' : 'gemini-2.0-flash')).toString();
-      // Determine provider for direct fallback
-      final looksLikeXAI = newKey.startsWith('xai-') || newKey.startsWith('xpl_') || newKey.startsWith('grok_');
-      final providerName = provider.isNotEmpty ? provider : (looksLikeXAI ? 'xai' : 'gemini');
+      final ok = data['success'] == true;
+      final providerId = (data['provider'] ?? '').toString();
+      final providerName = (data['providerName'] ?? providerId).toString();
+      final detectedModel = (data['model'] ?? '').toString();
+      final baseUrl = (data['baseUrl'] ?? '').toString();
+      final fmt = (data['format'] ?? 'openai').toString();
+      final message = (data['message'] ?? data['error'] ?? '').toString();
+      final errors = data['errors'];
       if (!mounted) return;
-      // Step 2: Save result to DB via RPC (uses client's admin session)
-      try {
-        await supabase.rpc('admin_set_ai_status', params: {
-          'p_api_key': newKey,
-          'p_connected': ok,
-          'p_model': detectedModel,
-          'p_last_error': ok ? '' : (data['message'] ?? '').toString(),
-        });
-      } catch (dbErr) {
-        // Fallback: direct update
-        await supabase.from('platform_settings').update({
-          'ai_api_key': newKey,
-          'ai_connected': ok,
-          'ai_provider': providerName,
-          'ai_model': detectedModel,
-          'ai_base_url': providerName == 'gemini' ? 'https://generativelanguage.googleapis.com/v1beta' : 'https://api.x.ai/v1',
-          'ai_last_error': ok ? '' : (data['message'] ?? '').toString(),
-          'ai_key_masked': newKey.length > 12 ? (newKey.substring(0, 8) + '...' + newKey.substring(newKey.length - 4)) : newKey,
-          'ai_last_test_at': DateTime.now().toUtc().toIso8601String(),
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', 1);
-      }
+      // Step 2: Save result to DB via RPC
       if (ok) {
-        final labels = {'gemini': 'Google Gemini (مجاني)', 'groq': 'Groq Llama (مجاني سريع)', 'xai': 'xAI Grok (مدفوع)', 'openrouter': 'OpenRouter (مجاني - نماذج متعددة)'};
-        final label = labels[providerName] ?? providerName;
-        showMessage(context, '✅ تم الاتصال بنجاح عبر $label — النموذج: $detectedModel');
+        try {
+          await supabase.rpc('admin_set_ai_status', params: {
+            'p_api_key': newKey,
+            'p_connected': true,
+            'p_provider': providerId,
+            'p_model': detectedModel,
+            'p_base_url': baseUrl,
+            'p_format': fmt,
+            'p_last_error': '',
+          });
+        } catch (dbErr) {
+          await supabase.from('platform_settings').update({
+            'ai_api_key': newKey,
+            'ai_connected': true,
+            'ai_provider': providerId,
+            'ai_model': detectedModel,
+            'ai_base_url': baseUrl,
+            'ai_last_error': '',
+            'ai_key_masked': newKey.length > 12 ? (newKey.substring(0, 8) + '...' + newKey.substring(newKey.length - 4)) : newKey,
+            'ai_last_test_at': DateTime.now().toUtc().toIso8601String(),
+            'updated_at': DateTime.now().toUtc().toIso8601String(),
+          }).eq('id', 1);
+        }
+        showMessage(context, '✅ تم الاتصال بنجاح!\nالمزود: $providerName\nالنموذج: $detectedModel');
         keyCtrl.clear();
         await _toggleSystem('ai_enabled', true);
         await load();
       } else {
-        showMessage(context, '❌ فشل الاتصال:\n${data['message'] ?? 'خطأ غير معروف'}\n\nتأكد من لصق المفتاح كاملاً من صفحة المزود.', isError: true);
+        String errMsg = message;
+        if (errors is List && errors.isNotEmpty) {
+          errMsg = (errors as List).map((e) => '• ${e['provider']}: ${e['error']}').join('\n');
+        }
+        showMessage(context, '❌ فشل الاتصال:\n$errMsg\n\nتأكد من لصق المفتاح كاملاً وصحيحاً من صفحة المزود.', isError: true);
         await load();
       }
     } catch (e) {
@@ -568,8 +564,8 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
   Future<void> testConnection() async {
     setState(() => testing = true);
     try {
-      // If user typed a new key in the field, test that; otherwise test the stored key
       var curKey = keyCtrl.text.trim();
+      final testedNewKey = curKey.isNotEmpty;
       Map<String, dynamic>? s;
       if (curKey.isEmpty) {
         s = await supabase.from('platform_settings')
@@ -582,32 +578,46 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         setState(() => testing = false);
         return;
       }
-      // Test via edge function
       final data = await invokeEdgeFunction('ai-test-connection', body: {'api_key': curKey});
-      final ok = data['ok'] == true;
-      final testedNewKey = keyCtrl.text.trim().isNotEmpty;
+      final ok = data['success'] == true;
       if (!mounted) return;
+      final providerId = (data['provider'] ?? '').toString();
+      final providerName = (data['providerName'] ?? providerId).toString();
+      final detectedModel = (data['model'] ?? '').toString();
+      final baseUrl = (data['baseUrl'] ?? '').toString();
+      final fmt = (data['format'] ?? 'openai').toString();
+      final message = (data['message'] ?? data['error'] ?? '').toString();
       try {
         await supabase.rpc('admin_set_ai_status', params: {
           'p_api_key': testedNewKey ? curKey : null,
           'p_connected': ok,
-          'p_model': (data['model'] ?? s?['ai_model'] ?? 'grok-2-1212').toString(),
-          'p_last_error': ok ? '' : (data['message'] ?? '').toString(),
+          'p_provider': ok ? providerId : null,
+          'p_model': ok ? detectedModel : null,
+          'p_base_url': ok ? baseUrl : null,
+          'p_format': ok ? fmt : null,
+          'p_last_error': ok ? '' : message,
         });
       } catch (_) {
-        await supabase.from('platform_settings').update({
+        final updates = <String, dynamic>{
           'ai_connected': ok,
-          'ai_last_error': ok ? '' : (data['message'] ?? '').toString(),
+          'ai_last_error': ok ? '' : message,
           'ai_last_test_at': DateTime.now().toUtc().toIso8601String(),
           'updated_at': DateTime.now().toUtc().toIso8601String(),
-        }).eq('id', 1);
+        };
+        if (ok && testedNewKey) {
+          updates['ai_api_key'] = curKey;
+          updates['ai_provider'] = providerId;
+          updates['ai_model'] = detectedModel;
+          updates['ai_base_url'] = baseUrl;
+        }
+        await supabase.from('platform_settings').update(updates).eq('id', 1);
       }
       if (ok) {
-        showMessage(context, '✅ تم الاتصال بنجاح بالنموذج ${data['model']}');
+        showMessage(context, '✅ تم الاتصال بنجاح!\nالمزود: $providerName\nالنموذج: $detectedModel');
         await load();
         await _toggleSystem('ai_enabled', true);
       } else {
-        showMessage(context, 'فشل الاتصال: ${data['message'] ?? 'خطأ غير معروف'}', isError: true);
+        showMessage(context, 'فشل الاتصال: $message', isError: true);
         await load();
       }
     } catch (e) {
@@ -699,15 +709,16 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                           Icon(Icons.auto_awesome_rounded, color: Colors.purple.shade700, size: 22),
                           const SizedBox(width: 10),
                           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            const Text('🚀 الصق أي مفتاح والذكاء يعمل فوراً',
+                            const Text('🚀 الصق أي مفتاح والذكاء يعمل فوراً — كشف شامل',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF4A148C))),
                             const SizedBox(height: 6),
-                            const Text('🆓 OpenRouter (مئات النماذج المجانية): openrouter.ai (يبدأ بـ sk-or)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('🆓 OrcaRouter (مجاناً - جميع المزودين): orcarouter.ai (يبدأ بـ sk-orca-)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('🆓 OpenRouter (مئات النماذج): openrouter.ai (يبدأ بـ sk-or-v1-)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
                             const Text('🆓 Groq (الأسرع): console.groq.com (يبدأ بـ gsk_)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
                             const Text('🆓 Google Gemini: aistudio.google.com/apikey (يبدأ بـ AIza/AQ.)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
-                            const Text('💰 xAI Grok (مدفوع): console.x.ai (يبدأ بـ xai-)', style: TextStyle(fontSize: 11, color: Color(0xFF6A1B9A), height: 1.5)),
+                            const Text('🔄 يدعم أيضاً: OpenAI, DeepSeek, Fireworks, Perplexity, Together, Qwen, xAI', style: TextStyle(fontSize: 10.5, color: Color(0xFF6A1B9A), height: 1.5)),
                             const SizedBox(height: 4),
-                            Text('النظام يكتشف المزود تلقائياً ويتصل بأول نموذج مجاني متاح.',
+                            Text('النظام يكتشف المزود تلقائياً من المفتاح ويجرب النماذج المجانية.',
                                 style: TextStyle(fontSize: 10.5, color: Colors.purple.shade900, fontStyle: FontStyle.italic)),
                           ])),
                         ]),
