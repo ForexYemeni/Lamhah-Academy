@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../instructor_application/instructor_application_page.dart';
 
 // ======================================================
-// STUDENT CHECKOUT / PAYMENT RECEIPT SUBMISSION
+// STUDENT CHECKOUT / PAYMENT RECEIPT SUBMISSION (MULTI-CURRENCY + ONE-TAP COPY)
 // ======================================================
 
 class CoursePaymentCheckoutPage extends StatefulWidget {
@@ -23,6 +24,7 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
   bool submitting = false;
   List<Map<String, dynamic>> methods = [];
   String? selectedMethodId;
+  late String payCurrencyCode;
   final referenceController = TextEditingController();
   PlatformFile? receiptFile;
   Map<String, dynamic>? existingOrder;
@@ -30,6 +32,7 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
   @override
   void initState() {
     super.initState();
+    payCurrencyCode = PlatformConfig.instance.selectedCurrencyCode;
     loadPaymentData();
   }
 
@@ -42,6 +45,7 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
   Future<void> loadPaymentData() async {
     setState(() => loading = true);
     try {
+      await PlatformConfig.instance.refresh();
       final uid = supabase.auth.currentUser!.id;
       final mRows = await supabase
           .from('payment_methods')
@@ -63,6 +67,12 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
         methods = list;
         if (list.isNotEmpty) {
           selectedMethodId = list.first['id'].toString();
+          final methodCurr = (list.first['currency'] ?? '').toString();
+          if (methodCurr.isNotEmpty &&
+              PlatformConfig.instance.activeCurrencies
+                  .any((c) => c.code == methodCurr)) {
+            payCurrencyCode = methodCurr;
+          }
         }
         if ((orderRows as List).isNotEmpty) {
           existingOrder = Map<String, dynamic>.from(orderRows.first);
@@ -102,6 +112,7 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
 
     setState(() => submitting = true);
     try {
+      final cfg = PlatformConfig.instance;
       final uid = supabase.auth.currentUser!.id;
       String? receiptPath;
 
@@ -121,11 +132,21 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
         (m) => m['id'].toString() == selectedMethodId,
       );
 
+      final usdPrice =
+          num.tryParse(widget.course['price'].toString()) ?? 0;
+      final selectedCurr = cfg.currencyByCode(payCurrencyCode);
+      final convertedAmount = double.parse(
+        (usdPrice.toDouble() * selectedCurr.exchangeRate).toStringAsFixed(2),
+      );
+
       await supabase.from('payment_orders').insert({
         'student_id': uid,
         'course_id': widget.course['id'].toString(),
-        'amount': widget.course['price'],
+        'amount': usdPrice,
         'currency': widget.course['currency'] ?? 'USD',
+        'paid_currency': selectedCurr.code,
+        'exchange_rate': selectedCurr.exchangeRate,
+        'paid_amount': convertedAmount,
         'payment_method_id': selectedMethodId,
         'payment_method': method['name'],
         'payment_reference': referenceController.text.trim(),
@@ -134,7 +155,7 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
       });
 
       if (!mounted) return;
-      showMessage(context, 'تم إرسال طلب الاشتراك والدفع للمراجعة بنجاح');
+      showMessage(context, 'تم إرسال طلب الاشتراك والدفع للمراجعة بنجاح ✓');
       Navigator.pop(context, true);
     } on PostgrestException catch (e) {
       if (mounted) {
@@ -151,30 +172,160 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
 
   @override
   Widget build(BuildContext context) {
-    final selectedMethod = methods
-        .where((m) => m['id'].toString() == selectedMethodId)
-        .firstOrNull;
+    final cfg = PlatformConfig.instance;
+    final usdPrice = num.tryParse(widget.course['price'].toString()) ?? 0;
+    final origPrice = widget.course['original_price'] != null
+        ? num.tryParse(widget.course['original_price'].toString())
+        : null;
+    final discountPct = calculateDiscountPercent(usdPrice, origPrice);
+
+    final matchingMethods =
+        methods.where((m) => m['id'].toString() == selectedMethodId).toList();
+    final selectedMethod =
+        matchingMethods.isNotEmpty ? matchingMethods.first : null;
+    final payCurr = cfg.currencyByCode(payCurrencyCode);
+    final dueInSelected =
+        cfg.formatPriceUsd(usdPrice, currencyCode: payCurr.code);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('إتمام الاشتراك في الدورة')),
+      appBar: AppBar(
+        title: const Text('إتمام الاشتراك في الدورة'),
+        actions: const [CurrencySelectorAction()],
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
               padding: const EdgeInsets.all(18),
               child: Center(
                 child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
+                  constraints: const BoxConstraints(maxWidth: 580),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      buildGradientBanner(
-                        title: widget.course['title'].toString(),
-                        subtitle:
-                            'رسوم الاشتراك: ${widget.course['price']} ${widget.course['currency'] ?? 'USD'}',
-                        badge:
-                            'يُفعّل اشتراكك تلقائياً فور اعتماد الإدارة للإيصال.',
+                      // Luxury Summary Banner with Multi-Currency Equivalents
+                      Container(
+                        padding: const EdgeInsets.all(22),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              LamhahColors.royalDark,
+                              LamhahColors.navy,
+                              LamhahColors.blue,
+                            ],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(24),
+                          boxShadow: [
+                            BoxShadow(
+                              color: LamhahColors.royalDark
+                                  .withValues(alpha: 0.22),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (discountPct > 0)
+                              Container(
+                                margin: const EdgeInsets.only(bottom: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: LamhahColors.crimson,
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  'عرض خاص • خصم $discountPct%',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                            Text(
+                              widget.course['title'].toString(),
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 20,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.all(14),
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.10),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color:
+                                      LamhahColors.gold.withValues(alpha: 0.45),
+                                ),
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      const Text(
+                                        'المبلغ المطلوب تحويله:',
+                                        style: TextStyle(
+                                          color: Colors.white70,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      if (discountPct > 0 && origPrice != null)
+                                        Padding(
+                                          padding:
+                                              const EdgeInsets.only(left: 8),
+                                          child: Text(
+                                            cfg.formatPriceUsd(
+                                              origPrice,
+                                              currencyCode: payCurr.code,
+                                            ),
+                                            style: const TextStyle(
+                                              color: Colors.white54,
+                                              fontSize: 13,
+                                              decoration:
+                                                  TextDecoration.lineThrough,
+                                              decorationColor: Colors.white70,
+                                            ),
+                                          ),
+                                        ),
+                                      Text(
+                                        dueInSelected,
+                                        style: const TextStyle(
+                                          color: LamhahColors.gold,
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  if (payCurr.code != 'USD') ...[
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'يعادل \$${cfg.formatNumberSmart(usdPrice.toDouble())} دولار أمريكي (سعر الصرف المعتمد: 1\$ = ${cfg.formatNumberSmart(payCurr.exchangeRate)} ${payCurr.symbol})',
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12,
+                                      ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
+
                       if (existingOrder != null &&
                           existingOrder!['status'] == 'pending')
                         Card(
@@ -197,6 +348,7 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
                             ),
                           ),
                         ),
+
                       if (methods.isEmpty)
                         const Card(
                           child: Padding(
@@ -209,23 +361,62 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
                         )
                       else
                         Card(
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(22),
+                          ),
                           child: Padding(
                             padding: const EdgeInsets.all(20),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
                                 const Text(
-                                  '1. اختر وسيلة الدفع:',
+                                  '1. اختر عملة التحويل المناسبة لك:',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 15.5,
+                                    color: LamhahColors.navy,
+                                  ),
+                                ),
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 8,
+                                  runSpacing: 8,
+                                  children: cfg.activeCurrencies.map((c) {
+                                    final sel = c.code == payCurrencyCode;
+                                    final amt = cfg.formatPriceUsd(
+                                      usdPrice,
+                                      currencyCode: c.code,
+                                    );
+                                    return ChoiceChip(
+                                      selected: sel,
+                                      selectedColor: LamhahColors.navy,
+                                      labelStyle: TextStyle(
+                                        color: sel
+                                            ? Colors.white
+                                            : LamhahColors.navy,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                      label: Text('${c.nameAr} ($amt)'),
+                                      onSelected: (_) => setState(
+                                        () => payCurrencyCode = c.code,
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                                const Divider(height: 28),
+                                const Text(
+                                  '2. اختر الحساب البنكي أو المحفظة وانسخ الرقم:',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 15.5,
+                                    color: LamhahColors.navy,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
                                 DropdownButtonFormField<String>(
                                   value: selectedMethodId,
                                   decoration: appInput(
-                                    'وسيلة الدفع',
+                                    'وسيلة الدفع المعتمدة',
                                     Icons.account_balance_wallet_outlined,
                                   ),
                                   items: methods.map((m) {
@@ -234,44 +425,47 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
                                       child: Text(m['name'].toString()),
                                     );
                                   }).toList(),
-                                  onChanged: (v) =>
-                                      setState(() => selectedMethodId = v),
+                                  onChanged: (v) {
+                                    setState(() {
+                                      selectedMethodId = v;
+                                      final matching =
+                                          methods
+                                              .where((x) =>
+                                                  x['id'].toString() == v)
+                                              .toList();
+                                      final m = matching.isNotEmpty
+                                          ? matching.first
+                                          : null;
+                                      final mc =
+                                          (m?['currency'] ?? '').toString();
+                                      if (mc.isNotEmpty &&
+                                          cfg.activeCurrencies
+                                              .any((c) => c.code == mc)) {
+                                        payCurrencyCode = mc;
+                                      }
+                                    });
+                                  },
                                 ),
                                 if (selectedMethod != null) ...[
                                   const SizedBox(height: 14),
-                                  Container(
-                                    padding: const EdgeInsets.all(14),
-                                    decoration: BoxDecoration(
-                                      color: LamhahColors.softBlue,
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        SelectableText(
-                                          selectedMethod['account_details']
-                                              .toString(),
-                                          style: const TextStyle(
-                                            fontWeight: FontWeight.bold,
-                                            color: LamhahColors.navy,
-                                          ),
-                                        ),
-                                        const SizedBox(height: 6),
-                                        Text(
-                                          selectedMethod['instructions']
-                                              .toString(),
-                                        ),
-                                      ],
-                                    ),
+                                  buildCopyableAccountBox(
+                                    context,
+                                    title:
+                                        'بيانات ورقم حساب (${selectedMethod['name']})',
+                                    value: selectedMethod['account_details']
+                                        .toString(),
+                                    subtitle: selectedMethod['instructions']
+                                        .toString(),
+                                    copyLabel: 'رقم الحساب',
                                   ),
                                 ],
-                                const SizedBox(height: 18),
+                                const Divider(height: 28),
                                 const Text(
-                                  '2. بيانات الحوالة / الإيصال:',
+                                  '3. أدخل بيانات الحوالة أو أرفق الإيصال:',
                                   style: TextStyle(
                                     fontWeight: FontWeight.bold,
-                                    fontSize: 16,
+                                    fontSize: 15.5,
+                                    color: LamhahColors.navy,
                                   ),
                                 ),
                                 const SizedBox(height: 10),
@@ -284,26 +478,44 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
                                 ),
                                 const SizedBox(height: 12),
                                 OutlinedButton.icon(
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 13,
+                                    ),
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(14),
+                                    ),
+                                  ),
                                   onPressed: pickReceiptImage,
                                   icon: const Icon(Icons.upload_file),
                                   label: Text(
                                     receiptFile == null
-                                        ? 'إرفاق صورة الإيصال (اختياري)'
-                                        : 'تم اختيار: ${receiptFile!.name}',
+                                        ? 'إرفاق صورة إشعار الحوالة / الإيصال'
+                                        : 'تم اختيار الإيصال: ${receiptFile!.name}',
                                   ),
                                 ),
                                 const SizedBox(height: 20),
                                 SizedBox(
-                                  height: 50,
-                                  child: FilledButton(
+                                  height: 52,
+                                  child: FilledButton.icon(
                                     style: FilledButton.styleFrom(
                                       backgroundColor: LamhahColors.navy,
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(16),
+                                      ),
                                     ),
                                     onPressed: submitting ? null : submitOrder,
-                                    child: Text(
+                                    icon: const Icon(
+                                      Icons.verified_rounded,
+                                      color: LamhahColors.gold,
+                                    ),
+                                    label: Text(
                                       submitting
-                                          ? 'جاري الإرسال...'
-                                          : 'إرسال طلب تفعيل الاشتراك',
+                                          ? 'جاري إرسال الإيصال...'
+                                          : 'إرسال الإيصال لتفعيل الاشتراك ($dueInSelected)',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -321,11 +533,13 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
 }
 
 // ======================================================
-// ADMIN PAYMENT METHODS & ORDERS MANAGEMENT
+// ADMIN PAYMENT METHODS, ORDERS, CURRENCIES & COMMISSION AGREEMENT
 // ======================================================
 
 class AdminPaymentsPage extends StatefulWidget {
-  const AdminPaymentsPage({super.key});
+  final int initialTab;
+
+  const AdminPaymentsPage({super.key, this.initialTab = 0});
 
   @override
   State<AdminPaymentsPage> createState() => _AdminPaymentsPageState();
@@ -333,9 +547,15 @@ class AdminPaymentsPage extends StatefulWidget {
 
 class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
   bool loading = true;
+  bool savingSettings = false;
   List<Map<String, dynamic>> orders = [];
   List<Map<String, dynamic>> methods = [];
+  List<Map<String, dynamic>> currencies = [];
   Map<String, String> userNames = {};
+
+  final commissionCtrl = TextEditingController();
+  final agreementTitleCtrl = TextEditingController();
+  final agreementTermsCtrl = TextEditingController();
 
   @override
   void initState() {
@@ -343,9 +563,24 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     loadAll();
   }
 
+  @override
+  void dispose() {
+    commissionCtrl.dispose();
+    agreementTitleCtrl.dispose();
+    agreementTermsCtrl.dispose();
+    super.dispose();
+  }
+
   Future<void> loadAll() async {
     setState(() => loading = true);
     try {
+      await PlatformConfig.instance.refresh(includeInactive: true);
+      final cfg = PlatformConfig.instance;
+      commissionCtrl.text =
+          cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate);
+      agreementTitleCtrl.text = cfg.agreementTitle;
+      agreementTermsCtrl.text = cfg.agreementTerms;
+
       final oRows = await supabase
           .from('payment_orders')
           .select('*, courses(title)')
@@ -353,6 +588,11 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
 
       final mRows = await supabase
           .from('payment_methods')
+          .select('*')
+          .order('sort_order');
+
+      final cRows = await supabase
+          .from('supported_currencies')
           .select('*')
           .order('sort_order');
 
@@ -375,6 +615,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       setState(() {
         orders = oList;
         methods = List<Map<String, dynamic>>.from(mRows);
+        currencies = List<Map<String, dynamic>>.from(cRows);
         userNames = names;
         loading = false;
       });
@@ -385,7 +626,10 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     }
   }
 
-  Future<void> updateOrderStatus(Map<String, dynamic> order, String status) async {
+  Future<void> updateOrderStatus(
+    Map<String, dynamic> order,
+    String status,
+  ) async {
     try {
       await supabase
           .from('payment_orders')
@@ -400,7 +644,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       showMessage(
         context,
         status == 'paid'
-            ? 'تم اعتماد الدفع وتفعيل اشتراك الطالب وإيداع حصة المدرّس!'
+            ? 'تم اعتماد الدفع وتفعيل اشتراك الطالب وإيداع حصة المدرّب ✓'
             : 'تم رفض طلب الدفع',
       );
       await loadAll();
@@ -424,14 +668,21 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     }
   }
 
-  Future<void> addPaymentMethod() async {
+  Future<void> addOrEditPaymentMethod({Map<String, dynamic>? existing}) async {
     final data = await showDialog<Map<String, dynamic>>(
       context: context,
-      builder: (_) => const _PaymentMethodDialog(),
+      builder: (_) => _PaymentMethodDialog(existing: existing),
     );
     if (data == null || !mounted) return;
     try {
-      await supabase.from('payment_methods').insert(data);
+      if (existing == null) {
+        await supabase.from('payment_methods').insert(data);
+      } else {
+        await supabase
+            .from('payment_methods')
+            .update(data)
+            .eq('id', existing['id'].toString());
+      }
       await loadAll();
     } catch (_) {
       if (mounted) showMessage(context, 'تعذر حفظ وسيلة الدفع', isError: true);
@@ -448,17 +699,80 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     } catch (_) {}
   }
 
+  Future<void> addOrEditCurrency({Map<String, dynamic>? existing}) async {
+    final data = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => _CurrencyRateDialog(existing: existing),
+    );
+    if (data == null || !mounted) return;
+    try {
+      await supabase.from('supported_currencies').upsert(
+        {
+          ...data,
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        },
+        onConflict: 'code',
+      );
+      await PlatformConfig.instance.refresh(includeInactive: true);
+      if (!mounted) return;
+      showMessage(context, 'تم حفظ وتحديث سعر الصرف بنجاح ✓');
+      await loadAll();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    }
+  }
+
+  Future<void> saveAgreementAndCommission() async {
+    final rawRate = commissionCtrl.text.replaceAll(',', '').trim();
+    final rate = double.tryParse(rawRate);
+    if (rate == null || rate < 0 || rate > 100) {
+      showMessage(
+        context,
+        'يرجى إدخال نسبة عمولة صحيحة بين 0 و 100',
+        isError: true,
+      );
+      return;
+    }
+
+    setState(() => savingSettings = true);
+    try {
+      await supabase.from('platform_settings').upsert({
+        'id': 1,
+        'default_academy_commission_rate': rate,
+        'agreement_title': agreementTitleCtrl.text.trim(),
+        'agreement_terms': agreementTermsCtrl.text.trim(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      });
+      await PlatformConfig.instance.refresh();
+      if (!mounted) return;
+      showMessage(
+        context,
+        'تم حفظ اتفاقية النسبة وتعميمها على المنصة بنجاح ✓',
+      );
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => savingSettings = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
+
     return DefaultTabController(
-      length: 2,
+      length: 4,
+      initialIndex: widget.initialTab.clamp(0, 3),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('إدارة المدفوعات والاشتراكات'),
+          title: const Text('المدفوعات وأسعار الصرف والاتفاقية'),
           bottom: const TabBar(
+            isScrollable: true,
             tabs: [
               Tab(text: 'طلبات الدفع'),
               Tab(text: 'وسائل الدفع'),
+              Tab(text: 'العملات وسعر الصرف'),
+              Tab(text: 'اتفاقية النسبة'),
             ],
           ),
         ),
@@ -466,6 +780,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
                 children: [
+                  // TAB 0: PAYMENT ORDERS
                   RefreshIndicator(
                     onRefresh: loadAll,
                     child: ListView(
@@ -487,11 +802,24 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                                   .toString();
                           final receipt =
                               (o['receipt_path'] ?? '').toString();
+                          final ref =
+                              (o['payment_reference'] ?? '').toString();
+                          final paidCurr =
+                              (o['paid_currency'] ?? o['currency'] ?? 'USD')
+                                  .toString();
+                          final paidAmt = o['paid_amount'] != null
+                              ? num.tryParse(o['paid_amount'].toString())
+                              : null;
+                          final usdAmt =
+                              num.tryParse(o['amount'].toString()) ?? 0;
 
                           return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
+                            margin: const EdgeInsets.only(bottom: 14),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
                             child: Padding(
-                              padding: const EdgeInsets.all(15),
+                              padding: const EdgeInsets.all(16),
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
@@ -502,40 +830,57 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                                           courseTitle,
                                           style: const TextStyle(
                                             fontWeight: FontWeight.bold,
-                                            fontSize: 16,
+                                            fontSize: 16.5,
+                                            color: LamhahColors.navy,
                                           ),
                                         ),
                                       ),
-                                      Chip(label: Text(status)),
+                                      _statusBadge(status),
                                     ],
                                   ),
+                                  const SizedBox(height: 6),
                                   Text(
                                     'الطالب: ${userNames[o['student_id'].toString()] ?? 'طالب'}',
-                                  ),
-                                  Text(
-                                    'المبلغ: ${o['amount']} ${o['currency']}  •  الوسيلة: ${o['payment_method'] ?? '-'}',
-                                  ),
-                                  if ((o['payment_reference'] ?? '')
-                                      .toString()
-                                      .isNotEmpty)
-                                    SelectableText(
-                                      'رقم المرجع/الحوالة: ${o['payment_reference']}',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w600,
                                     ),
-                                  const SizedBox(height: 10),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    paidAmt != null && paidCurr != 'USD'
+                                        ? 'المبلغ المحوّل: ${cfg.formatDirectAmount(paidAmt, paidCurr)} (يعادل \$${cfg.formatNumberSmart(usdAmt.toDouble())}) • الوسيلة: ${o['payment_method'] ?? '-'}'
+                                        : 'المبلغ: \$${cfg.formatNumberSmart(usdAmt.toDouble())} • الوسيلة: ${o['payment_method'] ?? '-'}',
+                                    style: const TextStyle(
+                                      color: Colors.black87,
+                                      fontSize: 13.5,
+                                    ),
+                                  ),
+                                  if (ref.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    buildCopyableAccountBox(
+                                      context,
+                                      title: 'رقم الحوالة / المرجع للمطابقة',
+                                      value: ref,
+                                      copyLabel: 'رقم الحوالة',
+                                    ),
+                                  ],
+                                  const SizedBox(height: 12),
                                   Wrap(
                                     spacing: 8,
+                                    runSpacing: 8,
                                     children: [
                                       if (receipt.isNotEmpty)
                                         OutlinedButton.icon(
                                           onPressed: () => viewReceipt(receipt),
                                           icon: const Icon(Icons.receipt_long),
-                                          label: const Text('عرض الإيصال'),
+                                          label: const Text('عرض صورة الإيصال'),
                                         ),
                                       if (status == 'pending' ||
                                           status == 'under_review') ...[
                                         FilledButton.icon(
                                           style: FilledButton.styleFrom(
-                                            backgroundColor: Colors.green,
+                                            backgroundColor:
+                                                Colors.green.shade700,
                                           ),
                                           onPressed: () =>
                                               updateOrderStatus(o, 'paid'),
@@ -565,36 +910,259 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                       ],
                     ),
                   ),
+
+                  // TAB 1: PAYMENT METHODS WITH ONE-TAP COPY & EDIT
                   ListView(
                     padding: const EdgeInsets.all(16),
                     children: [
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
                           backgroundColor: LamhahColors.navy,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                         ),
-                        onPressed: addPaymentMethod,
-                        icon: const Icon(Icons.add),
-                        label: const Text('إضافة وسيلة دفع جديدة'),
+                        onPressed: () => addOrEditPaymentMethod(),
+                        icon: const Icon(Icons.add_card_rounded),
+                        label: const Text(
+                          'إضافة حساب بنكي أو محفظة دفع جديدة',
+                        ),
                       ),
                       const SizedBox(height: 14),
                       ...methods.map((m) {
                         final active = m['is_active'] == true;
                         return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: SwitchListTile(
-                            value: active,
-                            onChanged: (_) => toggleMethod(m),
-                            title: Text(
-                              m['name'].toString(),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              '${m['account_details']}\n${m['instructions']}',
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${m['name']} (${m['currency'] ?? 'USD'})',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: LamhahColors.navy,
+                                        ),
+                                      ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'تعديل الحساب',
+                                      onPressed: () =>
+                                          addOrEditPaymentMethod(existing: m),
+                                      icon: const Icon(
+                                        Icons.edit_outlined,
+                                        color: LamhahColors.blue,
+                                      ),
+                                    ),
+                                    Switch(
+                                      value: active,
+                                      onChanged: (_) => toggleMethod(m),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                buildCopyableAccountBox(
+                                  context,
+                                  title: 'رقم الحساب وتفاصيل المستفيد',
+                                  value: m['account_details'].toString(),
+                                  subtitle: m['instructions'].toString(),
+                                ),
+                              ],
                             ),
                           ),
                         );
                       }),
+                    ],
+                  ),
+
+                  // TAB 2: MULTI-CURRENCY & EXCHANGE RATES CONTROL (e.g. USD = 530 YER)
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      buildGradientBanner(
+                        title: 'إدارة العملات وأسعار الصرف الحية',
+                        subtitle:
+                            'تحكم بسعر صرف الدولار مقابل الريال اليمني والعملات الأخرى؛ تنعكس الأسعار فوراً على جميع الدورات وصفحة الدفع.',
+                        badge: 'العملة المرجعية الأساسية: 1 دولار أمريكي (USD)',
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: LamhahColors.navy,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                        ),
+                        onPressed: () => addOrEditCurrency(),
+                        icon: const Icon(
+                          Icons.currency_exchange_rounded,
+                          color: LamhahColors.gold,
+                        ),
+                        label: const Text('إضافة عملة جديدة للمنصة'),
+                      ),
+                      const SizedBox(height: 14),
+                      ...currencies.map((c) {
+                        final code = c['code'].toString();
+                        final isUsd = code == 'USD';
+                        final rate = num.tryParse(
+                              c['exchange_rate'].toString(),
+                            ) ??
+                            1;
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: ListTile(
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 18,
+                              vertical: 10,
+                            ),
+                            leading: Container(
+                              width: 50,
+                              height: 50,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [
+                                    LamhahColors.royalDark,
+                                    LamhahColors.navy,
+                                  ],
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Text(
+                                code,
+                                style: const TextStyle(
+                                  color: LamhahColors.gold,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                            title: Text(
+                              '${c['name_ar']} (${c['symbol']})',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 16,
+                                color: LamhahColors.navy,
+                              ),
+                            ),
+                            subtitle: Padding(
+                              padding: const EdgeInsets.only(top: 4),
+                              child: Text(
+                                isUsd
+                                    ? 'العملة الأساسية للتسعير والمحافظ (1 USD)'
+                                    : 'سعر الصرف الحالي: 1 دولار = ${cfg.formatNumberSmart(rate.toDouble())} ${c['symbol']}',
+                                style: TextStyle(
+                                  color: isUsd
+                                      ? Colors.black54
+                                      : LamhahColors.emerald,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            trailing: isUsd
+                                ? const Chip(label: Text('أساسية'))
+                                : FilledButton.tonalIcon(
+                                    onPressed: () =>
+                                        addOrEditCurrency(existing: c),
+                                    icon: const Icon(Icons.edit, size: 17),
+                                    label: const Text('تعديل الصرف'),
+                                  ),
+                          ),
+                        );
+                      }),
+                    ],
+                  ),
+
+                  // TAB 3: COMMISSION AGREEMENT BETWEEN INSTRUCTOR & ADMIN
+                  ListView(
+                    padding: const EdgeInsets.all(16),
+                    children: [
+                      buildGradientBanner(
+                        title: 'اتفاقية نسبة الأرباح بين المدرب والإدارة',
+                        subtitle:
+                            'تُعرض هذه الاتفاقية رسمياً للمدربين عند طلب الانضمام وفي استوديو إنشاء الدورات ومحفظة الأرباح.',
+                        badge:
+                            'النسبة الحالية: المدرب ${cfg.formatNumberSmart(cfg.instructorShareRate)}% • الإدارة ${cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate)}%',
+                      ),
+                      const SizedBox(height: 16),
+                      Card(
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(22),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(20),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextField(
+                                controller: commissionCtrl,
+                                keyboardType:
+                                    const TextInputType.numberWithOptions(
+                                  decimal: true,
+                                ),
+                                decoration: appInput(
+                                  'نسبة إدارة الأكاديمية الافتراضية (%) — الباقي للمدرب',
+                                  Icons.percent_rounded,
+                                  hint: 'مثال: 20 تعني 20% للإدارة و 80% للمدرب',
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              TextField(
+                                controller: agreementTitleCtrl,
+                                decoration: appInput(
+                                  'عنوان الاتفاقية الرسمي',
+                                  Icons.handshake_outlined,
+                                ),
+                              ),
+                              const SizedBox(height: 14),
+                              TextField(
+                                controller: agreementTermsCtrl,
+                                maxLines: 8,
+                                decoration: appInput(
+                                  'بنود وشروط الاتفاقية بين المدرب وإدارة الأكاديمية',
+                                  Icons.gavel_rounded,
+                                ),
+                              ),
+                              const SizedBox(height: 18),
+                              SizedBox(
+                                height: 52,
+                                child: FilledButton.icon(
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: LamhahColors.navy,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                  ),
+                                  onPressed: savingSettings
+                                      ? null
+                                      : saveAgreementAndCommission,
+                                  icon: const Icon(
+                                    Icons.save_rounded,
+                                    color: LamhahColors.gold,
+                                  ),
+                                  label: Text(
+                                    savingSettings
+                                        ? 'جاري الحفظ...'
+                                        : 'حفظ واعتماد الاتفاقية ونسبة الأرباح',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 15.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ],
@@ -602,19 +1170,63 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       ),
     );
   }
+
+  Widget _statusBadge(String st) {
+    final (label, color) = switch (st) {
+      'paid' => ('معتمد ومدفوع ✓', Colors.green),
+      'rejected' => ('مرفوض', Colors.red),
+      'under_review' => ('قيد الفحص', Colors.orange),
+      _ => ('بانتظار المراجعة', LamhahColors.blue),
+    };
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontWeight: FontWeight.bold,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
 }
 
 class _PaymentMethodDialog extends StatefulWidget {
-  const _PaymentMethodDialog();
+  final Map<String, dynamic>? existing;
+
+  const _PaymentMethodDialog({this.existing});
 
   @override
   State<_PaymentMethodDialog> createState() => _PaymentMethodDialogState();
 }
 
 class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
-  final nameCtrl = TextEditingController();
-  final detailsCtrl = TextEditingController();
-  final instCtrl = TextEditingController();
+  late final TextEditingController nameCtrl;
+  late final TextEditingController detailsCtrl;
+  late final TextEditingController instCtrl;
+  late String currencyCode;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    nameCtrl = TextEditingController(text: (e?['name'] ?? '').toString());
+    detailsCtrl = TextEditingController(
+      text: (e?['account_details'] ?? '').toString(),
+    );
+    instCtrl = TextEditingController(
+      text: (e?['instructions'] ?? '').toString(),
+    );
+    currencyCode = (e?['currency'] ?? 'YER').toString();
+    if (!PlatformConfig.instance.currencies.any((c) => c.code == currencyCode)) {
+      currencyCode = 'USD';
+    }
+  }
 
   @override
   void dispose() {
@@ -627,20 +1239,45 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('إضافة وسيلة دفع'),
+      title: Text(
+        widget.existing == null ? 'إضافة وسيلة دفع' : 'تعديل وسيلة الدفع',
+      ),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             TextField(
               controller: nameCtrl,
-              decoration: appInput('اسم الوسيلة (مثال: الكريمي)', Icons.payment),
+              decoration: appInput(
+                'اسم البنك / المحفظة (مثال: بنك الكريمي)',
+                Icons.account_balance_rounded,
+              ),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: currencyCode,
+              decoration: appInput(
+                'عملة الحساب الافتراضية',
+                Icons.currency_exchange_rounded,
+              ),
+              items: PlatformConfig.instance.currencies
+                  .map(
+                    (c) => DropdownMenuItem(
+                      value: c.code,
+                      child: Text('${c.nameAr} (${c.code})'),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (v) => setState(() => currencyCode = v ?? 'USD'),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: detailsCtrl,
               maxLines: 2,
-              decoration: appInput('رقم الحساب واسم المستفيد', Icons.numbers),
+              decoration: appInput(
+                'رقم الحساب واسم المستفيد (سيظهر زر نسخ فوري للطالب)',
+                Icons.numbers,
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
@@ -659,12 +1296,16 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
           onPressed: () {
-            if (nameCtrl.text.trim().isEmpty) return;
+            if (nameCtrl.text.trim().isEmpty ||
+                detailsCtrl.text.trim().isEmpty) {
+              return;
+            }
             Navigator.pop(context, {
               'name': nameCtrl.text.trim(),
+              'currency': currencyCode,
               'account_details': detailsCtrl.text.trim(),
               'instructions': instCtrl.text.trim(),
-              'is_active': true,
+              'is_active': widget.existing?['is_active'] ?? true,
             });
           },
           child: const Text('حفظ'),
@@ -674,8 +1315,135 @@ class _PaymentMethodDialogState extends State<_PaymentMethodDialog> {
   }
 }
 
+class _CurrencyRateDialog extends StatefulWidget {
+  final Map<String, dynamic>? existing;
+
+  const _CurrencyRateDialog({this.existing});
+
+  @override
+  State<_CurrencyRateDialog> createState() => _CurrencyRateDialogState();
+}
+
+class _CurrencyRateDialogState extends State<_CurrencyRateDialog> {
+  late final TextEditingController codeCtrl;
+  late final TextEditingController nameCtrl;
+  late final TextEditingController symbolCtrl;
+  late final TextEditingController rateCtrl;
+  bool isActive = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    codeCtrl = TextEditingController(text: (e?['code'] ?? 'YER').toString());
+    nameCtrl =
+        TextEditingController(text: (e?['name_ar'] ?? 'ريال يمني').toString());
+    symbolCtrl =
+        TextEditingController(text: (e?['symbol'] ?? 'ر.ي').toString());
+    rateCtrl = TextEditingController(
+      text: (e?['exchange_rate'] ?? '530').toString(),
+    );
+    isActive = e?['is_active'] != false;
+  }
+
+  @override
+  void dispose() {
+    codeCtrl.dispose();
+    nameCtrl.dispose();
+    symbolCtrl.dispose();
+    rateCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final editing = widget.existing != null;
+    return AlertDialog(
+      title: Text(editing ? 'تحديث سعر الصرف' : 'إضافة عملة وسعر صرف'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: codeCtrl,
+              enabled: !editing,
+              decoration: appInput(
+                'رمز العملة (مثل: YER أو SAR)',
+                Icons.flag_outlined,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: nameCtrl,
+              decoration: appInput(
+                'اسم العملة بالعربية (مثال: ريال يمني)',
+                Icons.payments_outlined,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: symbolCtrl,
+              decoration: appInput(
+                'الرمز المختصر (مثال: ر.ي)',
+                Icons.attach_money,
+              ),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: rateCtrl,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: appInput(
+                'كم تساوي مقابل 1 دولار؟ (مثال: 530)',
+                Icons.currency_exchange_rounded,
+              ),
+            ),
+            const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('تفعيل العملة للطلاب في المنصة'),
+              value: isActive,
+              onChanged: (v) => setState(() => isActive = v),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+          onPressed: () {
+            final code = codeCtrl.text.trim().toUpperCase();
+            final rate =
+                double.tryParse(rateCtrl.text.replaceAll(',', '').trim());
+            if (code.isEmpty ||
+                nameCtrl.text.trim().isEmpty ||
+                symbolCtrl.text.trim().isEmpty ||
+                rate == null ||
+                rate <= 0) {
+              return;
+            }
+            Navigator.pop(context, {
+              'code': code,
+              'name_ar': nameCtrl.text.trim(),
+              'symbol': symbolCtrl.text.trim(),
+              'exchange_rate': rate,
+              'is_active': isActive,
+              'sort_order': widget.existing?['sort_order'] ?? 5,
+            });
+          },
+          child: const Text('حفظ واعتماد الصرف'),
+        ),
+      ],
+    );
+  }
+}
+
 // ======================================================
-// INSTRUCTOR WALLET & PAYOUTS + ADMIN PAYOUT RELEASE
+// INSTRUCTOR WALLET & PAYOUTS (WITH AGREEMENT + MULTI-CURRENCY + COPY ACCOUNT)
 // ======================================================
 
 class InstructorWalletPage extends StatefulWidget {
@@ -700,6 +1468,7 @@ class _InstructorWalletPageState extends State<InstructorWalletPage> {
   Future<void> loadWallet() async {
     setState(() => loading = true);
     try {
+      await PlatformConfig.instance.refresh();
       final uid = supabase.auth.currentUser!.id;
       final w = await supabase
           .from('instructor_wallets')
@@ -760,7 +1529,7 @@ class _InstructorWalletPageState extends State<InstructorWalletPage> {
         'status': 'pending',
       });
       if (!mounted) return;
-      showMessage(context, 'تم إرسال طلب السحب للمراجعة');
+      showMessage(context, 'تم إرسال طلب السحب للمراجعة بنجاح ✓');
       await loadWallet();
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message, isError: true);
@@ -769,97 +1538,181 @@ class _InstructorWalletPageState extends State<InstructorWalletPage> {
 
   @override
   Widget build(BuildContext context) {
-    final avail = wallet?['available_balance'] ?? 0;
-    final pending = wallet?['pending_balance'] ?? 0;
-    final total = wallet?['total_earned'] ?? 0;
-    final curr = wallet?['currency'] ?? 'USD';
+    return ListenableBuilder(
+      listenable: PlatformConfig.instance,
+      builder: (context, _) {
+        final cfg = PlatformConfig.instance;
+        final avail =
+            num.tryParse((wallet?['available_balance'] ?? 0).toString()) ?? 0;
+        final pending =
+            num.tryParse((wallet?['pending_balance'] ?? 0).toString()) ?? 0;
+        final total =
+            num.tryParse((wallet?['total_earned'] ?? 0).toString()) ?? 0;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('محفظة الأرباح')),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: requestPayout,
-        backgroundColor: LamhahColors.navy,
-        foregroundColor: Colors.white,
-        icon: const Icon(Icons.payments_outlined),
-        label: const Text('طلب سحب رصيد'),
-      ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : RefreshIndicator(
-              onRefresh: loadWallet,
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-                children: [
-                  buildGradientBanner(
-                    title: 'الرصيد المتاح للسحب: $avail $curr',
-                    subtitle: 'الرصيد المعلّق قيد المراجعة: $pending $curr',
-                    badge: 'إجمالي الأرباح المحققة: $total $curr',
-                  ),
-                  const SizedBox(height: 18),
-                  if (payouts.isNotEmpty) ...[
-                    const Text(
-                      'طلبات السحب',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: LamhahColors.navy,
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('محفظة الأرباح والسحوبات'),
+            actions: [
+              const CurrencySelectorAction(),
+              IconButton(
+                tooltip: 'اتفاقية النسبة',
+                onPressed: () {
+                  showDialog(
+                    context: context,
+                    builder: (_) => PartnershipAgreementSheet(
+                      academyRate: cfg.defaultAcademyCommissionRate,
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.handshake_outlined),
+              ),
+            ],
+          ),
+          floatingActionButton: FloatingActionButton.extended(
+            onPressed: requestPayout,
+            backgroundColor: LamhahColors.navy,
+            foregroundColor: LamhahColors.gold,
+            icon: const Icon(Icons.payments_outlined),
+            label: const Text(
+              'طلب سحب الأرباح',
+              style: TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+          body: loading
+              ? const Center(child: CircularProgressIndicator())
+              : RefreshIndicator(
+                  onRefresh: loadWallet,
+                  child: ListView(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
+                    children: [
+                      buildGradientBanner(
+                        title:
+                            'الرصيد المتاح للسحب: ${cfg.formatPriceUsd(avail)}',
+                        subtitle:
+                            'الرصيد المعلّق: ${cfg.formatPriceUsd(pending)} • إجمالي الأرباح: ${cfg.formatPriceUsd(total)}',
+                        badge:
+                            'اتفاقية النسبة المعتمدة: ${cfg.formatNumberSmart(cfg.instructorShareRate)}% للمدرب • ${cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate)}% للأكاديمية',
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    ...payouts.map(
-                      (p) => Card(
-                        child: ListTile(
-                          leading: const Icon(
-                            Icons.outbound_outlined,
-                            color: LamhahColors.blue,
-                          ),
-                          title: Text('${p['amount']} ${p['currency']}'),
-                          subtitle: Text(
-                            '${p['payout_method']} • ${formatDateAr(p['created_at'])}',
-                          ),
-                          trailing: Chip(label: Text(p['status'].toString())),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  const Text(
-                    'سجل الحركات المالية',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: LamhahColors.navy,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  if (transactions.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Center(
-                          child: Text('لا توجد حركات مالية مسجّلة بعد.'),
-                        ),
-                      ),
-                    ),
-                  ...transactions.map(
-                    (tx) => Card(
-                      margin: const EdgeInsets.only(bottom: 8),
-                      child: ListTile(
-                        title: Text(tx['note'].toString()),
-                        subtitle: Text(formatDateAr(tx['created_at'])),
-                        trailing: Text(
-                          '${tx['instructor_amount']} ${tx['currency']}',
-                          style: const TextStyle(
+                      const SizedBox(height: 18),
+                      if (payouts.isNotEmpty) ...[
+                        const Text(
+                          'طلبات السحب وحسابات الاستلام',
+                          style: TextStyle(
+                            fontSize: 18,
                             fontWeight: FontWeight.bold,
                             color: LamhahColors.navy,
                           ),
                         ),
+                        const SizedBox(height: 10),
+                        ...payouts.map((p) {
+                          final amt =
+                              num.tryParse(p['amount'].toString()) ?? 0;
+                          final details = p['payout_details'].toString();
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20),
+                            ),
+                            child: Padding(
+                              padding: const EdgeInsets.all(15),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          '${cfg.formatPriceUsd(amt)} (${p['payout_method']})',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 16,
+                                            color: LamhahColors.navy,
+                                          ),
+                                        ),
+                                      ),
+                                      Chip(
+                                        label: Text(p['status'].toString()),
+                                      ),
+                                    ],
+                                  ),
+                                  Text(
+                                    'تاريخ الطلب: ${formatDateAr(p['created_at'])}',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: Colors.black54,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 10),
+                                  buildCopyableAccountBox(
+                                    context,
+                                    title: 'رقم وتفاصيل حساب السحب المسجّل',
+                                    value: details,
+                                    copyLabel: 'حساب السحب',
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 16),
+                      ],
+                      const Text(
+                        'سجل الحركات المالية التفصيلي',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: LamhahColors.navy,
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 8),
+                      if (transactions.isEmpty)
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Center(
+                              child: Text('لا توجد حركات مالية مسجّلة بعد.'),
+                            ),
+                          ),
+                        ),
+                      ...transactions.map((tx) {
+                        final instAmt = num.tryParse(
+                              tx['instructor_amount'].toString(),
+                            ) ??
+                            0;
+                        final rate = num.tryParse(
+                              (tx['academy_rate'] ?? '0').toString(),
+                            ) ??
+                            0;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            title: Text(
+                              tx['note'].toString(),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
+                            subtitle: Text(
+                              '${formatDateAr(tx['created_at'])}'
+                              '${tx['kind'] == 'sale_credit' ? ' • حصة المدرب ${100 - rate}%' : ''}',
+                            ),
+                            trailing: Text(
+                              cfg.formatPriceUsd(instAmt),
+                              style: TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                                color: instAmt >= 0
+                                    ? LamhahColors.emerald
+                                    : Colors.red,
+                              ),
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
                   ),
-                ],
-              ),
-            ),
+                ),
+        );
+      },
     );
   }
 }
@@ -894,27 +1747,53 @@ class _PayoutRequestDialogState extends State<_PayoutRequestDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
+    final enteredUsd = num.tryParse(amountCtrl.text.trim()) ?? 0;
+
     return AlertDialog(
       title: const Text('طلب سحب أرباح'),
       content: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             TextField(
               controller: amountCtrl,
-              keyboardType: TextInputType.number,
-              decoration: appInput('المبلغ المطلوب سحبه', Icons.attach_money),
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              onChanged: (_) => setState(() {}),
+              decoration: appInput(
+                'المبلغ المطلوب سحبه بالدولار (USD)',
+                Icons.attach_money,
+              ),
             ),
+            if (enteredUsd > 0 && cfg.selectedCurrencyCode != 'USD') ...[
+              const SizedBox(height: 6),
+              Text(
+                'يعادل تقريباً: ${cfg.formatPriceUsd(enteredUsd)} حسب سعر الصرف المعتمد',
+                style: const TextStyle(
+                  fontSize: 12,
+                  color: LamhahColors.emerald,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             TextField(
               controller: methodCtrl,
-              decoration: appInput('طريقة الاستلام (بنك/حوالة)', Icons.payment),
+              decoration: appInput(
+                'طريقة الاستلام (مثال: الكريمي / ون كاش)',
+                Icons.payment,
+              ),
             ),
             const SizedBox(height: 10),
             TextField(
               controller: detailsCtrl,
               maxLines: 2,
-              decoration: appInput('تفاصيل الحساب المستلم', Icons.notes),
+              decoration: appInput(
+                'رقم الحساب واسم المستلم الثلاثي',
+                Icons.account_balance_rounded,
+              ),
             ),
           ],
         ),
@@ -940,7 +1819,7 @@ class _PayoutRequestDialogState extends State<_PayoutRequestDialog> {
               'details': detailsCtrl.text.trim(),
             });
           },
-          child: const Text('إرسال الطلب'),
+          child: const Text('إرسال طلب السحب'),
         ),
       ],
     );
@@ -948,7 +1827,7 @@ class _PayoutRequestDialogState extends State<_PayoutRequestDialog> {
 }
 
 // ======================================================
-// ADMIN USERS, ANNOUNCEMENTS & INSTRUCTOR PAYOUTS
+// ADMIN USERS, ANNOUNCEMENTS & INSTRUCTOR PAYOUTS (WITH ONE-TAP COPY)
 // ======================================================
 
 class AdminUsersAndFinancePage extends StatefulWidget {
@@ -975,6 +1854,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   Future<void> loadData() async {
     setState(() => loading = true);
     try {
+      await PlatformConfig.instance.refresh();
       final uRows = await supabase
           .from('profiles')
           .select('*')
@@ -1032,7 +1912,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
         },
       );
       if (!mounted) return;
-      showMessage(context, 'تم تحرير الأرباح المعلقة إلى الرصيد المتاح!');
+      showMessage(context, 'تم تحرير الأرباح المعلقة إلى الرصيد المتاح ✓');
       await loadData();
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message, isError: true);
@@ -1049,6 +1929,13 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
             'reviewed_at': DateTime.now().toUtc().toIso8601String(),
           })
           .eq('id', p['id'].toString());
+      if (!mounted) return;
+      showMessage(
+        context,
+        newStatus == 'paid'
+            ? 'تم تأكيد صرف وتحويل مستحقات المدرّب ✓'
+            : 'تم رفض طلب السحب',
+      );
       await loadData();
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message, isError: true);
@@ -1072,6 +1959,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
 
   @override
   Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
     final nameById = {
       for (final u in users)
         u['id'].toString(): (u['full_name'] ?? 'مستخدم').toString(),
@@ -1081,11 +1969,12 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
       length: 3,
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('المستخدمون والمحافظ والإعلانات'),
+          title: const Text('المستخدمون والسحوبات والإعلانات'),
+          actions: const [CurrencySelectorAction()],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'المستخدمون'),
-              Tab(text: 'أرباح المدرّسين'),
+              Tab(text: 'أرباح وسحوبات المدرّبين'),
               Tab(text: 'الإعلانات'),
             ],
           ),
@@ -1136,10 +2025,11 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                     padding: const EdgeInsets.all(14),
                     children: [
                       const Text(
-                        'محافظ المدرّسين (تحرير الأرباح المعلقة):',
+                        'محافظ المدرّبين (تحرير الأرباح المعلقة):',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
+                          color: LamhahColors.navy,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -1147,14 +2037,25 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                         final id = w['instructor_id'].toString();
                         final pending =
                             num.tryParse(w['pending_balance'].toString()) ?? 0;
+                        final avail =
+                            num.tryParse(w['available_balance'].toString()) ??
+                                0;
                         return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
-                            title: Text(nameById[id] ?? 'مدرّس'),
+                            title: Text(
+                              nameById[id] ?? 'مدرّب',
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold),
+                            ),
                             subtitle: Text(
-                              'معلق: ${w['pending_balance']}  •  متاح: ${w['available_balance']} ${w['currency']}',
+                              'معلق: ${cfg.formatPriceUsd(pending)}  •  متاح للسحب: ${cfg.formatPriceUsd(avail)}',
                             ),
                             trailing: pending > 0
                                 ? FilledButton(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: LamhahColors.emerald,
+                                    ),
                                     onPressed: () => releasePendingEarnings(w),
                                     child: const Text('اعتماد المعلق'),
                                   )
@@ -1164,49 +2065,95 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                       }),
                       const Divider(height: 28),
                       const Text(
-                        'طلبات سحب الأرباح:',
+                        'طلبات سحب الأرباح (مع نسخ رقم حساب المدرب):',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
+                          color: LamhahColors.navy,
                         ),
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 10),
+                      if (payouts.isEmpty)
+                        const Card(
+                          child: Padding(
+                            padding: EdgeInsets.all(20),
+                            child: Center(
+                              child: Text('لا توجد طلبات سحب حالياً.'),
+                            ),
+                          ),
+                        ),
                       ...payouts.map((p) {
                         final st = p['status'].toString();
+                        final amt = num.tryParse(p['amount'].toString()) ?? 0;
                         return Card(
-                          child: ListTile(
-                            title: Text(
-                              '${nameById[p['instructor_id'].toString()] ?? 'مدرّس'} - ${p['amount']} ${p['currency']}',
-                            ),
-                            subtitle: Text(
-                              '${p['payout_method']}: ${p['payout_details']}\nالحالة: $st',
-                            ),
-                            isThreeLine: true,
-                            trailing: st == 'pending'
-                                ? Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      IconButton(
-                                        tooltip: 'تم التحويل',
-                                        onPressed: () =>
-                                            processPayout(p, 'paid'),
-                                        icon: const Icon(
-                                          Icons.check_circle,
-                                          color: Colors.green,
+                          margin: const EdgeInsets.only(bottom: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${nameById[p['instructor_id'].toString()] ?? 'مدرّب'} • ${cfg.formatPriceUsd(amt)}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 16,
+                                          color: LamhahColors.navy,
                                         ),
                                       ),
-                                      IconButton(
-                                        tooltip: 'رفض',
+                                    ),
+                                    Chip(label: Text(st)),
+                                  ],
+                                ),
+                                Text(
+                                  'طريقة التحويل المطلوبة: ${p['payout_method']}',
+                                  style: const TextStyle(color: Colors.black54),
+                                ),
+                                const SizedBox(height: 10),
+                                buildCopyableAccountBox(
+                                  context,
+                                  title:
+                                      'رقم حساب المدرّب للتحويل (${p['payout_method']})',
+                                  value: p['payout_details'].toString(),
+                                  copyLabel: 'رقم حساب المدرب',
+                                ),
+                                if (st == 'pending') ...[
+                                  const SizedBox(height: 12),
+                                  Row(
+                                    children: [
+                                      FilledButton.icon(
+                                        style: FilledButton.styleFrom(
+                                          backgroundColor:
+                                              Colors.green.shade700,
+                                        ),
+                                        onPressed: () =>
+                                            processPayout(p, 'paid'),
+                                        icon: const Icon(Icons.check_circle),
+                                        label: const Text('تأكيد التحويل والصرف'),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      TextButton.icon(
                                         onPressed: () =>
                                             processPayout(p, 'rejected'),
                                         icon: const Icon(
                                           Icons.cancel,
                                           color: Colors.red,
                                         ),
+                                        label: const Text(
+                                          'رفض',
+                                          style: TextStyle(color: Colors.red),
+                                        ),
                                       ),
                                     ],
-                                  )
-                                : null,
+                                  ),
+                                ],
+                              ],
+                            ),
                           ),
                         );
                       }),
@@ -1221,7 +2168,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                         ),
                         onPressed: addAnnouncement,
                         icon: const Icon(Icons.campaign),
-                        label: const Text('نشر إعلان جديد للطلاب والمدرّسين'),
+                        label: const Text('نشر إعلان جديد للطلاب والمدرّبين'),
                       ),
                       const SizedBox(height: 12),
                       ...announcements.map((a) {

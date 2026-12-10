@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 
 import '../../core/app_core.dart';
+import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
 
@@ -74,6 +75,95 @@ String formatDurationAr(int? seconds) {
 // STUDENT COURSES CATALOG & MY LIBRARY (PREMIUM REDESIGN)
 // ======================================================
 
+/// Royal navy-gold architectural fallback cover shared by catalog & detail pages
+
+Widget defaultCourseCoverBanner(String category) {
+  return Container(
+    decoration: const BoxDecoration(
+      gradient: LinearGradient(
+        colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
+        begin: Alignment.topRight,
+        end: Alignment.bottomLeft,
+      ),
+    ),
+    alignment: Alignment.center,
+    child: Stack(
+      alignment: Alignment.center,
+      children: [
+        // Decorative royal gold arcs
+        Positioned(
+          top: -30,
+          left: -30,
+          child: Container(
+            width: 130,
+            height: 130,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: LamhahColors.gold.withValues(alpha: 0.22),
+                width: 14,
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          bottom: -40,
+          right: -20,
+          child: Container(
+            width: 150,
+            height: 150,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: LamhahColors.gold.withValues(alpha: 0.16),
+                width: 18,
+              ),
+            ),
+          ),
+        ),
+        Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: LamhahColors.gold.withValues(alpha: 0.16),
+                shape: BoxShape.circle,
+                border: Border.all(
+                  color: LamhahColors.gold.withValues(alpha: 0.55),
+                ),
+              ),
+              child: const Icon(
+                Icons.school_rounded,
+                size: 34,
+                color: LamhahColors.gold,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              category,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 14,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 2),
+            const Text(
+              'أكاديمية لمحة للتعليم والتدريب',
+              style: TextStyle(
+                color: LamhahColors.gold,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
 class CoursesCatalogPage extends StatefulWidget {
   final bool myLibraryOnly;
 
@@ -92,6 +182,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
   Map<String, String> instructorNames = {};
   Map<String, double> avgRatings = {};
   Map<String, int> reviewCounts = {};
+  Map<String, double> progressByCourse = {};
+  Map<String, int> totalLessonsByCourse = {};
 
   String? selectedCategoryId;
   String? selectedLevel;
@@ -191,6 +283,57 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         avgMap[cid] = sum / cnt;
       });
 
+      // Royal progress tracking for enrolled courses (my library)
+      final progressMap = <String, double>{};
+      final lessonsCountMap = <String, int>{};
+      if (uid != null && enrolledSet.isNotEmpty) {
+        try {
+          final secRows = await supabase
+              .from('course_sections')
+              .select('id, course_id')
+              .inFilter('course_id', enrolledSet.toList());
+          final secToCourse = <String, String>{};
+          for (final s in (secRows as List)) {
+            secToCourse[s['id'].toString()] = s['course_id'].toString();
+          }
+          if (secToCourse.isNotEmpty) {
+            final lessonRows = await supabase
+                .from('lessons')
+                .select('id, section_id')
+                .inFilter('section_id', secToCourse.keys.toList());
+            final lessonToCourse = <String, String>{};
+            for (final l in (lessonRows as List)) {
+              final cid = secToCourse[l['section_id'].toString()];
+              if (cid != null) {
+                lessonToCourse[l['id'].toString()] = cid;
+                lessonsCountMap[cid] = (lessonsCountMap[cid] ?? 0) + 1;
+              }
+            }
+            if (lessonToCourse.isNotEmpty) {
+              final progRows = await supabase
+                  .from('lesson_progress')
+                  .select('lesson_id')
+                  .eq('student_id', uid)
+                  .eq('completed', true)
+                  .inFilter('lesson_id', lessonToCourse.keys.toList());
+              final donePerCourse = <String, int>{};
+              for (final p in (progRows as List)) {
+                final cid = lessonToCourse[p['lesson_id'].toString()];
+                if (cid != null) {
+                  donePerCourse[cid] = (donePerCourse[cid] ?? 0) + 1;
+                }
+              }
+              for (final cid in enrolledSet) {
+                final total = lessonsCountMap[cid] ?? 0;
+                final done = donePerCourse[cid] ?? 0;
+                progressMap[cid] =
+                    total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+              }
+            }
+          }
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
         categories = List<Map<String, dynamic>>.from(catRows);
@@ -200,6 +343,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         instructorNames = instMap;
         avgRatings = avgMap;
         reviewCounts = ratingCount;
+        progressByCourse = progressMap;
+        totalLessonsByCourse = lessonsCountMap;
         loading = false;
       });
     } catch (_) {
@@ -255,6 +400,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         title: Text(
           widget.myLibraryOnly ? 'مكتبتي التعليمية' : 'تصفّح الدورات التدريبية',
         ),
+        actions: const [CurrencySelectorAction()],
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
@@ -451,7 +597,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                         gridDelegate:
                             const SliverGridDelegateWithMaxCrossAxisExtent(
                           maxCrossAxisExtent: 430,
-                          mainAxisExtent: 348,
+                          mainAxisExtent: 392,
                           crossAxisSpacing: 14,
                           mainAxisSpacing: 14,
                         ),
@@ -518,6 +664,12 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     final enrolled = enrolledCourseIds.contains(cid);
     final isFav = favoriteIds.contains(cid);
     final price = num.tryParse(course['price'].toString()) ?? 0;
+    final originalPrice =
+        num.tryParse(course['original_price']?.toString() ?? '');
+    final discountPercent =
+        calculateDiscountPercent(price, originalPrice);
+    final hasDiscount = discountPercent > 0 && !enrolled;
+    final discountLabel = (course['discount_label'] ?? '').toString().trim();
     final isFree = course['is_free'] == true || price == 0;
     final catName = ((course['categories'] as Map?)?['name'] ?? 'عام').toString();
     final instName =
@@ -526,12 +678,16 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         publicStorageUrl('course-covers', course['cover_path']?.toString());
     final avg = avgRatings[cid];
     final revCount = reviewCounts[cid] ?? 0;
+    final progress = progressByCourse[cid] ?? 0.0;
+    final totalLessons = totalLessonsByCourse[cid] ?? 0;
+    final isCompleted = enrolled && progress >= 1.0;
+    final isInProgress = enrolled && progress > 0 && !isCompleted;
 
     return Card(
-      elevation: 3,
-      shadowColor: Colors.black12,
+      elevation: 4,
+      shadowColor: LamhahColors.navy.withValues(alpha: 0.16),
       clipBehavior: Clip.antiAlias,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: InkWell(
         onTap: () async {
           await Navigator.push(
@@ -549,7 +705,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: 158,
+              height: 168,
               child: Stack(
                 fit: StackFit.expand,
                 children: [
@@ -557,23 +713,25 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                     Image.network(
                       coverUrl,
                       fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => _defaultCoverBanner(catName),
+                      errorBuilder: (_, __, ___) => defaultCourseCoverBanner(catName),
                     )
                   else
-                    _defaultCoverBanner(catName),
+                    defaultCourseCoverBanner(catName),
+                  // Royal navy-gold gradient overlay
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          Colors.black.withValues(alpha: 0.28),
+                          LamhahColors.royalDark.withValues(alpha: 0.42),
                           Colors.transparent,
-                          Colors.black.withValues(alpha: 0.62),
+                          LamhahColors.royalDark.withValues(alpha: 0.78),
                         ],
                       ),
                     ),
                   ),
+                  // Category pill (top-right)
                   Positioned(
                     top: 10,
                     right: 10,
@@ -585,6 +743,9 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.55),
                         borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: LamhahColors.gold.withValues(alpha: 0.45),
+                        ),
                       ),
                       child: Text(
                         catName,
@@ -596,11 +757,12 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                       ),
                     ),
                   ),
+                  // Favorite button (top-left)
                   Positioned(
                     top: 6,
                     left: 6,
                     child: Material(
-                      color: Colors.white.withValues(alpha: 0.9),
+                      color: Colors.white.withValues(alpha: 0.92),
                       shape: const CircleBorder(),
                       child: InkWell(
                         customBorder: const CircleBorder(),
@@ -616,38 +778,182 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                       ),
                     ),
                   ),
-                  Positioned(
-                    bottom: 10,
-                    right: 10,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: enrolled
-                            ? Colors.green.shade600
-                            : isFree
-                                ? const Color(0xFF0D9488)
-                                : LamhahColors.gold,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        enrolled
-                            ? 'مشترك ✓'
-                            : isFree
-                                ? 'مجانية'
-                                : '$price ${course['currency'] ?? 'USD'}',
-                        style: TextStyle(
-                          color: enrolled || isFree
-                              ? Colors.white
-                              : LamhahColors.navy,
-                          fontWeight: FontWeight.bold,
-                          fontSize: 12.5,
+                  // Ultra-luxury discount ribbon (corner, top-left below favorite)
+                  if (hasDiscount)
+                    Positioned(
+                      top: 52,
+                      left: 0,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: const BorderRadius.only(
+                            topRight: Radius.circular(4),
+                            bottomRight: Radius.circular(14),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.35),
+                              blurRadius: 8,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                          border: Border.all(
+                            color: LamhahColors.gold.withValues(alpha: 0.65),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.local_offer_rounded,
+                                  size: 14,
+                                  color: LamhahColors.gold,
+                                ),
+                                const SizedBox(width: 4),
+                                Text(
+                                  'خصم $discountPercent%',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            if (discountLabel.isNotEmpty)
+                              Text(
+                                discountLabel,
+                                style: const TextStyle(
+                                  color: LamhahColors.gold,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     ),
+                  // Price pill with strikethrough original price (bottom-right)
+                  Positioned(
+                    bottom: 10,
+                    right: 10,
+                    child: ListenableBuilder(
+                      listenable: PlatformConfig.instance,
+                      builder: (context, _) {
+                        final cfg = PlatformConfig.instance;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 11,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: enrolled
+                                ? LinearGradient(
+                                    colors: [
+                                      Colors.green.shade700,
+                                      Colors.green.shade500,
+                                    ],
+                                  )
+                                : isFree
+                                    ? const LinearGradient(
+                                        colors: [
+                                          Color(0xFF0F766E),
+                                          Color(0xFF0D9488),
+                                        ],
+                                      )
+                                    : const LinearGradient(
+                                        colors: [
+                                          LamhahColors.gold,
+                                          Color(0xFFD4AF37),
+                                        ],
+                                      ),
+                            borderRadius: BorderRadius.circular(13),
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.3),
+                                blurRadius: 7,
+                                offset: const Offset(0, 3),
+                              ),
+                            ],
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.5),
+                            ),
+                          ),
+                          child: enrolled
+                              ? const Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.check_circle_rounded,
+                                      size: 14,
+                                      color: Colors.white,
+                                    ),
+                                    SizedBox(width: 4),
+                                    Text(
+                                      'مشترك ✓',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : isFree
+                                  ? const Text(
+                                      'مجانية',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12.5,
+                                      ),
+                                    )
+                                  : Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.end,
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        if (hasDiscount && originalPrice != null)
+                                          Text(
+                                            cfg.formatPriceUsd(originalPrice),
+                                            style: TextStyle(
+                                              color: Colors.white
+                                                  .withValues(alpha: 0.85),
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              decoration:
+                                                  TextDecoration.lineThrough,
+                                              decorationColor: Colors.white,
+                                              decorationThickness: 1.4,
+                                            ),
+                                          ),
+                                        Text(
+                                          cfg.formatPriceUsd(price),
+                                          style: const TextStyle(
+                                            color: LamhahColors.royalDark,
+                                            fontWeight: FontWeight.bold,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                        );
+                      },
+                    ),
                   ),
+                  // Level pill (bottom-left)
                   Positioned(
                     bottom: 10,
                     left: 10,
@@ -657,7 +963,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.9),
+                        color: Colors.white.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(10),
                       ),
                       child: Text(
@@ -702,18 +1008,94 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                         height: 1.35,
                       ),
                     ),
+                    // Royal gold progress bar for enrolled courses
+                    if (enrolled) ...[
+                      const SizedBox(height: 9),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isCompleted
+                                  ? Colors.green.withValues(alpha: 0.14)
+                                  : LamhahColors.gold.withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: isCompleted
+                                    ? Colors.green.withValues(alpha: 0.4)
+                                    : LamhahColors.goldDeep
+                                        .withValues(alpha: 0.5),
+                              ),
+                            ),
+                            child: Text(
+                              isCompleted
+                                  ? 'مكتملة ✓'
+                                  : isInProgress
+                                      ? 'قيد التعلم'
+                                      : 'لم تبدأ بعد',
+                              style: TextStyle(
+                                color: isCompleted
+                                    ? Colors.green.shade700
+                                    : LamhahColors.goldDeep,
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 7,
+                                backgroundColor: LamhahColors.softBlue,
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  isCompleted
+                                      ? Colors.green.shade600
+                                      : LamhahColors.goldDeep,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 7),
+                          Text(
+                            '${(progress * 100).round()}%',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.bold,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                     const Spacer(),
                     Row(
                       children: [
-                        CircleAvatar(
-                          radius: 13,
-                          backgroundColor: LamhahColors.softBlue,
+                        Container(
+                          width: 26,
+                          height: 26,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: const LinearGradient(
+                              colors: [LamhahColors.navy, LamhahColors.blue],
+                            ),
+                            border: Border.all(
+                              color: LamhahColors.gold,
+                              width: 1.2,
+                            ),
+                          ),
                           child: Text(
                             instName.isNotEmpty ? instName.characters.first : 'م',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: LamhahColors.navy,
+                              color: LamhahColors.gold,
                             ),
                           ),
                         ),
@@ -730,6 +1112,22 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             ),
                           ),
                         ),
+                        if (totalLessons > 0) ...[
+                          const Icon(
+                            Icons.play_lesson_rounded,
+                            size: 15,
+                            color: LamhahColors.blue,
+                          ),
+                          Text(
+                            ' $totalLessons درس',
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: Colors.black54,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
                         if (avg != null) ...[
                           const Icon(Icons.star_rounded,
                               color: Colors.amber, size: 17),
@@ -746,12 +1144,29 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                     const SizedBox(height: 10),
                     Container(
                       width: double.infinity,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      padding: const EdgeInsets.symmetric(vertical: 9),
                       decoration: BoxDecoration(
-                        color: enrolled
-                            ? Colors.green.withValues(alpha: 0.12)
-                            : LamhahColors.softBlue,
-                        borderRadius: BorderRadius.circular(12),
+                        gradient: enrolled
+                            ? LinearGradient(
+                                colors: [
+                                  Colors.green.shade700,
+                                  Colors.green.shade500,
+                                ],
+                              )
+                            : const LinearGradient(
+                                colors: [LamhahColors.navy, LamhahColors.blue],
+                              ),
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: [
+                          BoxShadow(
+                            color: (enrolled
+                                    ? Colors.green.shade700
+                                    : LamhahColors.navy)
+                                .withValues(alpha: 0.22),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -762,20 +1177,18 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                 : Icons.visibility_outlined,
                             size: 18,
                             color: enrolled
-                                ? Colors.green.shade700
-                                : LamhahColors.navy,
+                                ? Colors.white
+                                : LamhahColors.gold,
                           ),
                           const SizedBox(width: 6),
                           Text(
                             enrolled
-                                ? 'متابعة الدروس الآن'
+                                ? 'متابعة التعلّم الآن'
                                 : 'عرض المنهج والتفاصيل',
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
-                              color: enrolled
-                                  ? Colors.green.shade800
-                                  : LamhahColors.navy,
+                              color: Colors.white,
                             ),
                           ),
                         ],
@@ -791,37 +1204,6 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     );
   }
 
-  Widget _defaultCoverBanner(String category) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [LamhahColors.navy, LamhahColors.blue],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          const Icon(
-            Icons.ondemand_video_rounded,
-            size: 44,
-            color: LamhahColors.gold,
-          ),
-          const SizedBox(height: 6),
-          Text(
-            category,
-            style: const TextStyle(
-              color: Colors.white70,
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 // ======================================================
@@ -1065,6 +1447,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   @override
   Widget build(BuildContext context) {
     final price = num.tryParse(widget.course['price'].toString()) ?? 0;
+    final originalPrice =
+        num.tryParse(widget.course['original_price']?.toString() ?? '');
+    final discountPercent =
+        calculateDiscountPercent(price, originalPrice);
+    final hasDiscount = discountPercent > 0;
+    final discountLabel =
+        (widget.course['discount_label'] ?? '').toString().trim();
     final isFree = widget.course['is_free'] == true || price == 0;
     final cid = widget.course['id'].toString();
     final isOwner =
@@ -1080,7 +1469,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         totalLessons == 0 ? 0.0 : (doneCount / totalLessons).clamp(0.0, 1.0);
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.course['title'].toString())),
+      appBar: AppBar(
+        title: Text(widget.course['title'].toString()),
+        actions: const [CurrencySelectorAction()],
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -1095,15 +1487,156 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      if (coverUrl != null)
-                        SizedBox(
-                          height: 190,
-                          child: Image.network(
-                            coverUrl,
-                            fit: BoxFit.cover,
-                            errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                          ),
+                      SizedBox(
+                        height: 210,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            if (coverUrl != null)
+                              Image.network(
+                                coverUrl,
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) =>
+                                    defaultCourseCoverBanner(
+                                  ((widget.course['categories'] as Map?)?['name'] ??
+                                          'عام')
+                                      .toString(),
+                                ),
+                              )
+                            else
+                              defaultCourseCoverBanner(
+                                ((widget.course['categories'] as Map?)?['name'] ??
+                                        'عام')
+                                    .toString(),
+                              ),
+                            DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topCenter,
+                                  end: Alignment.bottomCenter,
+                                  colors: [
+                                    LamhahColors.royalDark
+                                        .withValues(alpha: 0.35),
+                                    Colors.transparent,
+                                    LamhahColors.royalDark
+                                        .withValues(alpha: 0.55),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // Ultra-luxury discount ribbon on cover
+                            if (hasDiscount && !isFree)
+                              Positioned(
+                                top: 14,
+                                left: 0,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 8,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFFE11D48),
+                                        Color(0xFFBE123C)
+                                      ],
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                    ),
+                                    borderRadius: const BorderRadius.only(
+                                      topRight: Radius.circular(4),
+                                      bottomRight: Radius.circular(16),
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: Colors.black
+                                            .withValues(alpha: 0.4),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ],
+                                    border: Border.all(
+                                      color: LamhahColors.gold
+                                          .withValues(alpha: 0.7),
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.local_offer_rounded,
+                                            size: 16,
+                                            color: LamhahColors.gold,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            'خصم $discountPercent%',
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      if (discountLabel.isNotEmpty)
+                                        Text(
+                                          discountLabel,
+                                          style: const TextStyle(
+                                            color: LamhahColors.gold,
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            // Instructor badge on cover
+                            Positioned(
+                              bottom: 12,
+                              right: 12,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.black.withValues(alpha: 0.55),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: LamhahColors.gold
+                                        .withValues(alpha: 0.45),
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.person_rounded,
+                                      size: 14,
+                                      color: LamhahColors.gold,
+                                    ),
+                                    const SizedBox(width: 5),
+                                    Text(
+                                      widget.instructorName,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: const BoxDecoration(
@@ -1197,6 +1730,202 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                 ),
                 const SizedBox(height: 14),
 
+                // Luxury Pricing & Discount Card (multi-currency)
+                if (!isEnrolled && !isOwner && !isAdmin)
+                  ListenableBuilder(
+                    listenable: PlatformConfig.instance,
+                    builder: (context, _) {
+                      final cfg = PlatformConfig.instance;
+                      final selected = cfg.selectedCurrency;
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(18),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: LamhahColors.goldDeep.withValues(alpha: 0.45),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: LamhahColors.goldDeep
+                                  .withValues(alpha: 0.14),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(9),
+                                  decoration: BoxDecoration(
+                                    color: LamhahColors.gold
+                                        .withValues(alpha: 0.25),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Icon(
+                                    Icons.payments_rounded,
+                                    color: LamhahColors.goldDeep,
+                                    size: 22,
+                                  ),
+                                ),
+                                const SizedBox(width: 11),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'سعر الاشتراك في الدورة',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          color: Colors.black54,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 3),
+                                      if (isFree)
+                                        const Text(
+                                          'مجانية بالكامل',
+                                          style: TextStyle(
+                                            fontSize: 20,
+                                            fontWeight: FontWeight.bold,
+                                            color: Color(0xFF0F766E),
+                                          ),
+                                        )
+                                      else ...[
+                                        Row(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.baseline,
+                                          textBaseline:
+                                              TextBaseline.alphabetic,
+                                          children: [
+                                            Text(
+                                              cfg.formatPriceUsd(price),
+                                              style: const TextStyle(
+                                                fontSize: 24,
+                                                fontWeight: FontWeight.bold,
+                                                color: LamhahColors.navy,
+                                              ),
+                                            ),
+                                            if (hasDiscount &&
+                                                originalPrice != null) ...[
+                                              const SizedBox(width: 10),
+                                              Text(
+                                                cfg.formatPriceUsd(
+                                                  originalPrice,
+                                                ),
+                                                style: TextStyle(
+                                                  fontSize: 15,
+                                                  color: Colors.black45,
+                                                  fontWeight: FontWeight.w600,
+                                                  decoration: TextDecoration
+                                                      .lineThrough,
+                                                  decorationColor:
+                                                      LamhahColors.crimson,
+                                                  decorationThickness: 1.6,
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          selected.code == 'USD'
+                                              ? 'ما يعادل ${cfg.formatPriceUsd(price, currencyCode: 'YER')} بالريال اليمني • ${cfg.formatPriceUsd(price, currencyCode: 'SAR')} بالريال السعودي'
+                                              : 'السعر الأساسي بالدولار: ${cfg.formatPriceUsd(price, currencyCode: 'USD')} • سعر الصرف: 1\$ = ${cfg.formatNumberSmart(selected.exchangeRate)} ${selected.symbol}',
+                                          style: const TextStyle(
+                                            fontSize: 11.5,
+                                            color: Colors.black54,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                                if (hasDiscount && !isFree)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: const LinearGradient(
+                                        colors: [
+                                          Color(0xFFE11D48),
+                                          Color(0xFFBE123C)
+                                        ],
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                        color: LamhahColors.gold
+                                            .withValues(alpha: 0.6),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      'وفّر $discountPercent%',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12.5,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            if (hasDiscount && discountLabel.isNotEmpty) ...[
+                              const SizedBox(height: 10),
+                              Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: LamhahColors.crimson
+                                      .withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(
+                                    color: LamhahColors.crimson
+                                        .withValues(alpha: 0.25),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.celebration_rounded,
+                                      size: 16,
+                                      color: LamhahColors.crimson,
+                                    ),
+                                    const SizedBox(width: 7),
+                                    Expanded(
+                                      child: Text(
+                                        discountLabel,
+                                        style: const TextStyle(
+                                          color: LamhahColors.crimson,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+
                 // Primary CTA
                 if (!isEnrolled && !isOwner && !isAdmin)
                   SizedBox(
@@ -1234,13 +1963,16 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                               }
                             },
                       icon: const Icon(Icons.play_circle_fill_rounded, size: 24),
-                      label: Text(
-                        isFree
-                            ? 'اشترك مجاناً وابدأ مشاهدة الدروس فوراً'
-                            : 'الاشتراك وشراء الدورة ($price ${widget.course['currency'] ?? 'USD'})',
-                        style: const TextStyle(
-                          fontSize: 15.5,
-                          fontWeight: FontWeight.bold,
+                      label: ListenableBuilder(
+                        listenable: PlatformConfig.instance,
+                        builder: (context, _) => Text(
+                          isFree
+                              ? 'اشترك مجاناً وابدأ مشاهدة الدروس فوراً'
+                              : 'الاشتراك وشراء الدورة (${PlatformConfig.instance.formatPriceUsd(price)})',
+                          style: const TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ),
@@ -2622,6 +3354,8 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
   bool loading = true;
   List<Map<String, dynamic>> courses = [];
   List<Map<String, dynamic>> categories = [];
+  Map<String, int> sectionsCountByCourse = {};
+  Map<String, int> lessonsCountByCourse = {};
 
   @override
   void initState() {
@@ -2641,11 +3375,45 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
         query = query.eq('instructor_id', uid);
       }
       final cRows = await query.order('created_at', ascending: false);
+      final courseList = List<Map<String, dynamic>>.from(cRows);
+
+      // Curriculum stats per course (sections & lessons counts)
+      final secCountMap = <String, int>{};
+      final lessonCountMap = <String, int>{};
+      if (courseList.isNotEmpty) {
+        try {
+          final cids = courseList.map((c) => c['id'].toString()).toList();
+          final secRows = await supabase
+              .from('course_sections')
+              .select('id, course_id')
+              .inFilter('course_id', cids);
+          final secToCourse = <String, String>{};
+          for (final s in (secRows as List)) {
+            final cid = s['course_id'].toString();
+            secToCourse[s['id'].toString()] = cid;
+            secCountMap[cid] = (secCountMap[cid] ?? 0) + 1;
+          }
+          if (secToCourse.isNotEmpty) {
+            final lessonRows = await supabase
+                .from('lessons')
+                .select('section_id')
+                .inFilter('section_id', secToCourse.keys.toList());
+            for (final l in (lessonRows as List)) {
+              final cid = secToCourse[l['section_id'].toString()];
+              if (cid != null) {
+                lessonCountMap[cid] = (lessonCountMap[cid] ?? 0) + 1;
+              }
+            }
+          }
+        } catch (_) {}
+      }
 
       if (!mounted) return;
       setState(() {
         categories = List<Map<String, dynamic>>.from(catRows);
-        courses = List<Map<String, dynamic>>.from(cRows);
+        courses = courseList;
+        sectionsCountByCourse = secCountMap;
+        lessonsCountByCourse = lessonCountMap;
         loading = false;
       });
     } catch (_) {
@@ -2689,10 +3457,34 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final publishedCount =
+        courses.where((c) => c['status'] == 'published').length;
+    final pendingCount =
+        courses.where((c) => c['status'] == 'pending_review').length;
+    final discountedCount = courses.where((c) {
+      final p = num.tryParse(c['price'].toString()) ?? 0;
+      final op = num.tryParse(c['original_price']?.toString() ?? '');
+      return calculateDiscountPercent(p, op) > 0;
+    }).length;
+
     return Scaffold(
       appBar: AppBar(
         title:
             Text(widget.isAdmin ? 'إدارة ومراجعة الدورات' : 'دوراتي التدريبية'),
+        actions: [
+          IconButton(
+            tooltip: 'اتفاقية نسبة المدرب والإدارة',
+            onPressed: () => showDialog(
+              context: context,
+              builder: (_) => PartnershipAgreementSheet(
+                academyRate:
+                    PlatformConfig.instance.defaultAcademyCommissionRate,
+              ),
+            ),
+            icon: const Icon(Icons.handshake_rounded),
+          ),
+          const CurrencySelectorAction(),
+        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => openCourseEditor(),
@@ -2708,6 +3500,55 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
                 children: [
+                  // Executive KPI Summary Strip
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [
+                          LamhahColors.royalDark,
+                          LamhahColors.navy,
+                          LamhahColors.blue
+                        ],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(22),
+                      boxShadow: [
+                        BoxShadow(
+                          color:
+                              LamhahColors.royalDark.withValues(alpha: 0.2),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Row(
+                      children: [
+                        _manageKpi(
+                          '${courses.length}',
+                          'إجمالي الدورات',
+                          Icons.video_library_rounded,
+                        ),
+                        _manageKpi(
+                          '$publishedCount',
+                          'منشورة',
+                          Icons.published_with_changes_rounded,
+                        ),
+                        _manageKpi(
+                          '$pendingCount',
+                          'قيد المراجعة',
+                          Icons.hourglass_top_rounded,
+                        ),
+                        _manageKpi(
+                          '$discountedCount',
+                          'بعروض خصم',
+                          Icons.local_offer_rounded,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                   if (courses.isEmpty)
                     const Card(
                       child: Padding(
@@ -2717,152 +3558,446 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                         ),
                       ),
                     ),
-                  ...courses.map((c) {
-                    final st = c['status']?.toString() ?? 'draft';
-                    final cid = c['id'].toString();
-
-                    return Card(
-                      margin: const EdgeInsets.only(bottom: 14),
-                      child: Padding(
-                        padding: const EdgeInsets.all(15),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    c['title'].toString(),
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.bold,
-                                      color: LamhahColors.navy,
-                                    ),
-                                  ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 5,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: courseStatusColor(st)
-                                        .withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: Text(
-                                    courseStatusLabelAr(st),
-                                    style: TextStyle(
-                                      color: courseStatusColor(st),
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'السعر: ${c['price']} ${c['currency']}  •  الرابط: ${c['slug']}',
-                              style: const TextStyle(
-                                color: Colors.black54,
-                                fontSize: 13,
-                              ),
-                            ),
-                            const Divider(height: 22),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                FilledButton.tonalIcon(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => CourseCurriculumPage(
-                                          courseId: cid,
-                                          courseTitle: c['title'].toString(),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.cloud_upload_outlined),
-                                  label: const Text('رفع الأقسام والدروس'),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => ManageCourseQuizzesPage(
-                                          courseId: cid,
-                                          courseTitle: c['title'].toString(),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.quiz_outlined),
-                                  label: const Text('الاختبارات'),
-                                ),
-                                OutlinedButton.icon(
-                                  onPressed: () {
-                                    Navigator.push(
-                                      context,
-                                      MaterialPageRoute(
-                                        builder: (_) => CourseAssignmentsPage(
-                                          courseId: cid,
-                                          courseTitle: c['title'].toString(),
-                                          isManager: true,
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                  icon: const Icon(Icons.assignment_outlined),
-                                  label: const Text('الواجبات'),
-                                ),
-                                IconButton(
-                                  tooltip: 'تعديل بيانات الدورة',
-                                  onPressed: () => openCourseEditor(course: c),
-                                  icon: const Icon(
-                                    Icons.edit_outlined,
-                                    color: LamhahColors.blue,
-                                  ),
-                                ),
-                                if (!widget.isAdmin &&
-                                    (st == 'draft' || st == 'rejected'))
-                                  FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: LamhahColors.navy,
-                                    ),
-                                    onPressed: () =>
-                                        updateStatus(c, 'pending_review'),
-                                    child: const Text('إرسال للمراجعة'),
-                                  ),
-                                if (widget.isAdmin && st != 'published')
-                                  FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.green,
-                                    ),
-                                    onPressed: () =>
-                                        updateStatus(c, 'published'),
-                                    child: const Text('اعتماد ونشر'),
-                                  ),
-                                if (widget.isAdmin && st == 'published')
-                                  TextButton(
-                                    onPressed: () =>
-                                        updateStatus(c, 'archived'),
-                                    child: const Text('أرشفة'),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
+                  ...courses.map((c) => _buildManageCourseCard(c)),
                 ],
               ),
             ),
+    );
+  }
+
+  Widget _manageKpi(String value, String label, IconData icon) {
+    return Expanded(
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: LamhahColors.gold, size: 20),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            value,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white70, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildManageCourseCard(Map<String, dynamic> c) {
+    final st = c['status']?.toString() ?? 'draft';
+    final cid = c['id'].toString();
+    final price = num.tryParse(c['price'].toString()) ?? 0;
+    final originalPrice = num.tryParse(c['original_price']?.toString() ?? '');
+    final discountPercent = calculateDiscountPercent(price, originalPrice);
+    final hasDiscount = discountPercent > 0;
+    final isFree = c['is_free'] == true || price == 0;
+    final catName = ((c['categories'] as Map?)?['name'] ?? 'عام').toString();
+    final coverUrl =
+        publicStorageUrl('course-covers', c['cover_path']?.toString());
+    final secCount = sectionsCountByCourse[cid] ?? 0;
+    final lessonCount = lessonsCountByCourse[cid] ?? 0;
+    final academyRate = (num.tryParse(
+              c['academy_commission_rate']?.toString() ?? '',
+            ) ??
+            PlatformConfig.instance.defaultAcademyCommissionRate)
+        .toDouble();
+    final instructorRate = (100 - academyRate).clamp(0, 100);
+
+    return Card(
+      elevation: 3,
+      shadowColor: LamhahColors.navy.withValues(alpha: 0.14),
+      clipBehavior: Clip.antiAlias,
+      margin: const EdgeInsets.only(bottom: 16),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // Rich cover header
+          SizedBox(
+            height: 120,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (coverUrl != null)
+                  Image.network(
+                    coverUrl,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _manageCoverFallback(catName),
+                  )
+                else
+                  _manageCoverFallback(catName),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [
+                        LamhahColors.royalDark.withValues(alpha: 0.35),
+                        Colors.transparent,
+                        LamhahColors.royalDark.withValues(alpha: 0.82),
+                      ],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 10,
+                  right: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: courseStatusColor(st).withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: Text(
+                      courseStatusLabelAr(st),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 11.5,
+                      ),
+                    ),
+                  ),
+                ),
+                if (hasDiscount && !isFree)
+                  Positioned(
+                    top: 10,
+                    left: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFE11D48), Color(0xFFBE123C)],
+                        ),
+                        borderRadius: const BorderRadius.only(
+                          topRight: Radius.circular(4),
+                          bottomRight: Radius.circular(12),
+                        ),
+                        border: Border.all(
+                          color: LamhahColors.gold.withValues(alpha: 0.65),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(
+                            Icons.local_offer_rounded,
+                            size: 13,
+                            color: LamhahColors.gold,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            'خصم $discountPercent%',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                Positioned(
+                  bottom: 10,
+                  right: 12,
+                  left: 12,
+                  child: Text(
+                    c['title'].toString(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 17,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Price + strikethrough + revenue-share split pill
+                Row(
+                  children: [
+                    Expanded(
+                      child: ListenableBuilder(
+                        listenable: PlatformConfig.instance,
+                        builder: (context, _) {
+                          final cfg = PlatformConfig.instance;
+                          return Row(
+                            children: [
+                              if (isFree)
+                                const Text(
+                                  'مجانية',
+                                  style: TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF0F766E),
+                                  ),
+                                )
+                              else ...[
+                                Text(
+                                  cfg.formatPriceUsd(price),
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: LamhahColors.navy,
+                                  ),
+                                ),
+                                if (hasDiscount && originalPrice != null) ...[
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    cfg.formatPriceUsd(originalPrice),
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      color: Colors.black45,
+                                      fontWeight: FontWeight.w600,
+                                      decoration: TextDecoration.lineThrough,
+                                      decorationColor: LamhahColors.crimson,
+                                      decorationThickness: 1.4,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: LamhahColors.gold.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: LamhahColors.goldDeep.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        'حصة المدرب ${PlatformConfig.instance.formatNumberSmart(instructorRate.toDouble())}% • الأكاديمية ${PlatformConfig.instance.formatNumberSmart(academyRate)}%',
+                        style: const TextStyle(
+                          color: LamhahColors.goldDeep,
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                // Curriculum stats
+                Row(
+                  children: [
+                    const Icon(
+                      Icons.view_module_rounded,
+                      size: 15,
+                      color: LamhahColors.blue,
+                    ),
+                    Text(
+                      ' $secCount وحدات',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Icon(
+                      Icons.play_lesson_rounded,
+                      size: 15,
+                      color: LamhahColors.blue,
+                    ),
+                    Text(
+                      ' $lessonCount دروس',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Icon(
+                      Icons.stairs_outlined,
+                      size: 15,
+                      color: LamhahColors.blue,
+                    ),
+                    Text(
+                      ' ${levelLabelAr(c['level']?.toString())}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: Colors.black54,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+                const Divider(height: 20),
+                // Royal action bar
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilledButton.tonalIcon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CourseCurriculumPage(
+                              courseId: cid,
+                              courseTitle: c['title'].toString(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.cloud_upload_outlined),
+                      label: const Text('إدارة الوحدات والدروس'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => openCourseEditor(course: c),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('تعديل السعر والعرض'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => ManageCourseQuizzesPage(
+                              courseId: cid,
+                              courseTitle: c['title'].toString(),
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.quiz_outlined),
+                      label: const Text('الاختبارات'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CourseAssignmentsPage(
+                              courseId: cid,
+                              courseTitle: c['title'].toString(),
+                              isManager: true,
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.assignment_outlined),
+                      label: const Text('الواجبات'),
+                    ),
+                    TextButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => CourseDetailPage(
+                              course: c,
+                              instructorName: 'معاينة الدورة',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.visibility_outlined),
+                      label: const Text('معاينة'),
+                    ),
+                    if (!widget.isAdmin &&
+                        (st == 'draft' || st == 'rejected'))
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: LamhahColors.navy,
+                        ),
+                        onPressed: () =>
+                            updateStatus(c, 'pending_review'),
+                        child: const Text('إرسال للمراجعة'),
+                      ),
+                    if (widget.isAdmin && st != 'published')
+                      FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.green,
+                        ),
+                        onPressed: () => updateStatus(c, 'published'),
+                        child: const Text('اعتماد ونشر'),
+                      ),
+                    if (widget.isAdmin && st == 'published')
+                      TextButton(
+                        onPressed: () => updateStatus(c, 'archived'),
+                        child: const Text('أرشفة'),
+                      ),
+                    if (widget.isAdmin && st == 'rejected')
+                      TextButton(
+                        onPressed: () => updateStatus(c, 'draft'),
+                        child: const Text('إعادة للمسودة'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _manageCoverFallback(String category) {
+    return Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(
+            Icons.school_rounded,
+            size: 26,
+            color: LamhahColors.gold,
+          ),
+          const SizedBox(width: 8),
+          Text(
+            category,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 14,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -2885,10 +4020,12 @@ class CourseEditorPage extends StatefulWidget {
 
 class _CourseEditorPageState extends State<CourseEditorPage> {
   late final TextEditingController titleCtrl;
-  late final TextEditingController slugCtrl;
   late final TextEditingController shortDescCtrl;
   late final TextEditingController descCtrl;
   late final TextEditingController priceCtrl;
+  late final TextEditingController originalPriceCtrl;
+  late final TextEditingController discountLabelCtrl;
+  late final TextEditingController academyCommissionCtrl;
   String? categoryId;
   String level = 'beginner';
   PlatformFile? coverFile;
@@ -2899,10 +4036,6 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
     super.initState();
     final c = widget.course;
     titleCtrl = TextEditingController(text: c?['title']?.toString() ?? '');
-    slugCtrl = TextEditingController(
-      text: c?['slug']?.toString() ??
-          'course-${DateTime.now().millisecondsSinceEpoch}',
-    );
     shortDescCtrl = TextEditingController(
       text: c?['short_description']?.toString() ?? '',
     );
@@ -2912,30 +4045,49 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
     priceCtrl = TextEditingController(
       text: (c?['price'] ?? 0).toString(),
     );
+    originalPriceCtrl = TextEditingController(
+      text: c?['original_price']?.toString() ?? '',
+    );
+    discountLabelCtrl = TextEditingController(
+      text: c?['discount_label']?.toString() ?? '',
+    );
+    academyCommissionCtrl = TextEditingController(
+      text: c?['academy_commission_rate']?.toString() ??
+          PlatformConfig.instance.defaultAcademyCommissionRate.toString(),
+    );
     categoryId = c?['category_id']?.toString() ??
         (widget.categories.isNotEmpty
             ? widget.categories.first['id'].toString()
             : null);
     level = c?['level']?.toString() ?? 'beginner';
+
+    // Live preview refresh for discount & revenue-share calculator
+    priceCtrl.addListener(() => setState(() {}));
+    originalPriceCtrl.addListener(() => setState(() {}));
+    academyCommissionCtrl.addListener(() => setState(() {}));
   }
 
   @override
   void dispose() {
     titleCtrl.dispose();
-    slugCtrl.dispose();
     shortDescCtrl.dispose();
     descCtrl.dispose();
     priceCtrl.dispose();
+    originalPriceCtrl.dispose();
+    discountLabelCtrl.dispose();
+    academyCommissionCtrl.dispose();
     super.dispose();
   }
 
   Future<void> saveCourse() async {
     final title = titleCtrl.text.trim();
-    final slug = slugCtrl.text.trim().toLowerCase();
     final price = num.tryParse(priceCtrl.text.trim()) ?? 0;
+    final originalPrice = num.tryParse(originalPriceCtrl.text.trim());
+    final academyRate =
+        num.tryParse(academyCommissionCtrl.text.trim()) ?? 0;
 
-    if (title.isEmpty || slug.isEmpty) {
-      showMessage(context, 'أدخل عنوان الدورة والرابط المختصر', isError: true);
+    if (title.isEmpty) {
+      showMessage(context, 'أدخل عنوان الدورة أولاً', isError: true);
       return;
     }
 
@@ -2955,18 +4107,31 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
         coverPath = path;
       }
 
-      final payload = {
+      final payload = <String, dynamic>{
         'title': title,
-        'slug': slug,
         'category_id': categoryId,
         'short_description': shortDescCtrl.text.trim(),
         'description': descCtrl.text.trim(),
         'level': level,
         'price': price,
+        'original_price':
+            (originalPrice != null && originalPrice > price)
+                ? originalPrice
+                : null,
+        'discount_label': discountLabelCtrl.text.trim().isEmpty
+            ? null
+            : discountLabelCtrl.text.trim(),
         'cover_path': coverPath,
       };
 
+      if (widget.isAdmin) {
+        payload['academy_commission_rate'] = academyRate.clamp(0, 100);
+      }
+
       if (widget.course == null) {
+        // Slug is auto-generated in code (and by DB trigger as fallback)
+        payload['slug'] =
+            'course-${DateTime.now().millisecondsSinceEpoch}';
         await supabase.from('courses').insert({
           ...payload,
           'instructor_id': uid,
@@ -2993,10 +4158,24 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
 
   @override
   Widget build(BuildContext context) {
+    final price = num.tryParse(priceCtrl.text.trim()) ?? 0;
+    final originalPrice = num.tryParse(originalPriceCtrl.text.trim());
+    final discountPercent =
+        calculateDiscountPercent(price, originalPrice);
+    final hasDiscount = discountPercent > 0;
+    final academyRate = (num.tryParse(academyCommissionCtrl.text.trim()) ??
+            PlatformConfig.instance.defaultAcademyCommissionRate)
+        .clamp(0, 100)
+        .toDouble();
+    final instructorRate = (100 - academyRate).clamp(0, 100);
+    final instructorNetPerSale = price * instructorRate / 100;
+    final cfg = PlatformConfig.instance;
+
     return Scaffold(
       appBar: AppBar(
         title:
             Text(widget.course == null ? 'إنشاء دورة جديدة' : 'تعديل الدورة'),
+        actions: const [CurrencySelectorAction()],
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
@@ -3012,14 +4191,6 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                     TextField(
                       controller: titleCtrl,
                       decoration: appInput('عنوان الدورة *', Icons.title),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: slugCtrl,
-                      decoration: appInput(
-                        'الرابط المختصر بالإنجليزية (slug) *',
-                        Icons.link,
-                      ),
                     ),
                     const SizedBox(height: 12),
                     if (widget.categories.isNotEmpty) ...[
@@ -3072,6 +4243,301 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
+                    // ===== Luxury Discount Offer Section =====
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: LamhahColors.goldDeep.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.local_offer_rounded,
+                                color: LamhahColors.goldDeep,
+                                size: 20,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'عرض التخفيض الفاخر (اختياري)',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15.5,
+                                  color: LamhahColors.navy,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'سيظهر شريط الخصم الملكي مباشرةً على غلاف الدورة وصفحتها',
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: Colors.black54,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: originalPriceCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: appInput(
+                              'السعر قبل الخصم بالدولار (اختياري)',
+                              Icons.price_change_outlined,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: discountLabelCtrl,
+                            decoration: appInput(
+                              'عنوان العرض (مثال: عرض خاص لفترة محدودة)',
+                              Icons.celebration_outlined,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          // Live discount % badge + local currency equivalent preview
+                          Container(
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.75),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: LamhahColors.goldDeep
+                                    .withValues(alpha: 0.3),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: hasDiscount
+                                            ? LamhahColors.crimson
+                                            : Colors.black26,
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: Text(
+                                        hasDiscount
+                                            ? 'خصم $discountPercent%'
+                                            : 'بدون خصم',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        price > 0
+                                            ? 'السعر النهائي: ${cfg.formatPriceUsd(price)}  •  ما يعادل ${cfg.formatPriceUsd(price, currencyCode: 'YER')} بالريال اليمني'
+                                            : 'الدورة مجانية بالكامل',
+                                        style: const TextStyle(
+                                          fontSize: 12.5,
+                                          color: Colors.black54,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (hasDiscount && originalPrice != null) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'السعر قبل الخصم: ${cfg.formatPriceUsd(originalPrice)}  •  توفير ${cfg.formatPriceUsd(originalPrice - price)} لكل طالب',
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: LamhahColors.crimson,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    // ===== Revenue-Share Calculator Section =====
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF0FDF4), Color(0xFFDCFCE7)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: Colors.green.shade300.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const Row(
+                            children: [
+                              Icon(
+                                Icons.calculate_rounded,
+                                color: Color(0xFF15803D),
+                                size: 20,
+                              ),
+                              SizedBox(width: 8),
+                              Text(
+                                'حاسبة الأرباح ونسبة الشراكة',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15.5,
+                                  color: LamhahColors.navy,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white
+                                        .withValues(alpha: 0.8),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.green.shade200,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'صافي ربحك لكل مشترك',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Colors.black54,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        cfg.formatPriceUsd(
+                                          instructorNetPerSale,
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 19,
+                                          fontWeight: FontWeight.bold,
+                                          color: Color(0xFF15803D),
+                                        ),
+                                      ),
+                                      Text(
+                                        'ما يعادل ${cfg.formatPriceUsd(instructorNetPerSale, currencyCode: 'YER')} بالريال اليمني',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.black54,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.all(12),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white
+                                        .withValues(alpha: 0.8),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: Colors.green.shade200,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      const Text(
+                                        'تقسيم العائد',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          color: Colors.black54,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'المدرب ${cfg.formatNumberSmart(instructorRate)}% • الأكاديمية ${cfg.formatNumberSmart(academyRate)}%',
+                                        style: const TextStyle(
+                                          fontSize: 13.5,
+                                          fontWeight: FontWeight.bold,
+                                          color: LamhahColors.navy,
+                                        ),
+                                      ),
+                                      Text(
+                                        'عمولة الأكاديمية التشغيلية المعتمدة',
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: Colors.black54,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          OutlinedButton.icon(
+                            onPressed: () => showDialog(
+                              context: context,
+                              builder: (_) => PartnershipAgreementSheet(
+                                academyRate: academyRate,
+                              ),
+                            ),
+                            icon: const Icon(Icons.handshake_rounded),
+                            label: const Text(
+                              'قراءة اتفاقية الشراكة ونسبة الأرباح',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Admin-only commission override
+                    if (widget.isAdmin) ...[
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: academyCommissionCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: appInput(
+                          'نسبة عمولة الأكاديمية لهذه الدورة % (للإدارة فقط)',
+                          Icons.percent_rounded,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'تُستخدم هذه النسبة لتقسيم عوائد هذه الدورة تحديداً، وتُحفظ مع الدورة.',
+                        style: TextStyle(fontSize: 11.5, color: Colors.black54),
+                      ),
+                    ],
+                    const SizedBox(height: 14),
                     TextField(
                       controller: shortDescCtrl,
                       maxLines: 2,
