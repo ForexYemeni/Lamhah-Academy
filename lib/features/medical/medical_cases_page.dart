@@ -25,7 +25,8 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
   String? selectedCategory;
   String searchQuery = '';
   String difficultyFilter = 'all';
-  bool isAdminOrInstructor = false;
+  bool canCreate = false;     // instructors + admins can add cases
+  bool isAdmin = false;      // only admins see admin panel / management actions
 
   @override
   void initState() {
@@ -41,7 +42,8 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
           ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
           : null;
       final role = prof?['role']?.toString() ?? '';
-      isAdminOrInstructor = role == 'admin' || role == 'superadmin' || role == 'instructor';
+      isAdmin = role == 'admin' || role == 'superadmin';
+      canCreate = isAdmin || role == 'instructor';
 
       final catRows = await supabase.from('medical_case_categories').select('id, name').eq('is_active', true).order('sort_order');
       var q = supabase.from('medical_cases').select('*').eq('status', 'published');
@@ -103,7 +105,7 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
       appBar: AppBar(
         title: const Text('الحالة الطبية اليومية'),
         actions: [
-          if (isAdminOrInstructor)
+          if (isAdmin)
             IconButton(
               tooltip: 'إدارة الحالات',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicalCasesAdminPage())),
@@ -241,7 +243,7 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
                 ],
               ),
             ),
-      floatingActionButton: isAdminOrInstructor
+      floatingActionButton: canCreate
           ? FloatingActionButton.extended(
               onPressed: _showCreateCaseDialog,
               icon: const Icon(Icons.add_circle_outline_rounded),

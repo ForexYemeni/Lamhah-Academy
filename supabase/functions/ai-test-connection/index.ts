@@ -1,101 +1,86 @@
-// ai-test-connection: validate an xAI API key (optionally save it) and return
-// whether the connection works. Runs with service role so it can read/write
-// platform_settings.ai_api_key. Includes full CORS headers.
-import { serve } from 'https://deno.land/std@0.177.0/http/server.ts';
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.39.3';
+import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers':
-    'authorization, x-client-info, apikey, content-type, x-application-authorization',
-  'Access-Control-Allow-Methods': 'POST, GET, OPTIONS, PUT, DELETE',
-  'Access-Control-Max-Age': '86400',
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-function json(body: unknown, status = 200): Response {
+
+function jsonReply(body, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: { ...CORS, 'Content-Type': 'application/json; charset=utf-8' },
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
-const XAI_URL = 'https://api.x.ai/v1/chat/completions';
-const DEFAULT_MODEL = 'grok-2-1212';
-
 serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
-  try {
-    const authHeader = req.headers.get('Authorization') || '';
-    const anonKey = req.headers.get('apikey') || '';
-    const url = Deno.env.get('SUPABASE_URL')!;
-    const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
 
-    // 1) Verify the caller is a logged-in admin.
-    const client = createClient(url, anonKey, {
+  try {
+    const authHeader = req.headers.get("Authorization") || "";
+    const apiKeyHeader = req.headers.get("apikey") || "";
+    const supabaseUrl = Deno.env.get("SUPABASE_URL") || "";
+    const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+
+    const client = createClient(supabaseUrl, apiKeyHeader, {
       global: { headers: { Authorization: authHeader } },
     });
-    const { data: { user }, error: ae } = await client.auth.getUser();
-    if (ae || !user) return json({ ok: false, message: 'يجب تسجيل الدخول' }, 401);
 
-    const { data: profile } = await client
-      .from('profiles')
-      .select('role')
-      .eq('id', user.id)
-      .maybeSingle();
-    const role = (profile as { role?: string } | null)?.role;
-    if (role !== 'admin' && role !== 'superadmin') {
-      return json({ ok: false, message: 'للمديرين فقط' }, 403);
+    const { data: { user }, error: authErr } = await client.auth.getUser();
+    if (authErr || !user) {
+      return jsonReply({ ok: false, message: "يجب تسجيل الدخول" }, 401);
     }
 
-    // 2) Parse body.
-    let body: { api_key?: string } = {};
-    try { body = await req.json(); } catch { /* no body */ }
+    const { data: profile } = await client
+      .from("profiles").select("role").eq("id", user.id).maybeSingle();
+    const role = profile ? profile.role : "";
+    if (role !== "admin" && role !== "superadmin") {
+      return jsonReply({ ok: false, message: "للمديرين فقط" }, 403);
+    }
 
-    // 3) Admin client to read/write platform_settings.
-    const admin = createClient(url, serviceKey, { auth: { persistSession: false } });
+    let body = {};
+    try { body = await req.json(); } catch (_) {}
 
-    let apiKey = (body.api_key || '').trim();
+    const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+
+    let apiKey = (body.api_key || "").trim();
     if (apiKey) {
-      await admin
-        .from('platform_settings')
-        .update({
-          ai_api_key: apiKey,
-          ai_provider: 'xai',
-          ai_model: DEFAULT_MODEL,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', 1);
+      await admin.from("platform_settings").update({
+        ai_api_key: apiKey,
+        ai_provider: "xai",
+        ai_model: "grok-2-1212",
+        updated_at: new Date().toISOString(),
+      }).eq("id", 1);
     } else {
-      const { data: s } = await admin
-        .from('platform_settings')
-        .select('ai_api_key')
-        .eq('id', 1)
-        .maybeSingle();
-      apiKey = ((s as { ai_api_key?: string } | null)?.ai_api_key || '').trim();
+      const { data: s } = await admin.from("platform_settings")
+        .select("ai_api_key").eq("id", 1).maybeSingle();
+      apiKey = (s && s.ai_api_key ? s.ai_api_key : "").trim();
     }
 
     if (!apiKey) {
-      await admin.from('platform_settings').update({ ai_connected: false }).eq('id', 1);
-      return json({
-        ok: false,
-        message: 'لا يوجد مفتاح محفوظ. الصق مفتاح xAI (يبدأ بـ xpl_) ثم اضغط "حفظ المفتاح واختبار الاتصال".',
-      });
-    }
-    if (!apiKey.startsWith('xpl_')) {
-      await admin.from('platform_settings').update({ ai_connected: false }).eq('id', 1);
-      return json({ ok: false, message: 'المفتاح لا يبدو صالحاً لـ xAI (يجب أن يبدأ بـ xpl_).' });
+      await admin.from("platform_settings").update({ ai_connected: false }).eq("id", 1);
+      return jsonReply({ ok: false, message: "لا يوجد مفتاح محفوظ. الصق مفتاح xAI (يبدأ بـ xpl_)." });
     }
 
-    // 4) Test xAI.
-    let model = DEFAULT_MODEL;
+    if (!apiKey.startsWith("xpl_")) {
+      await admin.from("platform_settings").update({ ai_connected: false }).eq("id", 1);
+      return jsonReply({ ok: false, message: "المفتاح غير صالح - يجب أن يبدأ بـ xpl_" });
+    }
+
+    let model = "grok-2-1212";
     let ok = false;
-    let message = '';
+    let message = "";
+
     try {
-      const resp = await fetch(XAI_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
+      const resp = await fetch("https://api.x.ai/v1/chat/completions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + apiKey },
         body: JSON.stringify({
-          model: DEFAULT_MODEL,
-          messages: [{ role: 'user', content: 'ping' }],
+          model: "grok-2-1212",
+          messages: [{ role: "user", content: "ping" }],
           max_tokens: 5,
           temperature: 0,
         }),
@@ -103,24 +88,23 @@ serve(async (req) => {
       if (!resp.ok) {
         const txt = await resp.text();
         let detail = txt.slice(0, 300);
-        try { detail = JSON.parse(txt)?.error?.message || detail; } catch {}
-        message = `xAI رد بخطأ ${resp.status}: ${detail}`;
+        try { detail = JSON.parse(txt).error.message || detail; } catch (_) {}
+        message = "xAI خطأ " + resp.status + ": " + detail;
       } else {
         const data = await resp.json();
-        model = data?.model || DEFAULT_MODEL;
+        model = data.model || model;
         ok = true;
       }
     } catch (e) {
-      message = `فشل الاتصال بـ xAI: ${(e as Error).message}`;
+      message = "فشل الاتصال بـ xAI: " + (e.message || String(e));
     }
 
-    await admin
-      .from('platform_settings')
-      .update({ ai_connected: ok, ai_model: model, updated_at: new Date().toISOString() })
-      .eq('id', 1);
+    await admin.from("platform_settings").update({
+      ai_connected: ok, ai_model: model, updated_at: new Date().toISOString(),
+    }).eq("id", 1);
 
-    return ok ? json({ ok: true, model, provider: 'xai' }) : json({ ok: false, message });
+    return jsonReply(ok ? { ok: true, model, provider: "xai" } : { ok: false, message });
   } catch (e) {
-    return json({ ok: false, message: `خطأ داخلي: ${(e as Error).message}` }, 500);
+    return jsonReply({ ok: false, message: "خطأ داخلي: " + (e.message || String(e)) }, 500);
   }
 });
