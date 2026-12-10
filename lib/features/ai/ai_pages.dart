@@ -1121,15 +1121,24 @@ class _AiPlansTab extends StatefulWidget {
 class _AiPlansTabState extends State<_AiPlansTab> {
   bool loading = true;
   List<Map<String, dynamic>> plans = [];
+  final _formKey = GlobalKey<FormState>();
 
   @override
   void initState() { super.initState(); load(); }
 
   Future<void> load() async {
     setState(() => loading = true);
-    final rows = await supabase.from('ai_subscription_plans').select('*').order('tier');
+    final rows = await supabase.from('ai_subscription_plans').select('*').order('sort_order');
     if (!mounted) return;
     setState(() { plans = List<Map<String, dynamic>>.from(rows); loading = false; });
+  }
+
+  Color _planColor(String? c) {
+    switch(c) { case 'green': return Colors.green; case 'amber': return Colors.amber.shade700; case 'purple': return Colors.purple; case 'red': return Colors.red; default: return LamhahColors.blue; }
+  }
+
+  IconData _planIcon(String? ic) {
+    switch(ic) { case 'school': return Icons.school_rounded; case 'workspace_premium': return Icons.workspace_premium_rounded; case 'diamond': return Icons.diamond_rounded; case 'gift': return Icons.card_giftcard_rounded; default: return Icons.star_rounded; }
   }
 
   Future<void> toggleActive(Map<String, dynamic> p) async {
@@ -1137,39 +1146,179 @@ class _AiPlansTabState extends State<_AiPlansTab> {
     load();
   }
 
+  Future<void> deletePlan(Map<String, dynamic> p) async {
+    if ((p['tier'] ?? 0) == 0) { showMessage(context, 'لا يمكن حذف الباقة المجانية.', isError: true); return; }
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('حذف الباقة'),
+      content: Text('هل أنت متأكد من حذف باقة "${p['name_ar']}"؟'),
+      actions: [TextButton(onPressed: ()=>Navigator.pop(c,false), child: const Text('إلغاء')), TextButton(onPressed: ()=>Navigator.pop(c,true), style: TextButton.styleFrom(foregroundColor: Colors.red), child: const Text('حذف'))],
+    ));
+    if (ok==true) { await supabase.from('ai_subscription_plans').delete().eq('id', p['id'].toString()); load(); }
+  }
+
+  void showPlanEditor([Map<String, dynamic>? existing]) {
+    final nameAr = TextEditingController(text: existing?['name_ar']?.toString() ?? '');
+    final nameEn = TextEditingController(text: existing?['name_en']?.toString() ?? '');
+    final desc = TextEditingController(text: existing?['description']?.toString() ?? '');
+    final priceYer = TextEditingController(text: (existing?['price_yer'] ?? 0).toString());
+    final priceUsd = TextEditingController(text: (existing?['price_usd'] ?? 0).toString());
+    final dailyCap = TextEditingController(text: ((existing?['daily_cap'] ?? 10) as num).toInt().toString());
+    final monthlyMsg = TextEditingController(text: ((existing?['monthly_messages'] ?? 0) as num).toInt().toString());
+    final tier = ((existing?['tier'] ?? 1) as num).toInt();
+    final sortOrder = ((existing?['sort_order'] ?? plans.length) as num).toInt();
+    String slug = existing?['slug']?.toString() ?? '';
+    bool isActive = existing?['is_active'] == true;
+    String color = existing?['color']?.toString() ?? 'blue';
+    String icon = existing?['icon']?.toString() ?? 'star';
+    String currency = existing?['currency']?.toString() ?? 'YER';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setS) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 20),
+        child: Form(
+          key: _formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width:40,height:4,decoration: BoxDecoration(color:Colors.grey.shade300,borderRadius:BorderRadius.circular(4)))),
+                const SizedBox(height: 16),
+                Text(existing==null ? 'إضافة باقة جديدة' : 'تعديل الباقة', style: const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+                const SizedBox(height: 16),
+                TextFormField(controller: nameAr, decoration: const InputDecoration(labelText: 'اسم الباقة بالعربية*', border: OutlineInputBorder()), validator: (v)=>v==null||v.isEmpty?'مطلوب':null),
+                const SizedBox(height: 10),
+                TextFormField(controller: desc, decoration: const InputDecoration(labelText: 'وصف الباقة', border: OutlineInputBorder()), maxLines: 2),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: TextFormField(controller: priceYer, decoration: const InputDecoration(labelText:'السعر بالريال اليمني', border: OutlineInputBorder()), keyboardType: TextInputType.number)),
+                  const SizedBox(width:8),
+                  Expanded(child: TextFormField(controller: dailyCap, decoration: const InputDecoration(labelText:'الحد اليومي', border: OutlineInputBorder()), keyboardType: TextInputType.number)),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: TextFormField(controller: monthlyMsg, decoration: const InputDecoration(labelText:'الرسائل الشهرية (0=غير محدود)', border: OutlineInputBorder()), keyboardType: TextInputType.number)),
+                  const SizedBox(width:8),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      value: color,
+                      decoration: const InputDecoration(labelText:'اللون', border: OutlineInputBorder()),
+                      items: const [DropdownMenuItem(value:'green',child:Text('أخضر')),DropdownMenuItem(value:'blue',child:Text('أزرق')),DropdownMenuItem(value:'amber',child:Text('ذهبي')),DropdownMenuItem(value:'purple',child:Text('بنفسجي')),DropdownMenuItem(value:'red',child:Text('أحمر'))],
+                      onChanged: (v)=>setS(()=>color=v??'blue'),
+                    ),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Row(children: [
+                  Expanded(child: SwitchListTile(value: isActive, onChanged: (v)=>setS(()=>isActive=v), title: const Text('مفعلة'), contentPadding: EdgeInsets.zero)),
+                ]),
+                const SizedBox(height: 16),
+                SizedBox(width:double.infinity, child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                  onPressed: () async {
+                    if (!_formKey.currentState!.validate()) return;
+                    if (existing == null) slug = nameAr.text.trim().toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'),'_');
+                    final data = {
+                      'name_ar': nameAr.text.trim(),
+                      'name_en': nameEn.text.trim().isEmpty ? nameAr.text.trim() : nameEn.text.trim(),
+                      'description': desc.text.trim(),
+                      'price_yer': int.tryParse(priceYer.text) ?? 0,
+                      'price_usd': double.tryParse(priceUsd.text) ?? 0,
+                      'daily_cap': int.tryParse(dailyCap.text) ?? 10,
+                      'monthly_messages': int.tryParse(monthlyMsg.text) ?? 0,
+                      'currency': 'YER',
+                      'color': color,
+                      'icon': icon,
+                      'is_active': isActive,
+                      'tier': tier,
+                      'sort_order': sortOrder,
+                      'features': existing?['features'] ?? jsonEncode([]),
+                      'allowed_models': existing?['allowed_models'] ?? jsonEncode(['gemini-2.0-flash']),
+                      'updated_at': DateTime.now().toUtc().toIso8601String(),
+                    };
+                    try {
+                      if (existing == null) {
+                        data['slug'] = slug;
+                        data['is_default'] = false;
+                        await supabase.from('ai_subscription_plans').insert(data);
+                      } else {
+                        await supabase.from('ai_subscription_plans').update(data).eq('id', existing['id'].toString());
+                      }
+                      if (!mounted) return;
+                      Navigator.pop(ctx);
+                      load();
+                      showMessage(context, existing==null ? 'تمت إضافة الباقة بنجاح' : 'تم تحديث الباقة');
+                    } catch(e) {
+                      showMessage(context, 'خطأ: $e', isError: true);
+                    }
+                  },
+                  child: Text(existing==null ? 'إضافة الباقة' : 'حفظ التغييرات', style: const TextStyle(fontWeight:FontWeight.bold)),
+                )),
+                const SizedBox(height: 12),
+              ],
+            ),
+          ),
+        ),
+      )),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return pageLoading();
-    return RefreshIndicator(onRefresh: load, child: ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('باقات الاشتراك قابلة للتعديل؛ الأرباح مربوطة بنظام الدفع الحالي.', style: TextStyle(fontSize: 12, color: Colors.black54)),
-        const SizedBox(height: 10),
-        ...plans.map((p) => Card(
-          margin: const EdgeInsets.only(bottom: 10),
-          child: ListTile(
-            leading: CircleAvatar(
-              backgroundColor: switch ((p['tier'] as num).toInt()) {
-                0 => Colors.grey.shade200,
-                1 => Colors.blue.shade100,
-                2 => Colors.purple.shade100,
-                _ => LamhahColors.gold.withValues(alpha: 0.25),
-              },
-              child: Icon(Icons.star_rounded, color: switch ((p['tier'] as num).toInt()) {
-                0 => Colors.grey, 1 => Colors.blue, 2 => Colors.purple, _ => LamhahColors.goldDeep,
-              }),
+    return Scaffold(
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => showPlanEditor(),
+        icon: const Icon(Icons.add),
+        label: const Text('إضافة باقة'),
+        backgroundColor: LamhahColors.navy,
+        foregroundColor: Colors.white,
+      ),
+      body: RefreshIndicator(onRefresh: load, child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          Container(padding:const EdgeInsets.all(12),decoration:BoxDecoration(color:Colors.blue.shade50,borderRadius:BorderRadius.circular(10)),child:const Row(children:[Icon(Icons.info_outline,color:Colors.blue,size:20),SizedBox(width:8),Expanded(child:Text('اضغط على الباقة لتعديلها، أو استخدم زر التفعيل. الباقة المجانية لا يمكن حذفها.',style:TextStyle(fontSize:12)))] )),
+          const SizedBox(height: 12),
+          ...plans.map((p) => Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: _planColor(p['color']?.toString()).withOpacity(0.3))),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => showPlanEditor(p),
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    CircleAvatar(backgroundColor: _planColor(p['color']?.toString()).withOpacity(0.15), child: Icon(_planIcon(p['icon']?.toString()), color:_planColor(p['color']?.toString()), size:22)),
+                    const SizedBox(width: 12),
+                    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children:[
+                      Row(children: [
+                        Text(p['name_ar'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                        const SizedBox(width:6),
+                        if (p['is_default'] == true) Container(padding:const EdgeInsets.symmetric(horizontal:6,vertical:1),decoration:BoxDecoration(color:Colors.amber.shade100,borderRadius:BorderRadius.circular(4)),child:const Text('افتراضي',style:TextStyle(fontSize:9,color:Colors.brown))),
+                      ]),
+                      if ((p['description'] ?? '').toString().isNotEmpty) Text(p['description'].toString(), style: TextStyle(fontSize:11.5, color:Colors.grey.shade700), maxLines:2, overflow: TextOverflow.ellipsis),
+                      const SizedBox(height:4),
+                      Wrap(spacing: 8, children: [
+                        Text('💰 ${p['price_yer'] ?? p['price_usd'] ?? 0} ${p['currency']=='YER'?'ريال':'\$'}', style: TextStyle(fontSize:12, fontWeight:FontWeight.w600, color:_planColor(p['color']?.toString()))),
+                        Text('📩 ${(p['daily_cap'] as num).toInt() <= 0 ? '∞' : p['daily_cap']}/يوم', style: const TextStyle(fontSize:11.5, color:Colors.black54)),
+                        if ((p['monthly_messages'] as num).toInt() > 0) Text('📊 ${p['monthly_messages']}/شهر', style: const TextStyle(fontSize:11.5, color:Colors.black54)),
+                      ]),
+                    ])),
+                    Switch(value: p['is_active']==true, onChanged: (_)=>toggleActive(p)),
+                    if ((p['tier'] ?? 0) > 0) IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red, size:20), onPressed: ()=>deletePlan(p), padding: EdgeInsets.zero, constraints: const BoxConstraints()),
+                  ],
+                ),
+              ),
             ),
-            title: Text(p['name_ar'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text('${p['price_usd']} \$ / شهرياً • ${(p['daily_cap'] as num).toInt() <= 0 ? '∞' : p['daily_cap']} رسالة/يوم • ${(p['monthly_messages'] as num).toInt() <= 0 ? '∞' : p['monthly_messages']}/شهر',
-                style: const TextStyle(fontSize: 12)),
-            trailing: Switch(
-              value: p['is_active'] == true,
-              onChanged: (_) => toggleActive(p),
-            ),
-          ),
-        )),
-      ],
-    ));
+          )),
+          const SizedBox(height: 80),
+        ],
+      )),
+    );
   }
 }
 
