@@ -482,6 +482,18 @@ class _RegisterPageState extends State<RegisterPage> {
 
       if (!mounted) return;
 
+      // Supabase returns an obfuscated user with empty identities when
+      // email confirmation is enabled and the email is already registered!
+      final identities = result.user?.identities;
+      if (identities != null && identities.isEmpty) {
+        showMessage(
+          context,
+          'هذا البريد الإلكتروني مسجّل بالفعل! يرجى تسجيل الدخول أو استخدام "نسيت كلمة المرور؟".',
+          isError: true,
+        );
+        return;
+      }
+
       if (result.session != null) {
         showMessage(context, 'تم إنشاء الحساب بنجاح');
         if (widget.wantInstructorAfterSignup) {
