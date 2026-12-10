@@ -540,7 +540,7 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         }).eq('id', 1);
       }
       if (ok) {
-        final labels = {'gemini': 'Google Gemini (مجاني)', 'groq': 'Groq Llama (مجاني سريع)', 'xai': 'xAI Grok (مدفوع)'};
+        final labels = {'gemini': 'Google Gemini (مجاني)', 'groq': 'Groq Llama (مجاني سريع)', 'xai': 'xAI Grok (مدفوع)', 'openrouter': 'OpenRouter (مجاني - نماذج متعددة)'};
         final label = labels[providerName] ?? providerName;
         showMessage(context, '✅ تم الاتصال بنجاح عبر $label — النموذج: $detectedModel');
         keyCtrl.clear();
@@ -702,11 +702,12 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                             const Text('🚀 الصق أي مفتاح والذكاء يعمل فوراً',
                                 style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF4A148C))),
                             const SizedBox(height: 6),
-                            const Text('🆓 Groq (الأسرع والمجاني): console.groq.com (يبدأ بـ gsk_)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
-                            const Text('🆓 Google Gemini (مجاني): aistudio.google.com/apikey (يبدأ بـ AIza أو AQ.)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('🆓 OpenRouter (مئات النماذج المجانية): openrouter.ai (يبدأ بـ sk-or)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('🆓 Groq (الأسرع): console.groq.com (يبدأ بـ gsk_)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
+                            const Text('🆓 Google Gemini: aistudio.google.com/apikey (يبدأ بـ AIza/AQ.)', style: TextStyle(fontSize: 11, color: Color(0xFF4A148C), height: 1.5)),
                             const Text('💰 xAI Grok (مدفوع): console.x.ai (يبدأ بـ xai-)', style: TextStyle(fontSize: 11, color: Color(0xFF6A1B9A), height: 1.5)),
                             const SizedBox(height: 4),
-                            Text('سيتم التعرف على المزود تلقائياً وتجربة اتصاله.',
+                            Text('النظام يكتشف المزود تلقائياً ويتصل بأول نموذج مجاني متاح.',
                                 style: TextStyle(fontSize: 10.5, color: Colors.purple.shade900, fontStyle: FontStyle.italic)),
                           ])),
                         ]),
