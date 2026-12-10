@@ -220,7 +220,7 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
                     if (matchedOrgans.length > 20)
                       Padding(
                         padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: Text('... و${matchedOrgans.length - 20} نتيجة إضافية', style: const TextStyle(fontSize: 12, color: Colors.black45, textAlign: TextAlign.center)),
+                        child: Center(child: Text('... و${matchedOrgans.length - 20} نتيجة إضافية', style: const TextStyle(fontSize: 12, color: Colors.black45))),
                       ),
                     const SizedBox(height: 14),
                   ],
