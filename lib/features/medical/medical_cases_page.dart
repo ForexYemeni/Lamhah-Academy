@@ -725,7 +725,9 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   Future<void> load() async {
     setState(() { loading = true; loadError = null; });
     try {
-      final rows = await supabase.from('medical_cases').select('*').order('created_at', ascending: false).limit(200);
+      final rows = await supabase.from('medical_cases')
+          .select('id, title, status, specialty, difficulty, created_at, is_case_of_day, is_pinned, published_at')
+          .order('created_at', ascending: false).limit(200);
       if (!mounted) return;
       setState(() { cases = List<Map<String, dynamic>>.from(rows); loading = false; });
     } catch (e) {
@@ -734,18 +736,22 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   }
 
   Future<void> setStatus(Map<String, dynamic> c, String status, {bool caseOfDay = false, bool pinned = false}) async {
-    final patch = <String, dynamic>{'status': status};
-    if (status == 'published') patch['published_at'] = DateTime.now().toUtc().toIso8601String();
-    if (caseOfDay) {
-      // Unset all others
-      await supabase.from('medical_cases').update({'is_case_of_day': false}).neq('id', '00000000-0000-0000-0000-000000000000');
-      patch['is_case_of_day'] = true;
+    try {
+      final patch = <String, dynamic>{'status': status};
+      if (status == 'published') patch['published_at'] = DateTime.now().toUtc().toIso8601String();
+      if (caseOfDay) {
+        // Unset case-of-day from all other cases (use neq with any valid id)
+        await supabase.from('medical_cases').update({'is_case_of_day': false}).neq('is_case_of_day', false);
+        patch['is_case_of_day'] = true;
+      }
+      if (pinned) patch['is_pinned'] = !(c['is_pinned'] == true);
+      await supabase.from('medical_cases').update(patch).eq('id', c['id'].toString());
+      if (!mounted) return;
+      showMessage(context, 'تم تحديث الحالة ✓');
+      load();
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: ${e.toString()}', isError: true);
     }
-    if (pinned) patch['is_pinned'] = !(c['is_pinned'] == true);
-    await supabase.from('medical_cases').update(patch).eq('id', c['id'].toString());
-    if (!mounted) return;
-    showMessage(context, 'تم تحديث الحالة ✓');
-    load();
   }
 
   @override

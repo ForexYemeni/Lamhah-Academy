@@ -531,7 +531,17 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         await load();
       }
     } catch (e) {
-      if (mounted) showMessage(context, 'تعذر حفظ المفتاح أو اختبار الاتصال', isError: true);
+      String msg = e.toString();
+      // Surface FunctionException response if present
+      try {
+        final dynamic err = e;
+        if (err.details != null) msg = '${err.details}';
+        else if (err.message != null) msg = '${err.message}';
+        // Supabase FunctionsException can include context.json
+        final resp = err.context?.response?['data'] ?? err.resp?.data;
+        if (resp is Map && resp['message'] != null) msg = resp['message'].toString();
+      } catch (_) {}
+      if (mounted) showMessage(context, 'تعذر الاتصال: $msg', isError: true);
     } finally {
       if (mounted) setState(() => testing = false);
     }

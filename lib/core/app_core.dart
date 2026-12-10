@@ -73,7 +73,7 @@ class PlatformConfig extends ChangeNotifier {
       'agreement_title, agreement_terms, updated_at, live_provider, live_join_url_template, '
       'ai_provider, ai_model, ai_base_url, ai_temperature, ai_max_tokens, '
       'ai_daily_free_messages, ai_system_prompt, ai_connected, ai_last_test_at, '
-      'ai_key_masked, ai_last_error, ai_subscriptions_enabled';
+      'ai_key_masked, ai_last_error';
 
   List<CurrencyOption> currencies = const [
     CurrencyOption(
