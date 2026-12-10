@@ -718,12 +718,50 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
         }
       }
       if (!mounted) return;
-      await openExternalLink(context, url);
+      // Show image INSIDE the app with a fullscreen viewer (no external browser)
+      _showReceiptViewer(context, url);
     } catch (_) {
       if (mounted) {
         showMessage(context, 'تعذر فتح صورة الإيصال', isError: true);
       }
     }
+  }
+
+  void _showReceiptViewer(BuildContext context, String url) {
+    Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) => Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          foregroundColor: Colors.white,
+          title: const Text('صورة الإيصال'),
+          centerTitle: true,
+        ),
+        body: Center(
+          child: InteractiveViewer(
+            panEnabled: true,
+            boundaryMargin: const EdgeInsets.all(20),
+            minScale: 0.5,
+            maxScale: 4.0,
+            child: Image.network(
+              url,
+              fit: BoxFit.contain,
+              loadingBuilder: (context, child, progress) {
+                if (progress == null) return child;
+                return const Center(child: CircularProgressIndicator(color: Colors.white));
+              },
+              errorBuilder: (_, __, ___) => const Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
+                  SizedBox(height: 12),
+                  Text('تعذر تحميل الصورة', style: TextStyle(color: Colors.white70)),
+                ]),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ));
   }
 
   Future<void> addOrEditPaymentMethod({Map<String, dynamic>? existing}) async {

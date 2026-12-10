@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -105,18 +106,18 @@ class PlatformConfig extends ChangeNotifier {
 
   List<CurrencyOption> currencies = const [
     CurrencyOption(
-      code: 'USD',
-      nameAr: 'دولار أمريكي',
-      symbol: '\$',
-      exchangeRate: 1,
-      isDefault: true,
-      sortOrder: 1,
-    ),
-    CurrencyOption(
       code: 'YER',
       nameAr: 'ريال يمني',
       symbol: 'ر.ي',
       exchangeRate: 530,
+      isDefault: true,
+      sortOrder: 1,
+    ),
+    CurrencyOption(
+      code: 'USD',
+      nameAr: 'دولار أمريكي',
+      symbol: '\$',
+      exchangeRate: 1,
       sortOrder: 2,
     ),
     CurrencyOption(
@@ -128,7 +129,7 @@ class PlatformConfig extends ChangeNotifier {
     ),
   ];
 
-  String selectedCurrencyCode = 'USD';
+  String selectedCurrencyCode = 'YER';
   double defaultAcademyCommissionRate = 20;
   String agreementTitle =
       'اتفاقية الشراكة ونسبة الأرباح بين المدرب وإدارة أكاديمية لمحة';
@@ -178,14 +179,14 @@ class PlatformConfig extends ChangeNotifier {
   }
 
   CurrencyOption currencyByCode(String? code) {
-    final upper = (code ?? 'USD').toUpperCase();
+    final upper = (code ?? 'YER').toUpperCase();
     return currencies.firstWhere(
       (c) => c.code == upper,
       orElse: () => const CurrencyOption(
-        code: 'USD',
-        nameAr: 'دولار أمريكي',
-        symbol: '\$',
-        exchangeRate: 1,
+        code: 'YER',
+        nameAr: 'ريال يمني',
+        symbol: 'ر.ي',
+        exchangeRate: 530,
       ),
     );
   }
@@ -193,11 +194,25 @@ class PlatformConfig extends ChangeNotifier {
   double get instructorShareRate =>
       (100 - defaultAcademyCommissionRate).clamp(0, 100);
 
-  void selectCurrency(String code) {
+  void selectCurrency(String code) async {
     final upper = code.toUpperCase();
     if (selectedCurrencyCode == upper) return;
     selectedCurrencyCode = upper;
     notifyListeners();
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('selected_currency', upper);
+    } catch (_) {}
+  }
+
+  Future<void> _loadSavedCurrency() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getString('selected_currency');
+      if (saved != null && saved.isNotEmpty) {
+        selectedCurrencyCode = saved.toUpperCase();
+      }
+    } catch (_) {}
   }
 
   Future<void> refresh({bool includeInactive = false}) async {
@@ -266,10 +281,12 @@ class PlatformConfig extends ChangeNotifier {
       if (parsed.isNotEmpty) {
         currencies = parsed;
         if (!loaded) {
-          final defaults =
-              parsed.where((c) => c.isDefault && c.isActive).toList();
-          if (defaults.isNotEmpty) {
-            selectedCurrencyCode = defaults.first.code;
+          // First load: try saved preference first, then DB default, then YER
+          await _loadSavedCurrency();
+          final savedValid = parsed.any((c) => c.code == selectedCurrencyCode && c.isActive);
+          if (!savedValid) {
+            final defaults = parsed.where((c) => c.isDefault && c.isActive).toList();
+            selectedCurrencyCode = defaults.isNotEmpty ? defaults.first.code : 'YER';
           }
         } else if (!activeCurrencies
             .any((c) => c.code == selectedCurrencyCode)) {
@@ -360,7 +377,7 @@ class CurrencySelectorAction extends StatelessWidget {
           itemBuilder: (context) => active.map((c) {
             final isSel = c.code == current.code;
             final rateNote = c.code == 'USD'
-                ? 'العملة الأساسية'
+                ? 'العملة المرجعية'
                 : '1\$ = ${cfg.formatNumberSmart(c.exchangeRate)} ${c.symbol}';
             return PopupMenuItem<String>(
               value: c.code,
