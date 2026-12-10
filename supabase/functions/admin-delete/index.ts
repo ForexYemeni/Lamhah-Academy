@@ -1,58 +1,87 @@
-// admin-delete v5 - verify_jwt:true
-import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.3";
+// admin-delete v6 - same pattern as working library-access
+import "https://esm.sh/@supabase/supabase-js@2";
 
-var CORS = {
+const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 
-function reply(body, status) {
+function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
-    status: status || 200,
-    headers: { ...CORS, "Content-Type": "application/json" },
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
 
-serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: CORS });
-  try {
-    var authH = req.headers.get("Authorization") || "";
-    var apiKeyH = req.headers.get("apikey") || "";
-    var url = Deno.env.get("SUPABASE_URL") || "";
-    var sKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method !== "POST") return json({ ok: false, error: "method_not_allowed" }, 405);
 
-    var client = createClient(url, apiKeyH, { global: { headers: { Authorization: authH } } });
-    var u = await client.auth.getUser();
-    if (u.error || !u.data.user) return reply({ ok: false, error: "auth_required" }, 401);
-    var user = u.data.user;
+  const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!supabaseUrl || !serviceKey) return json({ ok: false, error: "server_not_configured" }, 500);
 
-    var p = await client.from("profiles").select("role").eq("id", user.id).maybeSingle();
-    var role = (p.data && p.data.role) || "";
-    if (role !== "admin" && role !== "superadmin") return reply({ ok: false, error: "forbidden" }, 403);
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const userClient = createClient(supabaseUrl, anonKey, {
+    global: { headers: { Authorization: authHeader } },
+  });
+  const { data: userData, error: userError } = await userClient.auth.getUser();
+  if (userError || !userData?.user) return json({ ok: false, error: "auth_required" }, 401);
+  const userId = userData.user.id;
 
-    var bodyObj = {};
-    try { bodyObj = await req.json(); } catch (_) {}
-    var entity = bodyObj.entity, id = bodyObj.id;
-    if (!entity || !id) return reply({ ok: false, error: "entity and id required" }, 400);
-
-    var admin = createClient(url, sKey, { auth: { persistSession: false } });
-    var err = null;
-
-    if (entity === "student" || entity === "instructor") {
-      var r1 = await admin.from("profiles").delete().eq("id", id); err = r1.error;
-      if (!err) { var r2 = await admin.auth.admin.deleteUser(id); err = r2.error; }
-    } else if (entity === "course") { var r = await admin.from("courses").delete().eq("id", id); err = r.error; }
-    else if (entity === "medical_case") { var r = await admin.from("medical_cases").delete().eq("id", id); err = r.error; }
-    else if (entity === "payment_method") { var r = await admin.from("payment_methods").delete().eq("id", id); err = r.error; }
-    else if (entity === "payment_order") { var r = await admin.from("payment_orders").delete().eq("id", id); err = r.error; }
-    else if (entity === "community_post") { var r = await admin.from("community_posts").delete().eq("id", id); err = r.error; }
-    else return reply({ ok: false, error: "unknown entity" }, 400);
-
-    if (err) return reply({ ok: false, error: err.message || String(err) }, 500);
-    return reply({ ok: true });
-  } catch (e) {
-    return reply({ ok: false, error: e.message || String(e) }, 500);
+  const { data: profile } = await userClient
+    .from("profiles")
+    .select("role")
+    .eq("id", userId)
+    .maybeSingle();
+  const role = profile?.role ?? "";
+  if (role !== "admin" && role !== "superadmin") {
+    return json({ ok: false, error: "forbidden" }, 403);
   }
+
+  let body: { entity?: string; id?: string } = {};
+  try { body = await req.json(); } catch { /* ignore */ }
+  const entity = body.entity;
+  const id = body.id;
+  if (!entity || !id) return json({ ok: false, error: "entity_and_id_required" }, 400);
+
+  const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
+  let deleteError: unknown = null;
+
+  if (entity === "student" || entity === "instructor") {
+    const r1 = await admin.from("profiles").delete().eq("id", id);
+    deleteError = r1.error;
+    if (!deleteError) {
+      const r2 = await admin.auth.admin.deleteUser(id);
+      deleteError = r2.error;
+    }
+  } else if (entity === "course") {
+    const r = await admin.from("courses").delete().eq("id", id);
+    deleteError = r.error;
+  } else if (entity === "medical_case") {
+    const r = await admin.from("medical_cases").delete().eq("id", id);
+    deleteError = r.error;
+  } else if (entity === "payment_method") {
+    const r = await admin.from("payment_methods").delete().eq("id", id);
+    deleteError = r.error;
+  } else if (entity === "payment_order") {
+    const r = await admin.from("payment_orders").delete().eq("id", id);
+    deleteError = r.error;
+  } else if (entity === "community_post") {
+    const r = await admin.from("community_posts").delete().eq("id", id);
+    deleteError = r.error;
+  } else {
+    return json({ ok: false, error: "unknown_entity: " + entity }, 400);
+  }
+
+  if (deleteError) {
+    const msg = deleteError instanceof Error ? deleteError.message :
+      (typeof deleteError === "object" && deleteError !== null && "message" in deleteError)
+        ? String((deleteError as { message: unknown }).message)
+        : String(deleteError);
+    return json({ ok: false, error: msg }, 500);
+  }
+  return json({ ok: true });
 });
