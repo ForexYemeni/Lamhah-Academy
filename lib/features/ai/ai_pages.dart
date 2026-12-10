@@ -108,9 +108,32 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           ? messages.sublist(0, messages.length - 1)
               .map((m) => {'role': m['role'], 'content': m['content'].toString()}).toList()
           : <Map<String, String>>[];
+
+      // Fetch AI config via RPC (SECURITY DEFINER - returns api_key for server)
+      Map<String, dynamic>? aiCfg;
+      try {
+        final cfgRes = await supabase.rpc('get_ai_config_for_request');
+        if (cfgRes is List && cfgRes.isNotEmpty) {
+          aiCfg = Map<String, dynamic>.from(cfgRes.first as Map);
+        } else if (cfgRes is Map) {
+          aiCfg = Map<String, dynamic>.from(cfgRes);
+        }
+      } catch (_) {}
+
+      if (aiCfg == null || aiCfg['api_key'] == null || aiCfg['connected'] != true) {
+        if (!mounted) return;
+        setState(() => sending = false);
+        showMessage(context, 'المساعد الذكي غير متاح حالياً (لم يتم ربط المزود).', isError: true);
+        return;
+      }
+
       final data = await invokeEdgeFunction('ai-chat', body: {
         'message': text,
         'history': history,
+        'api_key': aiCfg['api_key'],
+        'provider': aiCfg['provider'] ?? 'gemini',
+        'model': aiCfg['model'] ?? 'gemini-2.5-flash',
+        'base_url': aiCfg['base_url'] ?? '',
       });
       final reply = data['reply']?.toString();
       if (!mounted) return;
