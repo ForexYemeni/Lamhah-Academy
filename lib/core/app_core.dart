@@ -102,6 +102,30 @@ class PlatformConfig extends ChangeNotifier {
 
   bool loaded = false;
 
+  // ===== System Toggles (admin-controlled feature switches) =====
+  Map<String, bool> systemToggles = const {
+    'community_enabled': false,
+    'live_enabled': false,
+    'library_enabled': false,
+    'medical_cases_enabled': true,
+    'atlas_enabled': false,
+    'ai_enabled': false,
+    'ai_subscriptions_enabled': false,
+    'staff_system_enabled': true,
+    'salaries_enabled': false,
+  };
+
+  bool isSystemEnabled(String key) => systemToggles[key] == true;
+
+  // ===== General Academy Settings =====
+  String academyName = 'أكاديمية لمحة';
+  String academyTagline = 'تعلّم اليوم… واصنع مستقبلك';
+  String contactEmail = '';
+  String contactPhone = '';
+  String supportWhatsapp = '';
+  String logoUrl = '';
+  String aboutText = '';
+
   List<CurrencyOption> get activeCurrencies {
     final active = currencies.where((c) => c.isActive).toList();
     return active.isNotEmpty ? active : currencies;
@@ -156,6 +180,31 @@ class PlatformConfig extends ChangeNotifier {
         final terms = (settingsRow['agreement_terms'] ?? '').toString().trim();
         if (t.isNotEmpty) agreementTitle = t;
         if (terms.isNotEmpty) agreementTerms = terms;
+
+        // General academy settings (additive columns)
+        final an = (settingsRow['academy_name'] ?? '').toString().trim();
+        final at = (settingsRow['academy_tagline'] ?? '').toString().trim();
+        if (an.isNotEmpty) academyName = an;
+        if (at.isNotEmpty) academyTagline = at;
+        contactEmail = (settingsRow['contact_email'] ?? '').toString();
+        contactPhone = (settingsRow['contact_phone'] ?? '').toString();
+        supportWhatsapp = (settingsRow['support_whatsapp'] ?? '').toString();
+        logoUrl = (settingsRow['logo_url'] ?? '').toString();
+        aboutText = (settingsRow['about_text'] ?? '').toString();
+      }
+
+      // System toggles (feature switches controlled by admin)
+      try {
+        final toggleRows = await supabase
+            .from('system_toggles')
+            .select('key, is_enabled');
+        final toggles = Map<String, bool>.from(systemToggles);
+        for (final r in (toggleRows as List)) {
+          toggles[r['key'].toString()] = r['is_enabled'] == true;
+        }
+        systemToggles = toggles;
+      } catch (_) {
+        // Keep defaults if table not yet migrated
       }
 
       final currRows = includeInactive

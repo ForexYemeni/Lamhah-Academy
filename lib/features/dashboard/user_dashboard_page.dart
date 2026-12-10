@@ -5,9 +5,17 @@ import '../../core/app_core.dart';
 import '../categories/categories_page.dart';
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
+import '../admin/super_admin_page.dart';
+import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
+import '../library/library_page.dart';
+import '../live/live_sessions_page.dart';
+import '../ai/ai_pages.dart';
+import '../medical/medical_atlas_page.dart';
+import '../medical/medical_cases_page.dart';
 import '../notifications/notifications_and_profile_page.dart';
 import '../payments/payments_and_wallet_page.dart';
+import '../staff/staff_pages.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
 
 class UserDashboard extends StatefulWidget {
@@ -800,6 +808,22 @@ class _UserDashboardState extends State<UserDashboard> {
             subtitle: 'فحص ومطابقة رموز الشهادات الصادرة عن الأكاديمية',
             onTap: () => _openAndRefresh(const VerifyCertificatePage()),
           ),
+          _LuxuryTileData(
+            icon: Icons.admin_panel_settings_rounded,
+            accent: const Color(0xFF0C274C),
+            title: 'لوحة الإدارة الخارقة',
+            subtitle: 'مركز القيادة: إحصائيات حقيقية، مفاتيح تشغيل الأنظمة، الإعدادات العامة، سجل التدقيق',
+            badge: 'التحكم الكامل',
+            onTap: () => _openAndRefresh(const SuperAdminPage()),
+          ),
+          _LuxuryTileData(
+            icon: Icons.badge_rounded,
+            accent: const Color(0xFF7C3AED),
+            title: 'المشرفون والموظفون',
+            subtitle: 'تعيين المشرفين بصلاحيات RBAC، الرواتب والمكافآت والمستحقات',
+            badge: '${stats['staff_count'] ?? 0} موظف',
+            onTap: () => _openAndRefresh(const StaffAdminPage()),
+          ),
         ]),
       ],
     );
@@ -862,6 +886,14 @@ class _UserDashboardState extends State<UserDashboard> {
             subtitle: 'معاينة الدورات المنشورة في المنصة كما تظهر للطلاب',
             onTap: () => _openAndRefresh(const CoursesCatalogPage()),
           ),
+          if (PlatformConfig.instance.isSystemEnabled('live_enabled'))
+            _LuxuryTileData(
+              icon: Icons.live_tv_rounded,
+              accent: const Color(0xFFDC2626),
+              title: 'جلساتي المباشرة',
+              subtitle: 'إنشاء جلسات مباشرة وجدولتها وإدارتها ومتابعة الحضور والتسجيلات',
+              onTap: () => _openAndRefresh(const InstructorLivePage()),
+            ),
         ]),
       ],
     );
@@ -993,6 +1025,81 @@ class _UserDashboardState extends State<UserDashboard> {
               },
             ),
         ]),
+
+        // ===== NEW ULTIMATE SYSTEMS (gated by toggles) =====
+        if (PlatformConfig.instance.isSystemEnabled('community_enabled') ||
+            PlatformConfig.instance.isSystemEnabled('live_enabled') ||
+            PlatformConfig.instance.isSystemEnabled('library_enabled')) ...[
+          const SizedBox(height: 22),
+          _sectionHeader(
+            'الأنظمة التفاعلية',
+            'التواصل والجلسات المباشرة والمكتبة المعرفية وفق إعدادات الإدارة',
+          ),
+          const SizedBox(height: 14),
+          _luxuryGrid([
+            if (PlatformConfig.instance.isSystemEnabled('community_enabled'))
+              _LuxuryTileData(
+                icon: Icons.people_alt_rounded,
+                accent: const Color(0xFF0891B2),
+                title: 'مجتمع لمحة',
+                subtitle: 'انضم إلى النقاشات وشارك خبرتك وتفاعل مع الطلاب والمدربين',
+                onTap: () => _openAndRefresh(const CommunityPage()),
+              ),
+            if (PlatformConfig.instance.isSystemEnabled('live_enabled'))
+              _LuxuryTileData(
+                icon: Icons.live_tv_rounded,
+                accent: const Color(0xFFDC2626),
+                title: 'الجلسات المباشرة',
+                subtitle: 'احضر جلسات مباشرة تفاعلية مع المدربين وسجّل مسبقاً',
+                onTap: () => _openAndRefresh(const LiveSessionsPage()),
+              ),
+            if (PlatformConfig.instance.isSystemEnabled('library_enabled'))
+              _LuxuryTileData(
+                icon: Icons.menu_book_rounded,
+                accent: const Color(0xFF7C3AED),
+                title: 'مكتبة المعرفة',
+                subtitle: 'كتب ومراجع طبية وأدلة وملخصات مجانية ومدفوعة',
+                onTap: () => _openAndRefresh(const LibraryPage()),
+              ),
+          ]),
+        ],
+
+        // ===== AI (separate section) =====
+        if (PlatformConfig.instance.isSystemEnabled('ai_enabled') ||
+            PlatformConfig.instance.isSystemEnabled('medical_cases_enabled')) ...[
+          const SizedBox(height: 22),
+          _sectionHeader(
+            'التعلم الذكي',
+            'مساعد ذكي للإجابة عن أسئلتك وشرح المفاهيم الطبية',
+          ),
+          const SizedBox(height: 14),
+          _luxuryGrid([
+            if (PlatformConfig.instance.isSystemEnabled('ai_enabled'))
+              _LuxuryTileData(
+                icon: Icons.smart_toy_rounded,
+                accent: const Color(0xFF7C3AED),
+                title: 'مساعد لمحة الذكي',
+                subtitle: 'اشرح درساً، اشرح مصطلحاً، أنشئ أسئلة، أو راجع حالة طبية بمساعدة الذكاء الاصطناعي',
+                onTap: () => _openAndRefresh(const AiAssistantPage()),
+              ),
+            if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
+              _LuxuryTileData(
+                icon: Icons.medical_information_rounded,
+                accent: const Color(0xFF0F766E),
+                title: 'الحالات الطبية',
+                subtitle: 'حالات سريرية تعليمية لاختبار مهاراتك التشخيصية',
+                onTap: () => _openAndRefresh(const MedicalCasesPage()),
+              ),
+            if (PlatformConfig.instance.isSystemEnabled('atlas_enabled'))
+              _LuxuryTileData(
+                icon: Icons.personal_injury_rounded,
+                accent: const Color(0xFF4F46E5),
+                title: 'الأطلس الطبي',
+                subtitle: 'مرجع تشريحي تعليمي شامل',
+                onTap: () => _openAndRefresh(const MedicalAtlasPage()),
+              ),
+          ]),
+        ],
       ],
     );
   }
