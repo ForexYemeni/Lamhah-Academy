@@ -60,26 +60,34 @@ class _UserDashboardState extends State<UserDashboard> {
             .maybeSingle();
       }
 
-      final unreadRows = await supabase
-          .from('notifications')
-          .select('id')
-          .eq('recipient_id', user.id)
-          .eq('is_read', false);
+      int unreadCount = 0;
+      try {
+        final unreadRows = await supabase
+            .from('notifications')
+            .select('id')
+            .eq('recipient_id', user.id)
+            .eq('is_read', false);
+        unreadCount = (unreadRows as List).length;
+      } catch (_) {}
 
-      final annRows = await supabase
-          .from('announcements')
-          .select('id, title, body, created_at')
-          .eq('is_published', true)
-          .order('created_at', ascending: false)
-          .limit(3);
+      List<Map<String, dynamic>> annList = [];
+      try {
+        final annRows = await supabase
+            .from('announcements')
+            .select('id, title, body, created_at')
+            .eq('is_published', true)
+            .order('created_at', ascending: false)
+            .limit(3);
+        annList = List<Map<String, dynamic>>.from(annRows);
+      } catch (_) {}
 
       if (!mounted) return;
 
       setState(() {
         profile = result;
         application = app;
-        unreadNotifications = (unreadRows as List).length;
-        announcements = List<Map<String, dynamic>>.from(annRows);
+        unreadNotifications = unreadCount;
+        announcements = annList;
         loading = false;
         error = null;
       });
