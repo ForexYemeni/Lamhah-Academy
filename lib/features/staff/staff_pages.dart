@@ -854,6 +854,7 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
 
 // ======================================================
 // STAFF: PERSONAL DASHBOARD
+// STAFF: PERSONAL DASHBOARD
 // ======================================================
 
 class StaffDashboardPage extends StatefulWidget {
@@ -867,14 +868,53 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   bool loading = true;
   Map<String, dynamic>? member;
   String roleName = '';
-  List<String> myPermissions = [];
+  Map<String, dynamic> permissions = {};
   List<Map<String, dynamic>> myPayments = [];
+  List<Map<String, dynamic>> myPayouts = [];
   List<Map<String, dynamic>> myLog = [];
+  final amountCtrl = TextEditingController();
+  final notesCtrl = TextEditingController();
+  String selectedType = 'salary';
+  String selectedMethod = 'bank_transfer';
 
   @override
   void initState() {
     super.initState();
     loadData();
+  }
+
+  @override
+  void dispose() {
+    amountCtrl.dispose();
+    notesCtrl.dispose();
+    super.dispose();
+  }
+
+  num get _totalDue {
+    final salary = num.tryParse(member?['monthly_salary']?.toString() ?? '') ?? 0;
+    final bonus = num.tryParse(member?['bonus']?.toString() ?? '') ?? 0;
+    final commission = num.tryParse(member?['commission_rate']?.toString() ?? '') ?? 0;
+    return salary + bonus + commission;
+  }
+
+  num get _totalPaid {
+    num paid = 0;
+    for (final p in myPayments) {
+      if ((p['status'] ?? '').toString() == 'paid') {
+        paid += (num.tryParse(p['amount']?.toString() ?? '') ?? 0);
+      }
+    }
+    return paid;
+  }
+
+  num get _pendingRequests {
+    num p = 0;
+    for (final r in myPayouts) {
+      if ((r['status'] ?? '').toString() == 'pending') {
+        p += (num.tryParse(r['amount']?.toString() ?? '') ?? 0);
+      }
+    }
+    return p;
   }
 
   Future<void> loadData() async {
@@ -885,6 +925,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
           .from('staff_members')
           .select('*, staff_roles(name, permissions)')
           .eq('user_id', uid)
+          .eq('is_active', true)
           .maybeSingle();
       if (m == null) {
         if (!mounted) return;
@@ -892,25 +933,33 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
         return;
       }
       final role = (m['staff_roles'] as Map?);
-      final perms = (role?['permissions'] as Map?) ?? {};
+      final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
+      final mid = m['id'].toString();
       final pays = await supabase
           .from('staff_payments')
           .select('*')
-          .eq('staff_id', m['id'].toString())
+          .eq('staff_id', mid)
+          .order('created_at', ascending: false)
+          .limit(20);
+      final payouts = await supabase
+          .from('staff_payout_requests')
+          .select('*')
+          .eq('staff_id', mid)
           .order('created_at', ascending: false)
           .limit(20);
       final logs = await supabase
           .from('staff_activity_log')
           .select('*')
-          .eq('staff_id', m['id'].toString())
+          .eq('staff_id', mid)
           .order('created_at', ascending: false)
           .limit(20);
       if (!mounted) return;
       setState(() {
         member = Map<String, dynamic>.from(m);
-        roleName = (role?['name'] ?? 'مشرف').toString();
-        myPermissions = perms.entries.where((e) => e.value == true).map((e) => (_permissionLabels[e.key] ?? e.key).toString()).toList();
+        roleName = (role?['name'] ?? 'مشرف عام').toString();
+        permissions = perms;
         myPayments = List<Map<String, dynamic>>.from(pays);
+        myPayouts = List<Map<String, dynamic>>.from(payouts);
         myLog = List<Map<String, dynamic>>.from(logs);
         loading = false;
       });
@@ -920,101 +969,389 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (loading) return pageLoading(label: 'جاري تجهيز لوحة المشرف...');
-    if (member == null) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('لوحة المشرف')),
-        body: const Center(child: Text('لا توجد عضوية مشرف مرتبطة بحسابك.')),
+  Future<void> _submitPayoutRequest() async {
+    final amount = num.tryParse(amountCtrl.text.trim());
+    if (amount == null || amount <= 0) {
+      showMessage(context, 'أدخل مبلغاً صحيحاً', isError: true);
+      return;
+    }
+    try {
+      await supabase.from('staff_payout_requests').insert({
+        'staff_id': member!['id'].toString(),
+        'amount': amount,
+        'request_type': selectedType,
+        'payment_method': selectedMethod,
+        'notes': notesCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      Navigator.pop(context);
+      amountCtrl.clear();
+      notesCtrl.clear();
+      showMessage(context, '✅ تم تقديم طلب السحب بنجاح. سيتم مراجعته من الإدارة قريباً.');
+      await loadData();
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    }
+  }
+
+  void _showPayoutDialog() {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+        child: Container(
+          padding: const EdgeInsets.all(20),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+          ),
+          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)))),
+            const Text('طلب سحب مستحقات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(10),
+              margin: const EdgeInsets.symmetric(vertical: 6),
+              decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(10)),
+              child: Row(children: [
+                Icon(Icons.account_balance_wallet_rounded, color: Colors.green.shade700, size: 18),
+                const SizedBox(width: 8),
+                Text('المستحق القابل للسحب حالياً: ${(_totalDue - _totalPaid - _pendingRequests).toStringAsFixed(2)} \$',
+                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade800, fontSize: 13)),
+              ]),
+            ),
+            const SizedBox(height: 12),
+            DropdownButtonFormField<String>(
+              value: selectedType,
+              decoration: appInput('نوع المستحقات', Icons.category_rounded),
+              items: const [
+                DropdownMenuItem(value: 'salary', child: Text('راتب شهري')),
+                DropdownMenuItem(value: 'bonus', child: Text('مكافأة')),
+                DropdownMenuItem(value: 'commission', child: Text('عمولة')),
+              ],
+              onChanged: (v) => setSheetState(() => selectedType = v ?? 'salary'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: amountCtrl,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: appInput('المبلغ بالدولار الأمريكي', Icons.attach_money_rounded),
+            ),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(
+              value: selectedMethod,
+              decoration: appInput('طريقة الاستلام', Icons.payment_rounded),
+              items: const [
+                DropdownMenuItem(value: 'bank_transfer', child: Text('حوالة بنكية')),
+                DropdownMenuItem(value: 'usdt', child: Text('USDT (عملة رقمية)')),
+                DropdownMenuItem(value: 'western_union', child: Text('ويسترن يونيون')),
+                DropdownMenuItem(value: 'cash', child: Text('نقداً')),
+              ],
+              onChanged: (v) => setSheetState(() => selectedMethod = v ?? 'bank_transfer'),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: notesCtrl,
+              maxLines: 3,
+              decoration: appInput('بيانات الاستلام (رقم الحساب/المحفظة/الاسم)', Icons.note_alt_outlined),
+            ),
+            const SizedBox(height: 18),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: LamhahColors.emerald,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: _submitPayoutRequest,
+                icon: const Icon(Icons.send_rounded),
+                label: const Text('تقديم الطلب', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ])),
+        ),
+      )),
+    );
+  }
+
+  Widget _actionGrid() {
+    final actions = <_StaffAction>[];
+    final p = permissions;
+    bool hasAny(bool Function(String key) check, String title, IconData icon, Color color) {
+      final keys = p.keys.where((k) => check(k)).toList();
+      if (keys.any((k) => p[k] == true)) actions.add(_StaffAction(title, icon, color, () {}));
+    }
+    hasAny((k) => k.contains('course') || k.contains('lesson'), 'الدورات', Icons.video_library_rounded, LamhahColors.blue);
+    hasAny((k) => k.contains('medical'), 'الحالات الطبية', Icons.medical_services_rounded, Colors.teal);
+    hasAny((k) => k.contains('library'), 'المكتبة', Icons.menu_book_rounded, Colors.brown);
+    hasAny((k) => k.contains('atlas'), 'الأطلس الطبي', Icons.public_rounded, Colors.indigo);
+    hasAny((k) => k.contains('live') || k.contains('attendance'), 'الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent);
+    hasAny((k) => k.contains('community') || k.contains('report') || k.contains('post') || k.contains('comment') || k.contains('warn') || k.contains('restrict'), 'المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple);
+    hasAny((k) => k.contains('user') || k.contains('enrollment') || k.contains('progress') || k.contains('instructor') || k.contains('application'), 'المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F));
+    hasAny((k) => k.contains('payment') || k.contains('payout'), 'المدفوعات', Icons.payments_rounded, Colors.green);
+    hasAny((k) => k.contains('staff'), 'فريق العمل', Icons.badge_rounded, Colors.deepOrange);
+    if (p['view_reports'] == true) actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey, () {}));
+    if (actions.isEmpty) {
+      return Card(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        child: const Padding(padding: EdgeInsets.all(18), child: Text('لا توجد صلاحيات تشغيلية مفعلة. تواصل مع الإدارة لتفعيل صلاحيات إضافية.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 13))),
       );
     }
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 3,
+      mainAxisSpacing: 10,
+      crossAxisSpacing: 10,
+      childAspectRatio: 0.95,
+      children: actions.map((a) => _actionCard(a)).toList(),
+    );
+  }
+
+  Widget _actionCard(_StaffAction a) {
+    return Material(
+      color: a.color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () {
+          showMessage(context, 'قسم "${a.title}" قيد التفعيل', isError: false);
+        },
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
+          child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: a.color.withValues(alpha: 0.2), shape: BoxShape.circle), child: Icon(a.icon, color: a.color, size: 22)),
+            const SizedBox(height: 8),
+            Text(a.title, textAlign: TextAlign.center, maxLines: 2, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: a.color, height: 1.2)),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Color _statusColor(String s) {
+    switch (s) {
+      case 'paid': return Colors.green;
+      case 'approved': return Colors.blue;
+      case 'pending': return Colors.orange;
+      case 'rejected': return Colors.red;
+      default: return Colors.black54;
+    }
+  }
+
+  String _statusLabel(String s) {
+    switch (s) {
+      case 'paid': return 'مدفوع';
+      case 'approved': return 'معتمد';
+      case 'pending': return 'قيد المراجعة';
+      case 'rejected': return 'مرفوض';
+      default: return s;
+    }
+  }
+
+  String _typeLabel(String t) {
+    switch (t) {
+      case 'salary': return 'راتب';
+      case 'bonus': return 'مكافأة';
+      case 'commission': return 'عمولة';
+      default: return t;
+    }
+  }
+
+  String _methodLabel(String m) {
+    switch (m) {
+      case 'bank_transfer': return 'حوالة بنكية';
+      case 'usdt': return 'USDT';
+      case 'western_union': return 'ويسترن يونيون';
+      case 'cash': return 'نقداً';
+      default: return m;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return pageLoading(label: 'جاري تجهيز لوحة الموظف...');
+    if (member == null) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('لوحة الموظف')),
+        body: const Center(child: Padding(padding: EdgeInsets.all(24), child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(Icons.no_accounts_rounded, size: 64, color: Colors.grey),
+          SizedBox(height: 10),
+          Text('لا توجد عضوية موظف نشطة مرتبطة بحسابك.', textAlign: TextAlign.center),
+        ]))),
+      );
+    }
+    final due = _totalDue - _totalPaid - _pendingRequests;
+    final contractType = (member!['contract_type'] ?? '').toString();
     return Scaffold(
-      appBar: AppBar(title: const Text('لوحة المشرف')),
+      appBar: AppBar(
+        title: const Text('لوحة الموظف'),
+        actions: [IconButton(icon: const Icon(Icons.refresh_rounded), onPressed: loadData, tooltip: 'تحديث')],
+      ),
       body: RefreshIndicator(
         onRefresh: loadData,
         child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 100),
           children: [
+            // HEADER
             Container(
-              padding: const EdgeInsets.all(18),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
-                  begin: Alignment.topRight,
-                  end: Alignment.bottomLeft,
-                ),
-                borderRadius: BorderRadius.circular(22),
+                gradient: const LinearGradient(colors: [Color(0xFF1A237E), Color(0xFF283593), Color(0xFF3949AB)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: [BoxShadow(color: LamhahColors.navy.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: LamhahColors.gold.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.5)),
-                    ),
-                    child: Text(roleName, style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.bold, fontSize: 12.5)),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                    decoration: BoxDecoration(color: LamhahColors.gold.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(20), border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.6))),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      const Icon(Icons.verified_rounded, color: LamhahColors.gold, size: 14),
+                      const SizedBox(width: 5),
+                      Text(roleName, style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.bold, fontSize: 12)),
+                    ]),
                   ),
-                  const SizedBox(height: 10),
-                  Text(
-                    member!['job_title'].toString().isEmpty ? 'مشرف أكاديمية لمحة' : member!['job_title'].toString(),
-                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'الراتب الشهري: ${member!['monthly_salary']} \$ • المكافأة: ${member!['bonus']} \$',
-                    style: const TextStyle(color: Colors.white70, fontSize: 13),
-                  ),
-                ],
-              ),
+                  const Spacer(),
+                  if (contractType.isNotEmpty)
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(12)), child: Text(contractType, style: const TextStyle(color: Colors.white70, fontSize: 11))),
+                ]),
+                const SizedBox(height: 14),
+                Text(
+                  (member!['job_title'] ?? '').toString().isEmpty ? 'موظف أكاديمية لمحة' : member!['job_title'].toString(),
+                  style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+                ),
+                const SizedBox(height: 12),
+                Row(children: [
+                  _headerStat('الراتب', '\$${member!['monthly_salary']}'),
+                  _vDivider(),
+                  _headerStat('المكافأة', '\$${member!['bonus']}'),
+                  _vDivider(),
+                  _headerStat('المستحق', '\$${due.toStringAsFixed(0)}', highlight: due > 0),
+                ]),
+              ]),
             ),
             const SizedBox(height: 16),
-            const Text('المهام والصلاحيات المسموحة', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
-            const SizedBox(height: 10),
-            if (myPermissions.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('لا توجد صلاحيات مفعلة حالياً.'))),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: myPermissions
-                  .map((p) => Chip(
-                        label: Text(p, style: const TextStyle(fontSize: 12)),
-                        backgroundColor: LamhahColors.softBlue,
-                        side: BorderSide.none,
-                      ))
-                  .toList(),
+
+            // REQUEST PAYOUT CTA
+            Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(18),
+                onTap: _showPayoutDialog,
+                child: Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), gradient: LinearGradient(colors: [Colors.green.shade600, Colors.teal.shade600])),
+                  child: Row(children: [
+                    Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(12)), child: const Icon(Icons.account_balance_wallet_rounded, color: Colors.white, size: 28)),
+                    const SizedBox(width: 14),
+                    const Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('طلب سحب المستحقات', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                      SizedBox(height: 4),
+                      Text('راتب، مكافأة، أو عمولة — مع تحديد طريقة الاستلام', style: TextStyle(color: Colors.white70, fontSize: 12)),
+                    ])),
+                    const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+                  ]),
+                ),
+              ),
             ),
             const SizedBox(height: 20),
-            const Text('مستحقاتي المالية', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+
+            // PERMISSIONS
+            _sectionHeader('المهام والصلاحيات', Icons.space_dashboard_rounded),
             const SizedBox(height: 10),
-            if (myPayments.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('لا توجد مستحقات مسجلة.'))),
-            ...myPayments.map((p) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    title: Text('${p['amount']} \$ • ${p['payment_type']}'),
-                    subtitle: Text('الحالة: ${p['status']} • ${formatDateAr(p['created_at'])}'),
-                  ),
-                )),
+            _actionGrid(),
+            const SizedBox(height: 22),
+
+            // PAYOUT REQUESTS
+            _sectionHeader('طلبات السحب', Icons.receipt_long_rounded),
+            const SizedBox(height: 10),
+            if (myPayouts.isEmpty) _emptyCard('لا توجد طلبات سحب. اضغط على زر طلب السحب أعلاه لتقديم طلبك الأول.'),
+            ...myPayouts.map((r) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              child: ListTile(
+                leading: CircleAvatar(backgroundColor: _statusColor(r['status'].toString()).withValues(alpha: 0.15), child: Icon(Icons.send_rounded, color: _statusColor(r['status'].toString()), size: 18)),
+                title: Text('\$${r['amount']} • ${_typeLabel(r['request_type']?.toString() ?? 'salary')}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                subtitle: Text('${_statusLabel(r['status'].toString())} • ${_methodLabel(r['payment_method']?.toString() ?? '')} • ${formatDateAr(r['created_at'])}', style: TextStyle(color: _statusColor(r['status'].toString()), fontSize: 11)),
+                trailing: Icon(Icons.circle, size: 10, color: _statusColor(r['status'].toString())),
+              ),
+            )),
             const SizedBox(height: 20),
-            const Text('سجل إنجازاتي', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+
+            // PAID HISTORY
+            _sectionHeader('سجل الدفعات المستلمة', Icons.history_rounded),
             const SizedBox(height: 10),
-            if (myLog.isEmpty)
-              const Card(child: Padding(padding: EdgeInsets.all(16), child: Text('لا توجد إنجازات مسجلة بعد.'))),
+            if (myPayments.isEmpty) _emptyCard('لم يتم تسجيل أي دفعات مستلمة بعد.'),
+            ...myPayments.map((p) => Card(
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x1F2E7D32), child: Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32), size: 20)),
+                title: Text('\$${p['amount']} • ${p['payment_type'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                subtitle: Text('${_statusLabel(p['status'].toString())} • ${formatDateAr(p['created_at'])}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+              ),
+            )),
+            const SizedBox(height: 20),
+
+            // ACTIVITY LOG
+            _sectionHeader('سجل النشاط والإنجازات', Icons.task_alt_rounded),
+            const SizedBox(height: 10),
+            if (myLog.isEmpty) _emptyCard('لم يتم تسجيل أنشطة بعد. سيظهر سجل مهامك وإنجازاتك هنا.'),
             ...myLog.map((l) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: const Icon(Icons.task_alt_rounded, color: LamhahColors.emerald),
-                    title: Text(l['action'].toString()),
-                    subtitle: Text('${l['details']} • ${formatDateAr(l['created_at'])}'),
-                  ),
-                )),
+              margin: const EdgeInsets.only(bottom: 8),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+              child: ListTile(
+                leading: const CircleAvatar(backgroundColor: Color(0x1FE8F5E9), child: Icon(Icons.task_alt_rounded, color: Color(0xFF2E7D32), size: 20)),
+                title: Text(l['action']?.toString() ?? 'نشاط', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                subtitle: Text('${l['details'] ?? ''} • ${formatDateAr(l['created_at'])}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+              ),
+            )),
+            const SizedBox(height: 30),
+            Center(child: TextButton.icon(
+              onPressed: () => supabase.auth.signOut(),
+              icon: const Icon(Icons.logout_rounded, size: 18, color: Colors.redAccent),
+              label: const Text('تسجيل الخروج', style: TextStyle(color: Colors.redAccent)),
+            )),
           ],
         ),
       ),
     );
   }
+
+  Widget _headerStat(String label, String value, {bool highlight = false}) => Expanded(child: Column(children: [
+    Text(value, style: TextStyle(color: highlight ? LamhahColors.gold : Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+    const SizedBox(height: 2),
+    Text(label, style: const TextStyle(color: Colors.white70, fontSize: 11)),
+  ]));
+
+  Widget _vDivider() => Container(width: 1, height: 28, color: Colors.white24, margin: const EdgeInsets.symmetric(horizontal: 8));
+
+  Widget _sectionHeader(String title, IconData icon) => Row(children: [
+    Icon(icon, size: 20, color: LamhahColors.navy),
+    const SizedBox(width: 8),
+    Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+  ]);
+
+  Widget _emptyCard(String msg) => Card(
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    child: Padding(padding: const EdgeInsets.all(18), child: Row(children: [
+      const Icon(Icons.inbox_rounded, color: Colors.black38),
+      const SizedBox(width: 10),
+      Expanded(child: Text(msg, style: const TextStyle(color: Colors.black54, fontSize: 13))),
+    ])),
+  );
+}
+
+class _StaffAction {
+  final String title;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  _StaffAction(this.title, this.icon, this.color, this.onTap);
 }
