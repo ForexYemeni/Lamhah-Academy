@@ -522,11 +522,11 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
       }
     } catch (e) {
       String msg = e.toString();
-      // Try to extract FunctionsException details
       try {
         final dynamic err = e;
         if (err is FunctionException) {
-          msg = '${err.status ?? ''} ${err.reasonPhrase ?? ''}: ${err.details?.toString() ?? err.message}';
+          final det = err.details;
+          msg = '${err.status ?? ''} ${err.reasonPhrase ?? ''}: ${det?.toString() ?? err.toString()}';
         }
       } catch (_) {}
       if (mounted) showMessage(context, 'تعذر الاتصال: $msg', isError: true);
@@ -554,7 +554,8 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
       try {
         final dynamic err = e;
         if (err is FunctionException) {
-          msg = '${err.status ?? ''} ${err.reasonPhrase ?? ''}: ${err.details?.toString() ?? err.message}';
+          final det = err.details;
+          msg = '${err.status ?? ''} ${err.reasonPhrase ?? ''}: ${det?.toString() ?? err.toString()}';
         }
       } catch (_) {}
       if (mounted) showMessage(context, 'فشل اختبار الاتصال: $msg', isError: true);

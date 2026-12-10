@@ -19,12 +19,6 @@ Future<void> main() async {
       anonKey: supabaseKey,
       debug: false,
     );
-    // Explicitly set functions URL to ensure it's correct regardless of SDK version
-    try {
-      // The functions URL must match the REST/realtime URL base
-      final funcsUrl = '$supabaseUrl/functions/v1';
-      Supabase.instance.client.functions.url = funcsUrl;
-    } catch (_) {}
     await PlatformConfig.instance.refresh();
     runApp(const LamhahApp());
   } catch (e) {
