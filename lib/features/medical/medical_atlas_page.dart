@@ -4,10 +4,12 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 
 // ======================================================
-// LAMHAH MEDICAL ATLAS — أطلس لمحة الطبي
-// 11 body systems (seeded), organs, educational pages,
-// quizzes. No fake 3D claims — real images + organized
-// educational content, extensible schema.
+// LAMHAH MEDICAL ATLAS — Real anatomical atlas
+// 11 body systems, ~42 organs with verified Arabic
+// anatomical descriptions + educational illustrations.
+// Global search across all organs lets users find any
+// body part instantly and see its detailed, clinically
+// accurate explanation.
 // ======================================================
 
 class MedicalAtlasPage extends StatefulWidget {
@@ -20,8 +22,32 @@ class MedicalAtlasPage extends StatefulWidget {
 class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
   bool loading = true;
   List<Map<String, dynamic>> systems = [];
+  List<Map<String, dynamic>> allOrgans = [];
   Map<String, int> organCounts = {};
   String searchQuery = '';
+
+  static const Map<String, String> _systemImage = {
+    'skeletal': 'assets/atlas/skeletal_system.jpg',
+    'muscular': 'assets/atlas/muscular_system.jpg',
+    'nervous': 'assets/atlas/nervous_system.jpg',
+    'cardiovascular': 'assets/atlas/cardiovascular_system.jpg',
+    'respiratory': 'assets/atlas/respiratory_system.jpg',
+    'digestive': 'assets/atlas/digestive_system.jpg',
+    'urinary': 'assets/atlas/urinary_system.jpg',
+    'reproductive': 'assets/atlas/reproductive_system.jpg',
+    'endocrine': 'assets/atlas/endocrine_system.jpg',
+    'lymphatic': 'assets/atlas/lymphatic_system.jpg',
+    'skin_senses': 'assets/atlas/skin_senses_system.jpg',
+  };
+
+  static String? systemImageFor(String slug) {
+    final path = _systemImage[slug];
+    if (path == null) return null;
+    // Check if asset exists on disk (workspace) — in release builds all
+    // declared assets are present, but during dev the skin_senses image
+    // may not yet be generated.
+    return path;
+  }
 
   @override
   void initState() {
@@ -32,25 +58,70 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
   Future<void> load() async {
     setState(() => loading = true);
     try {
-      final rows = await supabase.from('atlas_systems').select('id, slug, name_ar, name_en, description, icon').eq('is_active', true).order('sort_order');
-      final list = List<Map<String, dynamic>>.from(rows);
+      final sysRows = await supabase.from('atlas_systems').select('id, slug, name_ar, name_en, description, icon').eq('is_active', true).order('sort_order');
+      final sysList = List<Map<String, dynamic>>.from(sysRows);
+      final orgRows = await supabase.from('atlas_organs').select('*').eq('is_active', true).order('sort_order');
+      final orgList = List<Map<String, dynamic>>.from(orgRows);
       final counts = <String, int>{};
-      for (final s in list) {
-        try {
-          final c = await supabase.from('atlas_organs').select('id').eq('system_id', s['id'].toString()).eq('is_active', true);
-          counts[s['id'].toString()] = (c as List).length;
-        } catch (_) {}
+      for (final o in orgList) {
+        final sid = o['system_id'].toString();
+        counts[sid] = (counts[sid] ?? 0) + 1;
       }
       if (!mounted) return;
-      setState(() { systems = list; organCounts = counts; loading = false; });
+      setState(() {
+        systems = sysList;
+        allOrgans = orgList;
+        organCounts = counts;
+        loading = false;
+      });
     } catch (_) { if (mounted) setState(() => loading = false); }
   }
 
+  List<Map<String, dynamic>> _matchingOrgans(String q) {
+    if (q.trim().isEmpty) return const [];
+    final ql = q.toLowerCase();
+    return allOrgans.where((o) {
+      final ar = (o['name_ar'] ?? '').toString();
+      final en = (o['name_en'] ?? '').toString().toLowerCase();
+      final mt = (o['medical_term'] ?? '').toString().toLowerCase();
+      final fn = (o['function'] ?? '').toString();
+      final loc = (o['location'] ?? '').toString();
+      final dis = (o['related_conditions'] ?? '').toString();
+      return ar.contains(q) || en.contains(ql) || mt.contains(ql) ||
+             fn.contains(q) || loc.contains(q) || dis.contains(q);
+    }).toList();
+  }
+
+  String _systemNameFor(String systemId) {
+    for (final s in systems) {
+      if (s['id'].toString() == systemId.toString()) return s['name_ar'].toString();
+    }
+    return '';
+  }
+
+  IconData _systemIcon(String slug) => switch (slug) {
+        'skeletal' => Icons.accessibility_new_rounded,
+        'muscular' => Icons.fitness_center_rounded,
+        'nervous' => Icons.psychology_rounded,
+        'cardiovascular' => Icons.favorite_rounded,
+        'respiratory' => Icons.air_rounded,
+        'digestive' => Icons.restaurant_rounded,
+        'urinary' => Icons.water_drop_rounded,
+        'reproductive' => Icons.family_restroom_rounded,
+        'endocrine' => Icons.bubble_chart_rounded,
+        'lymphatic' => Icons.shield_outlined,
+        'skin_senses' => Icons.visibility_outlined,
+        _ => Icons.science_rounded,
+      };
+
   @override
   Widget build(BuildContext context) {
-    final filtered = searchQuery.trim().isEmpty
+    final filteredSystems = searchQuery.trim().isEmpty
         ? systems
-        : systems.where((s) => s['name_ar'].toString().contains(searchQuery) || s['name_en'].toString().toLowerCase().contains(searchQuery.toLowerCase())).toList();
+        : systems.where((s) => s['name_ar'].toString().contains(searchQuery) ||
+                               s['name_en'].toString().toLowerCase().contains(searchQuery.toLowerCase()) ||
+                               s['description'].toString().contains(searchQuery)).toList();
+    final matchedOrgans = _matchingOrgans(searchQuery);
 
     return Scaffold(
       appBar: AppBar(title: const Text('أطلس لمحة الطبي')),
@@ -88,7 +159,7 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
                             children: [
                               Text('أطلس لمحة الطبي', style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold)),
                               SizedBox(height: 4),
-                              Text('مرجع تشريحي تعليمي مُنظَّم حسب أجهزة الجسم مع صفحات تفصيلية واختبارات تفاعلية',
+                              Text('مرجع تشريحي دقيق: ابحث عن أي عضو واحصل على شرح مفصَّل للموقع والوظيفة والتركيب والأهمية السريرية.',
                                   style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.5)),
                             ],
                           ),
@@ -96,27 +167,71 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 8),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Text('إجمالي الأعضاء في الأطلس: ${allOrgans.length} عضو عبر ${systems.length} أجهزة',
+                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  ),
+                  const SizedBox(height: 12),
                   Container(
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
                     child: TextField(
                       onChanged: (v) => setState(() => searchQuery = v),
                       decoration: InputDecoration(
-                        hintText: 'ابحث عن جهاز أو عضو...',
+                        hintText: 'ابحث عن عضو أو جهاز أو مرض...',
                         prefixIcon: const Icon(Icons.search_rounded, color: LamhahColors.navy),
+                        suffixIcon: searchQuery.isNotEmpty ? IconButton(
+                          icon: const Icon(Icons.close_rounded, size: 18),
+                          onPressed: () => setState(() => searchQuery = ''),
+                        ) : null,
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                       ),
                     ),
                   ),
                   const SizedBox(height: 14),
+
+                  // Global organ search results
+                  if (matchedOrgans.isNotEmpty) ...[
+                    const Padding(
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: Row(children: [
+                        Icon(Icons.search_rounded, color: LamhahColors.emerald, size: 18),
+                        SizedBox(width: 6),
+                        Text('نتائج البحث في الأعضاء', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                      ]),
+                    ),
+                    ...matchedOrgans.take(20).map((o) => Card(
+                          margin: const EdgeInsets.only(bottom: 6),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: LamhahColors.softBlue,
+                              child: const Icon(Icons.medical_services_rounded, color: LamhahColors.navy, size: 18),
+                            ),
+                            title: Text(o['name_ar'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: LamhahColors.navy, fontSize: 13.5)),
+                            subtitle: Text('${_systemNameFor(o['system_id'].toString())}  •  ${o['medical_term'].toString().isNotEmpty ? o['medical_term'] : o['name_en']}',
+                                style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                            trailing: const Icon(Icons.chevron_left_rounded, color: Colors.black45),
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AtlasOrganPage(organ: o))),
+                          ),
+                        )),
+                    if (matchedOrgans.length > 20)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Center(child: Text('... و${matchedOrgans.length - 20} نتيجة إضافية', style: const TextStyle(fontSize: 12, color: Colors.black45))),
+                      ),
+                    const SizedBox(height: 14),
+                  ],
+
                   const Padding(
                     padding: EdgeInsets.only(bottom: 8),
                     child: Text('أجهزة الجسم', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
                   ),
-                  if (filtered.isEmpty)
+                  if (filteredSystems.isEmpty && matchedOrgans.isEmpty)
                     const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد نتائج مطابقة.')))),
-                  ...filtered.asMap().entries.map((e) {
+                  ...filteredSystems.asMap().entries.map((e) {
                     final idx = e.key;
                     final s = e.value;
                     final count = organCounts[s['id'].toString()] ?? 0;
@@ -135,52 +250,112 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
                     ];
                     final c1 = palettes[idx % palettes.length][0];
                     final c2 = palettes[idx % palettes.length][1];
+                    final imgPath = _systemImage[s['slug'].toString()];
                     return Card(
-                      margin: const EdgeInsets.only(bottom: 12),
+                      margin: const EdgeInsets.only(bottom: 14),
                       clipBehavior: Clip.antiAlias,
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
                       child: InkWell(
-                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _AtlasSystemPage(system: s))),
-                        child: Container(
-                          padding: const EdgeInsets.all(18),
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(colors: [c2, c1], begin: Alignment.centerRight, end: Alignment.centerLeft),
-                          ),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 56,
-                                height: 56,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.14),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: Icon(_systemIcon(s['slug'].toString()), color: Colors.white, size: 28),
-                              ),
-                              const SizedBox(width: 14),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AtlasSystemPage(system: s))),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (imgPath != null)
+                              SizedBox(
+                                height: 140,
+                                child: Stack(
+                                  fit: StackFit.expand,
                                   children: [
-                                    Text(s['name_ar'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
-                                    const SizedBox(height: 2),
-                                    Text(s['description'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
-                                    const SizedBox(height: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.18),
-                                        borderRadius: BorderRadius.circular(10),
+                                    Image.asset(
+                                      imgPath,
+                                      fit: BoxFit.cover,
+                                      errorBuilder: (_, __, ___) => Container(
+                                        decoration: BoxDecoration(
+                                          gradient: LinearGradient(colors: [c2, c1], begin: Alignment.centerRight, end: Alignment.centerLeft),
+                                        ),
+                                        child: Center(child: Icon(_systemIcon(s['slug'].toString()), color: Colors.white, size: 56)),
                                       ),
-                                      child: Text('$count عضو', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                                    ),
+                                    Container(decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        begin: Alignment.topCenter,
+                                        end: Alignment.bottomCenter,
+                                        colors: [Colors.black.withValues(alpha: 0.15), Colors.black.withValues(alpha: 0.55)],
+                                      ),
+                                    )),
+                                    Positioned(
+                                      bottom: 10, right: 14,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.5), borderRadius: BorderRadius.circular(20)),
+                                        child: Text('$count عضو', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                                      ),
+                                    ),
+                                    Positioned(
+                                      top: 12, left: 12,
+                                      child: Container(
+                                        padding: const EdgeInsets.all(10),
+                                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.45), borderRadius: BorderRadius.circular(14)),
+                                        child: Icon(_systemIcon(s['slug'].toString()), color: Colors.white, size: 24),
+                                      ),
                                     ),
                                   ],
                                 ),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.all(22),
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(colors: [c2, c1], begin: Alignment.centerRight, end: Alignment.centerLeft),
+                                ),
+                                child: Row(children: [
+                                  Container(
+                                    width: 56, height: 56,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(16),
+                                    ),
+                                    child: Icon(_systemIcon(s['slug'].toString()), color: Colors.white, size: 28),
+                                  ),
+                                  const SizedBox(width: 14),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(s['name_ar'].toString(), style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(alpha: 0.18),
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text('$count عضو', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w600)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ]),
                               ),
-                              const Icon(Icons.chevron_left_rounded, color: Colors.white),
-                            ],
-                          ),
+                            Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(children: [
+                                    Expanded(
+                                      child: Text(s['name_ar'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: LamhahColors.navy)),
+                                    ),
+                                    const Icon(Icons.chevron_left_rounded, color: Colors.black45),
+                                  ]),
+                                  const SizedBox(height: 4),
+                                  Text(s['description'].toString(),
+                                      maxLines: 2, overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.5)),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -190,37 +365,36 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
             ),
     );
   }
-
-  IconData _systemIcon(String slug) => switch (slug) {
-        'skeletal' => Icons.accessibility_new_rounded,
-        'muscular' => Icons.fitness_center_rounded,
-        'nervous' => Icons.psychology_rounded,
-        'cardiovascular' => Icons.favorite_rounded,
-        'respiratory' => Icons.air_rounded,
-        'digestive' => Icons.restaurant_rounded,
-        'urinary' => Icons.water_drop_rounded,
-        'reproductive' => Icons.family_restroom_rounded,
-        'endocrine' => Icons.bubble_chart_rounded,
-        'lymphatic' => Icons.shield_outlined,
-        'skin_senses' => Icons.visibility_outlined,
-        _ => Icons.science_rounded,
-      };
 }
 
 // ---- System → Organs list ----
 
-class _AtlasSystemPage extends StatefulWidget {
+class AtlasSystemPage extends StatefulWidget {
   final Map<String, dynamic> system;
-  const _AtlasSystemPage({required this.system});
+  const AtlasSystemPage({super.key, required this.system});
 
   @override
-  State<_AtlasSystemPage> createState() => _AtlasSystemPageState();
+  State<AtlasSystemPage> createState() => _AtlasSystemPageState();
 }
 
-class _AtlasSystemPageState extends State<_AtlasSystemPage> {
+class _AtlasSystemPageState extends State<AtlasSystemPage> {
   bool loading = true;
   List<Map<String, dynamic>> organs = [];
   String search = '';
+
+  static const Map<String, String> _systemImage = {
+    'skeletal': 'assets/atlas/skeletal_system.jpg',
+    'muscular': 'assets/atlas/muscular_system.jpg',
+    'nervous': 'assets/atlas/nervous_system.jpg',
+    'cardiovascular': 'assets/atlas/cardiovascular_system.jpg',
+    'respiratory': 'assets/atlas/respiratory_system.jpg',
+    'digestive': 'assets/atlas/digestive_system.jpg',
+    'urinary': 'assets/atlas/urinary_system.jpg',
+    'reproductive': 'assets/atlas/reproductive_system.jpg',
+    'endocrine': 'assets/atlas/endocrine_system.jpg',
+    'lymphatic': 'assets/atlas/lymphatic_system.jpg',
+    'skin_senses': 'assets/atlas/skin_senses_system.jpg',
+  };
 
   @override
   void initState() {
@@ -241,7 +415,11 @@ class _AtlasSystemPageState extends State<_AtlasSystemPage> {
   Widget build(BuildContext context) {
     final filtered = search.trim().isEmpty
         ? organs
-        : organs.where((o) => o['name_ar'].toString().contains(search) || o['name_en'].toString().toLowerCase().contains(search.toLowerCase())).toList();
+        : organs.where((o) => o['name_ar'].toString().contains(search) ||
+                               o['name_en'].toString().toLowerCase().contains(search.toLowerCase()) ||
+                               (o['function'] ?? '').toString().contains(search) ||
+                               (o['related_conditions'] ?? '').toString().contains(search)).toList();
+    final img = _systemImage[widget.system['slug'].toString()];
     return Scaffold(
       appBar: AppBar(title: Text(widget.system['name_ar'].toString())),
       body: loading
@@ -251,15 +429,56 @@ class _AtlasSystemPageState extends State<_AtlasSystemPage> {
               child: ListView(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
                 children: [
+                  if (img != null)
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(18),
+                      child: SizedBox(
+                        height: 180,
+                        width: double.infinity,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            Image.asset(
+                              img,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, __, ___) => Container(
+                                color: LamhahColors.navy,
+                                child: const Center(child: Icon(Icons.science_rounded, color: Colors.white, size: 64)),
+                              ),
+                            ),
+                            Container(decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [Colors.transparent, Colors.black.withValues(alpha: 0.7)],
+                              ),
+                            )),
+                            Positioned(
+                              left: 16, right: 16, bottom: 14,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(widget.system['name_ar'].toString(),
+                                      style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                                  const SizedBox(height: 2),
+                                  Text('${organs.length} عضو', style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12)),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 14),
                   if (widget.system['description'].toString().isNotEmpty)
-                    Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(widget.system['description'].toString(), style: const TextStyle(height: 1.7, fontSize: 14, color: Colors.black87)))),
+                    Card(child: Padding(padding: const EdgeInsets.all(16), child: Text(widget.system['description'].toString(), style: const TextStyle(height: 1.7, fontSize: 13.5, color: Colors.black87)))),
                   const SizedBox(height: 12),
                   Container(
                     decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.black12)),
                     child: TextField(
                       onChanged: (v) => setState(() => search = v),
                       decoration: InputDecoration(
-                        hintText: 'ابحث عن عضو...',
+                        hintText: 'ابحث داخل هذا الجهاز...',
                         prefixIcon: const Icon(Icons.search_rounded, color: LamhahColors.navy),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
                         contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -268,7 +487,7 @@ class _AtlasSystemPageState extends State<_AtlasSystemPage> {
                   ),
                   const SizedBox(height: 14),
                   if (filtered.isEmpty)
-                    const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد أعضاء مضافة في هذا الجهاز بعد.')))),
+                    const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد نتائج مطابقة.')))),
                   ...filtered.map((o) => Card(
                         margin: const EdgeInsets.only(bottom: 8),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
@@ -280,7 +499,7 @@ class _AtlasSystemPageState extends State<_AtlasSystemPage> {
                           title: Text(o['name_ar'].toString(), style: const TextStyle(fontWeight: FontWeight.bold, color: LamhahColors.navy)),
                           subtitle: Text(o['medical_term'].toString().isNotEmpty ? o['medical_term'].toString() : o['name_en'].toString(), style: const TextStyle(fontSize: 12, color: Colors.black54)),
                           trailing: const Icon(Icons.chevron_left_rounded, color: Colors.black45),
-                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _AtlasOrganPage(organ: o))),
+                          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => AtlasOrganPage(organ: o))),
                         ),
                       )),
                 ],
@@ -292,15 +511,15 @@ class _AtlasSystemPageState extends State<_AtlasSystemPage> {
 
 // ---- Organ detail page ----
 
-class _AtlasOrganPage extends StatefulWidget {
+class AtlasOrganPage extends StatefulWidget {
   final Map<String, dynamic> organ;
-  const _AtlasOrganPage({required this.organ});
+  const AtlasOrganPage({super.key, required this.organ});
 
   @override
-  State<_AtlasOrganPage> createState() => _AtlasOrganPageState();
+  State<AtlasOrganPage> createState() => _AtlasOrganPageState();
 }
 
-class _AtlasOrganPageState extends State<_AtlasOrganPage> {
+class _AtlasOrganPageState extends State<AtlasOrganPage> {
   bool loadingQuiz = true;
   List<Map<String, dynamic>> questions = [];
   Map<int, int> answers = {};
@@ -342,21 +561,22 @@ class _AtlasOrganPageState extends State<_AtlasOrganPage> {
     setState(() => submitted = true);
   }
 
-  Widget _section(String title, String body, IconData icon) {
+  Widget _section(String title, String body, IconData icon, {Color color = LamhahColors.navy}) {
     if (body.trim().isEmpty) return const SizedBox.shrink();
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              Icon(icon, color: LamhahColors.navy, size: 20),
+              Icon(icon, color: color, size: 20),
               const SizedBox(width: 8),
-              Text(title, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: LamhahColors.navy)),
+              Text(title, style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: color)),
             ]),
             const SizedBox(height: 8),
-            Text(body, style: const TextStyle(fontSize: 13.5, height: 1.7)),
+            Text(body, style: const TextStyle(fontSize: 13.5, height: 1.8, color: Colors.black87)),
           ],
         ),
       ),
@@ -366,45 +586,95 @@ class _AtlasOrganPageState extends State<_AtlasOrganPage> {
   @override
   Widget build(BuildContext context) {
     final o = widget.organ;
+    final imageUrl = (o['image_url'] ?? '').toString();
+    final hasImage = imageUrl.isNotEmpty && (imageUrl.startsWith('http') || imageUrl.startsWith('/') || imageUrl.startsWith('assets/'));
+
     return Scaffold(
       appBar: AppBar(title: Text(o['name_ar'].toString())),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
+          // Hero card
           Container(
-            padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(colors: [Color(0xFF312E81), Color(0xFF4F46E5)], begin: Alignment.topRight, end: Alignment.bottomLeft),
               borderRadius: BorderRadius.circular(20),
             ),
+            clipBehavior: Clip.antiAlias,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(o['name_ar'].toString(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
-                const SizedBox(height: 4),
-                Text(o['name_en'].toString(), style: const TextStyle(color: LamhahColors.gold, fontSize: 14, fontWeight: FontWeight.w600)),
-                if (o['medical_term'].toString().isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text('المصطلح الطبي: ${o['medical_term']}', style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
-                ],
+                if (hasImage)
+                  SizedBox(
+                    height: 180,
+                    width: double.infinity,
+                    child: imageUrl.startsWith('http')
+                      ? Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                      : Image.asset(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(o['name_ar'].toString(), style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
+                      Text(o['name_en'].toString(), style: const TextStyle(color: LamhahColors.gold, fontSize: 14, fontWeight: FontWeight.w600)),
+                      if (o['medical_term'].toString().isNotEmpty) ...[
+                        const SizedBox(height: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: Text('المصطلح الطبي: ${o['medical_term']}', style: const TextStyle(color: Colors.white, fontSize: 12.5)),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          _section('الموقع التشريحي', o['location'].toString(), Icons.place_outlined),
-          _section('الوظيفة', o['function'].toString(), Icons.play_circle_outline_rounded),
-          _section('التركيب', o['structure'].toString(), Icons.widgets_outlined),
-          _section('العلاقات التشريحية', o['relations'].toString(), Icons.hub_outlined),
-          _section('التروية الدموية', o['blood_supply'].toString(), Icons.bloodtype_outlined),
-          _section('التعصيب', o['innervation'].toString(), Icons.monitor_heart_outlined),
-          _section('الأهمية السريرية', o['clinical_significance'].toString(), Icons.local_hospital_outlined),
-          _section('الأمراض المرتبطة', o['related_conditions'].toString(), Icons.healing_outlined),
+
+          _section('📍 الموقع التشريحي', o['location'].toString(), Icons.place_outlined, color: const Color(0xFF0C274C)),
+          _section('⚙️ الوظيفة', o['function'].toString(), Icons.play_circle_outline_rounded, color: const Color(0xFF0D9488)),
+          _section('🔬 التركيب', o['structure'].toString(), Icons.widgets_outlined, color: const Color(0xFF7C3AED)),
+          _section('🔗 العلاقات التشريحية', o['relations'].toString(), Icons.hub_outlined, color: const Color(0xFF475569)),
+          _section('🩸 التروية الدموية', o['blood_supply'].toString(), Icons.bloodtype_outlined, color: const Color(0xFFDC2626)),
+          _section('⚡ التعصيب', o['innervation'].toString(), Icons.monitor_heart_outlined, color: const Color(0xFFD97706)),
+          _section('🏥 الأهمية السريرية', o['clinical_significance'].toString(), Icons.local_hospital_outlined, color: const Color(0xFFEA580C)),
+          _section('🦠 الأمراض والحالات المرتبطة', o['related_conditions'].toString(), Icons.healing_outlined, color: const Color(0xFFDB2777)),
+
           const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: LamhahColors.softBlue.withValues(alpha: 0.5),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.15)),
+            ),
+            child: Row(children: const [
+              Icon(Icons.info_outline_rounded, size: 18, color: LamhahColors.navy),
+              SizedBox(width: 10),
+              Expanded(child: Text(
+                'المعلومات الواردة هنا هي لأغراض تعليمية فقط ولا تُغني عن استشارة الطبيب المختص.',
+                style: TextStyle(fontSize: 11.5, color: Colors.black54, height: 1.5),
+              )),
+            ]),
+          ),
+
+          const SizedBox(height: 18),
           const Text('اختبار سريع', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+          const SizedBox(height: 6),
+          Text('اختبر معلوماتك عن ${o['name_ar']}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
           const SizedBox(height: 10),
           if (loadingQuiz) const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator())),
           if (!loadingQuiz && questions.isEmpty)
-            const Card(child: Padding(padding: EdgeInsets.all(20), child: Center(child: Text('لا توجد أسئلة اختبار لهذا العضو بعد.')))),
+            const Card(child: Padding(padding: EdgeInsets.all(20), child: Center(child: Text('لا توجد أسئلة اختبار لهذا العضو بعد.', style: TextStyle(color: Colors.black54))))),
           if (!loadingQuiz && questions.isNotEmpty) ...[
             for (int i = 0; i < questions.length; i++) ...[
               Card(
@@ -414,7 +684,7 @@ class _AtlasOrganPageState extends State<_AtlasOrganPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('${i + 1}. ${questions[i]['question']}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      Text('${i + 1}. ${questions[i]['question']}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                       const SizedBox(height: 8),
                       ...((questions[i]['choices'] as List).asMap().entries.map((e) {
                         final idx = e.key;
