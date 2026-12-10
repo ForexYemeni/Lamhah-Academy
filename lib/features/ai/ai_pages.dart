@@ -109,21 +109,42 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
               .map((m) => {'role': m['role'], 'content': m['content'].toString()}).toList()
           : <Map<String, String>>[];
 
-      // Fetch AI config via RPC (SECURITY DEFINER - returns api_key for server)
+      // Fetch AI config via RPC (SECURITY DEFINER)
       Map<String, dynamic>? aiCfg;
+      String cfgErr = '';
       try {
-        final cfgRes = await supabase.rpc('get_ai_config_for_request');
+        final cfgRes = await supabase.rpc('get_ai_config_for_request').timeout(const Duration(seconds:10));
         if (cfgRes is List && cfgRes.isNotEmpty) {
           aiCfg = Map<String, dynamic>.from(cfgRes.first as Map);
         } else if (cfgRes is Map) {
           aiCfg = Map<String, dynamic>.from(cfgRes);
         }
-      } catch (_) {}
+      } catch (ce) {
+        cfgErr = ce.toString();
+      }
 
-      if (aiCfg == null || aiCfg['api_key'] == null || aiCfg['connected'] != true) {
+      if (aiCfg == null) {
         if (!mounted) return;
         setState(() => sending = false);
-        showMessage(context, 'المساعد الذكي غير متاح حالياً (لم يتم ربط المزود).', isError: true);
+        showMessage(context, 'فشل جلب الإعدادات: $cfgErr', isError: true);
+        return;
+      }
+      if (aiCfg['api_key'] == null || aiCfg['api_key'].toString().isEmpty) {
+        if (!mounted) return;
+        setState(() => sending = false);
+        showMessage(context, 'لا يوجد مفتاح AI محفوظ. الرجاء إضافة مفتاح في صفحة الإدارة.', isError: true);
+        return;
+      }
+      if (aiCfg['connected'] != true) {
+        if (!mounted) return;
+        setState(() => sending = false);
+        showMessage(context, 'لم يتم تفعيل الاتصال بالمزود. الرجاء اختبار الاتصال في الإدارة أولاً.', isError: true);
+        return;
+      }
+      if (aiCfg['enabled'] == false) {
+        if (!mounted) return;
+        setState(() => sending = false);
+        showMessage(context, 'الذكاء الاصطناعي متوقف من الإدارة.', isError: true);
         return;
       }
 
@@ -134,13 +155,17 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         'provider': aiCfg['provider'] ?? 'gemini',
         'model': aiCfg['model'] ?? 'gemini-2.5-flash',
         'base_url': aiCfg['base_url'] ?? '',
-      });
+      }).timeout(const Duration(seconds:30));
+
       final reply = data['reply']?.toString();
+      final errMsg = data['error']?.toString();
       if (!mounted) return;
       setState(() {
         sending = false;
         if (reply != null && reply.isNotEmpty) {
           messages.add({'role': 'assistant', 'content': reply});
+        } else if (errMsg != null && errMsg.isNotEmpty) {
+          messages.add({'role': 'assistant', 'content': 'خطأ: $errMsg'});
         } else {
           messages.add({'role': 'assistant', 'content': 'تعذر الحصول على رد. حاول مرة أخرى.'});
         }
