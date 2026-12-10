@@ -1123,10 +1123,10 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
       _historyCtrl.text = (e['history'] ?? '').toString();
       _examCtrl.text = (e['examination'] ?? '').toString();
       _labsCtrl.text = (e['lab_results'] ?? '').toString();
-      _diagnosisCtrl.text = (e['diagnosis'] ?? '').toString();
+      _diagnosisCtrl.text = (e['final_diagnosis'] ?? '').toString();
       _diffCtrl.text = (e['differential_diagnoses'] ?? '').toString();
-      _planCtrl.text = (e['treatment_plan'] ?? '').toString();
-      _learningPointsCtrl.text = (e['learning_points'] ?? '').toString();
+      _planCtrl.text = (e['management_plan'] ?? '').toString();
+      _learningPointsCtrl.text = (e['explanation'] ?? '').toString();
       _specialty = (e['specialty'] ?? 'باطنة').toString();
       _difficulty = (e['difficulty'] ?? 'intermediate').toString();
       _status = (e['status'] ?? 'draft').toString();
@@ -1152,10 +1152,10 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
         'history': _historyCtrl.text.trim(),
         'examination': _examCtrl.text.trim(),
         'lab_results': _labsCtrl.text.trim(),
-        'diagnosis': _diagnosisCtrl.text.trim(),
+        'final_diagnosis': _diagnosisCtrl.text.trim(),
         'differential_diagnoses': _diffCtrl.text.trim(),
-        'treatment_plan': _planCtrl.text.trim(),
-        'learning_points': _learningPointsCtrl.text.trim(),
+        'management_plan': _planCtrl.text.trim(),
+        'explanation': _learningPointsCtrl.text.trim(),
         'status': publish ? 'published' : _status,
       };
       if (publish) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
