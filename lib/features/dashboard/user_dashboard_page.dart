@@ -650,15 +650,9 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 
   Widget _buildAdminSuite() {
-    final pendingApps = (stats['pending_applications'] ?? 0) as int? ??
-        int.tryParse('${stats['pending_applications']}') ??
-        0;
-    final pendingPays = (stats['pending_payments'] ?? 0) as int? ??
-        int.tryParse('${stats['pending_payments']}') ??
-        0;
-    final pendingCourses = (stats['pending_courses'] ?? 0) as int? ??
-        int.tryParse('${stats['pending_courses']}') ??
-        0;
+    final pendingApps = int.tryParse('${stats['pending_applications']}') ?? 0;
+    final pendingPays = int.tryParse('${stats['pending_payments']}') ?? 0;
+    final pendingCourses = int.tryParse('${stats['pending_courses']}') ?? 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
