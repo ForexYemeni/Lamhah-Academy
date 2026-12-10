@@ -598,7 +598,14 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
           .order('sort_order');
 
       final oList = List<Map<String, dynamic>>.from(oRows);
-      final uids = oList.map((o) => o['student_id'].toString()).toSet().toList();
+      // Collect user IDs (handle both student_id and user_id for AI subscription orders)
+      final uids = <String>{};
+      for (final o in oList) {
+        final sid = o['student_id']?.toString();
+        final uid = o['user_id']?.toString();
+        if (sid != null && sid.isNotEmpty && sid != 'null') uids.add(sid);
+        if (uid != null && uid.isNotEmpty && uid != 'null') uids.add(uid);
+      }
       final names = <String, String>{};
 
       if (uids.isNotEmpty) {
@@ -624,6 +631,47 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       if (!mounted) return;
       setState(() => loading = false);
       showMessage(context, 'تعذر تحميل بيانات المدفوعات', isError: true);
+    }
+  }
+
+  Future<void> _approveOrder(Map<String, dynamic> order) async {
+    try {
+      final otype = order['order_type']?.toString() ?? '';
+      if (otype == 'ai_subscription') {
+        // Use SECURITY DEFINER RPC that activates subscription automatically
+        await supabase.rpc('approve_ai_subscription_order', params: {'p_order_id': order['id'].toString()});
+        if (!mounted) return;
+        showMessage(context, '✅ تم اعتماد الدفع وتفعيل اشتراك الذكاء الاصطناعي للمستخدم لمدة 30 يوماً');
+      } else {
+        await updateOrderStatus(order, 'paid');
+        return;
+      }
+      loadAll();
+    } catch(e) {
+      showMessage(context, 'خطأ: $e', isError: true);
+    }
+  }
+
+  Future<void> _rejectOrder(Map<String, dynamic> order) async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c)=>AlertDialog(
+      title: const Text('سبب الرفض (اختياري)'),
+      content: TextField(controller: reasonCtrl, decoration: const InputDecoration(hintText: 'مثال: صورة الإيصال غير واضحة'), maxLines: 2),
+      actions:[TextButton(onPressed: ()=>Navigator.pop(c,false), child: const Text('إلغاء')), TextButton(onPressed: ()=>Navigator.pop(c,true), style: TextButton.styleFrom(foregroundColor:Colors.red), child: const Text('تأكيد الرفض'))],
+    ));
+    if (ok!=true) return;
+    try {
+      final otype = order['order_type']?.toString() ?? '';
+      if (otype == 'ai_subscription') {
+        await supabase.rpc('reject_payment_order', params: {'p_order_id': order['id'].toString(), 'p_reason': reasonCtrl.text});
+      } else {
+        await supabase.from('payment_orders').update({'status':'rejected','reviewed_by':supabase.auth.currentUser!.id,'reviewed_at':DateTime.now().toUtc().toIso8601String(),'rejection_reason':reasonCtrl.text}).eq('id', order['id'].toString());
+      }
+      if (!mounted) return;
+      showMessage(context, 'تم رفض الطلب');
+      loadAll();
+    } catch(e) {
+      showMessage(context, 'خطأ: $e', isError: true);
     }
   }
 
@@ -656,12 +704,21 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     }
   }
 
-  Future<void> viewReceipt(String path) async {
+  Future<void> viewReceipt(String pathOrUrl) async {
     try {
-      final signedUrl =
-          await supabase.storage.from('receipts').createSignedUrl(path, 600);
+      String url;
+      if (pathOrUrl.startsWith('http://') || pathOrUrl.startsWith('https://')) {
+        url = pathOrUrl;
+      } else {
+        // Try receipts bucket first; fallback to payment-receipts
+        try {
+          url = await supabase.storage.from('receipts').createSignedUrl(pathOrUrl, 600);
+        } catch (_) {
+          url = await supabase.storage.from('payment-receipts').createSignedUrl(pathOrUrl, 600);
+        }
+      }
       if (!mounted) return;
-      await openExternalLink(context, signedUrl);
+      await openExternalLink(context, url);
     } catch (_) {
       if (mounted) {
         showMessage(context, 'تعذر فتح صورة الإيصال', isError: true);
@@ -810,21 +867,24 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                           ),
                         ...orders.map((o) {
                           final status = o['status'].toString();
-                          final courseTitle =
-                              ((o['courses'] as Map?)?['title'] ?? 'دورة')
-                                  .toString();
-                          final receipt =
-                              (o['receipt_path'] ?? '').toString();
-                          final ref =
-                              (o['payment_reference'] ?? '').toString();
-                          final paidCurr =
-                              (o['paid_currency'] ?? o['currency'] ?? 'USD')
-                                  .toString();
-                          final paidAmt = o['paid_amount'] != null
-                              ? num.tryParse(o['paid_amount'].toString())
-                              : null;
-                          final usdAmt =
-                              num.tryParse(o['amount'].toString()) ?? 0;
+                          final orderType = o['order_type']?.toString() ?? 'course_enrollment';
+                          final meta = (o['metadata'] is Map) ? o['metadata'] as Map<String,dynamic> : {};
+                          String courseTitle;
+                          String receipt;
+                          // Handle AI subscription orders
+                          if (orderType == 'ai_subscription') {
+                            courseTitle = '🤖 اشتراك ذكاء اصطناعي: ${meta['plan_name'] ?? 'باقة'}';
+                            receipt = (o['receipt_url'] ?? '').toString();
+                          } else {
+                            courseTitle = ((o['courses'] as Map?)?['title'] ?? 'دورة').toString();
+                            receipt = (o['receipt_path'] ?? '').toString();
+                          }
+                          final ref = (o['payment_reference'] ?? '').toString();
+                          final paidCurr = (o['paid_currency'] ?? o['currency'] ?? 'USD').toString();
+                          final paidAmt = o['paid_amount'] != null ? num.tryParse(o['paid_amount'].toString()) : null;
+                          final usdAmt = num.tryParse(o['amount'].toString()) ?? 0;
+                          // Resolve user name (student_id for courses, user_id for AI)
+                          final userId = o['student_id']?.toString() ?? o['user_id']?.toString() ?? '';
 
                           return Card(
                             margin: const EdgeInsets.only(bottom: 14),
@@ -853,7 +913,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                                   ),
                                   const SizedBox(height: 6),
                                   Text(
-                                    'الطالب: ${userNames[o['student_id'].toString()] ?? 'طالب'}',
+                                    orderType == 'ai_subscription' ? 'المشترك: ${userNames[userId] ?? 'مستخدم'}' : 'الطالب: ${userNames[userId] ?? 'طالب'}',
                                     style: const TextStyle(
                                       fontWeight: FontWeight.w600,
                                     ),
@@ -895,14 +955,13 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                                             backgroundColor:
                                                 Colors.green.shade700,
                                           ),
-                                          onPressed: () =>
-                                              updateOrderStatus(o, 'paid'),
+                                          onPressed: () => _approveOrder(o),
                                           icon: const Icon(Icons.check),
-                                          label: const Text('اعتماد وتفعيل'),
+                                          label: Text(orderType=='ai_subscription'?'اعتماد وتفعيل الاشتراك':'اعتماد وتفعيل'),
                                         ),
                                         TextButton.icon(
                                           onPressed: () =>
-                                              updateOrderStatus(o, 'rejected'),
+                                              _rejectOrder(o),
                                           icon: const Icon(
                                             Icons.close,
                                             color: Colors.red,

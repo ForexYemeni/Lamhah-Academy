@@ -114,14 +114,14 @@ class _SuperAdminPageState extends State<SuperAdminPage>
       _StatItem('المدربين', '${stats['total_instructors'] ?? 0}', Icons.co_present_rounded),
       _StatItem('المشرفين والموظفين', '${stats['staff_count'] ?? 0}', Icons.badge_rounded),
       _StatItem('الدورات المنشورة', '${stats['published_courses'] ?? 0}', Icons.ondemand_video_rounded),
-      _StatItem('دورات قيد المراجعة', '${stats['pending_courses'] ?? 0}', Icons.hourglass_top_rounded),
-      _StatItem('طلبات مدربين', '${stats['pending_applications'] ?? 0}', Icons.person_add_rounded),
+      _StatItem('دورات قيد المراجعة', '${stats['pending_courses'] ?? 0}', Icons.hourglass_top_rounded, isPending: true),
+      _StatItem('طلبات مدربين', '${stats['pending_applications'] ?? 0}', Icons.person_add_rounded, isPending: true),
       _StatItem('إيرادات المنصة', '\$${stats['total_revenue'] ?? 0}', Icons.trending_up_rounded),
-      _StatItem('مدفوعات للمراجعة', '${stats['pending_payments'] ?? 0}', Icons.receipt_long_rounded),
-      _StatItem('طلبات سحب', '${stats['pending_payouts'] ?? 0}', Icons.payments_rounded),
-      _StatItem('رواتب معلقة', '${stats['pending_salaries'] ?? 0}', Icons.wallet_rounded),
+      _StatItem('مدفوعات للمراجعة', '${stats['pending_payments'] ?? 0}', Icons.receipt_long_rounded, isPending: true),
+      _StatItem('طلبات سحب', '${stats['pending_payouts'] ?? 0}', Icons.payments_rounded, isPending: true),
+      _StatItem('رواتب معلقة', '${stats['pending_salaries'] ?? 0}', Icons.wallet_rounded, isPending: true),
       _StatItem('منشورات المجتمع', '${stats['community_posts'] ?? 0}', Icons.forum_rounded),
-      _StatItem('بلاغات معلقة', '${stats['community_reports'] ?? 0}', Icons.flag_rounded),
+      _StatItem('بلاغات معلقة', '${stats['community_reports'] ?? 0}', Icons.flag_rounded, isPending: true),
       _StatItem('جلسات مباشرة', '${stats['live_sessions'] ?? 0}', Icons.live_tv_rounded),
       _StatItem('مواد المكتبة', '${stats['library_items'] ?? 0}', Icons.menu_book_rounded),
       _StatItem('مشتريات المكتبة', '${stats['library_purchases'] ?? 0}', Icons.shopping_bag_rounded),
@@ -189,45 +189,58 @@ class _SuperAdminPageState extends State<SuperAdminPage>
             itemCount: items.length,
             itemBuilder: (context, i) {
               final s = items[i];
-              return Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.08)),
-                  boxShadow: [
-                    BoxShadow(
-                      color: LamhahColors.navy.withValues(alpha: 0.05),
-                      blurRadius: 10,
-                      offset: const Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(s.icon, color: LamhahColors.navy, size: 20),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            s.value,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: LamhahColors.navy),
-                          ),
+              final numVal = int.tryParse(s.value.replaceAll(RegExp(r'[^0-9]'), '')) ?? 0;
+              final isPending = s.isPending && numVal > 0;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: isPending ? const Color(0xFFFFF7ED) : Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: isPending ? Colors.orange.shade300 : LamhahColors.navy.withValues(alpha: 0.08)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (isPending ? Colors.orange : LamhahColors.navy).withValues(alpha: 0.08),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      s.label,
-                      style: const TextStyle(fontSize: 12.5, color: Colors.black54, fontWeight: FontWeight.w600),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(s.icon, color: isPending ? Colors.orange.shade800 : LamhahColors.navy, size: 20),
+                            const SizedBox(width: 7),
+                            Expanded(
+                              child: Text(
+                                s.value,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: isPending ? Colors.orange.shade900 : LamhahColors.navy),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 5),
+                        Text(
+                          s.label,
+                          style: TextStyle(fontSize: 12.5, color: isPending ? Colors.orange.shade900 : Colors.black54, fontWeight: FontWeight.w600),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  if (isPending)
+                    Positioned(top: -6, left: -6, child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal:8, vertical:4),
+                      decoration: BoxDecoration(color: Colors.red.shade600, borderRadius: BorderRadius.circular(12), boxShadow: [BoxShadow(color: Colors.black26, blurRadius:4, offset: const Offset(0,1))]),
+                      child: Text('$numVal', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                    )),
+                ],
               );
             },
           ),
@@ -241,7 +254,8 @@ class _StatItem {
   final String label;
   final String value;
   final IconData icon;
-  const _StatItem(this.label, this.value, this.icon);
+  final bool isPending;
+  const _StatItem(this.label, this.value, this.icon, {this.isPending = false});
 }
 
 // ======================================================

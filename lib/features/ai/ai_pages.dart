@@ -401,6 +401,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     }
   }
 
+  void _showMySubscriptions() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
+    showModalBottomSheet(context: context, isScrollControlled: true, backgroundColor: Colors.transparent, builder: (ctx) {
+      return _MySubscriptionsSheet(uid: uid, onUpgrade: () { Navigator.pop(ctx); _showUpgradeDialog(); });
+    });
+  }
+
   Future<void> _subscribe(Map<String, dynamic> plan) async {
     Navigator.pop(context);
     try {
@@ -584,6 +592,11 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       appBar: AppBar(
         title: const Text('مساعد لمحة الذكي'),
         actions: [
+          IconButton(
+            icon: const Icon(Icons.subscriptions_rounded),
+            tooltip: 'اشتراكي وطلباتي',
+            onPressed: _showMySubscriptions,
+          ),
           IconButton(
             icon: const Icon(Icons.delete_sweep_outlined),
             tooltip: 'مسح المحادثة',
@@ -1565,4 +1578,162 @@ class _AiUsageTabState extends State<_AiUsageTab> {
       ]),
     ),
   );
+}
+
+// ======================================================
+// MY SUBSCRIPTIONS SHEET — status + order history
+// ======================================================
+class _MySubscriptionsSheet extends StatefulWidget {
+  final String uid;
+  final VoidCallback onUpgrade;
+  const _MySubscriptionsSheet({required this.uid, required this.onUpgrade});
+
+  @override
+  State<_MySubscriptionsSheet> createState() => _MySubscriptionsSheetState();
+}
+
+class _MySubscriptionsSheetState extends State<_MySubscriptionsSheet> {
+  bool loading = true;
+  Map<String, dynamic>? subscription;
+  List<Map<String, dynamic>> orders = [];
+
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    try {
+      final sub = await supabase.from('ai_subscriptions').select().eq('user_id', widget.uid).maybeSingle();
+      final ords = await supabase.from('payment_orders').select('*').eq('user_id', widget.uid).eq('order_type', 'ai_subscription').order('created_at', ascending: false).limit(20);
+      if (!mounted) return;
+      setState(() {
+        subscription = sub;
+        orders = List<Map<String,dynamic>>.from(ords);
+        loading = false;
+      });
+    } catch(e) {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  String _fmtDate(String? s) {
+    if (s==null) return '-';
+    final d = DateTime.tryParse(s)?.toLocal();
+    if (d==null) return s;
+    return '${d.year}/${d.month.toString().padLeft(2,'0')}/${d.day.toString().padLeft(2,'0')}';
+  }
+
+  Color _statusColor(String status) {
+    switch(status) {
+      case 'active': return Colors.green.shade700;
+      case 'paid': return Colors.green.shade600;
+      case 'pending':
+      case 'under_review': return Colors.orange.shade700;
+      case 'rejected': return Colors.red.shade700;
+      case 'expired': return Colors.grey;
+      default: return Colors.blueGrey;
+    }
+  }
+
+  String _statusText(String status) {
+    switch(status) {
+      case 'active': return 'نشط';
+      case 'paid': return 'مفعل';
+      case 'pending': return 'قيد المراجعة';
+      case 'under_review': return 'قيد المراجعة';
+      case 'rejected': return 'مرفوض';
+      case 'expired': return 'منتهي';
+      default: return status;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final sub = subscription;
+    return Container(
+      height: MediaQuery.of(context).size.height * 0.75,
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+          Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4))),
+          const SizedBox(height: 12),
+          const Padding(padding: EdgeInsets.symmetric(horizontal:20), child: Row(children: [
+            Icon(Icons.subscriptions_rounded, color: LamhahColors.goldDeep, size:28),
+            SizedBox(width:10),
+            Text('اشتراكي وطلباتي', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+          ])),
+          const Divider(height: 24),
+          Expanded(child: loading ? const Center(child: CircularProgressIndicator()) :
+            RefreshIndicator(onRefresh: load, child: ListView(padding: const EdgeInsets.all(16), children: [
+              // Current subscription card
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: sub!=null && sub['status']=='active'
+                    ? [const Color(0xFF1a2942), LamhahColors.blue, LamhahColors.goldDeep]
+                    : [LamhahColors.navy, LamhahColors.blue]),
+                  borderRadius: BorderRadius.circular(22),
+                ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Icon(sub!=null && sub['status']=='active' ? Icons.verified_rounded : Icons.loyalty_rounded, color: Colors.white, size: 28),
+                    const SizedBox(width: 10),
+                    Text(sub!=null && sub['status']=='active' ? 'الاشتراك نشط' : 'لا يوجد اشتراك نشط', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                  ]),
+                  const SizedBox(height: 12),
+                  if (sub!=null) ...[
+                    Text('الباقة: ${(sub['metadata'] is Map ? ((sub['metadata'] as Map)['plan_name']) : null) ?? sub['plan_type'] ?? '-'}', style: const TextStyle(color: Colors.white, fontSize: 14)),
+                    const SizedBox(height: 4),
+                    Text('ينتهي في: ${_fmtDate(sub['expires_at']?.toString())}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                  ] else const Text('اختر باقة للاستمتاع بتجربة ذكاء اصطناعي بلا حدود.', style: TextStyle(color: Colors.white70, fontSize: 13)),
+                  const SizedBox(height: 14),
+                  if (sub==null || sub['status']!='active')
+                    FilledButton.icon(onPressed: widget.onUpgrade, icon: const Icon(Icons.upgrade_rounded), label: const Text('ترقية الباقة'), style: FilledButton.styleFrom(backgroundColor: LamhahColors.goldDeep, foregroundColor: Colors.white)),
+                ]),
+              ),
+              const SizedBox(height: 20),
+              const Padding(padding: EdgeInsets.symmetric(horizontal:4), child: Text('سجل الطلبات', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: LamhahColors.navy))),
+              const SizedBox(height: 10),
+              if (orders.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد طلبات سابقة.')))),
+              ...orders.map((o){
+                final meta = (o['metadata'] is Map) ? o['metadata'] as Map : {};
+                final status = o['status']?.toString() ?? 'pending';
+                final amount = o['paid_amount'] ?? o['amount'] ?? '';
+                final curr = o['paid_currency'] ?? o['currency'] ?? 'YER';
+                final receipt = (o['receipt_url'] ?? '').toString();
+                final rejectReason = o['rejection_reason']?.toString() ?? '';
+                return Card(
+                  margin: const EdgeInsets.only(bottom:10),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Icon(Icons.smart_toy_rounded, color: _statusColor(status), size: 20),
+                      const SizedBox(width:8),
+                      Expanded(child: Text('باقة: ${meta['plan_name'] ?? meta['plan_slug'] ?? '-'}', style: const TextStyle(fontWeight: FontWeight.bold))),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal:10, vertical:4),
+                        decoration: BoxDecoration(color: _statusColor(status).withValues(alpha:0.12), borderRadius: BorderRadius.circular(20)),
+                        child: Text(_statusText(status), style: TextStyle(color: _statusColor(status), fontSize:11, fontWeight: FontWeight.bold)),
+                      ),
+                    ]),
+                    const SizedBox(height:6),
+                    Text('المبلغ: $amount $curr', style: const TextStyle(fontSize: 13, color: Colors.black87)),
+                    Text('التاريخ: ${_fmtDate(o['created_at']?.toString())}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                    if (rejectReason.isNotEmpty) Padding(padding: const EdgeInsets.only(top:6), child: Text('سبب الرفض: $rejectReason', style: TextStyle(fontSize: 12, color: Colors.red.shade800))),
+                    if (receipt.isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: ()=>openExternalLink(context, receipt), icon: const Icon(Icons.receipt_long_rounded, size:16), label: const Text('عرض الإيصال', style: TextStyle(fontSize:12)))),
+                  ])),
+                );
+              }),
+            ])),
+          ),
+        ],
+      ),
+    );
+  }
 }
