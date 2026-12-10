@@ -105,8 +105,11 @@ String localizeAuthError(String raw) {
   if (msg.contains('password should be at least')) {
     return 'كلمة المرور قصيرة جداً (6 أحرف على الأقل).';
   }
-  if (msg.contains('rate limit') || msg.contains('too many requests')) {
-    return 'تم تجاوز عدد المحاولات المسموح بها، يرجى الانتظار قليلاً ثم المحاولة.';
+  if (msg.contains('email rate limit') ||
+      msg.contains('over_email_send_rate_limit') ||
+      msg.contains('rate limit') ||
+      msg.contains('too many requests')) {
+    return 'تم استهلاك الحد المؤقت لإرسال رسائل البريد في الخادم المجاني (رسالتان في الساعة). لتجاوز هذا القيد نهائياً لاستعادة كلمة المرور، اربط خدمة بريد مخصصة (Custom SMTP) في إعدادات Supabase.';
   }
   return raw;
 }
