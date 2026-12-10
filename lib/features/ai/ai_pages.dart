@@ -236,7 +236,9 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   }
 
   void _showUpgradeDialog() {
-    final paidPlans = plans.where((p) => (p['tier'] ?? 0) > 0).toList();
+    // Show ALL active plans except free (tier 0), sorted by tier
+    final paidPlans = plans.where((p) => (p['tier'] ?? 0) > 0 && p['is_active'] == true).toList()
+      ..sort((a,b) => ((a['tier']??0) as num).compareTo((b['tier']??0) as num));
     final freePlan = plans.firstWhere((p) => (p['tier'] ?? 0) == 0, orElse: () => {});
     final curPlanColor = planName == 'free' ? Colors.green : LamhahColors.blue;
 
@@ -356,8 +358,6 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   Future<void> _subscribe(Map<String, dynamic> plan) async {
     Navigator.pop(context);
-    showMessage(context, 'جاري فتح صفحة الدفع...');
-    // Create payment order for this plan
     try {
       final payMethods = await supabase.from('payment_methods').select().eq('is_active', true).order('sort_order');
       if (!mounted) return;
@@ -365,46 +365,129 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         showMessage(context, 'لا توجد طرق دفع مفعلة حالياً. تواصل مع الإدارة.', isError: true);
         return;
       }
-      // Show payment method selection
+      // Show full payment screen
       showModalBottomSheet(
         context: context,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
-        builder: (ctx) => Container(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('اختر طريقة الدفع - ${plan['name_ar']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
-              ...payMethods.map<Widget>((pm) => Card(
-                child: ListTile(
-                  leading: const Icon(Icons.payment_rounded, color: LamhahColors.blue),
-                  title: Text(pm['name']?.toString() ?? 'طريقة دفع'),
-                  subtitle: Text(pm['account_details']?.toString() ?? '', style: const TextStyle(fontSize: 12)),
-                  onTap: () async {
-                    Navigator.pop(ctx);
-                    // Create order
+        isScrollControlled: true,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+        builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
+          int selectedMethod = -1;
+          return Container(
+            padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(child: Container(width:40,height:4,decoration:BoxDecoration(color:Colors.grey.shade300,borderRadius:BorderRadius.circular(4)))),
+                const SizedBox(height: 14),
+                Text('الاشتراك في ${plan['name_ar']}', style: const TextStyle(fontSize:20,fontWeight:FontWeight.bold)),
+                const SizedBox(height:6),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(10)),
+                  child: Row(children: [
+                    const Icon(Icons.info_outline, color:Colors.blue, size:20),
+                    const SizedBox(width:8),
+                    Expanded(child: Text('المبلغ المطلوب: ${plan['price_yer'] ?? plan['price_usd'] ?? 0} ${plan['currency']=='YER'?'ريال يمني':'دولار'}', style: const TextStyle(fontWeight:FontWeight.bold))),
+                  ]),
+                ),
+                const SizedBox(height:14),
+                const Text('اختر طريقة الدفع:', style: TextStyle(fontSize:15, fontWeight:FontWeight.w600)),
+                const SizedBox(height:8),
+                ...payMethods.asMap().entries.map((entry) {
+                  final idx = entry.key; final pm = entry.value;
+                  final isSel = selectedMethod == idx;
+                  return Card(
+                    margin: const EdgeInsets.only(bottom:8),
+                    elevation: isSel ? 3 : 1,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: BorderSide(color: isSel ? LamhahColors.blue : Colors.grey.shade200, width: isSel?2:1)),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      onTap: () => setS(()=>selectedMethod=idx),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Row(children:[
+                          Icon(Icons.account_balance_wallet_rounded, color: isSel?LamhahColors.blue:Colors.grey),
+                          const SizedBox(width:10),
+                          Expanded(child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+                            Text(pm['name']?.toString() ?? 'طريقة دفع', style: TextStyle(fontWeight:FontWeight.bold, color:isSel?LamhahColors.blue:Colors.black87)),
+                            const SizedBox(height:4),
+                            Row(children:[
+                              Text(pm['account_details']?.toString() ?? '', style: const TextStyle(fontSize:16,fontFamily:'monospace',fontWeight:FontWeight.w600)),
+                              const SizedBox(width:6),
+                              IconButton(
+                                icon: const Icon(Icons.copy_rounded, size:18, color:LamhahColors.blue),
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: pm['account_details']?.toString() ?? ''));
+                                  ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('✅ تم نسخ رقم الحساب'), duration: Duration(seconds:2), backgroundColor: Colors.green));
+                                },
+                                padding: EdgeInsets.zero, constraints: const BoxConstraints(),
+                              ),
+                            ]),
+                          ])),
+                          if ((pm['instructions'] ?? '').toString().isNotEmpty) Tooltip(
+                            message: pm['instructions'].toString(),
+                            child: const Icon(Icons.help_outline, size:18, color:Colors.grey),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                }),
+                if (selectedMethod >= 0) ...[
+                  const SizedBox(height:8),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color:Colors.amber.shade50, borderRadius:BorderRadius.circular(10), border: Border.all(color:Colors.amber.shade200)),
+                    child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
+                      const Row(children:[Icon(Icons.receipt_long_rounded, color:Colors.amber, size:20), SizedBox(width:6), Text('خطوات الدفع:', style: TextStyle(fontWeight:FontWeight.bold))]),
+                      const SizedBox(height:6),
+                      Text('1. انسخ رقم الحساب أعلاه بالضغط على أيقونة النسخ', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
+                      Text('2. حوّل المبلغ المطلوب (${plan['price_yer'] ?? plan['price_usd'] ?? 0} ${plan['currency']=='YER'?'ريال':'\\$'}) عبر ${payMethods[selectedMethod]['name']}', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
+                      Text('3. التقط صورة لإشعار التحويل', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
+                      Text('4. اضغط "تأكيد الطلب" ثم أرسل صورة الإشعار للإدارة عبر الواتساب', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
+                    ]),
+                  ),
+                ],
+                const SizedBox(height:14),
+                SizedBox(width:double.infinity, child: ElevatedButton(
+                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), disabledBackgroundColor: Colors.grey.shade300),
+                  onPressed: selectedMethod < 0 ? null : () async {
+                    final pm = payMethods[selectedMethod];
                     try {
                       await supabase.from('payment_orders').insert({
                         'order_type': 'ai_subscription',
                         'amount': plan['price_yer'] ?? plan['price_usd'] ?? 0,
+                        'paid_amount': plan['price_yer'] ?? plan['price_usd'] ?? 0,
                         'currency': plan['currency'] ?? 'YER',
-                        'metadata': jsonEncode({'plan_slug': plan['slug'], 'plan_name': plan['name_ar']}),
+                        'paid_currency': plan['currency'] ?? 'YER',
+                        'metadata': {'plan_slug': plan['slug'], 'plan_name': plan['name_ar'], 'daily_cap': plan['daily_cap']},
                         'payment_method_id': pm['id'],
+                        'payment_method': pm['name']?.toString() ?? '',
                         'status': 'pending',
+                        'user_id': supabase.auth.currentUser!.id,
                       });
                       if (!mounted) return;
-                      showMessage(context, '✅ تم إنشاء طلب الاشتراك. يرجى تحويل المبلغ إلى ${pm['name']} (${pm['account_details']}) ثم التواصل مع الإدارة لتفعيل الاشتراك.');
+                      Navigator.pop(ctx);
+                      showDialog(context: context, builder: (c) => AlertDialog(
+                        icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size:56),
+                        title: const Text('تم إنشاء الطلب بنجاح!'),
+                        content: Text('يرجى تحويل ${plan['price_yer'] ?? plan['price_usd'] ?? 0} ريال إلى ${pm['name']} على الرقم ${pm['account_details']}، ثم إرسال صورة الحوالة للإدارة عبر الواتساب لتفعيل اشتراكك في باقة ${plan['name_ar']}.'),
+                        actions: [
+                          TextButton(onPressed: ()=>Navigator.pop(c), child: const Text('حسناً')),
+                        ],
+                      ));
                     } catch(e) {
                       showMessage(context, 'خطأ: $e', isError: true);
                     }
                   },
-                ),
-              )),
-              const SizedBox(height: 10),
-            ],
-          ),
-        ),
+                  child: const Text('تأكيد الطلب', style: TextStyle(fontWeight:FontWeight.bold, fontSize:15)),
+                )),
+                const SizedBox(height:10),
+              ],
+            ),
+          );
+        }),
       );
     } catch(e) {
       showMessage(context, 'خطأ: $e', isError: true);
