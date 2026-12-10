@@ -1367,7 +1367,6 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
         'description': descCtrl.text.trim(),
         'level': level,
         'price': price,
-        'is_free': price == 0,
         'cover_path': coverPath,
       };
 
