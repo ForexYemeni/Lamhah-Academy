@@ -271,7 +271,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                 itemCount: paidPlans.length,
                 itemBuilder: (c, i) {
                   final p = paidPlans[i];
-                  final features = (p['features'] as List?) ?? [];
+                  final dc = ((p['daily_cap'] ?? 0) as num).toInt();
+                  // Build dynamic features from actual plan data
+                  final features = [
+                    '${dc <= 0 ? '∞' : dc} رسالة يومياً',
+                    if (dc >= 50) 'ردود أطول وأكثر تفصيلاً',
+                    if (dc >= 100) 'جميع النماذج المتقدمة',
+                    if (dc >= 200) 'تحليل المحتوى التعليمي',
+                    if (dc >= 500) 'ميزات حصرية ودعم سريع',
+                    'أولوية في وقت الرد',
+                  ];
                   final color = _planColor(p['color']?.toString());
                   final icon = _planIcon(p['icon']?.toString());
                   return Card(
@@ -367,12 +376,12 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         return;
       }
       // Show full payment screen
+      int selectedMethod = -1; // MUST be outside builder to persist
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
         shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
         builder: (ctx) => StatefulBuilder(builder: (ctx, setS) {
-          int selectedMethod = -1;
           return Container(
             padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom, left: 20, right: 20, top: 16),
             child: Column(
