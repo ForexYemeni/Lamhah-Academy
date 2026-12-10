@@ -563,8 +563,9 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
     try {
       // If user typed a new key in the field, test that; otherwise test the stored key
       var curKey = keyCtrl.text.trim();
+      Map<String, dynamic>? s;
       if (curKey.isEmpty) {
-        final s = await supabase.from('platform_settings')
+        s = await supabase.from('platform_settings')
             .select('ai_api_key, ai_model')
             .eq('id', 1).maybeSingle();
         curKey = (s?['ai_api_key'] ?? '').toString();
@@ -577,9 +578,11 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
       // Test via edge function
       final data = await invokeEdgeFunction('ai-test-connection', body: {'api_key': curKey});
       final ok = data['ok'] == true;
+      final testedNewKey = keyCtrl.text.trim().isNotEmpty;
       if (!mounted) return;
       try {
         await supabase.rpc('admin_set_ai_status', params: {
+          'p_api_key': testedNewKey ? curKey : null,
           'p_connected': ok,
           'p_model': (data['model'] ?? s?['ai_model'] ?? 'grok-2-1212').toString(),
           'p_last_error': ok ? '' : (data['message'] ?? '').toString(),
