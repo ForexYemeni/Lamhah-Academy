@@ -37,12 +37,24 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   int dailyUsed = 0;
   int dailyCap = 10;
   String? planName;
+  List<Map<String, dynamic>> plans = [];
+  bool canSend = true;
 
   @override
   void initState() {
     super.initState();
     loadStatus();
     loadHistory();
+    loadPlans();
+  }
+
+  Future<void> loadPlans() async {
+    try {
+      final rows = await supabase.from('ai_subscription_plans')
+          .select().eq('is_active', true).order('sort_order');
+      if (!mounted) return;
+      setState(() { plans = List<Map<String,dynamic>>.from(rows); });
+    } catch(_) {}
   }
 
   @override
@@ -98,6 +110,13 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   Future<void> send() async {
     final text = controller.text.trim();
     if (text.isEmpty || sending) return;
+
+    // Check daily limit
+    if (dailyCap > 0 && dailyUsed >= dailyCap) {
+      _showUpgradeDialog();
+      return;
+    }
+
     setState(() {
       messages.add({'role': 'user', 'content': text});
       sending = true;
@@ -195,6 +214,186 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         else if (msgStr.length < 200) msg = msgStr;
       } catch (_) {}
       if (mounted) showMessage(context, msg, isError: true);
+      // If limit reached, show upgrade
+      if (msg.contains('الحد اليومي') || e.toString().contains('daily_limit')) {
+        _showUpgradeDialog();
+      }
+    }
+  }
+
+  void _showUpgradeDialog() {
+    final paidPlans = plans.where((p) => (p['tier'] ?? 0) > 0).toList();
+    final freePlan = plans.firstWhere((p) => (p['tier'] ?? 0) == 0, orElse: () => {});
+    final curPlanColor = planName == 'free' ? Colors.green : LamhahColors.blue;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => Container(
+        padding: const EdgeInsets.all(20),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(width: 40, height: 4, decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4))),
+            const SizedBox(height: 16),
+            const Icon(Icons.rocket_launch_rounded, size: 48, color: LamhahColors.gold),
+            const SizedBox(height: 10),
+            const Text('ترقية الباقة', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text(
+              freePlan.isNotEmpty ? 'باقتك الحالية: ${freePlan['name_ar']} ($dailyUsed/$dailyCap رسالة)' : 'لقد استنفذت رسائلك اليومية',
+              style: TextStyle(color: Colors.grey.shade600, fontSize: 13),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 16),
+            Flexible(
+              child: ListView.builder(
+                shrinkWrap: true,
+                itemCount: paidPlans.length,
+                itemBuilder: (c, i) {
+                  final p = paidPlans[i];
+                  final features = (p['features'] as List?) ?? [];
+                  final color = _planColor(p['color']?.toString());
+                  final icon = _planIcon(p['icon']?.toString());
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 10),
+                    elevation: 2,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16), side: BorderSide(color: color.withOpacity(0.3))),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              CircleAvatar(backgroundColor: color.withOpacity(0.15), child: Icon(icon, color: color, size: 22)),
+                              const SizedBox(width: 10),
+                              Expanded(child: Text(p['name_ar']?.toString() ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Text('${p['price_yer'] ?? p['price_usd'] ?? 0} ${p['currency'] == 'YER' ? 'ريال' : '\$'}', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: color)),
+                                  if (p['daily_cap'] != null && p['daily_cap'] > 0) Text('${p['daily_cap']} رسالة/يوم', style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
+                                ],
+                              ),
+                            ],
+                          ),
+                          if ((p['description'] ?? '').toString().isNotEmpty) Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(p['description'].toString(), style: TextStyle(fontSize: 12.5, color: Colors.grey.shade700)),
+                          ),
+                          if (features.isNotEmpty) Padding(
+                            padding: const EdgeInsets.only(top: 8),
+                            child: Wrap(
+                              spacing: 6, runSpacing: 4,
+                              children: features.map<Widget>((f) => Chip(
+                                label: Text(f.toString(), style: const TextStyle(fontSize: 10.5)),
+                                visualDensity: VisualDensity.compact,
+                                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                backgroundColor: color.withOpacity(0.08),
+                                side: BorderSide(color: color.withOpacity(0.2)),
+                              )).toList(),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(backgroundColor: color, foregroundColor: Colors.white, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), padding: const EdgeInsets.symmetric(vertical: 10)),
+                              onPressed: () => _subscribe(p),
+                              child: Text('اشترك الآن', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Color _planColor(String? c) {
+    switch(c) {
+      case 'green': return Colors.green;
+      case 'amber': return Colors.amber.shade700;
+      case 'purple': return Colors.purple;
+      case 'red': return Colors.red;
+      case 'blue':
+      default: return LamhahColors.blue;
+    }
+  }
+
+  IconData _planIcon(String? ic) {
+    switch(ic) {
+      case 'school': return Icons.school_rounded;
+      case 'workspace_premium': return Icons.workspace_premium_rounded;
+      case 'diamond': return Icons.diamond_rounded;
+      case 'gift': return Icons.card_giftcard_rounded;
+      default: return Icons.star_rounded;
+    }
+  }
+
+  Future<void> _subscribe(Map<String, dynamic> plan) async {
+    Navigator.pop(context);
+    showMessage(context, 'جاري فتح صفحة الدفع...');
+    // Create payment order for this plan
+    try {
+      final payMethods = await supabase.from('payment_methods').select().eq('is_active', true).order('sort_order');
+      if (!mounted) return;
+      if (payMethods.isEmpty) {
+        showMessage(context, 'لا توجد طرق دفع مفعلة حالياً. تواصل مع الإدارة.', isError: true);
+        return;
+      }
+      // Show payment method selection
+      showModalBottomSheet(
+        context: context,
+        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+        builder: (ctx) => Container(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text('اختر طريقة الدفع - ${plan['name_ar']}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+              const SizedBox(height: 16),
+              ...payMethods.map<Widget>((pm) => Card(
+                child: ListTile(
+                  leading: const Icon(Icons.payment_rounded, color: LamhahColors.blue),
+                  title: Text(pm['name']?.toString() ?? 'طريقة دفع'),
+                  subtitle: Text(pm['account_details']?.toString() ?? '', style: const TextStyle(fontSize: 12)),
+                  onTap: () async {
+                    Navigator.pop(ctx);
+                    // Create order
+                    try {
+                      await supabase.from('payment_orders').insert({
+                        'order_type': 'ai_subscription',
+                        'amount': plan['price_yer'] ?? plan['price_usd'] ?? 0,
+                        'currency': plan['currency'] ?? 'YER',
+                        'metadata': jsonEncode({'plan_slug': plan['slug'], 'plan_name': plan['name_ar']}),
+                        'payment_method_id': pm['id'],
+                        'status': 'pending',
+                      });
+                      if (!mounted) return;
+                      showMessage(context, '✅ تم إنشاء طلب الاشتراك. يرجى تحويل المبلغ إلى ${pm['name']} (${pm['account_details']}) ثم التواصل مع الإدارة لتفعيل الاشتراك.');
+                    } catch(e) {
+                      showMessage(context, 'خطأ: $e', isError: true);
+                    }
+                  },
+                ),
+              )),
+              const SizedBox(height: 10),
+            ],
+          ),
+        ),
+      );
+    } catch(e) {
+      showMessage(context, 'خطأ: $e', isError: true);
     }
   }
 
@@ -238,6 +437,18 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LamhahColors.navy),
                     ),
                   ),
+                  if (dailyCap > 0 && dailyUsed >= dailyCap)
+                    TextButton.icon(
+                      onPressed: _showUpgradeDialog,
+                      icon: const Icon(Icons.upgrade_rounded, size: 16),
+                      label: const Text('ترقية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                      style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: LamhahColors.goldDeep, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), visualDensity: VisualDensity.compact),
+                    )
+                  else if ((planName ?? 'free') == 'free')
+                    TextButton(
+                      onPressed: _showUpgradeDialog,
+                      child: const Text('ترقية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: LamhahColors.goldDeep)),
+                    ),
                 ],
               ),
             ),
