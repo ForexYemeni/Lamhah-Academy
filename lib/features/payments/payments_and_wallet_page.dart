@@ -1541,9 +1541,7 @@ class _CurrencyRateDialogState extends State<_CurrencyRateDialog> {
               title: const Text('اجعلها العملة الافتراضية للمنصة'),
               subtitle: const Text('ستظهر أولاً لجميع المستخدمين عند فتح التطبيق', style: TextStyle(fontSize: 12)),
               value: makeDefault,
-              onChanged: codeCtrl.text.trim().toUpperCase() == 'USD'
-                  ? null
-                  : (v) => setState(() => makeDefault = v),
+              onChanged: (v) => setState(() => makeDefault = v),
             ),
           ],
         ),
