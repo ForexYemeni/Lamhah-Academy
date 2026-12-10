@@ -751,7 +751,7 @@ class _AiUsageTabState extends State<_AiUsageTab> {
         Row(children: [
           Expanded(child: _stat('رسائل اليوم', '$totalToday', Icons.today_rounded)),
           const SizedBox(width: 10),
-          Expanded(child: _stat('إجمالي Tokens', formatNumberSmart(totalTokens), Icons.token_rounded)),
+          Expanded(child: _stat('إجمالي Tokens', PlatformConfig.instance.formatNumberSmart(totalTokens), Icons.numbers_rounded)),
           const SizedBox(width: 10),
           Expanded(child: _stat('تكلفة تقريبية', '\$${totalCost.toStringAsFixed(4)}', Icons.attach_money_rounded)),
         ]),
