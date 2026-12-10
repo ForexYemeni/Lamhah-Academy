@@ -42,6 +42,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   String? planName;
   List<Map<String, dynamic>> plans = [];
   bool canSend = true;
+  bool loadingEntitlement = true;
 
   @override
   void initState() {
@@ -49,6 +50,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     loadStatus();
     loadHistory();
     loadPlans();
+    // Refresh entitlement when auth state changes (login/logout)
+    supabase.auth.onAuthStateChange.listen((data) {
+      if (data.session != null) loadStatus();
+    });
   }
 
   Future<void> loadPlans() async {
@@ -70,7 +75,11 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   Future<void> loadStatus() async {
     try {
       final uid = supabase.auth.currentUser?.id;
-      if (uid == null) return;
+      if (uid == null) {
+        if (mounted) setState(() { loadingEntitlement = false; });
+        return;
+      }
+      setState(() { loadingEntitlement = true; });
       final ps = await supabase.from('platform_settings')
           .select('ai_connected')
           .eq('id', 1).maybeSingle();
@@ -79,15 +88,21 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final ent = (entRows is List && entRows.isNotEmpty) ? entRows.first : null;
       if (!mounted) return;
       final serverUsed = ((ent?['daily_used'] as num?) ?? 0).toInt();
+      final serverCap = ((ent?['daily_cap'] as num?) ?? 10).toInt();
+      final serverPlan = ent?['plan_slug']?.toString();
       setState(() {
         connected = ps?['ai_connected'] == true;
         enabled = tog?['is_enabled'] == true;
-        // Use the larger of local counter and server counter to avoid going backwards
-        dailyUsed = dailyUsed > serverUsed ? dailyUsed : serverUsed;
-        dailyCap = ((ent?['daily_cap'] as num?) ?? 10).toInt();
-        planName = ent?['plan_slug']?.toString();
+        // On fresh load (just logged in), trust server; otherwise take max(local, server) to avoid regression
+        dailyUsed = loadingEntitlement ? serverUsed : (dailyUsed > serverUsed ? dailyUsed : serverUsed);
+        dailyCap = serverCap;
+        planName = serverPlan;
+        canSend = ent?['can_send'] == true;
+        loadingEntitlement = false;
       });
-    } catch (_) {}
+    } catch (_) {
+      if (mounted) setState(() { loadingEntitlement = false; });
+    }
   }
 
   Future<void> loadHistory() async {
@@ -114,7 +129,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   Future<void> send() async {
     final text = controller.text.trim();
-    if (text.isEmpty || sending) return;
+    if (text.isEmpty || sending || loadingEntitlement) return;
+
+    // Refresh entitlement before sending to ensure we have the latest cap (e.g., after approving subscription)
+    if (planName == null) await loadStatus();
 
     // Check daily limit
     if (dailyCap > 0 && dailyUsed >= dailyCap) {
@@ -122,7 +140,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       return;
     }
 
-    final uid = supabase.auth.currentUser!.id;
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
 
     setState(() {
       messages.add({'role': 'user', 'content': text});
@@ -401,6 +420,17 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     }
   }
 
+  String _planLabel(String? slug) {
+    switch(slug) {
+      case 'free': return 'المجانية';
+      case 'basic': return 'الأساسية';
+      case 'pro': return 'المحترفين';
+      case 'premium': return 'المميزة';
+      case 'ultimate': return 'الاحترافية';
+      default: return slug ?? 'المجانية';
+    }
+  }
+
   void _showMySubscriptions() async {
     final uid = supabase.auth.currentUser?.id;
     if (uid == null) return;
@@ -652,18 +682,20 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
-                      'الباقة: ${planName ?? 'مجاني'} • رسائل اليوم: $dailyUsed / ${dailyCap <= 0 ? '∞' : dailyCap}',
+                      loadingEntitlement
+                        ? 'جاري تحميل الباقة...'
+                        : 'الباقة: ${_planLabel(planName)} • رسائل اليوم: $dailyUsed / ${dailyCap <= 0 ? '∞' : dailyCap}',
                       style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: LamhahColors.navy),
                     ),
                   ),
-                  if (dailyCap > 0 && dailyUsed >= dailyCap)
+                  if (!loadingEntitlement && dailyCap > 0 && dailyUsed >= dailyCap)
                     TextButton.icon(
                       onPressed: _showUpgradeDialog,
                       icon: const Icon(Icons.upgrade_rounded, size: 16),
                       label: const Text('ترقية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                       style: TextButton.styleFrom(foregroundColor: Colors.white, backgroundColor: LamhahColors.goldDeep, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), visualDensity: VisualDensity.compact),
                     )
-                  else if ((planName ?? 'free') == 'free')
+                  else if (!loadingEntitlement && (planName ?? 'free') == 'free')
                     TextButton(
                       onPressed: _showUpgradeDialog,
                       child: const Text('ترقية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 11, color: LamhahColors.goldDeep)),
