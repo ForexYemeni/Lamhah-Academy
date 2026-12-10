@@ -1774,7 +1774,24 @@ class _MySubscriptionsSheetState extends State<_MySubscriptionsSheet> {
                     Text('المبلغ: $amount $curr', style: const TextStyle(fontSize: 13, color: Colors.black87)),
                     Text('التاريخ: ${_fmtDate(o['created_at']?.toString())}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
                     if (rejectReason.isNotEmpty) Padding(padding: const EdgeInsets.only(top:6), child: Text('سبب الرفض: $rejectReason', style: TextStyle(fontSize: 12, color: Colors.red.shade800))),
-                    if (receipt.isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(onPressed: ()=>openExternalLink(context, receipt), icon: const Icon(Icons.receipt_long_rounded, size:16), label: const Text('عرض الإيصال', style: TextStyle(fontSize:12)))),
+                    if (receipt.isNotEmpty) Align(alignment: AlignmentDirectional.centerEnd, child: TextButton.icon(
+                      onPressed: (){
+                        Navigator.of(context).push(MaterialPageRoute(builder: (_)=>Scaffold(
+                          backgroundColor: Colors.black,
+                          appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: const Text('صورة الإيصال'), centerTitle: true),
+                          body: Center(child: InteractiveViewer(
+                            panEnabled: true,
+                            minScale: 0.5, maxScale: 4.0,
+                            child: Image.network(receipt, fit: BoxFit.contain,
+                              loadingBuilder: (c,child,p)=>p==null?child:const Center(child: CircularProgressIndicator(color: Colors.white)),
+                              errorBuilder: (_,__,___)=>const Center(child: Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64)),
+                            ),
+                          )),
+                        )));
+                      },
+                      icon: const Icon(Icons.receipt_long_rounded, size:16),
+                      label: const Text('عرض الإيصال', style: TextStyle(fontSize:12)),
+                    )),
                   ])),
                 );
               }),
