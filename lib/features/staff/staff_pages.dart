@@ -1081,7 +1081,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   Widget _actionGrid() {
     final actions = <_StaffAction>[];
     final p = permissions;
-    bool hasAny(bool Function(String key) check, String title, IconData icon, Color color) {
+    void hasAny(bool Function(String key) check, String title, IconData icon, Color color) {
       final keys = p.keys.where((k) => check(k)).toList();
       if (keys.any((k) => p[k] == true)) actions.add(_StaffAction(title, icon, color, () {}));
     }
