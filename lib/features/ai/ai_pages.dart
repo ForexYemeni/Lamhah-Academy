@@ -1605,11 +1605,23 @@ class _MySubscriptionsSheetState extends State<_MySubscriptionsSheet> {
 
   Future<void> load() async {
     try {
-      final sub = await supabase.from('ai_subscriptions').select().eq('user_id', widget.uid).maybeSingle();
+      final subList = await supabase.from('ai_subscriptions')
+        .select('*, ai_subscription_plans(slug,name_ar)')
+        .eq('user_id', widget.uid)
+        .order('created_at', ascending: false)
+        .limit(10);
+      Map<String,dynamic>? active;
+      if (subList is List && subList.isNotEmpty) {
+        // prefer active first, else latest
+        for (final s in subList) {
+          if (s['status']=='active') { active = Map<String,dynamic>.from(s); break; }
+        }
+        active ??= Map<String,dynamic>.from(subList.first);
+      }
       final ords = await supabase.from('payment_orders').select('*').eq('user_id', widget.uid).eq('order_type', 'ai_subscription').order('created_at', ascending: false).limit(20);
       if (!mounted) return;
       setState(() {
-        subscription = sub;
+        subscription = active;
         orders = List<Map<String,dynamic>>.from(ords);
         loading = false;
       });
@@ -1688,9 +1700,13 @@ class _MySubscriptionsSheetState extends State<_MySubscriptionsSheet> {
                   ]),
                   const SizedBox(height: 12),
                   if (sub!=null) ...[
-                    Text('الباقة: ${(sub['metadata'] is Map ? ((sub['metadata'] as Map)['plan_name']) : null) ?? sub['plan_type'] ?? '-'}', style: const TextStyle(color: Colors.white, fontSize: 14)),
+                    Builder(builder: (_){
+                      final planData = sub!['ai_subscription_plans'];
+                      final planName = (planData is Map ? planData['name_ar'] : null)?.toString() ?? 'باقة';
+                      return Text('الباقة: $planName', style: const TextStyle(color: Colors.white, fontSize: 14));
+                    }),
                     const SizedBox(height: 4),
-                    Text('ينتهي في: ${_fmtDate(sub['expires_at']?.toString())}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
+                    Text('ينتهي في: ${_fmtDate(sub!['expires_at']?.toString())}', style: const TextStyle(color: Colors.white70, fontSize: 13)),
                   ] else const Text('اختر باقة للاستمتاع بتجربة ذكاء اصطناعي بلا حدود.', style: TextStyle(color: Colors.white70, fontSize: 13)),
                   const SizedBox(height: 14),
                   if (sub==null || sub['status']!='active')
