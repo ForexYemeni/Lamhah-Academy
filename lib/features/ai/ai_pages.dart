@@ -117,6 +117,15 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       return;
     }
 
+    // Save user message to DB immediately
+    try {
+      await supabase.from('ai_chat_messages').insert({
+        'user_id': supabase.auth.currentUser!.id,
+        'role': 'user',
+        'content': text,
+      });
+    } catch(_) {}
+
     setState(() {
       messages.add({'role': 'user', 'content': text});
       sending = true;
@@ -192,14 +201,19 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         }
       });
       _scrollToBottom();
-      // Also persist to DB via the RPC (best-effort)
+      // Save both messages to DB for chat history persistence
       try {
-        await supabase.rpc('increment_ai_usage', params: {
-          'p_uid': supabase.auth.currentUser!.id,
+        final uid = supabase.auth.currentUser!.id;
+        await supabase.from('ai_chat_messages').insert([
+          {'user_id': uid, 'role': 'user', 'content': text},
+          if (reply != null && reply.isNotEmpty) {'user_id': uid, 'role': 'assistant', 'content': reply, 'model': (data['model'] ?? '').toString()},
+        ]);
+        // Also increment usage counter
+        try { await supabase.rpc('increment_ai_usage', params: {
+          'p_uid': uid,
           'p_model': (data['model'] ?? aiCfg?['model'] ?? '').toString(),
-          'p_tokens': 0,
-          'p_cost': 0,
-        });
+          'p_tokens': 0, 'p_cost': 0,
+        }); } catch(_) {}
       } catch (_) {}
       loadStatus(); // Refresh from server
     } catch (e) {
@@ -403,6 +417,32 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('مساعد لمحة الذكي'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_sweep_outlined),
+            tooltip: 'مسح المحادثة',
+            onPressed: () async {
+              final ok = await showDialog<bool>(
+                context: context,
+                builder: (c) => AlertDialog(
+                  title: const Text('مسح المحادثة'),
+                  content: const Text('هل تريد مسح جميع الرسائل السابقة؟ لا يمكن التراجع عن هذا.'),
+                  actions: [
+                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+                    TextButton(onPressed: () => Navigator.pop(c, true), style: TextButton.styleFrom(foregroundColor: Colors.red), child: const Text('مسح')),
+                  ],
+                ),
+              );
+              if (ok == true) {
+                try {
+                  final uid = supabase.auth.currentUser?.id;
+                  if (uid != null) await supabase.from('ai_chat_messages').delete().eq('user_id', uid);
+                } catch(_) {}
+                setState(() => messages.clear());
+              }
+            },
+          ),
+        ],
       ),
       body: Column(
         children: [
