@@ -646,6 +646,9 @@ class _UserDashboardState extends State<UserDashboard> {
     final items = <_KpiItem>[];
 
     if (role == 'admin') {
+      final pendingPays = int.tryParse('${stats['pending_payments']}') ?? 0;
+      final pendingApps = int.tryParse('${stats['pending_applications']}') ?? 0;
+      final pendingCourses = int.tryParse('${stats['pending_courses']}') ?? 0;
       items.addAll([
         _KpiItem(
           'إجمالي الأعضاء',
@@ -653,20 +656,25 @@ class _UserDashboardState extends State<UserDashboard> {
           Icons.groups_rounded,
         ),
         _KpiItem(
-          'دورات منشورة',
-          '${stats['published_courses'] ?? 0}',
-          Icons.ondemand_video_rounded,
+          pendingCourses > 0 ? 'دورات بانتظار النشر' : 'دورات منشورة',
+          pendingCourses > 0 ? '${stats['pending_courses'] ?? 0}' : '${stats['published_courses'] ?? 0}',
+          pendingCourses > 0 ? Icons.hourglass_top_rounded : Icons.ondemand_video_rounded,
+          highlight: pendingCourses > 0,
+          badge: pendingCourses > 0 ? pendingCourses : null,
         ),
         _KpiItem(
-          'مدفوعات للمراجعة',
-          '${stats['pending_payments'] ?? 0}',
+          pendingPays > 0 ? 'مدفوعات معلّقة' : 'مدفوعات للمراجعة',
+          '$pendingPays',
           Icons.receipt_long_rounded,
-          highlight: (stats['pending_payments'] ?? 0) != 0,
+          highlight: pendingPays > 0,
+          badge: pendingPays > 0 ? pendingPays : null,
         ),
         _KpiItem(
-          'إيرادات معتمدة',
-          '\$${stats['total_revenue'] ?? 0}',
-          Icons.trending_up_rounded,
+          pendingApps > 0 ? 'طلبات مدرّسين جدد' : 'إيرادات معتمدة',
+          pendingApps > 0 ? '$pendingApps' : '\$${stats['total_revenue'] ?? 0}',
+          pendingApps > 0 ? Icons.person_add_rounded : Icons.trending_up_rounded,
+          highlight: pendingApps > 0,
+          badge: pendingApps > 0 ? pendingApps : null,
         ),
       ]);
     } else if (role == 'instructor') {
@@ -730,17 +738,20 @@ class _UserDashboardState extends State<UserDashboard> {
           spacing: 12,
           runSpacing: 12,
           children: items.map((k) {
-            return Container(
+            return Stack(
+              clipBehavior: Clip.none,
+              children: [
+              Container(
               width: width,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
               decoration: BoxDecoration(
                 color: k.highlight
-                    ? LamhahColors.gold.withValues(alpha: 0.18)
+                    ? (k.badge != null ? Colors.red.shade50 : LamhahColors.gold.withValues(alpha: 0.18))
                     : Colors.white.withValues(alpha: 0.10),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: k.highlight
-                      ? LamhahColors.gold.withValues(alpha: 0.6)
+                      ? (k.badge != null ? Colors.red.shade400 : LamhahColors.gold.withValues(alpha: 0.6))
                       : Colors.white.withValues(alpha: 0.14),
                 ),
               ),
@@ -754,7 +765,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     ),
                     child: Icon(
                       k.icon,
-                      color: LamhahColors.gold,
+                      color: k.badge != null && k.highlight ? Colors.red.shade700 : LamhahColors.gold,
                       size: 20,
                     ),
                   ),
@@ -767,8 +778,8 @@ class _UserDashboardState extends State<UserDashboard> {
                           k.value,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: k.badge != null && k.highlight ? Colors.red.shade100 : Colors.white,
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                           ),
@@ -777,9 +788,10 @@ class _UserDashboardState extends State<UserDashboard> {
                           k.label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white70,
+                          style: TextStyle(
+                            color: k.badge != null && k.highlight ? Colors.red.shade200 : Colors.white70,
                             fontSize: 11.5,
+                            fontWeight: k.badge != null && k.highlight ? FontWeight.bold : FontWeight.normal,
                           ),
                         ),
                       ],
@@ -787,7 +799,18 @@ class _UserDashboardState extends State<UserDashboard> {
                   ),
                 ],
               ),
-            );
+            ),
+            if (k.badge != null && k.badge! > 0)
+              Positioned(top: -8, right: -6, child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.red.shade600,
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [BoxShadow(color: Colors.black38, blurRadius: 4, offset: Offset(0,2))],
+                ),
+                child: Text('${k.badge}', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+              )),
+            ]);
           }).toList(),
         );
       },
@@ -1382,12 +1405,14 @@ class _KpiItem {
   final String value;
   final IconData icon;
   final bool highlight;
+  final int? badge;
 
   const _KpiItem(
     this.label,
     this.value,
     this.icon, {
     this.highlight = false,
+    this.badge,
   });
 }
 
