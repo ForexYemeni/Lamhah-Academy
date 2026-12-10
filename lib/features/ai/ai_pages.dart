@@ -444,7 +444,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                       const Row(children:[Icon(Icons.receipt_long_rounded, color:Colors.amber, size:20), SizedBox(width:6), Text('خطوات الدفع:', style: TextStyle(fontWeight:FontWeight.bold))]),
                       const SizedBox(height:6),
                       Text('1. انسخ رقم الحساب أعلاه بالضغط على أيقونة النسخ', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
-                      Text('2. حوّل المبلغ المطلوب (${plan['price_yer'] ?? plan['price_usd'] ?? 0} ${plan['currency']=='YER'?'ريال':'\\$'}) عبر ${payMethods[selectedMethod]['name']}', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
+                      Text('2. حوّل المبلغ المطلوب (${plan['price_yer'] ?? plan['price_usd'] ?? 0} ${plan['currency']=='YER'?'ريال':'دولار'}) عبر ${payMethods[selectedMethod]['name']}', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
                       Text('3. التقط صورة لإشعار التحويل', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
                       Text('4. اضغط "تأكيد الطلب" ثم أرسل صورة الإشعار للإدارة عبر الواتساب', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
                     ]),
