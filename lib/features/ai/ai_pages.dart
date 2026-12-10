@@ -1,4 +1,6 @@
 import 'dart:convert';
+import 'dart:io';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -343,6 +345,39 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     );
   }
 
+  Widget _stepRow(String num, String text) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Container(width:22,height:22,alignment:Alignment.center,decoration:BoxDecoration(color:LamhahColors.blue,borderRadius:BorderRadius.circular(11)),child:Text(num,style:const TextStyle(color:Colors.white,fontSize:11,fontWeight:FontWeight.bold))),
+        const SizedBox(width:8),
+        Expanded(child: Text(text, style: TextStyle(fontSize:12.5, color:Colors.grey.shade800, height:1.5))),
+      ]),
+    );
+  }
+
+  void _showOrderSuccessDialog(String planName) {
+    showDialog(context: context, barrierDismissible: false, builder: (c) => Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(mainAxisSize:MainAxisSize.min, children:[
+          Container(width:80,height:80,decoration:BoxDecoration(color:Colors.green.shade100,shape:BoxShape.circle),child:const Icon(Icons.check_circle_rounded, color:Colors.green, size:56)),
+          const SizedBox(height:16),
+          const Text('تم استلام طلبك بنجاح! 🎉', style: TextStyle(fontSize:20, fontWeight:FontWeight.bold), textAlign: TextAlign.center),
+          const SizedBox(height:10),
+          Text('باقتك: $planName\n\nتم استلام إيصال الدفع وسيتم مراجعته من الإدارة خلال 24 ساعة. سيتم تفعيل اشتراكك فوراً بعد التأكيد من صفحة طلباتي.', style: const TextStyle(fontSize:13.5, color:Colors.black54, height:1.7), textAlign: TextAlign.center),
+          const SizedBox(height:20),
+          SizedBox(width:double.infinity, child: ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+            onPressed: () => Navigator.pop(c),
+            child: const Text('حسناً', style: TextStyle(fontWeight:FontWeight.bold)),
+          )),
+        ]),
+      ),
+    ));
+  }
+
   Color _planColor(String? c) {
     switch(c) {
       case 'green': return Colors.green;
@@ -374,7 +409,9 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         return;
       }
       // Show full payment screen
-      int selectedMethod = -1; // MUST be outside builder to persist
+      int selectedMethod = -1;
+      String? receiptUrl;
+      bool uploadingReceipt = false;
       showModalBottomSheet(
         context: context,
         isScrollControlled: true,
@@ -449,18 +486,58 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                     decoration: BoxDecoration(color:Colors.amber.shade50, borderRadius:BorderRadius.circular(10), border: Border.all(color:Colors.amber.shade200)),
                     child: Column(crossAxisAlignment:CrossAxisAlignment.start, children:[
                       const Row(children:[Icon(Icons.receipt_long_rounded, color:Colors.amber, size:20), SizedBox(width:6), Text('خطوات الدفع:', style: TextStyle(fontWeight:FontWeight.bold))]),
-                      const SizedBox(height:6),
-                      Text('1. انسخ رقم الحساب أعلاه بالضغط على أيقونة النسخ', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
-                      Text('2. حوّل المبلغ المطلوب (${plan['price_yer'] ?? plan['price_usd'] ?? 0} ${plan['currency']=='YER'?'ريال':'دولار'}) عبر ${payMethods[selectedMethod]['name']}', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
-                      Text('3. التقط صورة لإشعار التحويل', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
-                      Text('4. اضغط "تأكيد الطلب" ثم أرسل صورة الإشعار للإدارة عبر الواتساب', style: TextStyle(fontSize:12.5, color:Colors.grey.shade800)),
+                      const SizedBox(height:8),
+                      _stepRow('1', 'انسخ رقم الحساب أعلاه بالضغط على أيقونة النسخ'),
+                      _stepRow('2', 'حوّل ${plan['price_yer'] ?? plan['price_usd'] ?? 0} ${plan['currency']=='YER'?'ريال يمني':'دولار'} عبر ${payMethods[selectedMethod]['name']}'),
+                      _stepRow('3', 'ارفع صورة/لقطة شاشة لإيصال الدفع أدناه'),
+                      _stepRow('4', 'اضغط "تأكيد الطلب" — ستتم المراجعة والتفعيل خلال 24 ساعة'),
+                      const SizedBox(height:12),
+                      Center(
+                        child: uploadingReceipt
+                          ? const Padding(padding: EdgeInsets.all(20), child: CircularProgressIndicator())
+                          : InkWell(
+                              onTap: () async {
+                                try {
+                                  final result = await FilePicker.platform.pickFiles(type: FileType.image, imageQuality: 70);
+                                  if (result == null || result.files.isEmpty || result.files.first.bytes == null) return;
+                                  setS(() => uploadingReceipt = true);
+                                  final file = result.files.first;
+                                  final uid = supabase.auth.currentUser!.id;
+                                  final ext = file.extension ?? 'jpg';
+                                  final path = 'receipts/$uid/ai_${DateTime.now().millisecondsSinceEpoch}.$ext';
+                                  await supabase.storage.from('payment-receipts').uploadBinary(path, file.bytes!, fileOptions: FileOptions(contentType: 'image/$ext'));
+                                  final url = supabase.storage.from('payment-receipts').getPublicUrl(path);
+                                  setS(() { receiptUrl = url; uploadingReceipt = false; });
+                                } catch(e) {
+                                  setS(() => uploadingReceipt = false);
+                                  if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
+                                }
+                              },
+                              borderRadius: BorderRadius.circular(12),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(vertical:16),
+                                decoration: BoxDecoration(
+                                  border:Border.all(color: receiptUrl!=null?Colors.green:Colors.amber.shade700, width: receiptUrl!=null?2:1.5),
+                                  borderRadius: BorderRadius.circular(12),
+                                  color: receiptUrl!=null ? Colors.green.shade50 : Colors.white,
+                                ),
+                                child: Column(children:[
+                                  Icon(receiptUrl!=null?Icons.check_circle_rounded:Icons.add_photo_alternate_rounded, color: receiptUrl!=null?Colors.green:Colors.amber.shade800, size:40),
+                                  const SizedBox(height:6),
+                                  Text(receiptUrl!=null?'✅ تم رفع إيصال الدفع':'اضغط لرفع صورة إيصال الدفع', style: TextStyle(fontWeight:FontWeight.bold, fontSize:14, color: receiptUrl!=null?Colors.green.shade800:Colors.black87)),
+                                  if (receiptUrl==null) Padding(padding:const EdgeInsets.only(top:4), child: Text('PNG, JPG - صورة واضحة لإشعار التحويل', style: TextStyle(fontSize:11, color:Colors.grey.shade600))),
+                                ]),
+                              ),
+                            ),
+                      ),
                     ]),
                   ),
                 ],
                 const SizedBox(height:14),
                 SizedBox(width:double.infinity, child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                  onPressed: selectedMethod < 0 ? null : () async {
+                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), disabledBackgroundColor: Colors.grey.shade300),
+                  onPressed: (selectedMethod < 0 || receiptUrl == null) ? null : () async {
                     final pm = payMethods[selectedMethod];
                     try {
                       await supabase.from('payment_orders').insert({
@@ -472,24 +549,18 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                         'metadata': {'plan_slug': plan['slug'], 'plan_name': plan['name_ar'], 'daily_cap': plan['daily_cap']},
                         'payment_method_id': pm['id'],
                         'payment_method': pm['name']?.toString() ?? '',
+                        'receipt_url': receiptUrl,
                         'status': 'pending',
                         'user_id': supabase.auth.currentUser!.id,
                       });
                       if (!mounted) return;
                       Navigator.pop(ctx);
-                      showDialog(context: context, builder: (c) => AlertDialog(
-                        icon: const Icon(Icons.check_circle_rounded, color: Colors.green, size:56),
-                        title: const Text('تم إنشاء الطلب بنجاح!'),
-                        content: Text('يرجى تحويل ${plan['price_yer'] ?? plan['price_usd'] ?? 0} ريال إلى ${pm['name']} على الرقم ${pm['account_details']}، ثم إرسال صورة الحوالة للإدارة عبر الواتساب لتفعيل اشتراكك في باقة ${plan['name_ar']}.'),
-                        actions: [
-                          TextButton(onPressed: ()=>Navigator.pop(c), child: const Text('حسناً')),
-                        ],
-                      ));
+                      _showOrderSuccessDialog(plan['name_ar'].toString());
                     } catch(e) {
                       showMessage(context, 'خطأ: $e', isError: true);
                     }
                   },
-                  child: const Text('تأكيد الطلب', style: TextStyle(fontWeight:FontWeight.bold, fontSize:15)),
+                  child: Text(receiptUrl==null ? 'ارفع الإيصال أولاً' : 'تأكيد الطلب وإرسال الإيصال', style: const TextStyle(fontWeight:FontWeight.bold, fontSize:15)),
                 )),
                 const SizedBox(height:10),
               ],
