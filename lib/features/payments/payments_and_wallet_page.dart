@@ -700,18 +700,10 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
   }
 
   Future<void> _deleteDirect(String table, String id, String label) async {
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
-      title: Text('حذف: $label', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-      content: const Text('سيتم الحذف نهائياً ولا يمكن التراجع.', style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
-          onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
-      ]));
-    if (ok != true) return;
+    final ok = await confirmDeleteDialog(context, 'حذف: $label', 'سيتم الحذف نهائياً ولا يمكن التراجع.');
+    if (!ok) return;
+    if (!await confirmPasswordForDestructiveAction(context)) return;
     try {
-      // Use direct delete via RLS admin policies (no edge function needed)
       await supabase.from(table).delete().eq('id', id);
       if (mounted) { showMessage(context, '✅ تم الحذف بنجاح'); await loadAll(); }
     } catch (e) {
@@ -1934,22 +1926,16 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     if (u['id'] == supabase.auth.currentUser?.id) {
       showMessage(context, 'لا يمكنك حذف حسابك الشخصي', isError: true); return;
     }
+    final name = u['full_name']?.toString() ?? 'المستخدم';
     final role = (u['role'] ?? 'student').toString();
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
-      title: Text('حذف المستخدم: ${u['full_name']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-      content: Text('سيتم إيقاف حساب "$role" نهائياً. (سيتم تعطيل الحساب بدلاً من حذفه الكامل لتجنب مشاكل مرجعية).',
-        style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
-          onPressed: () => Navigator.pop(ctx, true), child: const Text('إيقاف نهائي')),
-      ]));
-    if (ok != true) return;
+    final ok = await confirmDeleteDialog(context, 'حذف المستخدم: $name',
+      'سيتم حذف حساب "$role" نهائياً مع جميع بياناته. لا يمكن التراجع عن هذا الإجراء.');
+    if (!ok) return;
+    if (!await confirmPasswordForDestructiveAction(context)) return;
     try {
-      // Suspend user via direct update (RLS admin policy allows this)
-      await supabase.from('profiles').update({'account_status': 'suspended'}).eq('id', u['id'].toString());
-      if (mounted) { showMessage(context, '✅ تم إيقاف المستخدم بنجاح'); await loadData(); }
+      // Hard-delete via admin RPC (deletes profile + auth.users record)
+      await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': u['id'].toString()});
+      if (mounted) { showMessage(context, '✅ تم حذف المستخدم بنجاح'); await loadData(); }
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
     }

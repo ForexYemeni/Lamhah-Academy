@@ -827,3 +827,82 @@ Widget buildGradientBanner({
     ),
   );
 }
+
+/// Shows a password confirmation dialog and returns true if the password was
+/// correct (verified by re-signing-in).
+Future<bool> confirmPasswordForDestructiveAction(BuildContext context) async {
+  final ctrl = TextEditingController();
+  bool obscure = true;
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
+      icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
+      title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text(
+          'هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد العملية.',
+          style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: 14),
+        TextField(
+          controller: ctrl,
+          obscureText: obscure,
+          decoration: InputDecoration(
+            labelText: 'كلمة المرور',
+            prefixIcon: const Icon(Icons.lock_outline),
+            suffixIcon: IconButton(
+              icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+              onPressed: () => setDlg(() => obscure = !obscure),
+            ),
+            border: const OutlineInputBorder(),
+          ),
+        ),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('تأكيد'),
+        ),
+      ],
+    )),
+  );
+  if (result != true) return false;
+  final pw = ctrl.text.trim();
+  if (pw.isEmpty) {
+    if (context.mounted) showMessage(context, 'أدخل كلمة المرور', isError: true);
+    return false;
+  }
+  try {
+    final email = supabase.auth.currentUser?.email;
+    if (email == null) return false;
+    await supabase.auth.signInWithPassword(email: email, password: pw);
+    return true;
+  } catch (e) {
+    if (context.mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
+    return false;
+  }
+}
+
+/// Shows a confirm-delete dialog. Returns true if user confirms.
+Future<bool> confirmDeleteDialog(BuildContext context, String title, String description) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
+      title: Text(title, style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+      content: Text(description, style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: () => Navigator.pop(ctx, true),
+          child: const Text('حذف نهائي'),
+        ),
+      ],
+    ),
+  );
+  return ok == true;
+}

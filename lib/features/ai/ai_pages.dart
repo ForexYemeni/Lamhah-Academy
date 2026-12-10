@@ -506,18 +506,39 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
     if (newKey.isEmpty) { showMessage(context, 'أدخل مفتاح API', isError: true); return; }
     setState(() => testing = true);
     try {
+      // Step 1: Test key with xAI via edge function (no DB access needed)
       final data = await invokeEdgeFunction('ai-test-connection', body: {
         'api_key': newKey,
       });
       final ok = data['ok'] == true;
       if (!mounted) return;
+      // Step 2: Save result to DB via RPC (uses client's admin session)
+      try {
+        await supabase.rpc('admin_set_ai_status', params: {
+          'p_api_key': newKey,
+          'p_connected': ok,
+          'p_model': (data['model'] ?? 'grok-2-1212').toString(),
+          'p_last_error': ok ? '' : (data['message'] ?? '').toString(),
+        });
+      } catch (dbErr) {
+        // Fallback: direct update
+        await supabase.from('platform_settings').update({
+          'ai_api_key': newKey,
+          'ai_connected': ok,
+          'ai_model': (data['model'] ?? 'grok-2-1212').toString(),
+          'ai_last_error': ok ? '' : (data['message'] ?? '').toString(),
+          'ai_key_masked': newKey.length > 12 ? (newKey.substring(0, 8) + '...' + newKey.substring(newKey.length - 4)) : newKey,
+          'ai_last_test_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', 1);
+      }
       if (ok) {
         showMessage(context, '✅ تم حفظ المفتاح والاتصال بنجاح بالنموذج ${data['model']}');
         keyCtrl.clear();
-        await _toggleSystem('ai_enabled', true);
+        if (ok) await _toggleSystem('ai_enabled', true);
         await load();
       } else {
-        showMessage(context, 'فشل الاتصال: ${data['message'] ?? data['error'] ?? 'خطأ'}', isError: true);
+        showMessage(context, 'فشل الاتصال: ${data['message'] ?? 'خطأ'}', isError: true);
         await load();
       }
     } catch (e) {
@@ -538,15 +559,40 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
   Future<void> testConnection() async {
     setState(() => testing = true);
     try {
-      final data = await invokeEdgeFunction('ai-test-connection', body: {});
+      // Load current key from DB
+      final s = await supabase.from('platform_settings')
+          .select('ai_api_key, ai_model')
+          .eq('id', 1).maybeSingle();
+      final curKey = (s?['ai_api_key'] ?? '').toString();
+      if (curKey.isEmpty) {
+        if (mounted) showMessage(context, 'لا يوجد مفتاح محفوظ. الصق المفتاح أولاً.', isError: true);
+        setState(() => testing = false);
+        return;
+      }
+      // Test via edge function
+      final data = await invokeEdgeFunction('ai-test-connection', body: {'api_key': curKey});
       final ok = data['ok'] == true;
       if (!mounted) return;
+      try {
+        await supabase.rpc('admin_set_ai_status', params: {
+          'p_connected': ok,
+          'p_model': (data['model'] ?? s?['ai_model'] ?? 'grok-2-1212').toString(),
+          'p_last_error': ok ? '' : (data['message'] ?? '').toString(),
+        });
+      } catch (_) {
+        await supabase.from('platform_settings').update({
+          'ai_connected': ok,
+          'ai_last_error': ok ? '' : (data['message'] ?? '').toString(),
+          'ai_last_test_at': DateTime.now().toUtc().toIso8601String(),
+          'updated_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', 1);
+      }
       if (ok) {
         showMessage(context, '✅ تم الاتصال بنجاح بالنموذج ${data['model']}');
         await load();
         await _toggleSystem('ai_enabled', true);
       } else {
-        showMessage(context, 'فشل الاتصال: ${data['message'] ?? data['error'] ?? 'خطأ غير معروف'}', isError: true);
+        showMessage(context, 'فشل الاتصال: ${data['message'] ?? 'خطأ غير معروف'}', isError: true);
         await load();
       }
     } catch (e) {
