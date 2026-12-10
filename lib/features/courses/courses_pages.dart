@@ -3626,10 +3626,10 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
         publicStorageUrl('course-covers', c['cover_path']?.toString());
     final secCount = sectionsCountByCourse[cid] ?? 0;
     final lessonCount = lessonsCountByCourse[cid] ?? 0;
-    final academyRate = (num.tryParse(
-              c['academy_commission_rate']?.toString() ?? '',
-            ) ??
-            PlatformConfig.instance.defaultAcademyCommissionRate)
+    final storedRate = num.tryParse(c['academy_commission_rate']?.toString() ?? '');
+    final academyRate = (storedRate == null || storedRate <= 0
+            ? PlatformConfig.instance.defaultAcademyCommissionRate
+            : storedRate)
         .toDouble();
     final instructorRate = (100 - academyRate).clamp(0, 100);
 

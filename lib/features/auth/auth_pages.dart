@@ -18,8 +18,187 @@ class AuthGate extends StatelessWidget {
         if (session == null) {
           return const LoginPage();
         }
-        return UserDashboard(key: ValueKey(session.user.id));
+        return FutureBuilder<Map<String, dynamic>?>(
+          future: _checkProfile(session.user.id),
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return pageLoading(label: 'جاري التحقق من الحساب...');
+            }
+            final profile = snap.data;
+            if (profile == null) {
+              // Profile might not exist yet; sign out
+              supabase.auth.signOut();
+              return const LoginPage();
+            }
+            final status = (profile['account_status'] ?? 'active').toString();
+            if (status != 'active') {
+              return BannedAccountPage(profile: profile);
+            }
+            return UserDashboard(key: ValueKey(session.user.id));
+          },
+        );
       },
+    );
+  }
+
+  Future<Map<String, dynamic>?> _checkProfile(String uid) async {
+    try {
+      // Refresh config first to get latest contact info
+      await PlatformConfig.instance.refresh();
+      final row = await supabase
+          .from('profiles')
+          .select('id, full_name, role, account_status, suspension_reason')
+          .eq('id', uid)
+          .maybeSingle();
+      return row;
+    } catch (_) {
+      return null;
+    }
+  }
+}
+
+class BannedAccountPage extends StatelessWidget {
+  final Map<String, dynamic> profile;
+  const BannedAccountPage({super.key, required this.profile});
+
+  Future<void> _signOut(BuildContext context) async {
+    await supabase.auth.signOut();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
+    final reason = (profile['suspension_reason'] ?? '').toString();
+    final name = (profile['full_name'] ?? '').toString();
+
+    return Scaffold(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF1a1a2e), Color(0xFF16213e), Color(0xFF0f3460)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 440),
+                child: Card(
+                  elevation: 12,
+                  shadowColor: Colors.black54,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(20),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.red.shade200, width: 2),
+                          ),
+                          child: Icon(Icons.block_rounded, size: 56, color: Colors.red.shade700),
+                        ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'تم تعليق حسابك',
+                          style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: LamhahColors.navy),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 8),
+                        if (name.isNotEmpty)
+                          Text('مرحباً $name', style: const TextStyle(fontSize: 14, color: Colors.black54)),
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade50,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.red.shade100),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(Icons.info_outline_rounded, color: Colors.red.shade700, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  reason.isNotEmpty
+                                      ? reason
+                                      : 'تم تعليق حسابك من قبل إدارة الأكاديمية لمخالفة شروط الاستخدام أو لحين مراجعة البيانات.',
+                                  style: TextStyle(fontSize: 13, color: Colors.red.shade900, height: 1.5),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: 20),
+                        const Text(
+                          'للاستفسار أو طلب إعادة تفعيل الحساب، يرجى التواصل مع إدارة الأكاديمية عبر الوسائل التالية:',
+                          style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 16),
+                        _contactTile(context, Icons.email_rounded, 'البريد الإلكتروني', cfg.contactEmail, 'mailto:${cfg.contactEmail}'),
+                        if (cfg.contactPhone.isNotEmpty)
+                          _contactTile(context, Icons.phone_rounded, 'الهاتف', cfg.contactPhone, 'tel:${cfg.contactPhone}'),
+                        if (cfg.supportWhatsapp.isNotEmpty)
+                          _contactTile(context, Icons.chat_rounded, 'واتساب للدعم', cfg.supportWhatsapp, 'https://wa.me/${cfg.supportWhatsapp.replaceAll(RegExp(r"[^0-9]"), "")}'),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton.icon(
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              foregroundColor: LamhahColors.navy,
+                            ),
+                            onPressed: () => _signOut(context),
+                            icon: const Icon(Icons.logout_rounded),
+                            label: const Text('تسجيل الخروج', style: TextStyle(fontWeight: FontWeight.bold)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _contactTile(BuildContext context, IconData icon, String label, String value, String url) {
+    if (value.trim().isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: LamhahColors.softBlue,
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: () => openExternalLink(context, url),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            child: Row(children: [
+              Icon(icon, size: 18, color: LamhahColors.navy),
+              const SizedBox(width: 10),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54)),
+                Text(value, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+              ])),
+              const Icon(Icons.open_in_new_rounded, size: 16, color: Colors.black45),
+            ]),
+          ),
+        ),
+      ),
     );
   }
 }
