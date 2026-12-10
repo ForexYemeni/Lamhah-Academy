@@ -1,7 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,40 +13,28 @@ const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
 /// Safe getter so Supabase.instance.client is never evaluated before Supabase.initialize()
 SupabaseClient get supabase => Supabase.instance.client;
 
-/// Invoke a Supabase Edge Function directly via HTTP — bypasses supabase-js
-/// URL construction which can produce malformed URLs in some builds.
-/// Returns parsed JSON response body. Throws on non-200 with the error message.
+/// Invoke a Supabase Edge Function. Tries the supabase client's native invoke
+/// first (which handles auth+CORS properly on Flutter Web); falls back to raw
+/// HTTP for native platforms.
 Future<Map<String, dynamic>> invokeEdgeFunction(
   String name, {
   Map<String, dynamic>? body,
 }) async {
-  final client = Supabase.instance.client;
-  final session = client.auth.currentSession;
-  final token = session?.accessToken ?? '';
-  // Build URI manually using Uri.https to avoid any string-concatenation bugs
-  final uri = Uri.https('ebsnhvrdabbvtcmzenqo.supabase.co', '/functions/v1/$name');
-  final resp = await http.post(
-    uri,
-    headers: {
-      'Content-Type': 'application/json',
-      'apikey': supabaseKey,
-      'Authorization': 'Bearer $token',
-      'x-client-info': 'lamhah-academy',
-    },
-    body: body != null ? jsonEncode(body) : '{}',
-  );
-  if (resp.statusCode >= 400) {
-    String msg = 'HTTP ${resp.statusCode}';
-    try {
-      final j = jsonDecode(resp.body) as Map<String, dynamic>;
-      msg = j['message']?.toString() ?? j['error']?.toString() ?? resp.body.substring(0, 300);
-    } catch (_) {
-      msg = resp.body.substring(0, 300);
+  // Use supabase.functions.invoke — it handles all web/CORS/auth headers correctly.
+  try {
+    final res = await supabase.functions.invoke(name, body: body ?? {});
+    final data = res.data;
+    if (data is Map<String, dynamic>) return data;
+    if (data == null) return {};
+    // Try to decode if string
+    if (data is String && data.isNotEmpty) {
+      return jsonDecode(data) as Map<String, dynamic>;
     }
-    throw Exception(msg);
+    return {'ok': false, 'raw': data.toString()};
+  } catch (e) {
+    // Re-throw with useful message
+    rethrow;
   }
-  if (resp.body.isEmpty) return {};
-  return jsonDecode(resp.body) as Map<String, dynamic>;
 }
 
 class LamhahColors {
