@@ -64,6 +64,17 @@ class PlatformConfig extends ChangeNotifier {
   PlatformConfig._();
   static final PlatformConfig instance = PlatformConfig._();
 
+  /// Safe column list for client-side SELECT on platform_settings.
+  /// NEVER include ai_api_key here — it is admin-only and restricted
+  /// at column level (REVOKE).
+  static const safeSettingsColumns =
+      'id, academy_name, academy_tagline, contact_email, contact_phone, '
+      'support_whatsapp, logo_url, about_text, default_academy_commission_rate, '
+      'agreement_title, agreement_terms, updated_at, live_provider, live_join_url_template, '
+      'ai_provider, ai_model, ai_base_url, ai_temperature, ai_max_tokens, '
+      'ai_daily_free_messages, ai_system_prompt, ai_connected, ai_last_test_at, '
+      'ai_key_masked, ai_last_error, ai_subscriptions_enabled';
+
   List<CurrencyOption> currencies = const [
     CurrencyOption(
       code: 'USD',
@@ -167,12 +178,7 @@ class PlatformConfig extends ChangeNotifier {
       // and never sent to the client; we don't need it here.
       final settingsRow = await supabase
           .from('platform_settings')
-          .select('id, academy_name, academy_tagline, contact_email, contact_phone, '
-              'support_whatsapp, logo_url, about_text, default_academy_commission_rate, '
-              'agreement_title, agreement_terms, updated_at, live_provider, live_join_url_template, '
-              'ai_provider, ai_model, ai_base_url, ai_temperature, ai_max_tokens, '
-              'ai_daily_free_messages, ai_system_prompt, ai_connected, ai_last_test_at, '
-              'ai_key_masked, ai_last_error')
+          .select(safeSettingsColumns)
           .eq('id', 1)
           .maybeSingle();
 

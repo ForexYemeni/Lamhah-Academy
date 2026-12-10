@@ -352,18 +352,24 @@ class _AiSettingsTabState extends State<_AiSettingsTab> {
   void dispose() { modelCtrl.dispose(); baseUrlCtrl.dispose(); sysPromptCtrl.dispose(); dailyFreeCtrl.dispose(); super.dispose(); }
 
   Future<void> load() async {
-    final r = await supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle();
-    if (r == null || !mounted) return;
-    setState(() {
-      provider = (r['ai_provider'] ?? 'openai').toString();
-      modelCtrl.text = (r['ai_model'] ?? 'gpt-4o-mini').toString();
-      baseUrlCtrl.text = (r['ai_base_url'] ?? 'https://api.openai.com/v1').toString();
-      sysPromptCtrl.text = (r['ai_system_prompt'] ?? '').toString();
-      dailyFreeCtrl.text = ((r['ai_daily_free_messages'] ?? 10) as num).toString();
-      temp = ((r['ai_temperature'] ?? 0.3) as num).toDouble();
-      maxTokens = ((r['ai_max_tokens'] ?? 800) as num).toInt();
-      loading = false;
-    });
+    try {
+      final r = await supabase.from('platform_settings')
+          .select(PlatformConfig.safeSettingsColumns)
+          .eq('id', 1).maybeSingle();
+      if (r == null || !mounted) { if (mounted) setState(() => loading = false); return; }
+      setState(() {
+        provider = (r['ai_provider'] ?? 'xai').toString();
+        modelCtrl.text = (r['ai_model'] ?? 'grok-2-1212').toString();
+        baseUrlCtrl.text = (r['ai_base_url'] ?? 'https://api.x.ai/v1').toString();
+        sysPromptCtrl.text = (r['ai_system_prompt'] ?? '').toString();
+        dailyFreeCtrl.text = ((r['ai_daily_free_messages'] ?? 10) as num).toString();
+        temp = ((r['ai_temperature'] ?? 0.3) as num).toDouble();
+        maxTokens = ((r['ai_max_tokens'] ?? 800) as num).toInt();
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted) { setState(() => loading = false); showMessage(context, 'تعذر تحميل إعدادات الذكاء الاصطناعي', isError: true); }
+    }
   }
 
   Future<void> save() async {
@@ -480,20 +486,25 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
 
   Future<void> load() async {
     setState(() => loading = true);
-    final ps = await supabase.from('platform_settings').select('*').eq('id', 1).maybeSingle();
-    final tog = await supabase.from('system_toggles').select('is_enabled').eq('key', 'ai_enabled').maybeSingle();
-    if (ps != null && mounted) {
+    try {
+      final ps = await supabase.from('platform_settings')
+          .select(PlatformConfig.safeSettingsColumns)
+          .eq('id', 1).maybeSingle();
+      final tog = await supabase.from('system_toggles').select('is_enabled').eq('key', 'ai_enabled').maybeSingle();
+      if (!mounted) return;
       setState(() {
-        connected = ps['ai_connected'] == true;
-        maskedKey = (ps['ai_key_masked'] ?? '').toString();
-        lastTest = (ps['ai_last_test_at'] ?? '').toString();
-        lastError = (ps['ai_last_error'] ?? '').toString();
-        model = (ps['ai_model'] ?? '').toString();
-        provider = (ps['ai_provider'] ?? '').toString();
+        connected = ps?['ai_connected'] == true;
+        maskedKey = (ps?['ai_key_masked'] ?? '').toString();
+        lastTest = (ps?['ai_last_test_at'] ?? '').toString();
+        lastError = (ps?['ai_last_error'] ?? '').toString();
+        model = (ps?['ai_model'] ?? '').toString();
+        provider = (ps?['ai_provider'] ?? 'xai').toString();
         aiEnabled = tog?['is_enabled'] == true;
         loading = false;
       });
-    } else if (mounted) setState(() => loading = false);
+    } catch (e) {
+      if (mounted) { setState(() => loading = false); showMessage(context, 'تعذر تحميل حالة الاتصال', isError: true); }
+    }
   }
 
   Future<void> saveKeyAndTest() async {
