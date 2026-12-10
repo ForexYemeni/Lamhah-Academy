@@ -15,7 +15,6 @@ import '../medical/medical_atlas_page.dart';
 import '../medical/medical_cases_page.dart';
 import '../notifications/notifications_and_profile_page.dart';
 import '../payments/payments_and_wallet_page.dart';
-import '../staff/staff_pages.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
 
 class UserDashboard extends StatefulWidget {
@@ -811,18 +810,10 @@ class _UserDashboardState extends State<UserDashboard> {
           _LuxuryTileData(
             icon: Icons.admin_panel_settings_rounded,
             accent: const Color(0xFF0C274C),
-            title: 'لوحة الإدارة الخارقة',
-            subtitle: 'مركز القيادة: إحصائيات حقيقية، مفاتيح تشغيل الأنظمة، الإعدادات العامة، سجل التدقيق',
-            badge: 'التحكم الكامل',
+            title: 'لوحة الإدارة',
+            subtitle: 'لوحة تحكم موحدة: الموظفون، الذكاء الاصطناعي، مفاتيح تشغيل الأنظمة، الإحصائيات، سجل التدقيق',
+            badge: 'موحّدة',
             onTap: () => _openAndRefresh(const SuperAdminPage()),
-          ),
-          _LuxuryTileData(
-            icon: Icons.badge_rounded,
-            accent: const Color(0xFF7C3AED),
-            title: 'المشرفون والموظفون',
-            subtitle: 'تعيين المشرفين بصلاحيات RBAC، الرواتب والمكافآت والمستحقات',
-            badge: '${stats['staff_count'] ?? 0} موظف',
-            onTap: () => _openAndRefresh(const StaffAdminPage()),
           ),
         ]),
       ],

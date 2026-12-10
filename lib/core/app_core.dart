@@ -163,9 +163,16 @@ class PlatformConfig extends ChangeNotifier {
 
   Future<void> refresh({bool includeInactive = false}) async {
     try {
+      // Only select non-sensitive columns. ai_api_key is restricted (admin-only)
+      // and never sent to the client; we don't need it here.
       final settingsRow = await supabase
           .from('platform_settings')
-          .select('*')
+          .select('id, academy_name, academy_tagline, contact_email, contact_phone, '
+              'support_whatsapp, logo_url, about_text, default_academy_commission_rate, '
+              'agreement_title, agreement_terms, updated_at, live_provider, live_join_url_template, '
+              'ai_provider, ai_model, ai_base_url, ai_temperature, ai_max_tokens, '
+              'ai_daily_free_messages, ai_system_prompt, ai_connected, ai_last_test_at, '
+              'ai_key_masked, ai_last_error')
           .eq('id', 1)
           .maybeSingle();
 
