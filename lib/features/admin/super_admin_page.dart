@@ -33,7 +33,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 8, vsync: this);
+    _tabController = TabController(length: 9, vsync: this);
     _tabController.addListener(() {
       // Refresh stats when returning to overview
       if (_tabController.index == 0 && !_tabController.indexIsChanging) loadStats();
@@ -83,6 +83,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
             Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات العامة'),
             Tab(icon: Icon(Icons.fact_check_rounded), text: 'سجل التدقيق'),
             Tab(icon: Icon(Icons.dashboard_customize_rounded), text: 'الموقع'),
+            Tab(icon: Icon(Icons.delete_forever_rounded), text: 'الحذف النهائي'),
           ],
         ),
       ),
@@ -97,6 +98,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
           const _GeneralSettingsTab(),
           const _AuditLogTab(),
           const _SiteManagementTab(),
+          const _DangerZoneTab(),
         ],
       ),
     );
@@ -727,6 +729,247 @@ class _SiteManagementTab extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+// ======================================================
+// DANGER ZONE — irreversible deletion with password confirmation
+// ======================================================
+
+class _DangerZoneTab extends StatefulWidget {
+  const _DangerZoneTab();
+  @override
+  State<_DangerZoneTab> createState() => _DangerZoneTabState();
+}
+
+class _DangerZoneTabState extends State<_DangerZoneTab> {
+  bool loading = false;
+
+  Future<bool> _confirmPassword() async {
+    final ctrl = TextEditingController();
+    bool obscure = true;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
+        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text(
+            'هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف النهائي.',
+            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: ctrl,
+            obscureText: obscure,
+            decoration: InputDecoration(
+              labelText: 'كلمة المرور',
+              prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(
+                icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setDlg(() => obscure = !obscure),
+              ),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('تأكيد الحذف'),
+          ),
+        ],
+      )),
+    );
+    if (result != true) return false;
+    final pw = ctrl.text.trim();
+    if (pw.isEmpty) {
+      if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true);
+      return false;
+    }
+    // Verify password by re-signing in
+    try {
+      final email = supabase.auth.currentUser?.email;
+      if (email == null) return false;
+      await supabase.auth.signInWithPassword(email: email, password: pw);
+      return true;
+    } catch (e) {
+      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
+      return false;
+    }
+  }
+
+  Future<void> _deleteSection(String label, String instructions, Future<void> Function() deleteFn) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
+        title: Text('حذف $label', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+        content: Text(
+          '$instructions\n\nسيتم حذف البيانات نهائياً ولا يمكن استرجاعها.',
+          style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: Text('متابعة لحذف $label'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    final confirmed = await _confirmPassword();
+    if (!confirmed) return;
+    setState(() => loading = true);
+    try {
+      await deleteFn();
+      if (mounted) showMessage(context, '✅ تم حذف $label بنجاح');
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Widget _dangerTile(String title, String subtitle, IconData icon, Color color, VoidCallback onTap) {
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        leading: CircleAvatar(backgroundColor: color.withValues(alpha: 0.15), child: Icon(icon, color: color)),
+        title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: Text(subtitle, style: const TextStyle(fontSize: 12, color: Colors.black54, height: 1.5)),
+        trailing: const Icon(Icons.delete_outline, color: Colors.red),
+        onTap: loading ? null : onTap,
+      ),
+    );
+  }
+
+  Future<void> _pickAndDelete(String entityName, String table, String idColumn, String displayColumn, {String? filterRole, String? filterExtra}) async {
+    // Load items
+    setState(() => loading = true);
+    List<Map<String, dynamic>> items = [];
+    try {
+      // Apply filters BEFORE order() because PostgrestTransformBuilder doesn't support eq() after order()
+      var q = supabase.from(table).select('$idColumn, $displayColumn${filterRole != null ? ', role' : ''}');
+      if (filterRole != null) q = q.eq('role', filterRole);
+      if (filterExtra != null) {
+        final parts = filterExtra.split(':');
+        if (parts.length == 2) q = q.eq(parts[0], parts[1]);
+      }
+      final rows = await q.order(displayColumn);
+      items = List<Map<String, dynamic>>.from(rows);
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ في التحميل: $e', isError: true);
+      setState(() => loading = false);
+      return;
+    }
+    setState(() => loading = false);
+    if (items.isEmpty) {
+      if (mounted) showMessage(context, 'لا يوجد $entityName لحذفه');
+      return;
+    }
+    // Show picker
+    if (!mounted) return;
+    final selected = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (ctx) => SimpleDialog(
+        title: Text('اختر $entityName لحذفه'),
+        children: items.map((it) => SimpleDialogOption(
+          onPressed: () => Navigator.pop(ctx, it),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              (it[displayColumn]?.toString() ?? '(بدون اسم)') + (filterRole != null ? ' (${it['role']})' : ''),
+              style: const TextStyle(fontSize: 14),
+            ),
+          ),
+        )).toList(),
+      ),
+    );
+    if (selected == null) return;
+    final id = selected[idColumn].toString();
+    // Map table to edge-function entity name
+    String? entityKey;
+    if (table == 'profiles' && filterRole == 'student') entityKey = 'student';
+    else if (table == 'profiles' && filterRole == 'instructor') entityKey = 'instructor';
+    else if (table == 'courses') entityKey = 'course';
+    else if (table == 'medical_cases') entityKey = 'medical_case';
+    else if (table == 'payment_methods') entityKey = 'payment_method';
+    else if (table == 'payment_orders') entityKey = 'payment_order';
+
+    await _deleteSection(
+      entityName,
+      'سيتم حذف "$entityName": ${selected[displayColumn]} (المعرف: ${id.substring(0, 8)}...)',
+      () async {
+        if (entityKey != null) {
+          // Use edge function for cross-table cascading deletes + auth user deletion
+          final res = await invokeEdgeFunction('admin-delete', body: { 'entity': entityKey, 'id': id });
+          if (res['ok'] != true) {
+            throw Exception(res['error']?.toString() ?? 'فشل الحذف');
+          }
+        } else {
+          await supabase.from(table).delete().eq(idColumn, id);
+        }
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    color: Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: Colors.red.shade200),
+                  ),
+                  child: const Row(children: [
+                    Icon(Icons.warning_amber_rounded, color: Colors.red, size: 32),
+                    SizedBox(width: 12),
+                    Expanded(child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('منطقة الخطر — الحذف النهائي', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16)),
+                        SizedBox(height: 4),
+                          Text('جميع العمليات هنا لا يمكن التراجع عنها. ستحتاج إلى تأكيد بكلمة مرور حسابك قبل أي حذف.',
+                              style: TextStyle(fontSize: 12.5, color: Colors.red, height: 1.5)),
+                      ],
+                    )),
+                  ]),
+                ),
+                const SizedBox(height: 16),
+                const Text('إدارة المستخدمين', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                const SizedBox(height: 8),
+                _dangerTile('حذف طالب', 'حذف حساب طالب نهائياً مع جميع بياناته (الاشتراكات، المحاولات، التقدم).', Icons.school_rounded, Colors.orange,
+                  () => _pickAndDelete('طالب', 'profiles', 'id', 'full_name', filterRole: 'student')),
+                _dangerTile('حذف مدرب', 'حذف حساب مدرب نهائياً مع دوراته واشتراكات الطلاب فيه.', Icons.co_present_rounded, Colors.deepOrange,
+                  () => _pickAndDelete('مدرب', 'profiles', 'id', 'full_name', filterRole: 'instructor')),
+                const SizedBox(height: 8),
+                const Text('إدارة المحتوى', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                const SizedBox(height: 8),
+                _dangerTile('حذف دورة', 'حذف دورة كاملة مع جميع دروسها واشتراكات الطلاب.', Icons.menu_book_rounded, Colors.purple,
+                  () => _pickAndDelete('دورة', 'courses', 'id', 'title')),
+                _dangerTile('حذف حالة طبية', 'حذف حالة سريرية من الأطلس الطبي نهائياً.', Icons.medical_services_outlined, Colors.teal,
+                  () => _pickAndDelete('حالة طبية', 'medical_cases', 'id', 'title')),
+                _dangerTile('حذف وسيلة دفع', 'حذف وسيلة دفع محفوظة للطلاب.', Icons.payment_rounded, Colors.indigo,
+                  () => _pickAndDelete('وسيلة دفع', 'payment_methods', 'id', 'name')),
+                _dangerTile('حذف أمر دفع', 'حذف عملية دفع/اشتراك محددة.', Icons.receipt_long_rounded, Colors.indigo,
+                  () => _pickAndDelete('أمر دفع', 'payment_orders', 'id', 'id')),
+              ],
+            ),
     );
   }
 }

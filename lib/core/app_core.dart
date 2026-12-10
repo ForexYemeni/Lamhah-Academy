@@ -5,14 +5,11 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-// Use --dart-define in CI builds; fallback to embedded public values so
-// the app works on any host (GitHub Pages, Netlify, local dev, APK).
-// These are the PUBLIC/anon values — they are safe to embed in client code.
-const _defaultUrl = 'https://ebsnhvrdabbvtcmzenqo.supabase.co';
-const _defaultAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8';
-
-const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: _defaultUrl);
-const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: _defaultAnonKey);
+// HARDCODED Supabase URL and anon key. These are PUBLIC values — safe to embed
+// in client code. We DO NOT use --dart-define because it produces empty strings
+// in some build environments leading to malformed URLs like "https://:ref.supabase.co".
+const supabaseUrl = 'https://ebsnhvrdabbvtcmzenqo.supabase.co';
+const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8';
 
 /// Safe getter so Supabase.instance.client is never evaluated before Supabase.initialize()
 SupabaseClient get supabase => Supabase.instance.client;
@@ -27,8 +24,8 @@ Future<Map<String, dynamic>> invokeEdgeFunction(
   final client = Supabase.instance.client;
   final session = client.auth.currentSession;
   final token = session?.accessToken ?? '';
-  final base = supabaseUrl.replaceAll(RegExp(r'/+$'), '');
-  final uri = Uri.parse('$base/functions/v1/$name');
+  // Build URI manually using Uri.https to avoid any string-concatenation bugs
+  final uri = Uri.https('ebsnhvrdabbvtcmzenqo.supabase.co', '/functions/v1/$name');
   final resp = await http.post(
     uri,
     headers: {

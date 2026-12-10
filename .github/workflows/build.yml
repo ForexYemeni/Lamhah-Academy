@@ -17,10 +17,6 @@ concurrency:
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
-  # Public, publishable Supabase values (safe to embed in a client app).
-  # NEVER put the service_role / secret key here or in the Flutter code.
-  SUPABASE_URL: "https://ebsnhvrdabbvtcmzenqo.supabase.co"
-  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_Z1Ezcu-KlHdIeVyjgi5zqQ_8FjZxY0f"
 
 jobs:
   build:
@@ -36,7 +32,7 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Enable Web
+      - name: Enable Web (won't overwrite existing web/ files)
         run: flutter create --platforms=web .
 
       - name: Install dependencies
@@ -52,11 +48,23 @@ jobs:
           flutter test
 
       - name: Build Web
-        run: >-
+        run: >
           flutter build web --release
           --base-href /Lamhah-Academy/
-          --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}'
-          --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
+          --pwa-strategy none
+
+      - name: Bust cache (timestamp assets, patch index.html)
+        run: |
+          cd build/web
+          # Add cache-busting query param to main.dart.js and flutter.js
+          TS=$(date +%s)
+          sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" index.html
+          sed -i "s|flutter\.js|flutter.js?v=$TS|g" index.html || true
+          # Add no-cache meta tags
+          sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">|' index.html
+          # Unregister any service workers that may hold old code
+          sed -i 's|<script>|<script>if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}|' index.html
+          cat index.html | head -30
 
       - name: Upload Web
         if: github.ref == 'refs/heads/main'
