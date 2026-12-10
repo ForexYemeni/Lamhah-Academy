@@ -773,7 +773,16 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
                 FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')),
               ])),
             ])
-          : ListView.builder(
+          : cases.isEmpty
+            ? ListView(children: [
+                const SizedBox(height: 80),
+                const Center(child: Icon(Icons.medical_services_outlined, size: 72, color: Colors.black26)),
+                const SizedBox(height: 16),
+                const Center(child: Text('لا توجد حالات طبية بعد', style: TextStyle(fontSize: 16, color: Colors.black45, fontWeight: FontWeight.bold))),
+                const SizedBox(height: 6),
+                const Center(child: Text('عندما يضيف المدرّبون حالات سريرية ستظهر هنا للمراجعة والنشر', style: TextStyle(fontSize: 12.5, color: Colors.black38), textAlign: TextAlign.center)),
+              ])
+            : ListView.builder(
           padding: const EdgeInsets.all(16),
           itemCount: cases.length,
           itemBuilder: (context, i) {
@@ -785,20 +794,20 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(c['title'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text(c['title']?.toString() ?? '(بدون عنوان)', style: const TextStyle(fontWeight: FontWeight.bold)),
                     const SizedBox(height: 4),
-                    Text('${c['status']} • ${c['specialty']} • ${c['difficulty']}', style: const TextStyle(fontSize: 12.5, color: Colors.black54)),
+                    Text('${c['status'] ?? '-'} • ${c['specialty'] ?? '-'} • ${c['difficulty'] ?? '-'}', style: const TextStyle(fontSize: 12.5, color: Colors.black54)),
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
                       runSpacing: 6,
                       children: [
-                        if (c['status'] != 'published')
+                        if ((c['status'] ?? '').toString() != 'published')
                           FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700), onPressed: () => setStatus(c, 'published'), child: const Text('نشر')),
                         if (c['is_case_of_day'] != true)
-                          OutlinedButton(onPressed: () => setStatus(c, c['status'].toString(), caseOfDay: true), child: const Text('تعيين حالة اليوم')),
+                          OutlinedButton(onPressed: () => setStatus(c, c['status']?.toString() ?? 'draft', caseOfDay: true), child: const Text('تعيين حالة اليوم')),
                         TextButton(onPressed: () => setStatus(c, 'draft', pinned: true), child: Text(c['is_pinned'] == true ? 'إلغاء التثبيت' : 'تثبيت')),
-                        if (c['status'] != 'archived')
+                        if ((c['status'] ?? '').toString() != 'archived')
                           TextButton(onPressed: () => setStatus(c, 'archived'), child: const Text('أرشفة', style: TextStyle(color: Colors.red))),
                       ],
                     ),

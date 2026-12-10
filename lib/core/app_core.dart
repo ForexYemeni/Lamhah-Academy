@@ -3,8 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const supabaseUrl = String.fromEnvironment('SUPABASE_URL');
-const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+// Use --dart-define in CI builds; fallback to embedded public values so
+// the app works on any host (GitHub Pages, Netlify, local dev, APK).
+// These are the PUBLIC/anon values — they are safe to embed in client code.
+const _defaultUrl = 'https://ebsnhvrdabbvtcmzenqo.supabase.co';
+const _defaultAnonKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8';
+
+const supabaseUrl = String.fromEnvironment('SUPABASE_URL', defaultValue: _defaultUrl);
+const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultValue: _defaultAnonKey);
 
 /// Safe getter so Supabase.instance.client is never evaluated before Supabase.initialize()
 SupabaseClient get supabase => Supabase.instance.client;
