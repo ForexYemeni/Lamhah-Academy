@@ -699,6 +699,64 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     } catch (_) {}
   }
 
+  Future<bool> _confirmDeletePassword() async {
+    final ctrl = TextEditingController();
+    bool obscure = true;
+    final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDlg) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 44),
+        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف.',
+            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6), textAlign: TextAlign.center),
+          const SizedBox(height: 14),
+          TextField(controller: ctrl, obscureText: obscure,
+            decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setDlg(() => obscure = !obscure)),
+              border: const OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد الحذف')),
+        ],
+      )));
+    if (result != true) return false;
+    final pw = ctrl.text.trim();
+    if (pw.isEmpty) { if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true); return false; }
+    try {
+      final email = supabase.auth.currentUser?.email;
+      if (email == null) return false;
+      await supabase.auth.signInWithPassword(email: email, password: pw);
+      return true;
+    } catch (e) {
+      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
+      return false;
+    }
+  }
+
+  Future<void> _adminDelete(String entity, String id, String label) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
+      title: Text('حذف: $label', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+      content: const Text('سيتم الحذف نهائياً ولا يمكن التراجع.', style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
+      ]));
+    if (ok != true) return;
+    if (!await _confirmDeletePassword()) return;
+    try {
+      final res = await invokeEdgeFunction('admin-delete', body: {'entity': entity, 'id': id});
+      if (res['ok'] != true) throw Exception(res['error']?.toString() ?? 'فشل الحذف');
+      if (mounted) { showMessage(context, '✅ تم الحذف بنجاح'); await loadAll(); }
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    }
+  }
+
   Future<void> addOrEditCurrency({Map<String, dynamic>? existing}) async {
     final data = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -900,6 +958,12 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                                           ),
                                         ),
                                       ],
+                                      TextButton.icon(
+                                        style: TextButton.styleFrom(foregroundColor: Colors.red.shade900),
+                                        onPressed: () => _adminDelete('payment_order', o['id'].toString(), 'أمر الدفع'),
+                                        icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                                        label: const Text('حذف'),
+                                      ),
                                     ],
                                   ),
                                 ],
@@ -959,6 +1023,11 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                                         Icons.edit_outlined,
                                         color: LamhahColors.blue,
                                       ),
+                                    ),
+                                    IconButton(
+                                      tooltip: 'حذف الحساب',
+                                      onPressed: () => _adminDelete('payment_method', m['id'].toString(), 'وسيلة الدفع: ${m['name']}'),
+                                      icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade700),
                                     ),
                                     Switch(
                                       value: active,
@@ -1899,6 +1968,70 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     } catch (_) {}
   }
 
+  Future<bool> _confirmUserDeletePw() async {
+    final ctrl = TextEditingController();
+    bool obscure = true;
+    final result = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDlg) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 44),
+        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف النهائي.',
+            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6), textAlign: TextAlign.center),
+          const SizedBox(height: 14),
+          TextField(controller: ctrl, obscureText: obscure,
+            decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setDlg(() => obscure = !obscure)),
+              border: const OutlineInputBorder())),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد الحذف')),
+        ],
+      )));
+    if (result != true) return false;
+    final pw = ctrl.text.trim();
+    if (pw.isEmpty) { if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true); return false; }
+    try {
+      final email = supabase.auth.currentUser?.email;
+      if (email == null) return false;
+      await supabase.auth.signInWithPassword(email: email, password: pw);
+      return true;
+    } catch (e) {
+      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
+      return false;
+    }
+  }
+
+  Future<void> _deleteUser(Map<String, dynamic> u) async {
+    if (u['id'] == supabase.auth.currentUser?.id) {
+      showMessage(context, 'لا يمكنك حذف حسابك الشخصي', isError: true); return;
+    }
+    final role = (u['role'] ?? 'student').toString();
+    final entity = role == 'instructor' ? 'instructor' : 'student';
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
+      title: Text('حذف المستخدم: ${u['full_name']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+      content: Text('سيتم حذف حساب "$role" نهائياً مع جميع بياناته. لا يمكن التراجع.',
+        style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
+      ]));
+    if (ok != true) return;
+    if (!await _confirmUserDeletePw()) return;
+    try {
+      final res = await invokeEdgeFunction('admin-delete', body: {'entity': entity, 'id': u['id'].toString()});
+      if (res['ok'] != true) throw Exception(res['error']?.toString() ?? 'فشل الحذف');
+      if (mounted) { showMessage(context, '✅ تم حذف المستخدم بنجاح'); await loadData(); }
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    }
+  }
+
   Future<void> releasePendingEarnings(Map<String, dynamic> w) async {
     final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
     if (pending <= 0) return;
@@ -2008,15 +2141,22 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                           subtitle: Text(
                             'الصلاحية: ${u['role']}  •  الهاتف: ${u['phone'] ?? '-'}',
                           ),
-                          trailing: TextButton(
-                            onPressed: () => toggleUserStatus(u),
-                            child: Text(
-                              active ? 'نشط (إيقاف)' : 'موقوف (تفعيل)',
-                              style: TextStyle(
-                                color: active ? Colors.green : Colors.red,
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            TextButton(
+                              onPressed: () => toggleUserStatus(u),
+                              child: Text(
+                                active ? 'نشط (إيقاف)' : 'موقوف (تفعيل)',
+                                style: TextStyle(
+                                  color: active ? Colors.green : Colors.red,
+                                ),
                               ),
                             ),
-                          ),
+                            IconButton(
+                              tooltip: 'حذف المستخدم',
+                              onPressed: () => _deleteUser(u),
+                              icon: Icon(Icons.delete_outline_rounded, color: Colors.red.shade700, size: 20),
+                            ),
+                          ]),
                         ),
                       );
                     },
