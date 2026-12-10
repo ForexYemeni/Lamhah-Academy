@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../categories/categories_page.dart';
+import '../staff/staff_pages.dart' show StaffDashboardPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../admin/super_admin_page.dart';
@@ -30,14 +32,62 @@ class _UserDashboardState extends State<UserDashboard> {
   Map<String, dynamic> stats = {};
   List<Map<String, dynamic>> announcements = [];
   int unreadNotifications = 0;
+  bool isStaff = false;
 
   bool loading = true;
   String? error;
+  Timer? _statusCheckTimer;
+  RealtimeChannel? _profileChannel;
 
   @override
   void initState() {
     super.initState();
     loadProfile();
+    // Periodic check every 20 seconds for account status (in case admin suspends while user is online)
+    _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkAccountStatus());
+    // Realtime subscription to my own profile for instant logout
+    final uid = supabase.auth.currentUser?.id;
+    if (uid != null) {
+      try {
+        _profileChannel = supabase.channel('profile:${uid}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'profiles',
+            filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: uid),
+            callback: (payload) {
+              final newRow = payload.newRecord;
+              if (newRow != null && newRow['account_status'] != 'active') {
+                supabase.auth.signOut();
+              }
+            },
+          )
+          .subscribe();
+      } catch (_) { /* ignore if realtime not available */ }
+    }
+  }
+
+  @override
+  void dispose() {
+    _statusCheckTimer?.cancel();
+    if (_profileChannel != null) {
+      try { supabase.removeChannel(_profileChannel!); } catch (_) {}
+    }
+    super.dispose();
+  }
+
+  Future<void> _checkAccountStatus() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return;
+      final row = await supabase.from('profiles')
+          .select('account_status')
+          .eq('id', user.id)
+          .maybeSingle();
+      if (row != null && row['account_status'] != 'active') {
+        await supabase.auth.signOut();
+      }
+    } catch (_) {}
   }
 
   Future<void> loadProfile() async {
@@ -55,6 +105,17 @@ class _UserDashboardState extends State<UserDashboard> {
         await supabase.auth.signOut();
         return;
       }
+
+      // Check if user is an active staff member
+      bool staffActive = false;
+      try {
+        final st = await supabase.from('staff_members')
+            .select('id, is_active')
+            .eq('user_id', user.id)
+            .eq('is_active', true)
+            .maybeSingle();
+        staffActive = st != null;
+      } catch (_) {}
 
       Map<String, dynamic>? app;
       if (result['role'] == 'student') {
@@ -105,6 +166,7 @@ class _UserDashboardState extends State<UserDashboard> {
         unreadNotifications = unreadCount;
         announcements = annList;
         stats = loadedStats;
+        isStaff = staffActive;
         loading = false;
         error = null;
       });
@@ -529,6 +591,12 @@ class _UserDashboardState extends State<UserDashboard> {
 
                       if (role == 'student' && application != null) ...[
                         ApplicationStatusCard(application: application!),
+                        const SizedBox(height: 14),
+                      ],
+
+                      // Staff Dashboard entry (appears for active staff regardless of role)
+                      if (isStaff) ...[
+                        _StaffDashboardCard(),
                         const SizedBox(height: 14),
                       ],
 
@@ -1339,4 +1407,55 @@ class _LuxuryTileData {
     this.badge,
     required this.onTap,
   });
+}
+
+class _StaffDashboardCard extends StatelessWidget {
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      elevation: 3,
+      shadowColor: LamhahColors.navy.withValues(alpha: 0.2),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () {
+          Navigator.push(context, MaterialPageRoute(
+            builder: (_) => const StaffDashboardPage(),
+          ));
+        },
+        child: Container(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            gradient: LinearGradient(
+              colors: [const Color(0xFF4A148C), const Color(0xFF6A1B9A), const Color(0xFF8E24AA)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+          ),
+          padding: const EdgeInsets.all(18),
+          child: Row(children: [
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 30),
+            ),
+            const SizedBox(width: 16),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('لوحة الموظفين',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+                SizedBox(height: 4),
+                Text('المهام، الإحصائيات، الرواتب، والصلاحيات الموكلة إليك',
+                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+              ]),
+            ),
+            const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+          ]),
+        ),
+      ),
+    );
+  }
 }
