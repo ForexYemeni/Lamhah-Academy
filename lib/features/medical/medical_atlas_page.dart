@@ -613,12 +613,16 @@ class _AtlasOrganPageState extends State<AtlasOrganPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (hasImage)
-                  SizedBox(
-                    height: 180,
+                  Container(
                     width: double.infinity,
-                    child: imageUrl.startsWith('http')
-                      ? Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink())
-                      : Image.asset(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    color: Colors.white,
+                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: imageUrl.startsWith('http')
+                        ? Image.network(imageUrl, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink())
+                        : Image.asset(imageUrl, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+                    ),
                   ),
                 Padding(
                   padding: const EdgeInsets.all(20),

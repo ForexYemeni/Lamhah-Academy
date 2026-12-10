@@ -16,11 +16,13 @@ Future<void> main() async {
   try {
     await Supabase.initialize(
       url: supabaseUrl,
-      publishableKey: supabaseKey,
+      anonKey: supabaseKey,
+      debug: false,
     );
     await PlatformConfig.instance.refresh();
     runApp(const LamhahApp());
-  } catch (_) {
+  } catch (e) {
+    print('Supabase init error: $e');
     runApp(const LamhahApp(configError: true));
   }
 }

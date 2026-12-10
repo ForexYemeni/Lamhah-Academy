@@ -108,12 +108,11 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           ? messages.sublist(0, messages.length - 1)
               .map((m) => {'role': m['role'], 'content': m['content'].toString()}).toList()
           : <Map<String, String>>[];
-      final res = await supabase.functions.invoke('ai-chat', body: {
+      final data = await invokeEdgeFunction('ai-chat', body: {
         'message': text,
         'history': history,
       });
-      final data = res.data;
-      final reply = data is Map ? data['reply']?.toString() : null;
+      final reply = data['reply']?.toString();
       if (!mounted) return;
       setState(() {
         sending = false;
@@ -130,16 +129,11 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       setState(() => sending = false);
       String msg = 'تعذر الاتصال بالمساعد الذكي. تحقق من الاتصال.';
       try {
-        final dyn = e as dynamic;
-        final detailsStr = dyn.details?.toString() ?? '{}';
-        final details = jsonDecode(detailsStr);
-        if (details is Map) {
-          final errMsg = details['error']?.toString();
-          if (errMsg == 'daily_limit_reached') msg = 'لقد وصلت للحد اليومي من الرسائل. اشترك في باقة أعلى أو حاول غداً.';
-          else if (errMsg == 'ai_disabled') msg = 'نظام الذكاء الاصطناعي مغلق من الإدارة حالياً.';
-          else if (errMsg == 'ai_not_connected') msg = 'لم يتم ربط مزود الذكاء الاصطناعي بعد.';
-          else if (errMsg != null) msg = 'خطأ: $errMsg';
-        }
+        final msgStr = e.toString();
+        if (msgStr.contains('daily_limit_reached')) msg = 'لقد وصلت للحد اليومي من الرسائل. اشترك في باقة أعلى أو حاول غداً.';
+        else if (msgStr.contains('ai_disabled')) msg = 'نظام الذكاء الاصطناعي مغلق من الإدارة حالياً.';
+        else if (msgStr.contains('ai_not_connected')) msg = 'لم يتم ربط مزود الذكاء الاصطناعي بعد.';
+        else if (msgStr.length < 200) msg = msgStr;
       } catch (_) {}
       if (mounted) showMessage(context, msg, isError: true);
     }
@@ -512,14 +506,10 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
     if (newKey.isEmpty) { showMessage(context, 'أدخل مفتاح API', isError: true); return; }
     setState(() => testing = true);
     try {
-      // The Edge Function saves the key directly to platform_settings.ai_api_key
-      // (service role bypasses RLS). This is intentional: admin controls the key
-      // from the panel. The key column is NOT selectable by non-admins.
-      final res = await supabase.functions.invoke('ai-test-connection', body: {
+      final data = await invokeEdgeFunction('ai-test-connection', body: {
         'api_key': newKey,
       });
-      final data = res.data;
-      final ok = data is Map && data['ok'] == true;
+      final ok = data['ok'] == true;
       if (!mounted) return;
       if (ok) {
         showMessage(context, '✅ تم حفظ المفتاح والاتصال بنجاح بالنموذج ${data['model']}');
@@ -527,21 +517,11 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
         await _toggleSystem('ai_enabled', true);
         await load();
       } else {
-        showMessage(context, 'فشل الاتصال: ${data is Map ? (data['message'] ?? data['error']) : 'خطأ'}', isError: true);
+        showMessage(context, 'فشل الاتصال: ${data['message'] ?? data['error'] ?? 'خطأ'}', isError: true);
         await load();
       }
     } catch (e) {
-      String msg = e.toString();
-      // Surface FunctionException response if present
-      try {
-        final dynamic err = e;
-        if (err.details != null) msg = '${err.details}';
-        else if (err.message != null) msg = '${err.message}';
-        // Supabase FunctionsException can include context.json
-        final resp = err.context?.response?['data'] ?? err.resp?.data;
-        if (resp is Map && resp['message'] != null) msg = resp['message'].toString();
-      } catch (_) {}
-      if (mounted) showMessage(context, 'تعذر الاتصال: $msg', isError: true);
+      if (mounted) showMessage(context, 'تعذر الاتصال: $e', isError: true);
     } finally {
       if (mounted) setState(() => testing = false);
     }
@@ -550,20 +530,19 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
   Future<void> testConnection() async {
     setState(() => testing = true);
     try {
-      final res = await supabase.functions.invoke('ai-test-connection', body: {});
-      final data = res.data;
-      final ok = data is Map && data['ok'] == true;
+      final data = await invokeEdgeFunction('ai-test-connection', body: {});
+      final ok = data['ok'] == true;
       if (!mounted) return;
       if (ok) {
         showMessage(context, '✅ تم الاتصال بنجاح بالنموذج ${data['model']}');
         await load();
         await _toggleSystem('ai_enabled', true);
       } else {
-        showMessage(context, 'فشل الاتصال: ${data is Map ? (data['message'] ?? data['error']) : 'خطأ غير معروف'}', isError: true);
+        showMessage(context, 'فشل الاتصال: ${data['message'] ?? data['error'] ?? 'خطأ غير معروف'}', isError: true);
         await load();
       }
     } catch (e) {
-      if (mounted) showMessage(context, 'فشل اختبار الاتصال', isError: true);
+      if (mounted) showMessage(context, 'فشل اختبار الاتصال: $e', isError: true);
     } finally {
       if (mounted) setState(() => testing = false);
     }
