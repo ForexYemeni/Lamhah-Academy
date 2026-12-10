@@ -839,7 +839,7 @@ class _MedicalCaseDetailPageState extends State<_MedicalCaseDetailPage> {
   }
 }
 
-// ---------------- Admin: manage cases (simple) ----------------
+// ---------------- Admin: manage cases (luxury) ----------------
 
 class MedicalCasesAdminPage extends StatefulWidget {
   const MedicalCasesAdminPage({super.key});
@@ -851,62 +851,8 @@ class MedicalCasesAdminPage extends StatefulWidget {
 class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   bool loading = true;
   List<Map<String, dynamic>> cases = [];
-
-  Future<void> _showCreateDialog() async {
-    final titleCtrl = TextEditingController();
-    final complaintCtrl = TextEditingController();
-    String specialty = 'باطنة';
-    bool saving = false;
-    final specialties = ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'عام'];
-
-    final saved = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
-        title: const Text('إضافة حالة طبية جديدة'),
-        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
-          TextField(controller: titleCtrl, decoration: appInput('العنوان', Icons.title)),
-          const SizedBox(height: 10),
-          DropdownButtonFormField<String>(
-            value: specialty,
-            decoration: appInput('التخصص', Icons.category),
-            items: specialties.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-            onChanged: (v) => setDlg(() => specialty = v ?? specialty),
-          ),
-          const SizedBox(height: 10),
-          TextField(controller: complaintCtrl, maxLines: 3, decoration: appInput('الشكوى الرئيسية', Icons.sick_outlined)),
-        ])),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(
-            onPressed: saving ? null : () async {
-              if (titleCtrl.text.trim().isEmpty) return;
-              setDlg(() => saving = true);
-              try {
-                final ts = DateTime.now().millisecondsSinceEpoch;
-                final tSlug = titleCtrl.text.trim();
-                final slug = 'case-$ts-${tSlug.substring(0, tSlug.length > 20 ? 20 : tSlug.length)}'
-                    .toLowerCase().replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
-                await supabase.from('medical_cases').insert({
-                  'title': titleCtrl.text.trim(),
-                  'slug': slug,
-                  'specialty': specialty,
-                  'chief_complaint': complaintCtrl.text.trim(),
-                  'status': 'draft',
-                });
-                if (ctx.mounted) Navigator.pop(ctx, true);
-              } catch (e) {
-                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
-                setDlg(() => saving = false);
-              }
-            },
-            child: Text(saving ? '...' : 'حفظ'),
-          ),
-        ],
-      )),
-    );
-    if (saved == true) load();
-  }
-
+  String? loadError;
+  String _filter = 'all';
 
   @override
   void initState() {
@@ -914,13 +860,15 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     load();
   }
 
-  String? loadError;
   Future<void> load() async {
     setState(() { loading = true; loadError = null; });
     try {
-      final rows = await supabase.from('medical_cases')
-          .select('id, title, status, specialty, difficulty, created_at, is_case_of_day, is_pinned, published_at')
-          .order('created_at', ascending: false).limit(200);
+      var q = supabase.from('medical_cases').select('*');
+      if (_filter == 'draft') q = q.eq('status', 'draft');
+      else if (_filter == 'pending_review') q = q.eq('status', 'pending_review');
+      else if (_filter == 'published') q = q.eq('status', 'published');
+      else if (_filter == 'archived') q = q.eq('status', 'archived');
+      final rows = await q.order('created_at', ascending: false).limit(200);
       if (!mounted) return;
       setState(() { cases = List<Map<String, dynamic>>.from(rows); loading = false; });
     } catch (e) {
@@ -928,12 +876,94 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     }
   }
 
+  Future<bool> _confirmPassword() async {
+    final ctrl = TextEditingController();
+    bool obscure = true;
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.red, size: 48),
+        title: const Text('تأكيد بكلمة المرور', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Text('هذا الإجراء لا يمكن التراجع عنه. أدخل كلمة مرور حسابك لتأكيد الحذف النهائي.',
+            style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6), textAlign: TextAlign.center),
+          const SizedBox(height: 14),
+          TextField(controller: ctrl, obscureText: obscure,
+            decoration: InputDecoration(labelText: 'كلمة المرور', prefixIcon: const Icon(Icons.lock_outline),
+              suffixIcon: IconButton(icon: Icon(obscure ? Icons.visibility_off : Icons.visibility),
+                onPressed: () => setDlg(() => obscure = !obscure)),
+              border: const OutlineInputBorder(),
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(ctx, true), child: const Text('تأكيد الحذف')),
+        ],
+      )),
+    );
+    if (result != true) return false;
+    final pw = ctrl.text.trim();
+    if (pw.isEmpty) { if (mounted) showMessage(context, 'أدخل كلمة المرور', isError: true); return false; }
+    try {
+      final email = supabase.auth.currentUser?.email;
+      if (email == null) return false;
+      await supabase.auth.signInWithPassword(email: email, password: pw);
+      return true;
+    } catch (e) {
+      if (mounted) showMessage(context, 'كلمة المرور غير صحيحة', isError: true);
+      return false;
+    }
+  }
+
+  Future<void> _deleteCase(Map<String, dynamic> c) async {
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
+      title: Text('حذف الحالة: ${c['title']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
+      content: const Text('سيتم حذف هذه الحالة نهائياً مع جميع بياناتها (التشخيص، الأسئلة، محاولات الطلاب). لا يمكن التراجع.',
+        style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
+      ],
+    ));
+    if (ok != true) return;
+    if (!await _confirmPassword()) return;
+    try {
+      final res = await invokeEdgeFunction('admin-delete', body: {'entity': 'medical_case', 'id': c['id'].toString()});
+      if (res['ok'] != true) throw Exception(res['error']?.toString() ?? 'فشل الحذف');
+      if (mounted) { showMessage(context, '✅ تم حذف الحالة بنجاح'); load(); }
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    }
+  }
+
+  Future<void> _openCreate() async {
+    final changed = await Navigator.push<bool>(context,
+      MaterialPageRoute(builder: (_) => const _AdminMedicalCaseEditPage()),
+    );
+    if (changed == true) load();
+  }
+
+  Future<void> _openCase(Map<String, dynamic> c) async {
+    // Ensure we have full data
+    Map<String, dynamic> full = Map<String, dynamic>.from(c);
+    try {
+      final row = await supabase.from('medical_cases').select('*').eq('id', c['id']).maybeSingle();
+      if (row != null) full = Map<String, dynamic>.from(row);
+    } catch (_) {}
+    if (!mounted) return;
+    final changed = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => _MedicalCaseDetailPage(caseData: full)));
+    if (changed == true) load();
+  }
+
   Future<void> setStatus(Map<String, dynamic> c, String status, {bool caseOfDay = false, bool pinned = false}) async {
     try {
       final patch = <String, dynamic>{'status': status};
       if (status == 'published') patch['published_at'] = DateTime.now().toUtc().toIso8601String();
       if (caseOfDay) {
-        // Unset case-of-day from all other cases (use neq with any valid id)
         await supabase.from('medical_cases').update({'is_case_of_day': false}).neq('is_case_of_day', false);
         patch['is_case_of_day'] = true;
       }
@@ -947,6 +977,21 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     }
   }
 
+  Color _statusColor(String? s) => switch (s) {
+    'published' => Colors.green.shade700,
+    'pending_review' => Colors.orange,
+    'rejected' => Colors.red,
+    'archived' => Colors.blueGrey,
+    _ => LamhahColors.blue,
+  };
+  String _statusLabel(String? s) => switch (s) {
+    'published' => 'منشورة',
+    'pending_review' => 'قيد المراجعة',
+    'rejected' => 'مرفوضة',
+    'archived' => 'مؤرشفة',
+    _ => 'مسودة',
+  };
+
   @override
   Widget build(BuildContext context) {
     if (loading) return pageLoading(label: 'جاري التحميل...');
@@ -954,79 +999,415 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
       appBar: AppBar(
         title: const Text('إدارة الحالات الطبية'),
         actions: [
-          IconButton(
-            tooltip: 'إضافة حالة',
-            onPressed: _showCreateDialog,
-            icon: const Icon(Icons.add_circle_outline),
-          ),
+          IconButton(tooltip: 'إضافة حالة', onPressed: _openCreate,
+            icon: const Icon(Icons.add_circle_outline)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _showCreateDialog,
-        icon: const Icon(Icons.add),
+        onPressed: _openCreate, icon: const Icon(Icons.add),
         label: const Text('حالة جديدة'),
-        backgroundColor: LamhahColors.navy,
-        foregroundColor: Colors.white,
+        backgroundColor: LamhahColors.navy, foregroundColor: LamhahColors.gold,
       ),
-      body: RefreshIndicator(
-        onRefresh: load,
-        child: loadError != null
-          ? ListView(children: [
-              Padding(padding: const EdgeInsets.all(24), child: Column(children: [
-                const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
-                const SizedBox(height: 12),
-                const Text('تعذر تحميل الحالات الطبية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
-                const SizedBox(height: 8),
-                Text(loadError!, style: const TextStyle(fontSize: 12, color: Colors.red)),
-                const SizedBox(height: 16),
-                FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')),
-              ])),
-            ])
-          : cases.isEmpty
-            ? ListView(children: [
-                const SizedBox(height: 80),
-                const Center(child: Icon(Icons.medical_services_outlined, size: 72, color: Colors.black26)),
-                const SizedBox(height: 16),
-                const Center(child: Text('لا توجد حالات طبية بعد', style: TextStyle(fontSize: 16, color: Colors.black45, fontWeight: FontWeight.bold))),
-                const SizedBox(height: 6),
-                const Center(child: Text('عندما يضيف المدرّبون حالات سريرية ستظهر هنا للمراجعة والنشر', style: TextStyle(fontSize: 12.5, color: Colors.black38), textAlign: TextAlign.center)),
-              ])
-            : ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: cases.length,
-          itemBuilder: (context, i) {
-            final c = cases[i];
-            return Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(c['title']?.toString() ?? '(بدون عنوان)', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
-                    Text('${c['status'] ?? '-'} • ${c['specialty'] ?? '-'} • ${c['difficulty'] ?? '-'}', style: const TextStyle(fontSize: 12.5, color: Colors.black54)),
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 6,
-                      children: [
-                        if ((c['status'] ?? '').toString() != 'published')
-                          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700), onPressed: () => setStatus(c, 'published'), child: const Text('نشر')),
-                        if (c['is_case_of_day'] != true)
-                          OutlinedButton(onPressed: () => setStatus(c, c['status']?.toString() ?? 'draft', caseOfDay: true), child: const Text('تعيين حالة اليوم')),
-                        TextButton(onPressed: () => setStatus(c, 'draft', pinned: true), child: Text(c['is_pinned'] == true ? 'إلغاء التثبيت' : 'تثبيت')),
-                        if ((c['status'] ?? '').toString() != 'archived')
-                          TextButton(onPressed: () => setStatus(c, 'archived'), child: const Text('أرشفة', style: TextStyle(color: Colors.red))),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        ),
+      body: RefreshIndicator(onRefresh: load, child: loadError != null
+        ? ListView(children: [
+            Padding(padding: const EdgeInsets.all(24), child: Column(children: [
+              const Icon(Icons.error_outline_rounded, color: Colors.red, size: 48),
+              const SizedBox(height: 12),
+              const Text('تعذر تحميل الحالات الطبية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              const SizedBox(height: 8),
+              Text(loadError!, style: const TextStyle(fontSize: 12, color: Colors.red)),
+              const SizedBox(height: 16),
+              FilledButton.icon(onPressed: load, icon: const Icon(Icons.refresh_rounded), label: const Text('إعادة المحاولة')),
+            ])),
+          ])
+        : Column(children: [
+            Padding(padding: const EdgeInsets.fromLTRB(16, 12, 16, 8), child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(children: [
+                _filterChip('الكل', 'all', Icons.all_inclusive),
+                _filterChip('مسودات', 'draft', Icons.edit_note),
+                _filterChip('قيد المراجعة', 'pending_review', Icons.hourglass_empty),
+                _filterChip('منشورة', 'published', Icons.check_circle),
+                _filterChip('مؤرشفة', 'archived', Icons.archive),
+              ]),
+            )),
+            Expanded(child: cases.isEmpty
+              ? ListView(children: const [
+                  SizedBox(height: 80),
+                  Center(child: Icon(Icons.medical_services_outlined, size: 72, color: Colors.black26)),
+                  SizedBox(height: 16),
+                  Center(child: Text('لا توجد حالات في هذا التصنيف', style: TextStyle(fontSize: 16, color: Colors.black45, fontWeight: FontWeight.bold))),
+                ])
+              : ListView.builder(padding: const EdgeInsets.all(16), itemCount: cases.length,
+                  itemBuilder: (context, i) => _adminCaseCard(cases[i])),
+            ),
+          ]),
       ),
     );
   }
+
+  Widget _filterChip(String label, String key, IconData icon) {
+    final sel = _filter == key;
+    return Padding(padding: const EdgeInsets.only(left: 6), child: FilterChip(
+      selected: sel,
+      label: Row(mainAxisSize: MainAxisSize.min, children: [Icon(icon, size: 14), const SizedBox(width: 4), Text(label)]),
+      onSelected: (_) { setState(() => _filter = key); load(); },
+      selectedColor: LamhahColors.navy,
+      labelStyle: TextStyle(color: sel ? Colors.white : LamhahColors.navy, fontWeight: FontWeight.bold, fontSize: 11.5),
+      checkmarkColor: Colors.white,
+    ));
+  }
+
+  Widget _adminCaseCard(Map<String, dynamic> c) {
+    final status = c['status']?.toString() ?? 'draft';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () => _openCase(c),
+        child: Padding(padding: const EdgeInsets.all(14), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Container(padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(color: _statusColor(status).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(12)),
+              child: Icon(Icons.medical_services_rounded, color: _statusColor(status), size: 22)),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(c['title']?.toString() ?? '(بدون عنوان)',
+                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: LamhahColors.navy)),
+              const SizedBox(height: 3),
+              Text('${c['specialty'] ?? '-'} • ${levelLabelAr(c['difficulty']?.toString())}',
+                style: const TextStyle(fontSize: 12, color: Colors.black54)),
+            ])),
+            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(color: _statusColor(status).withValues(alpha: 0.15), borderRadius: BorderRadius.circular(8)),
+              child: Text(_statusLabel(status), style: TextStyle(color: _statusColor(status), fontWeight: FontWeight.bold, fontSize: 11))),
+          ]),
+          if (c['chief_complaint'] != null && c['chief_complaint'].toString().isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(c['chief_complaint'].toString(), maxLines: 2, overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, color: Colors.black87, height: 1.4)),
+          ],
+          if (c['is_pinned'] == true || c['is_case_of_day'] == true) ...[
+            const SizedBox(height: 8),
+            Wrap(spacing: 6, children: [
+              if (c['is_pinned'] == true) Chip(
+                label: const Text('مثبتة', style: TextStyle(fontSize: 10, color: LamhahColors.navy)),
+                backgroundColor: LamhahColors.gold.withValues(alpha: 0.2), side: BorderSide.none, visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.push_pin_rounded, size: 12, color: LamhahColors.goldDeep)),
+              if (c['is_case_of_day'] == true) Chip(
+                label: const Text('حالة اليوم', style: TextStyle(fontSize: 10, color: Colors.teal)),
+                backgroundColor: Colors.teal.withValues(alpha: 0.12), side: BorderSide.none, visualDensity: VisualDensity.compact,
+                avatar: const Icon(Icons.wb_twilight_rounded, size: 12, color: Colors.teal)),
+            ]),
+          ],
+          const SizedBox(height: 6),
+          const Divider(height: 1),
+          const SizedBox(height: 6),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            if (status != 'published') FilledButton.tonalIcon(
+              style: FilledButton.styleFrom(backgroundColor: Colors.green.shade50, foregroundColor: Colors.green.shade800, visualDensity: VisualDensity.compact),
+              onPressed: () => setStatus(c, 'published'),
+              icon: const Icon(Icons.publish_rounded, size: 15), label: const Text('نشر')),
+            if (c['is_case_of_day'] != true) OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.teal),
+              onPressed: () => setStatus(c, status, caseOfDay: true),
+              icon: const Icon(Icons.wb_twilight_rounded, size: 14), label: const Text('حالة اليوم')),
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: LamhahColors.goldDeep),
+              onPressed: () => setStatus(c, 'draft', pinned: true),
+              icon: Icon(c['is_pinned'] == true ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 14),
+              label: Text(c['is_pinned'] == true ? 'إلغاء التثبيت' : 'تثبيت')),
+            if (status != 'archived') TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.blueGrey),
+              onPressed: () => setStatus(c, 'archived'),
+              icon: const Icon(Icons.archive_outlined, size: 14), label: const Text('أرشفة')),
+            TextButton.icon(
+              style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.red),
+              onPressed: () => _deleteCase(c),
+              icon: const Icon(Icons.delete_outline_rounded, size: 14), label: const Text('حذف')),
+          ]),
+        ])),
+      ),
+    );
+  }
+}
+
+// ---------------- Admin: luxury create/edit case page ----------------
+
+class _AdminMedicalCaseEditPage extends StatefulWidget {
+  final Map<String, dynamic>? existing;
+  const _AdminMedicalCaseEditPage({this.existing});
+  @override
+  State<_AdminMedicalCaseEditPage> createState() => _AdminMedicalCaseEditPageState();
+}
+
+class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
+  final _titleCtrl = TextEditingController();
+  final _complaintCtrl = TextEditingController();
+  final _historyCtrl = TextEditingController();
+  final _examCtrl = TextEditingController();
+  final _labsCtrl = TextEditingController();
+  final _diagnosisCtrl = TextEditingController();
+  final _diffCtrl = TextEditingController();
+  final _planCtrl = TextEditingController();
+  final _learningPointsCtrl = TextEditingController();
+  String _specialty = 'باطنة';
+  String _difficulty = 'intermediate';
+  String _status = 'draft';
+  bool _saving = false;
+  int _step = 0;
+  final _specialties = const ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'أنف وأذن', 'عام'];
+  final List<String> _steps = ['البيانات الأساسية', 'الشكوى والتاريخ', 'الفحص والتحاليل', 'التشخيص والخطة', 'نقاط تعليمية', 'مراجعة'];
+
+  @override
+  void initState() {
+    super.initState();
+    final e = widget.existing;
+    if (e != null) {
+      _titleCtrl.text = (e['title'] ?? '').toString();
+      _complaintCtrl.text = (e['chief_complaint'] ?? '').toString();
+      _historyCtrl.text = (e['history'] ?? '').toString();
+      _examCtrl.text = (e['examination'] ?? '').toString();
+      _labsCtrl.text = (e['lab_results'] ?? '').toString();
+      _diagnosisCtrl.text = (e['diagnosis'] ?? '').toString();
+      _diffCtrl.text = (e['differential_diagnoses'] ?? '').toString();
+      _planCtrl.text = (e['treatment_plan'] ?? '').toString();
+      _learningPointsCtrl.text = (e['learning_points'] ?? '').toString();
+      _specialty = (e['specialty'] ?? 'باطنة').toString();
+      _difficulty = (e['difficulty'] ?? 'intermediate').toString();
+      _status = (e['status'] ?? 'draft').toString();
+    }
+  }
+
+  Future<void> _save({bool publish = false}) async {
+    if (_titleCtrl.text.trim().isEmpty || _complaintCtrl.text.trim().isEmpty) {
+      showMessage(context, 'أدخل العنوان والشكوى الرئيسية', isError: true); return;
+    }
+    setState(() => _saving = true);
+    try {
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      final tSlug = _titleCtrl.text.trim();
+      final slug = 'case-$ts-${tSlug.substring(0, tSlug.length > 20 ? 20 : tSlug.length)}'
+          .toLowerCase().replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
+      final payload = <String, dynamic>{
+        'title': _titleCtrl.text.trim(),
+        'slug': slug,
+        'specialty': _specialty,
+        'difficulty': _difficulty,
+        'chief_complaint': _complaintCtrl.text.trim(),
+        'history': _historyCtrl.text.trim(),
+        'examination': _examCtrl.text.trim(),
+        'lab_results': _labsCtrl.text.trim(),
+        'diagnosis': _diagnosisCtrl.text.trim(),
+        'differential_diagnoses': _diffCtrl.text.trim(),
+        'treatment_plan': _planCtrl.text.trim(),
+        'learning_points': _learningPointsCtrl.text.trim(),
+        'status': publish ? 'published' : _status,
+      };
+      if (publish) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
+      if (widget.existing != null) {
+        await supabase.from('medical_cases').update(payload).eq('id', widget.existing!['id'].toString());
+      } else {
+        await supabase.from('medical_cases').insert(payload);
+      }
+      if (!mounted) return;
+      showMessage(context, publish ? '✅ تم نشر الحالة' : '✅ تم حفظ الحالة');
+      Navigator.pop(context, true);
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(widget.existing != null ? 'تعديل الحالة الطبية' : 'إضافة حالة طبية فاخرة'),
+        leading: IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(context)),
+      ),
+      body: Column(children: [
+        // Progress indicator
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(colors: [LamhahColors.royalDark, LamhahColors.navy]),
+          ),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+              Text('الخطوة ${_step + 1} من ${_steps.length}', style: const TextStyle(color: LamhahColors.gold, fontSize: 12, fontWeight: FontWeight.bold)),
+              Text(_steps[_step], style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
+            ]),
+            const SizedBox(height: 10),
+            ClipRRect(borderRadius: BorderRadius.circular(4), child: LinearProgressIndicator(
+              value: (_step + 1) / _steps.length, minHeight: 6,
+              backgroundColor: Colors.white24, valueColor: const AlwaysStoppedAnimation(LamhahColors.gold))),
+          ]),
+        ),
+        // Step content
+        Expanded(child: SingleChildScrollView(padding: const EdgeInsets.all(20), child: _buildStep())),
+        // Navigation
+        SafeArea(child: Padding(padding: const EdgeInsets.fromLTRB(16, 8, 16, 12), child: Row(children: [
+          if (_step > 0) Expanded(child: OutlinedButton.icon(
+            onPressed: _saving ? null : () => setState(() => _step--),
+            icon: const Icon(Icons.arrow_back_rounded, size: 16), label: const Text('السابق'))),
+          if (_step > 0) const SizedBox(width: 10),
+          Expanded(flex: 2, child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: _step == _steps.length - 1 ? Colors.teal.shade700 : LamhahColors.navy, padding: const EdgeInsets.symmetric(vertical: 14)),
+            onPressed: _saving ? null : () {
+              if (_step < _steps.length - 1) { setState(() => _step++); }
+              else { _save(publish: true); }
+            },
+            icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+              : Icon(_step == _steps.length - 1 ? Icons.publish_rounded : Icons.arrow_forward_rounded, size: 18),
+            label: Text(_saving ? 'جاري الحفظ...' : _step == _steps.length - 1 ? 'نشر الحالة' : 'التالي'),
+          )),
+          const SizedBox(width: 8),
+          if (_step == _steps.length - 1) TextButton.icon(
+            onPressed: _saving ? null : () => _save(publish: false),
+            icon: const Icon(Icons.save_outlined, size: 16), label: const Text('مسودة')),
+        ]))),
+      ]),
+    );
+  }
+
+  Widget _buildStep() {
+    switch (_step) {
+      case 0: return _step1Basic();
+      case 1: return _stepComplaint();
+      case 2: return _stepExamLabs();
+      case 3: return _stepDiagnosis();
+      case 4: return _stepLearning();
+      default: return _stepReview();
+    }
+  }
+
+  Widget _luxuryField(TextEditingController c, String label, IconData i, {int lines = 1, String? hint}) => Padding(
+    padding: const EdgeInsets.only(bottom: 14),
+    child: TextField(controller: c, maxLines: lines,
+      decoration: appInput(label, i, hint: hint).copyWith(
+        filled: true, fillColor: Colors.white,
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: LamhahColors.blue.withValues(alpha: 0.2))),
+      )),
+  );
+
+  Widget _step1Basic() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.title_rounded, 'عنوان الحالة', 'اختر عنواناً سريرياً واضحاً'),
+    _luxuryField(_titleCtrl, 'عنوان الحالة', Icons.title, hint: 'مثال: ألم بطني حاد في الربع السفلي الأيمن'),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.category_rounded, 'التصنيف', 'التخصص ومستوى الصعوبة'),
+    Row(children: [
+      Expanded(child: DropdownButtonFormField<String>(value: _specialty,
+        decoration: appInput('التخصص', Icons.local_hospital_rounded),
+        items: _specialties.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+        onChanged: (v) => setState(() => _specialty = v ?? _specialty))),
+      const SizedBox(width: 10),
+      Expanded(child: DropdownButtonFormField<String>(value: _difficulty,
+        decoration: appInput('المستوى', Icons.bar_chart_rounded),
+        items: const [
+          DropdownMenuItem(value: 'beginner', child: Text('مبتدئ')),
+          DropdownMenuItem(value: 'intermediate', child: Text('متوسط')),
+          DropdownMenuItem(value: 'advanced', child: Text('متقدم')),
+        ],
+        onChanged: (v) => setState(() => _difficulty = v ?? _difficulty))),
+    ]),
+  ]);
+
+  Widget _stepComplaint() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.sick_outlined, 'الشكوى الرئيسية', 'ما الذي جاء المريض لأجله؟'),
+    _luxuryField(_complaintCtrl, 'Chief Complaint (CC)', Icons.sick, lines: 2),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.history_edu_rounded, 'التاريخ المرضي', 'History of Present Illness (HPI) + Past Medical History'),
+    _luxuryField(_historyCtrl, 'التاريخ المرضي الكامل', Icons.medical_information_outlined, lines: 6,
+        hint: 'بداية الأعراض، المدة، العوامل المحفزة/المخففة، التاريخ المرضي السابق، الأدوية، الحساسية...'),
+  ]);
+
+  Widget _stepExamLabs() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.fact_check_outlined, 'الفحص السريري', 'Physical Examination - Vital signs + Systemic exam'),
+    _luxuryField(_examCtrl, 'نتائج الفحص السريري', Icons.favorite_outline_rounded, lines: 6,
+        hint: 'العلامات الحيوية، فحص عام، فحص موجه للجهاز المصاب...'),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.science_outlined, 'التحاليل والصور', 'Investigations & Imaging'),
+    _luxuryField(_labsCtrl, 'نتائج المختبر والصور الطبية', Icons.biotech_rounded, lines: 5,
+        hint: 'CBC, electrolytes, imaging (X-ray/CT/US), ECG... مع النتائج الرئيسية.'),
+  ]);
+
+  Widget _stepDiagnosis() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.lightbulb_outline_rounded, 'التشخيص النهائي', 'Final Diagnosis'),
+    _luxuryField(_diagnosisCtrl, 'التشخيص النهائي', Icons.medical_services_rounded, lines: 2),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.help_outline_rounded, 'التشخيصات التفريقية', 'Differential Diagnoses'),
+    _luxuryField(_diffCtrl, 'قائمة التشخيصات التفريقية', Icons.list_alt_rounded, lines: 4,
+        hint: 'اذكر التشخيصات البديلة وكيف استثنيتها بالفحص والتحاليل.'),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.medication_outlined, 'الخطة العلاجية', 'Management Plan'),
+    _luxuryField(_planCtrl, 'الخطة العلاجية والإرشادات', Icons.healing_rounded, lines: 5,
+        hint: 'العلاج الدوائي، التدخلات، المتابعة، إرشادات للمريض.'),
+  ]);
+
+  Widget _stepLearning() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.school_rounded, 'نقاط تعليمية', 'Key Learning Points for students'),
+    _luxuryField(_learningPointsCtrl, 'النقاط التعليمية الأساسية', Icons.emoji_objects_outlined, lines: 8,
+        hint: 'ما الذي يجب أن يتعلمه الطالب من هذه الحالة؟ علامات خطر؟ قواعد سريرية؟ دروس مهمة؟'),
+    const SizedBox(height: 8),
+    _infoBox(Icons.tips_and_updates_outlined,
+        'سيتم استخدام هذه النقاط في شاشة نتيجة الطالب بعد حل الحالة (صفحة "ما تعلمته اليوم").'),
+  ]);
+
+  Widget _stepReview() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.preview_outlined, 'مراجعة قبل النشر', 'راجع جميع الحقول قبل النشر'),
+    const SizedBox(height: 8),
+    _previewTile('العنوان', _titleCtrl.text, Icons.title),
+    _previewTile('التخصص', _specialty, Icons.category),
+    _previewTile('المستوى', levelLabelAr(_difficulty), Icons.bar_chart),
+    _previewTile('الشكوى الرئيسية', _complaintCtrl.text, Icons.sick),
+    _previewTile('التاريخ المرضي', _historyCtrl.text, Icons.history),
+    _previewTile('الفحص السريري', _examCtrl.text, Icons.fact_check),
+    _previewTile('التحاليل', _labsCtrl.text, Icons.science),
+    _previewTile('التشخيص', _diagnosisCtrl.text, Icons.lightbulb),
+    _previewTile('التشخيصات التفريقية', _diffCtrl.text, Icons.help),
+    _previewTile('الخطة العلاجية', _planCtrl.text, Icons.medication),
+    _previewTile('النقاط التعليمية', _learningPointsCtrl.text, Icons.school),
+    const SizedBox(height: 20),
+    _infoBox(Icons.check_circle_outline,
+        'يمكنك حفظ الحالة كمسودة بالضغط على زر "مسودة" أو نشرها فوراً بالضغط على "نشر الحالة". يمكنك إضافة الأسئلة التفاعلية (الكويز) لاحقاً من صفحة إدارة الحالة.'),
+  ]);
+
+  Widget _sectionHeader(IconData i, String t, String sub) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [
+    Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: LamhahColors.gold.withValues(alpha: 0.18), borderRadius: BorderRadius.circular(10)),
+      child: Icon(i, color: LamhahColors.goldDeep, size: 18)),
+    const SizedBox(width: 10),
+    Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(t, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+      Text(sub, style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+    ])),
+  ]));
+
+  Widget _infoBox(IconData i, String t) => Container(
+    padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: LamhahColors.softBlue, borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: LamhahColors.blue.withValues(alpha: 0.25))),
+    child: Row(children: [
+      Icon(i, color: LamhahColors.blue, size: 20),
+      const SizedBox(width: 10),
+      Expanded(child: Text(t, style: const TextStyle(fontSize: 12, color: LamhahColors.navy, height: 1.5))),
+    ]),
+  );
+
+  Widget _previewTile(String label, String val, IconData i) => Container(
+    margin: const EdgeInsets.only(bottom: 8), padding: const EdgeInsets.all(12),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: Colors.black12)),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(i, size: 18, color: LamhahColors.blue),
+      const SizedBox(width: 10),
+      Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.black54, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 2),
+        Text(val.trim().isEmpty ? '(فارغ)' : val,
+          style: TextStyle(fontSize: 13, color: val.trim().isEmpty ? Colors.black38 : LamhahColors.navy, height: 1.4)),
+      ])),
+    ]),
+  );
 }
