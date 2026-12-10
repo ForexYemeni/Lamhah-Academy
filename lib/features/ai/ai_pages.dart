@@ -452,7 +452,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                 ],
                 const SizedBox(height:14),
                 SizedBox(width:double.infinity, child: ElevatedButton(
-                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)), disabledBackgroundColor: Colors.grey.shade300),
+                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(vertical:12), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
                   onPressed: selectedMethod < 0 ? null : () async {
                     final pm = payMethods[selectedMethod];
                     try {
@@ -1141,7 +1141,7 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                         padding: const EdgeInsets.only(top: 4, right: 4),
                         child: Text(
                           'الصق المفتاح كاملاً ولا تعدل شيئاً — النظام يكتشف المزود تلقائياً.',
-                          style: TextStyle(fontSize: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
+                          style: TextStyle(fontSize: 11, color: LamhahColors.navy.withOpacity(0.6)),
                         ),
                       ),
                       const SizedBox(height: 10),
