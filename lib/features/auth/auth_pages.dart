@@ -43,16 +43,25 @@ class AuthGate extends StatelessWidget {
 
   Future<Map<String, dynamic>?> _checkProfile(String uid) async {
     try {
-      // Refresh config first to get latest contact info
-      await PlatformConfig.instance.refresh();
+      // Best-effort refresh of platform config (don't block login if it fails)
+      try {
+        await PlatformConfig.instance.refresh();
+      } catch (_) {}
       final row = await supabase
           .from('profiles')
           .select('id, full_name, role, account_status, suspension_reason')
           .eq('id', uid)
           .maybeSingle();
       return row;
-    } catch (_) {
-      return null;
+    } catch (e) {
+      // On transient errors, don't sign the user out - let them in
+      return {
+        'id': uid,
+        'full_name': '',
+        'role': 'student',
+        'account_status': 'active',
+        'suspension_reason': '',
+      };
     }
   }
 }
