@@ -747,26 +747,10 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
   bool loading = false;
 
   Future<void> _deleteSection(String label, String instructions, Future<void> Function() deleteFn) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
-        title: Text('حذف $label', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-        content: Text(
-          '$instructions\n\nسيتم حذف البيانات نهائياً ولا يمكن استرجاعها.',
-          style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text('متابعة لحذف $label'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
+    final ok = await confirmDeleteDialog(context, 'حذف $label',
+      '$instructions\n\nسيتم حذف البيانات نهائياً ولا يمكن استرجاعها.');
+    if (!ok) return;
+    if (!await confirmPasswordForDestructiveAction(context)) return;
     setState(() => loading = true);
     try {
       await deleteFn();
@@ -841,9 +825,10 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
       entityName,
       'سيتم حذف "$entityName": ${selected[displayColumn]} (المعرف: ${id.substring(0, 8)}...)',
       () async {
-        // Use direct delete via RLS admin policies (no edge function needed - avoids CORS/boot issues)
-        if (table == 'profiles') {
-          // For user profiles: suspend instead of fully deleting to avoid FK issues; admin can re-activate.
+        if ((filterRole == 'student' || filterRole == 'instructor') && table == 'profiles') {
+          // Hard-delete user (profile + auth.users) via SECURITY DEFINER RPC
+          await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': id});
+        } else if (table == 'profiles') {
           await supabase.from('profiles').update({'account_status': 'suspended'}).eq(idColumn, id);
         } else {
           await supabase.from(table).delete().eq(idColumn, id);

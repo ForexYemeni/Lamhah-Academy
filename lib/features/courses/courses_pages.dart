@@ -3456,21 +3456,16 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
   }
 
   Future<void> deleteCourse(Map<String, dynamic> c) async {
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
-      title: Text('حذف الدورة: ${c['title']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-      content: Text(widget.isAdmin
-          ? 'سيتم حذف الدورة نهائياً مع جميع دروسها واختباراتها. هذا الإجراء لا يمكن التراجع.'
-          : 'سيتم حذف مسودة الدورة نهائياً.',
-        style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
-          onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
-      ]));
-    if (ok != true) return;
+    final title = c['title']?.toString() ?? 'الدورة';
+    final desc = widget.isAdmin
+        ? 'سيتم حذف الدورة نهائياً مع جميع دروسها واختباراتها. لا يمكن التراجع.'
+        : 'سيتم حذف مسودة الدورة نهائياً.';
+    final ok = await confirmDeleteDialog(context, 'حذف الدورة: $title', desc);
+    if (!ok) return;
+    if (widget.isAdmin) {
+      if (!await confirmPasswordForDestructiveAction(context)) return;
+    }
     try {
-      // Use direct delete via RLS - admin policy allows DELETE; instructor policy allows own draft delete
       await supabase.from('courses').delete().eq('id', c['id'].toString());
       if (mounted) { showMessage(context, '✅ تم حذف الدورة بنجاح'); loadCourses(); }
     } catch (e) {

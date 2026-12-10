@@ -877,20 +877,15 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   }
 
   Future<void> _deleteCase(Map<String, dynamic> c) async {
-    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      icon: const Icon(Icons.dangerous_outlined, color: Colors.red, size: 44),
-      title: Text('حذف الحالة: ${c['title']}', style: const TextStyle(color: Colors.red, fontWeight: FontWeight.bold)),
-      content: const Text('سيتم حذف هذه الحالة نهائياً مع جميع بياناتها (التشخيص، الأسئلة، محاولات الطلاب). لا يمكن التراجع.',
-        style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6)),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
-          onPressed: () => Navigator.pop(ctx, true), child: const Text('حذف نهائي')),
-      ],
-    ));
-    if (ok != true) return;
+    final title = c['title']?.toString() ?? 'الحالة';
+    final ok = await confirmDeleteDialog(
+      context,
+      'حذف الحالة: $title',
+      'سيتم حذف هذه الحالة نهائياً مع جميع بياناتها. لا يمكن التراجع.',
+    );
+    if (!ok) return;
+    if (!await confirmPasswordForDestructiveAction(context)) return;
     try {
-      // Direct delete via RLS policy (admin has DELETE permission via med_cases_delete_admin)
       await supabase.from('medical_cases').delete().eq('id', c['id'].toString());
       if (mounted) { showMessage(context, '✅ تم حذف الحالة بنجاح'); load(); }
     } catch (e) {
