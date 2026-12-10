@@ -1782,10 +1782,6 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       ),
     );
   }
-              ],
-            ),
-    );
-  }
 
   Widget _heroBadge(IconData icon, String text) {
     return Container(

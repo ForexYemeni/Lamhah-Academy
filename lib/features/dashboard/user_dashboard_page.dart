@@ -311,7 +311,7 @@ class _UserDashboardState extends State<UserDashboard> {
                               color: Colors.white.withValues(alpha: 0.12),
                             ),
                             child: Text(
-                              name.isNotEmpty ? name.characters.first : 'ل',
+                              name.isNotEmpty ? name.substring(0, 1) : 'ل',
                               style: const TextStyle(
                                 color: LamhahColors.gold,
                                 fontSize: 24,
@@ -650,15 +650,9 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 
   Widget _buildAdminSuite() {
-    final pendingApps = (stats['pending_applications'] ?? 0) as int? ??
-        int.tryParse('${stats['pending_applications']}') ??
-        0;
-    final pendingPays = (stats['pending_payments'] ?? 0) as int? ??
-        int.tryParse('${stats['pending_payments']}') ??
-        0;
-    final pendingCourses = (stats['pending_courses'] ?? 0) as int? ??
-        int.tryParse('${stats['pending_courses']}') ??
-        0;
+    final pendingApps = int.tryParse('${stats['pending_applications']}') ?? 0;
+    final pendingPays = int.tryParse('${stats['pending_payments']}') ?? 0;
+    final pendingCourses = int.tryParse('${stats['pending_courses']}') ?? 0;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -674,7 +668,8 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF1D4ED8),
             title: 'إدارة واعتماد الدورات',
             subtitle: 'إنشاء الدورات ورفع الدروس ومراجعة محتوى المدرّسين ونشره',
-            badge: pendingCourses > 0 ? '$pendingCourses بانتظار المراجعة' : null,
+            badge:
+                pendingCourses > 0 ? '$pendingCourses بانتظار المراجعة' : null,
             onTap: () => _openAndRefresh(const ManageCoursesPage(isAdmin: true)),
           ),
           _LuxuryTileData(
