@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
@@ -164,14 +165,24 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         sending = false;
         if (reply != null && reply.isNotEmpty) {
           messages.add({'role': 'assistant', 'content': reply});
+          dailyUsed = dailyUsed + 1; // Increment local counter immediately
         } else if (errMsg != null && errMsg.isNotEmpty) {
-          messages.add({'role': 'assistant', 'content': 'خطأ: $errMsg'});
+          messages.add({'role': 'assistant', 'content': '⚠️ $errMsg'});
         } else {
           messages.add({'role': 'assistant', 'content': 'تعذر الحصول على رد. حاول مرة أخرى.'});
         }
       });
       _scrollToBottom();
-      loadStatus();
+      // Also persist to DB via the RPC (best-effort)
+      try {
+        await supabase.rpc('increment_ai_usage', params: {
+          'p_uid': supabase.auth.currentUser!.id,
+          'p_model': (data['model'] ?? aiCfg?['model'] ?? '').toString(),
+          'p_tokens': 0,
+          'p_cost': 0,
+        });
+      } catch (_) {}
+      loadStatus(); // Refresh from server
     } catch (e) {
       if (!mounted) return;
       setState(() => sending = false);
@@ -262,10 +273,28 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                         bottomRight: Radius.circular(isUser ? 4 : 16),
                       ),
                     ),
-                    child: Text(
-                      m['content'].toString(),
-                      style: TextStyle(color: isUser ? Colors.white : Colors.black87, fontSize: 14.5, height: 1.6),
-                    ),
+                    child: isUser
+                        ? Text(
+                            m['content'].toString(),
+                            style: const TextStyle(color: Colors.white, fontSize: 14.5, height: 1.6),
+                          )
+                        : MarkdownBody(
+                            data: m['content'].toString(),
+                            selectable: true,
+                            styleSheet: MarkdownStyleSheet(
+                              p: const TextStyle(color: Color(0xFF1A1A2E), fontSize: 14.5, height: 1.7),
+                              h1: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Color(0xFF0A1F3D), height: 1.5),
+                              h2: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: Color(0xFF0A1F3D), height: 1.5),
+                              h3: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF123B70), height: 1.4),
+                              strong: const TextStyle(fontWeight: FontWeight.w700, color: Color(0xFF0A1F3D)),
+                              em: const TextStyle(fontStyle: FontStyle.italic, color: Color(0xFF444444)),
+                              listBullet: const TextStyle(color: Color(0xFF123B70), fontSize: 14),
+                              code: TextStyle(backgroundColor: Colors.blue.shade50, color: const Color(0xFF123B70), fontSize: 13, fontFamily: 'monospace'),
+                              codeblockDecoration: BoxDecoration(color: const Color(0xFFF5F7FA), borderRadius: BorderRadius.circular(8), border: Border.all(color: Colors.grey.shade200)),
+                              blockquote: TextStyle(color: Colors.grey.shade700, fontStyle: FontStyle.italic, fontSize: 14),
+                              blockquoteDecoration: BoxDecoration(border: const Border(left: BorderSide(color: Color(0xFF2475B9), width: 3)), color: Colors.blue.shade50, borderRadius: BorderRadius.circular(4)),
+                            ),
+                          ),
                   ),
                 );
               },
