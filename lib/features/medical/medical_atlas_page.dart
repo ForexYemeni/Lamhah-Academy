@@ -3,6 +3,34 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 
+// Asset maps shared across atlas pages
+const Map<String, String> kAtlasSystemImages = {
+  'skeletal': 'assets/atlas/skeletal_system.jpg',
+  'muscular': 'assets/atlas/muscular_system.jpg',
+  'nervous': 'assets/atlas/nervous_system.jpg',
+  'cardiovascular': 'assets/atlas/cardiovascular_system.jpg',
+  'respiratory': 'assets/atlas/respiratory_system.jpg',
+  'digestive': 'assets/atlas/digestive_system.jpg',
+  'urinary': 'assets/atlas/urinary_system.jpg',
+  'reproductive': 'assets/atlas/reproductive_system.jpg',
+  'endocrine': 'assets/atlas/endocrine_system.jpg',
+  'lymphatic': 'assets/atlas/lymphatic_system.jpg',
+  'skin_senses': 'assets/atlas/skin_senses_system.jpg',
+};
+
+const Map<String, String> kAtlasOrganImages = {
+  'brain': 'assets/atlas/organs/brain.jpg',
+  'heart': 'assets/atlas/organs/heart.jpg',
+  'lungs': 'assets/atlas/organs/lungs.jpg',
+  'liver': 'assets/atlas/organs/liver.jpg',
+  'kidney': 'assets/atlas/organs/kidney.jpg',
+  'stomach': 'assets/atlas/organs/stomach.jpg',
+  'eye': 'assets/atlas/organs/eye.jpg',
+  'skull': 'assets/atlas/organs/skull.jpg',
+  'spinal-cord': 'assets/atlas/organs/spinal_cord.jpg',
+  'femur': 'assets/atlas/organs/femur.jpg',
+};
+
 // ======================================================
 // LAMHAH MEDICAL ATLAS — Real anatomical atlas
 // 11 body systems, ~42 organs with verified Arabic
@@ -26,28 +54,8 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
   Map<String, int> organCounts = {};
   String searchQuery = '';
 
-  static const Map<String, String> _systemImage = {
-    'skeletal': 'assets/atlas/skeletal_system.jpg',
-    'muscular': 'assets/atlas/muscular_system.jpg',
-    'nervous': 'assets/atlas/nervous_system.jpg',
-    'cardiovascular': 'assets/atlas/cardiovascular_system.jpg',
-    'respiratory': 'assets/atlas/respiratory_system.jpg',
-    'digestive': 'assets/atlas/digestive_system.jpg',
-    'urinary': 'assets/atlas/urinary_system.jpg',
-    'reproductive': 'assets/atlas/reproductive_system.jpg',
-    'endocrine': 'assets/atlas/endocrine_system.jpg',
-    'lymphatic': 'assets/atlas/lymphatic_system.jpg',
-    'skin_senses': 'assets/atlas/skin_senses_system.jpg',
-  };
-
-  static String? systemImageFor(String slug) {
-    final path = _systemImage[slug];
-    if (path == null) return null;
-    // Check if asset exists on disk (workspace) — in release builds all
-    // declared assets are present, but during dev the skin_senses image
-    // may not yet be generated.
-    return path;
-  }
+  static String? systemImageFor(String slug) => kAtlasSystemImages[slug];
+  static String? organImageFor(String slug) => kAtlasOrganImages[slug];
 
   @override
   void initState() {
@@ -250,7 +258,7 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
                     ];
                     final c1 = palettes[idx % palettes.length][0];
                     final c2 = palettes[idx % palettes.length][1];
-                    final imgPath = _systemImage[s['slug'].toString()];
+                    final imgPath = kAtlasSystemImages[s['slug'].toString()];
                     return Card(
                       margin: const EdgeInsets.only(bottom: 14),
                       clipBehavior: Clip.antiAlias,
@@ -382,20 +390,6 @@ class _AtlasSystemPageState extends State<AtlasSystemPage> {
   List<Map<String, dynamic>> organs = [];
   String search = '';
 
-  static const Map<String, String> _systemImage = {
-    'skeletal': 'assets/atlas/skeletal_system.jpg',
-    'muscular': 'assets/atlas/muscular_system.jpg',
-    'nervous': 'assets/atlas/nervous_system.jpg',
-    'cardiovascular': 'assets/atlas/cardiovascular_system.jpg',
-    'respiratory': 'assets/atlas/respiratory_system.jpg',
-    'digestive': 'assets/atlas/digestive_system.jpg',
-    'urinary': 'assets/atlas/urinary_system.jpg',
-    'reproductive': 'assets/atlas/reproductive_system.jpg',
-    'endocrine': 'assets/atlas/endocrine_system.jpg',
-    'lymphatic': 'assets/atlas/lymphatic_system.jpg',
-    'skin_senses': 'assets/atlas/skin_senses_system.jpg',
-  };
-
   @override
   void initState() {
     super.initState();
@@ -419,7 +413,7 @@ class _AtlasSystemPageState extends State<AtlasSystemPage> {
                                o['name_en'].toString().toLowerCase().contains(search.toLowerCase()) ||
                                (o['function'] ?? '').toString().contains(search) ||
                                (o['related_conditions'] ?? '').toString().contains(search)).toList();
-    final img = _systemImage[widget.system['slug'].toString()];
+    final img = kAtlasSystemImages[widget.system['slug'].toString()];
     return Scaffold(
       appBar: AppBar(title: Text(widget.system['name_ar'].toString())),
       body: loading
@@ -586,7 +580,10 @@ class _AtlasOrganPageState extends State<AtlasOrganPage> {
   @override
   Widget build(BuildContext context) {
     final o = widget.organ;
-    final imageUrl = (o['image_url'] ?? '').toString();
+    final slug = o['slug'].toString();
+    final dbImage = (o['image_url'] ?? '').toString();
+    final assetImage = kAtlasOrganImages[slug];
+    final imageUrl = dbImage.isNotEmpty ? dbImage : (assetImage ?? '');
     final hasImage = imageUrl.isNotEmpty && (imageUrl.startsWith('http') || imageUrl.startsWith('/') || imageUrl.startsWith('assets/'));
 
     return Scaffold(
