@@ -40,7 +40,8 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
       final prof = uid != null
           ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
           : null;
-      isAdminOrInstructor = prof?['role'] == 'admin' || prof?['role'] == 'instructor';
+      final role = prof?['role']?.toString() ?? '';
+      isAdminOrInstructor = role == 'admin' || role == 'superadmin' || role == 'instructor';
 
       final catRows = await supabase.from('medical_case_categories').select('id, name').eq('is_active', true).order('sort_order');
       var q = supabase.from('medical_cases').select('*').eq('status', 'published');
@@ -240,7 +241,141 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
                 ],
               ),
             ),
+      floatingActionButton: isAdminOrInstructor
+          ? FloatingActionButton.extended(
+              onPressed: _showCreateCaseDialog,
+              icon: const Icon(Icons.add_circle_outline_rounded),
+              label: const Text('حالة جديدة'),
+              backgroundColor: LamhahColors.navy,
+              foregroundColor: Colors.white,
+            )
+          : null,
     );
+  }
+
+  Future<void> _showCreateCaseDialog() async {
+    final titleCtrl = TextEditingController();
+    final complaintCtrl = TextEditingController();
+    final historyCtrl = TextEditingController();
+    final examCtrl = TextEditingController();
+    String specialty = 'باطنة';
+    String difficulty = 'intermediate';
+    final specialties = ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'عام'];
+    bool saving = false;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) {
+        return AlertDialog(
+          title: const Row(children: [
+            Icon(Icons.medical_services_rounded, color: LamhahColors.navy),
+            SizedBox(width: 10),
+            Text('إضافة حالة طبية جديدة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          ]),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TextField(
+                    controller: titleCtrl,
+                    decoration: appInput('عنوان الحالة (مثال: ألم صدري حاد)', Icons.title),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: specialty,
+                    decoration: appInput('التخصص', Icons.category),
+                    items: specialties.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+                    onChanged: (v) => setDlg(() => specialty = v ?? specialty),
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: difficulty,
+                    decoration: appInput('مستوى الصعوبة', Icons.bar_chart),
+                    items: const [
+                      DropdownMenuItem(value: 'beginner', child: Text('مبتدئ')),
+                      DropdownMenuItem(value: 'intermediate', child: Text('متوسط')),
+                      DropdownMenuItem(value: 'advanced', child: Text('متقدم')),
+                    ],
+                    onChanged: (v) => setDlg(() => difficulty = v ?? difficulty),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: complaintCtrl,
+                    maxLines: 2,
+                    decoration: appInput('الشكوى الرئيسية (Chief Complaint)', Icons.sick_outlined),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: historyCtrl,
+                    maxLines: 3,
+                    decoration: appInput('التاريخ المرضي', Icons.history_edu),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: examCtrl,
+                    maxLines: 3,
+                    decoration: appInput('الفحص السريري (النتائج)', Icons.fact_check_outlined),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'سيتم حفظ الحالة كـ"مسودة" ويمكنك مراجعتها وإكمال بقية التفاصيل (التشخيص، الخطة العلاجية، الأسئلة) من صفحة الإدارة قبل النشر.',
+                    style: TextStyle(fontSize: 11.5, color: Colors.black54, height: 1.5),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+              onPressed: saving ? null : () async {
+                if (titleCtrl.text.trim().isEmpty || complaintCtrl.text.trim().isEmpty) {
+                  ScaffoldMessenger.of(ctx).showSnackBar(
+                    const SnackBar(content: Text('أدخل العنوان والشكوى الرئيسية على الأقل'), backgroundColor: Colors.red),
+                  );
+                  return;
+                }
+                setDlg(() => saving = true);
+                try {
+                  final slugBase = titleCtrl.text.trim();
+                  final slug = 'case-${DateTime.now().millisecondsSinceEpoch}-${slugBase.substring(0, slugBase.length > 20 ? 20 : slugBase.length)}'
+                      .toLowerCase()
+                      .replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
+                  await supabase.from('medical_cases').insert({
+                    'title': titleCtrl.text.trim(),
+                    'slug': slug,
+                    'specialty': specialty,
+                    'difficulty': difficulty,
+                    'chief_complaint': complaintCtrl.text.trim(),
+                    'history': historyCtrl.text.trim(),
+                    'examination': examCtrl.text.trim(),
+                    'status': 'draft',
+                  });
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (e) {
+                  if (ctx.mounted) {
+                    ScaffoldMessenger.of(ctx).showSnackBar(
+                      SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red),
+                    );
+                  }
+                  setDlg(() => saving = false);
+                }
+              },
+              icon: saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white)) : const Icon(Icons.save),
+              label: Text(saving ? 'جاري الحفظ...' : 'حفظ كمسودة'),
+            ),
+          ],
+        );
+      }),
+    );
+    if (saved == true) {
+      if (mounted) showMessage(context, '✅ تم حفظ الحالة كمسودة. توجه لصفحة الإدارة لإكمالها ونشرها.');
+      load();
+    }
   }
 
   Widget _featuredCaseCard(Map<String, dynamic> c) {
@@ -715,6 +850,62 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   bool loading = true;
   List<Map<String, dynamic>> cases = [];
 
+  Future<void> _showCreateDialog() async {
+    final titleCtrl = TextEditingController();
+    final complaintCtrl = TextEditingController();
+    String specialty = 'باطنة';
+    bool saving = false;
+    final specialties = ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'عام'];
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setDlg) => AlertDialog(
+        title: const Text('إضافة حالة طبية جديدة'),
+        content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(controller: titleCtrl, decoration: appInput('العنوان', Icons.title)),
+          const SizedBox(height: 10),
+          DropdownButtonFormField<String>(
+            value: specialty,
+            decoration: appInput('التخصص', Icons.category),
+            items: specialties.map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
+            onChanged: (v) => setDlg(() => specialty = v ?? specialty),
+          ),
+          const SizedBox(height: 10),
+          TextField(controller: complaintCtrl, maxLines: 3, decoration: appInput('الشكوى الرئيسية', Icons.sick_outlined)),
+        ])),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(
+            onPressed: saving ? null : () async {
+              if (titleCtrl.text.trim().isEmpty) return;
+              setDlg(() => saving = true);
+              try {
+                final ts = DateTime.now().millisecondsSinceEpoch;
+                final tSlug = titleCtrl.text.trim();
+                final slug = 'case-$ts-${tSlug.substring(0, tSlug.length > 20 ? 20 : tSlug.length)}'
+                    .toLowerCase().replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
+                await supabase.from('medical_cases').insert({
+                  'title': titleCtrl.text.trim(),
+                  'slug': slug,
+                  'specialty': specialty,
+                  'chief_complaint': complaintCtrl.text.trim(),
+                  'status': 'draft',
+                });
+                if (ctx.mounted) Navigator.pop(ctx, true);
+              } catch (e) {
+                if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
+                setDlg(() => saving = false);
+              }
+            },
+            child: Text(saving ? '...' : 'حفظ'),
+          ),
+        ],
+      )),
+    );
+    if (saved == true) load();
+  }
+
+
   @override
   void initState() {
     super.initState();
@@ -758,7 +949,23 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   Widget build(BuildContext context) {
     if (loading) return pageLoading(label: 'جاري التحميل...');
     return Scaffold(
-      appBar: AppBar(title: const Text('إدارة الحالات الطبية')),
+      appBar: AppBar(
+        title: const Text('إدارة الحالات الطبية'),
+        actions: [
+          IconButton(
+            tooltip: 'إضافة حالة',
+            onPressed: _showCreateDialog,
+            icon: const Icon(Icons.add_circle_outline),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _showCreateDialog,
+        icon: const Icon(Icons.add),
+        label: const Text('حالة جديدة'),
+        backgroundColor: LamhahColors.navy,
+        foregroundColor: Colors.white,
+      ),
       body: RefreshIndicator(
         onRefresh: load,
         child: loadError != null

@@ -1,5 +1,7 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -14,6 +16,42 @@ const supabaseKey = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY', defaultVa
 
 /// Safe getter so Supabase.instance.client is never evaluated before Supabase.initialize()
 SupabaseClient get supabase => Supabase.instance.client;
+
+/// Invoke a Supabase Edge Function directly via HTTP — bypasses supabase-js
+/// URL construction which can produce malformed URLs in some builds.
+/// Returns parsed JSON response body. Throws on non-200 with the error message.
+Future<Map<String, dynamic>> invokeEdgeFunction(
+  String name, {
+  Map<String, dynamic>? body,
+}) async {
+  final client = Supabase.instance.client;
+  final session = client.auth.currentSession;
+  final token = session?.accessToken ?? '';
+  final base = supabaseUrl.replaceAll(RegExp(r'/+$'), '');
+  final uri = Uri.parse('$base/functions/v1/$name');
+  final resp = await http.post(
+    uri,
+    headers: {
+      'Content-Type': 'application/json',
+      'apikey': supabaseKey,
+      'Authorization': 'Bearer $token',
+      'x-client-info': 'lamhah-academy',
+    },
+    body: body != null ? jsonEncode(body) : '{}',
+  );
+  if (resp.statusCode >= 400) {
+    String msg = 'HTTP ${resp.statusCode}';
+    try {
+      final j = jsonDecode(resp.body) as Map<String, dynamic>;
+      msg = j['message']?.toString() ?? j['error']?.toString() ?? resp.body.substring(0, 300);
+    } catch (_) {
+      msg = resp.body.substring(0, 300);
+    }
+    throw Exception(msg);
+  }
+  if (resp.body.isEmpty) return {};
+  return jsonDecode(resp.body) as Map<String, dynamic>;
+}
 
 class LamhahColors {
   static const royalDark = Color(0xFF0A1F3D);

@@ -5367,8 +5367,8 @@ class InstructorStudentsPage extends StatefulWidget {
 
 class _InstructorStudentsPageState extends State<InstructorStudentsPage> {
   bool loading = true;
-  List<Map<String, dynamic>> enrollments = [];
-  Map<String, String> studentNames = {};
+  // Grouped by student_id: { student_id, name, courses: [{title, enrolled_at, status}], courses_count }
+  List<Map<String, dynamic>> groupedStudents = [];
 
   @override
   void initState() {
@@ -5390,7 +5390,7 @@ class _InstructorStudentsPageState extends State<InstructorStudentsPage> {
       if (courseIds.isEmpty) {
         if (!mounted) return;
         setState(() {
-          enrollments = [];
+          groupedStudents = [];
           loading = false;
         });
         return;
@@ -5407,20 +5407,44 @@ class _InstructorStudentsPageState extends State<InstructorStudentsPage> {
           list.map((e) => e['student_id'].toString()).toSet().toList();
       final nameMap = <String, String>{};
       if (sids.isNotEmpty) {
-        final profs = await supabase
-            .rpc('get_public_profiles', params: {'p_ids': sids});
-        if (profs is List) {
-          for (final p in profs) {
-            nameMap[p['id'].toString()] =
-                (p['full_name'] ?? 'طالب').toString();
+        try {
+          final profs = await supabase
+              .rpc('get_public_profiles', params: {'p_ids': sids});
+          if (profs is List) {
+            for (final p in profs) {
+              nameMap[p['id'].toString()] =
+                  (p['full_name'] ?? 'طالب').toString();
+            }
           }
-        }
+        } catch (_) {}
       }
+
+      // Group enrollments by student_id
+      final Map<String, Map<String, dynamic>> grouped = {};
+      for (final e in list) {
+        final sid = e['student_id'].toString();
+        final cTitle = ((e['courses'] as Map?)?['title'] ?? '').toString();
+        grouped.putIfAbsent(sid, () => {
+          'student_id': sid,
+          'name': nameMap[sid] ?? 'طالب',
+          'courses': <Map<String, dynamic>>[],
+          'first_enrolled': e['enrolled_at'],
+        });
+        (grouped[sid]!['courses'] as List).add({
+          'title': cTitle,
+          'enrolled_at': e['enrolled_at'],
+          'status': e['status']?.toString() ?? 'active',
+        });
+      }
+      final result = grouped.values.toList();
+      for (final s in result) {
+        s['courses_count'] = (s['courses'] as List).length;
+      }
+      result.sort((a, b) => (b['courses_count'] as int).compareTo(a['courses_count'] as int));
 
       if (!mounted) return;
       setState(() {
-        enrollments = list;
-        studentNames = nameMap;
+        groupedStudents = result;
         loading = false;
       });
     } catch (_) {
@@ -5431,48 +5455,84 @@ class _InstructorStudentsPageState extends State<InstructorStudentsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final totalEnrollments = groupedStudents.fold<int>(
+      0, (sum, s) => sum + ((s['courses'] as List).length as int));
     return Scaffold(
       appBar: AppBar(title: const Text('طلابي المشتركون')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
-              padding: const EdgeInsets.all(16),
-              children: [
-                buildGradientBanner(
-                  title: 'متابعة المتعلمين',
-                  subtitle:
-                      'إجمالي الاشتراكات في دوراتك: ${enrollments.length}',
-                ),
-                const SizedBox(height: 14),
-                if (enrollments.isEmpty)
-                  const Card(
-                    child: Padding(
-                      padding: EdgeInsets.all(24),
-                      child: Center(
-                        child: Text('لا يوجد طلاب مشتركون في دوراتك بعد.'),
-                      ),
-                    ),
+          : RefreshIndicator(
+              onRefresh: loadStudents,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  buildGradientBanner(
+                    title: 'متابعة المتعلمين',
+                    subtitle: '${groupedStudents.length} طالب مشترك • $totalEnrollments اشتراك في دوراتك',
                   ),
-                ...enrollments.map((e) {
-                  final sName =
-                      studentNames[e['student_id'].toString()] ?? 'طالب';
-                  final cTitle =
-                      ((e['courses'] as Map?)?['title'] ?? '').toString();
-                  return Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        backgroundColor: LamhahColors.softBlue,
-                        child: Icon(Icons.person, color: LamhahColors.navy),
+                  const SizedBox(height: 14),
+                  if (groupedStudents.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(
+                          child: Text('لا يوجد طلاب مشتركون في دوراتك بعد.'),
+                        ),
                       ),
-                      title: Text(sName),
-                      subtitle: Text(
-                        '$cTitle • ${formatDateAr(e['enrolled_at'])}',
-                      ),
-                      trailing: Chip(label: Text(e['status'].toString())),
                     ),
-                  );
-                }),
-              ],
+                  ...groupedStudents.map((s) {
+                    final courses = List<Map<String, dynamic>>.from(s['courses'] as List);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(children: [
+                              const CircleAvatar(
+                                backgroundColor: LamhahColors.softBlue,
+                                child: Icon(Icons.person, color: LamhahColors.navy),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(s['name'].toString(),
+                                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                                    Text('مشترك في ${courses.length} دورة',
+                                        style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                                  ],
+                                ),
+                              ),
+                              Chip(
+                                label: Text('${courses.length}'),
+                                backgroundColor: LamhahColors.softBlue,
+                                labelStyle: const TextStyle(color: LamhahColors.navy, fontWeight: FontWeight.bold),
+                              ),
+                            ]),
+                            const SizedBox(height: 10),
+                            const Divider(height: 1),
+                            const SizedBox(height: 8),
+                            ...courses.map((c) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Row(children: [
+                                const Icon(Icons.check_circle, size: 16, color: Colors.green),
+                                const SizedBox(width: 8),
+                                Expanded(child: Text(c['title'].toString(),
+                                    style: const TextStyle(fontSize: 13))),
+                                Text(formatDateAr(c['enrolled_at']?.toString() ?? ''),
+                                    style: const TextStyle(fontSize: 11, color: Colors.black45)),
+                              ]),
+                            )),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
             ),
     );
   }
