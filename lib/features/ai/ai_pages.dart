@@ -535,10 +535,12 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
       if (ok) {
         showMessage(context, '✅ تم حفظ المفتاح والاتصال بنجاح بالنموذج ${data['model']}');
         keyCtrl.clear();
-        if (ok) await _toggleSystem('ai_enabled', true);
+        await _toggleSystem('ai_enabled', true);
         await load();
       } else {
-        showMessage(context, 'فشل الاتصال: ${data['message'] ?? 'خطأ'}', isError: true);
+        // Still save the key (admin might want to save it and fix later)
+        showMessage(context, '⚠️ تم حفظ المفتاح لكن فشل الاتصال: ${data['message'] ?? 'خطأ'}\nتأكد من صحة المفتاح من console.x.ai', isError: true);
+        keyCtrl.clear();
         await load();
       }
     } catch (e) {
@@ -559,11 +561,14 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
   Future<void> testConnection() async {
     setState(() => testing = true);
     try {
-      // Load current key from DB
-      final s = await supabase.from('platform_settings')
-          .select('ai_api_key, ai_model')
-          .eq('id', 1).maybeSingle();
-      final curKey = (s?['ai_api_key'] ?? '').toString();
+      // If user typed a new key in the field, test that; otherwise test the stored key
+      var curKey = keyCtrl.text.trim();
+      if (curKey.isEmpty) {
+        final s = await supabase.from('platform_settings')
+            .select('ai_api_key, ai_model')
+            .eq('id', 1).maybeSingle();
+        curKey = (s?['ai_api_key'] ?? '').toString();
+      }
       if (curKey.isEmpty) {
         if (mounted) showMessage(context, 'لا يوجد مفتاح محفوظ. الصق المفتاح أولاً.', isError: true);
         setState(() => testing = false);
@@ -669,7 +674,14 @@ class _AiConnectionTabState extends State<_AiConnectionTab> {
                       ],
                       const SizedBox(height: 16),
                       TextField(controller: keyCtrl, obscureText: true,
-                          decoration: appInput('مفتاح API جديد (يُحفظ على الخادم)', Icons.vpn_key_rounded)),
+                          decoration: appInput('مفتاح API جديد (يبدأ بـ xai- أو xpl_)', Icons.vpn_key_rounded)),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4, right: 4),
+                        child: Text(
+                          'احصل على المفتاح من ➜ console.x.ai',
+                          style: TextStyle(fontSize: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
+                        ),
+                      ),
                       const SizedBox(height: 10),
                       Row(
                         children: [
