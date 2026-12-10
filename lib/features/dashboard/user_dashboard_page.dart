@@ -756,7 +756,7 @@ class _UserDashboardState extends State<UserDashboard> {
             title: 'أسعار الصرف والعملات',
             subtitle:
                 'التحكم بسعر صرف الدولار مقابل الريال اليمني والسعودي وإضافة عملات جديدة',
-            badge: '1$ = 530 ر.ي',
+            badge: '1\$ = 530 ر.ي',
             onTap: () =>
                 _openAndRefresh(const AdminPaymentsPage(initialTab: 2)),
           ),

@@ -200,7 +200,7 @@ class PlatformConfig extends ChangeNotifier {
     return usdAmount.toDouble() * target.exchangeRate;
   }
 
-  String formatNumberSmart(double value) {
+  String formatNumberSmart(num value) {
     if ((value - value.roundToDouble()).abs() < 0.005) {
       final intStr = value.round().toString();
       return _addThousandsSeparator(intStr);
