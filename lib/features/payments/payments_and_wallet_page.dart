@@ -814,16 +814,21 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     );
     if (data == null || !mounted) return;
     try {
-      await supabase.from('supported_currencies').upsert(
-        {
-          ...data,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        },
-        onConflict: 'code',
-      );
+      final makeDefault = data['is_default'] == true;
+      final payload = Map<String, dynamic>.from(data)..remove('is_default');
+      payload['updated_at'] = DateTime.now().toUtc().toIso8601String();
+      await supabase.from('supported_currencies').upsert(payload, onConflict: 'code');
+      if (makeDefault) {
+        // Clear all defaults, then set this one
+        await supabase.from('supported_currencies').update({'is_default': false}).neq('code', data['code']);
+        await supabase.from('supported_currencies').update({'is_default': true, 'sort_order': 1, 'is_active': true}).eq('code', data['code']);
+        // Push others down a bit
+        await supabase.from('supported_currencies').update({'sort_order': 2}).eq('code', 'USD');
+        await supabase.from('supported_currencies').update({'sort_order': 3}).eq('code', 'SAR');
+      }
       await PlatformConfig.instance.refresh(includeInactive: true);
       if (!mounted) return;
-      showMessage(context, 'تم حفظ وتحديث سعر الصرف بنجاح ✓');
+      showMessage(context, makeDefault ? 'تم حفظ العملة وجعلها الافتراضية بنجاح ✓' : 'تم حفظ وتحديث سعر الصرف بنجاح ✓');
       await loadAll();
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message, isError: true);
@@ -1110,7 +1115,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                         title: 'إدارة العملات وأسعار الصرف الحية',
                         subtitle:
                             'تحكم بسعر صرف الدولار مقابل الريال اليمني والعملات الأخرى؛ تنعكس الأسعار فوراً على جميع الدورات وصفحة الدفع.',
-                        badge: 'العملة المرجعية الأساسية: 1 دولار أمريكي (USD)',
+                        badge: 'العملة الافتراضية: الريال اليمني (ر.ي) • العملة المرجعية: USD',
                       ),
                       const SizedBox(height: 14),
                       FilledButton.icon(
@@ -1128,7 +1133,8 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                       const SizedBox(height: 14),
                       ...currencies.map((c) {
                         final code = c['code'].toString();
-                        final isUsd = code == 'USD';
+                        final bool isAnchor = code == 'USD'; // USD stays anchor for exchange rate math
+                        final bool isDefault = c['is_default'] == true;
                         final rate = num.tryParse(
                               c['exchange_rate'].toString(),
                             ) ??
@@ -1177,19 +1183,21 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                             subtitle: Padding(
                               padding: const EdgeInsets.only(top: 4),
                               child: Text(
-                                isUsd
-                                    ? 'العملة الأساسية للتسعير والمحافظ (1 USD)'
+                                isAnchor
+                                    ? 'العملة المرجعية لحساب أسعار الصرف'
                                     : 'سعر الصرف الحالي: 1 دولار = ${cfg.formatNumberSmart(rate.toDouble())} ${c['symbol']}',
                                 style: TextStyle(
-                                  color: isUsd
+                                  color: isAnchor
                                       ? Colors.black54
                                       : LamhahColors.emerald,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
                             ),
-                            trailing: isUsd
-                                ? const Chip(label: Text('أساسية'))
+                            trailing: isDefault
+                                ? Chip(label: const Text('الافتراضية'), backgroundColor: LamhahColors.gold.withValues(alpha: 0.2), labelStyle: const TextStyle(color: LamhahColors.navy, fontWeight: FontWeight.bold))
+                                : isAnchor
+                                ? const Chip(label: Text('مرجعية'))
                                 : FilledButton.tonalIcon(
                                     onPressed: () =>
                                         addOrEditCurrency(existing: c),
@@ -1451,6 +1459,7 @@ class _CurrencyRateDialogState extends State<_CurrencyRateDialog> {
   late final TextEditingController symbolCtrl;
   late final TextEditingController rateCtrl;
   bool isActive = true;
+  bool makeDefault = false;
 
   @override
   void initState() {
@@ -1465,6 +1474,7 @@ class _CurrencyRateDialogState extends State<_CurrencyRateDialog> {
       text: (e?['exchange_rate'] ?? '530').toString(),
     );
     isActive = e?['is_active'] != false;
+    makeDefault = e?['is_default'] == true;
   }
 
   @override
@@ -1526,6 +1536,15 @@ class _CurrencyRateDialogState extends State<_CurrencyRateDialog> {
               value: isActive,
               onChanged: (v) => setState(() => isActive = v),
             ),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('اجعلها العملة الافتراضية للمنصة'),
+              subtitle: const Text('ستظهر أولاً لجميع المستخدمين عند فتح التطبيق', style: TextStyle(fontSize: 12)),
+              value: makeDefault,
+              onChanged: codeCtrl.text.trim().toUpperCase() == 'USD'
+                  ? null
+                  : (v) => setState(() => makeDefault = v),
+            ),
           ],
         ),
       ),
@@ -1547,12 +1566,14 @@ class _CurrencyRateDialogState extends State<_CurrencyRateDialog> {
                 rate <= 0) {
               return;
             }
+            // If making this default, clear all defaults first via post-update trigger in DB? We do it in addOrEditCurrency.
             Navigator.pop(context, {
               'code': code,
               'name_ar': nameCtrl.text.trim(),
               'symbol': symbolCtrl.text.trim(),
               'exchange_rate': rate,
               'is_active': isActive,
+              'is_default': makeDefault,
               'sort_order': widget.existing?['sort_order'] ?? 5,
             });
           },
