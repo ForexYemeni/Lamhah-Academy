@@ -18,6 +18,7 @@ Future<void> main() async {
       url: supabaseUrl,
       publishableKey: supabaseKey,
     );
+    await PlatformConfig.instance.refresh();
     runApp(const LamhahApp());
   } catch (_) {
     runApp(const LamhahApp(configError: true));

@@ -3,6 +3,186 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 
+/// Reusable Executive Royal Partnership & Commission Agreement Card/Dialog
+class PartnershipAgreementSheet extends StatelessWidget {
+  final double academyRate;
+
+  const PartnershipAgreementSheet({
+    super.key,
+    required this.academyRate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
+    final instructorRate = (100 - academyRate).clamp(0, 100);
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(26)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 620),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(22),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      LamhahColors.royalDark,
+                      LamhahColors.navy,
+                      LamhahColors.blue,
+                    ],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                ),
+                child: Column(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: LamhahColors.gold.withValues(alpha: 0.18),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: LamhahColors.gold.withValues(alpha: 0.6),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.handshake_rounded,
+                        color: LamhahColors.gold,
+                        size: 32,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      cfg.agreementTitle,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _ratePill(
+                            label: 'حصتك الصافية كمدرّب',
+                            value: '${cfg.formatNumberSmart(instructorRate.toDouble())}%',
+                            highlight: true,
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _ratePill(
+                            label: 'نسبة إدارة الأكاديمية',
+                            value: '${cfg.formatNumberSmart(academyRate)}%',
+                            highlight: false,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(22),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'بنود وشروط الشراكة المالية والأكاديمية:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 16,
+                        color: LamhahColors.navy,
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFF),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: SelectableText(
+                        cfg.agreementTerms,
+                        style: const TextStyle(
+                          height: 1.75,
+                          fontSize: 14,
+                          color: Colors.black87,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: LamhahColors.navy,
+                        padding: const EdgeInsets.symmetric(vertical: 13),
+                      ),
+                      onPressed: () => Navigator.pop(context),
+                      child: const Text('اطلعت وأغلق النافذة'),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _ratePill({
+    required String label,
+    required String value,
+    required bool highlight,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+      decoration: BoxDecoration(
+        color: highlight
+            ? LamhahColors.gold.withValues(alpha: 0.22)
+            : Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+          color: highlight
+              ? LamhahColors.gold
+              : Colors.white.withValues(alpha: 0.24),
+        ),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: highlight ? LamhahColors.gold : Colors.white,
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+              color: Colors.white70,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class InstructorApplicationPage extends StatefulWidget {
   const InstructorApplicationPage({super.key});
 
@@ -34,9 +214,10 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
   }
 
   Future<void> _prefillFromAccount() async {
+    await PlatformConfig.instance.refresh();
     final user = supabase.auth.currentUser;
     if (user == null) {
-      setState(() => initialLoading = false);
+      if (mounted) setState(() => initialLoading = false);
       return;
     }
 
@@ -104,7 +285,11 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
     }
 
     if (!acceptedTerms) {
-      showMessage(context, 'يجب الموافقة على شروط الانضمام', isError: true);
+      showMessage(
+        context,
+        'يرجى قراءة والموافقة على اتفاقية نسبة الأرباح بين المدرب والإدارة أولاً',
+        isError: true,
+      );
       return;
     }
 
@@ -123,6 +308,7 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
     setState(() => loading = true);
 
     try {
+      final cfg = PlatformConfig.instance;
       final existing = await supabase
           .from('instructor_applications')
           .select('id,status')
@@ -141,6 +327,8 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
         'linkedin_url': _nullable(linkedinController.text),
         'sample_work_url': _nullable(sampleController.text),
         'terms_accepted': true,
+        'agreed_academy_rate': cfg.defaultAcademyCommissionRate,
+        'agreement_accepted_at': DateTime.now().toUtc().toIso8601String(),
         'status': 'pending',
       };
 
@@ -163,7 +351,7 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
       }).eq('id', user.id);
 
       if (!mounted) return;
-      showMessage(context, 'تم إرسال طلب الانضمام للمراجعة بنجاح');
+      showMessage(context, 'تم إرسال طلب الانضمام والموافقة على الاتفاقية بنجاح');
       Navigator.pop(context, true);
     } on PostgrestException catch (e) {
       if (mounted) {
@@ -204,18 +392,21 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
   @override
   Widget build(BuildContext context) {
     if (initialLoading) {
-      return pageLoading(label: 'جاري تحميل بياناتك...');
+      return pageLoading(label: 'جاري تحميل بياناتك واتفاقية الانضمام...');
     }
 
+    final cfg = PlatformConfig.instance;
+    final academyRate = cfg.defaultAcademyCommissionRate;
+    final instructorRate = cfg.instructorShareRate;
     final adminNote = existingApp?['admin_note']?.toString() ?? '';
 
     return Scaffold(
-      appBar: AppBar(title: const Text('طلب الانضمام كمدرّس')),
+      appBar: AppBar(title: const Text('طلب الانضمام كمدرّب معتمد')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(18),
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 600),
+            constraints: const BoxConstraints(maxWidth: 640),
             child: Column(
               children: [
                 if (adminNote.isNotEmpty)
@@ -246,41 +437,33 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
                       ),
                     ),
                   ),
+
+                // Royal Header Banner
+                buildGradientBanner(
+                  title: existingApp != null
+                      ? 'تحديث طلب الانضمام كمدرّب'
+                      : 'انضم إلى نخبة مدرّبي أكاديمية لمحة',
+                  subtitle:
+                      'قدّم دوراتك الاحترافية للطلاب في كل مكان واحصل على أرباحك بشفافية تامة',
+                  badge:
+                      'حصتك الصافية ${cfg.formatNumberSmart(instructorRate)}% • نسبة الأكاديمية ${cfg.formatNumberSmart(academyRate)}%',
+                ),
+                const SizedBox(height: 16),
+
                 Card(
                   color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(24),
+                  ),
                   child: Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Icon(
-                          Icons.workspace_premium,
-                          color: LamhahColors.gold,
-                          size: 55,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          existingApp != null
-                              ? 'تحديث طلب الانضمام كمدرّس'
-                              : 'انضم إلى نخبة مدرّسي لمحة',
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.bold,
-                            color: LamhahColors.navy,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        const Text(
-                          'أرسل بياناتك المهنية وسيقوم فريق الأكاديمية بمراجعتها.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54),
-                        ),
-                        const SizedBox(height: 22),
                         _field(nameController, 'الاسم الكامل *', Icons.person),
                         _field(
                           phoneController,
-                          'رقم الهاتف *',
+                          'رقم الهاتف / واتساب *',
                           Icons.phone,
                           keyboard: TextInputType.phone,
                         ),
@@ -291,7 +474,7 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
                         ),
                         _field(
                           qualificationsController,
-                          'المؤهلات والشهادات *',
+                          'المؤهلات والشهادات العلمية *',
                           Icons.workspace_premium,
                           maxLines: 3,
                         ),
@@ -303,7 +486,7 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
                         ),
                         _field(
                           bioController,
-                          'نبذة مهنية عنك *',
+                          'نبذة مهنية عنك وعن خبرتك التدريبية *',
                           Icons.description,
                           maxLines: 4,
                         ),
@@ -321,52 +504,187 @@ class _InstructorApplicationPageState extends State<InstructorApplicationPage> {
                         ),
                         _field(
                           sampleController,
-                          'رابط نموذج من أعمالك (اختياري)',
+                          'رابط نموذج من شروحاتك أو أعمالك (اختياري)',
                           Icons.video_library,
                           keyboard: TextInputType.url,
                         ),
-                        const SizedBox(height: 12),
-                        CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: acceptedTerms,
-                          onChanged: (v) {
-                            setState(() => acceptedTerms = v ?? false);
-                          },
-                          title: const Text(
-                            'أقر بصحة البيانات وأوافق على مراجعة طلبي وشروط الأكاديمية.',
+                        const SizedBox(height: 8),
+
+                        // Official Instructor & Academy Revenue Split Agreement Box
+                        Container(
+                          padding: const EdgeInsets.all(16),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            ),
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(
+                              color: LamhahColors.goldDeep.withValues(alpha: 0.45),
+                            ),
                           ),
-                          controlAffinity: ListTileControlAffinity.leading,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                children: [
+                                  const Icon(
+                                    Icons.handshake_rounded,
+                                    color: Color(0xFF92400E),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      cfg.agreementTitle,
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 14.5,
+                                        color: Color(0xFF78350F),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            '${cfg.formatNumberSmart(instructorRate)}%',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 19,
+                                              color: LamhahColors.emerald,
+                                            ),
+                                          ),
+                                          const Text(
+                                            'نسبة أرباح المدرب',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: Colors.black54,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Container(
+                                      padding: const EdgeInsets.all(10),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: Column(
+                                        children: [
+                                          Text(
+                                            '${cfg.formatNumberSmart(academyRate)}%',
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 19,
+                                              color: LamhahColors.navy,
+                                            ),
+                                          ),
+                                          const Text(
+                                            'نسبة إدارة الأكاديمية',
+                                            style: TextStyle(
+                                              fontSize: 11.5,
+                                              color: Colors.black54,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 10),
+                              Align(
+                                alignment: Alignment.centerLeft,
+                                child: TextButton.icon(
+                                  onPressed: () {
+                                    showDialog(
+                                      context: context,
+                                      builder: (_) => PartnershipAgreementSheet(
+                                        academyRate: academyRate,
+                                      ),
+                                    );
+                                  },
+                                  icon: const Icon(
+                                    Icons.menu_book_rounded,
+                                    size: 18,
+                                  ),
+                                  label: const Text(
+                                    'قراءة نص الاتفاقية كاملةً',
+                                    style: TextStyle(fontWeight: FontWeight.bold),
+                                  ),
+                                ),
+                              ),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                value: acceptedTerms,
+                                onChanged: (v) {
+                                  setState(() => acceptedTerms = v ?? false);
+                                },
+                                title: Text(
+                                  'أقر بصحة البيانات وأوافق رسمياً على اتفاقية الشراكة وتوزيع الأرباح (${cfg.formatNumberSmart(instructorRate)}% للمدرب / ${cfg.formatNumberSmart(academyRate)}% للأكاديمية).',
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF78350F),
+                                  ),
+                                ),
+                                controlAffinity:
+                                    ListTileControlAffinity.leading,
+                              ),
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: 15),
+
+                        const SizedBox(height: 18),
                         SizedBox(
                           height: 52,
-                          child: FilledButton(
+                          child: FilledButton.icon(
                             onPressed: loading ? null : submitApplication,
                             style: FilledButton.styleFrom(
                               backgroundColor: LamhahColors.navy,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(16),
+                              ),
                             ),
-                            child: loading
+                            icon: loading
                                 ? const SizedBox(
-                                    width: 24,
-                                    height: 24,
+                                    width: 22,
+                                    height: 22,
                                     child: CircularProgressIndicator(
                                       color: Colors.white,
                                       strokeWidth: 2.5,
                                     ),
                                   )
-                                : Text(
-                                    existingApp != null
-                                        ? 'حفظ وإعادة إرسال للمراجعة'
-                                        : 'إرسال طلب الانضمام',
+                                : const Icon(
+                                    Icons.verified_outlined,
+                                    color: LamhahColors.gold,
                                   ),
+                            label: Text(
+                              existingApp != null
+                                  ? 'حفظ وإعادة إرسال للمراجعة'
+                                  : 'الموافقة على الاتفاقية وإرسال الطلب',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15.5,
+                              ),
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 10),
-                        const Text(
-                          'إرسال الطلب لا يمنح صلاحية المدرّس تلقائياً. '
-                          'تفعيل الصلاحية يتطلب موافقة إدارة الأكاديمية.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(color: Colors.black54, fontSize: 12),
                         ),
                       ],
                     ),
@@ -414,7 +732,7 @@ class ApplicationStatusCard extends StatelessWidget {
     final info = switch (status) {
       'approved' => (
           'تمت الموافقة على طلبك',
-          'أصبحت صلاحية المدرّس مفعّلة في حسابك. اسحب الشاشة للتحديث.',
+          'أصبحت صلاحية المدرّب مفعّلة في حسابك. اسحب الشاشة للتحديث.',
           Colors.green,
           Icons.check_circle,
         ),
@@ -431,8 +749,8 @@ class ApplicationStatusCard extends StatelessWidget {
           Icons.info,
         ),
       _ => (
-          'طلبك قيد المراجعة',
-          'سيقوم فريق الأكاديمية بمراجعة بياناتك وإشعارك بالنتيجة.',
+          'طلبك قيد المراجعة لدى الإدارة',
+          'سيقوم فريق الأكاديمية بمراجعة بياناتك وإشعارك بالنتيجة قريباً.',
           LamhahColors.blue,
           Icons.hourglass_top,
         ),
@@ -443,6 +761,7 @@ class ApplicationStatusCard extends StatelessWidget {
     return Card(
       color: Colors.white,
       margin: const EdgeInsets.only(bottom: 14),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
       child: Padding(
         padding: const EdgeInsets.all(17),
         child: Column(
@@ -559,7 +878,7 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
     String newStatus,
   ) async {
     final decisionTitle = switch (newStatus) {
-      'approved' => 'قبول المتقدم وتفعيل صلاحية مدرّس',
+      'approved' => 'قبول المتقدم وتفعيل صلاحية مدرّب معتمد',
       'needs_more_info' => 'طلب استكمال البيانات',
       'rejected' => 'رفض الطلب',
       _ => 'مراجعة الطلب',
@@ -602,7 +921,7 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
 
   String statusLabel(String status) {
     return switch (status) {
-      'approved' => 'مقبول',
+      'approved' => 'مقبول ومعتمد',
       'rejected' => 'مرفوض',
       'needs_more_info' => 'يحتاج استكمال',
       _ => 'قيد المراجعة',
@@ -626,7 +945,7 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('طلبات المدرّسين'),
+        title: const Text('طلبات انضمام المدرّبين'),
         actions: [
           IconButton(
             onPressed: loading ? null : loadApplications,
@@ -642,10 +961,10 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   buildGradientBanner(
-                    title: 'إدارة طلبات الانضمام',
-                    subtitle: 'إجمالي الطلبات: ${applications.length}',
+                    title: 'مراجعة واعتماد المدرّبين',
+                    subtitle: 'إجمالي الطلبات المستلمة: ${applications.length}',
                     badge:
-                        'قيد المراجعة: ${applications.where((a) => a['status'] == 'pending').length}',
+                        'بانتظار الاعتماد: ${applications.where((a) => a['status'] == 'pending').length}',
                   ),
                   const SizedBox(height: 14),
                   SingleChildScrollView(
@@ -674,25 +993,45 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                     final status =
                         application['status']?.toString() ?? 'pending';
                     final expertise = application['expertise'];
+                    final agreedRate = num.tryParse(
+                          (application['agreed_academy_rate'] ?? '20')
+                              .toString(),
+                        ) ??
+                        20;
+                    final instShare = (100 - agreedRate).clamp(0, 100);
 
                     return Card(
                       color: Colors.white,
                       margin: const EdgeInsets.only(bottom: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
                       child: Padding(
-                        padding: const EdgeInsets.all(15),
+                        padding: const EdgeInsets.all(18),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Row(
                               children: [
-                                const CircleAvatar(
-                                  backgroundColor: LamhahColors.softBlue,
-                                  child: Icon(
-                                    Icons.person,
-                                    color: LamhahColors.navy,
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        LamhahColors.royalDark,
+                                        LamhahColors.navy,
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: const Icon(
+                                    Icons.person_rounded,
+                                    color: LamhahColors.gold,
                                   ),
                                 ),
-                                const SizedBox(width: 10),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -704,6 +1043,7 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                                         style: const TextStyle(
                                           fontWeight: FontWeight.bold,
                                           fontSize: 17,
+                                          color: LamhahColors.navy,
                                         ),
                                       ),
                                       Text(
@@ -737,8 +1077,55 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                                 ),
                               ],
                             ),
-                            const Divider(height: 25),
-                            _detail('الهاتف', application['phone']),
+                            const SizedBox(height: 12),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: LamhahColors.emerald
+                                    .withValues(alpha: 0.08),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: LamhahColors.emerald
+                                      .withValues(alpha: 0.3),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.handshake_rounded,
+                                    size: 18,
+                                    color: LamhahColors.emerald,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'وافق على اتفاقية النسبة: المدرب $instShare% • الأكاديمية $agreedRate%',
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.bold,
+                                        color: LamhahColors.navy,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const Divider(height: 24),
+                            if ((application['phone'] ?? '')
+                                .toString()
+                                .isNotEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 10),
+                                child: buildCopyableAccountBox(
+                                  context,
+                                  title: 'رقم هاتف / واتساب المتقدم',
+                                  value: application['phone'].toString(),
+                                  copyLabel: 'رقم الهاتف',
+                                ),
+                              ),
                             _detail(
                               'التخصص',
                               expertise is List
@@ -750,7 +1137,7 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                               'سنوات الخبرة',
                               application['experience_years']?.toString(),
                             ),
-                            _detail('النبذة', application['bio']),
+                            _detail('النبذة المهنية', application['bio']),
                             _linkDetail(
                               'معرض الأعمال',
                               application['portfolio_url'],
@@ -770,7 +1157,7 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                                 'ملاحظة الإدارة',
                                 application['admin_note'],
                               ),
-                            const Divider(height: 25),
+                            const Divider(height: 24),
                             Wrap(
                               spacing: 8,
                               runSpacing: 8,
@@ -781,9 +1168,9 @@ class _AdminApplicationsPageState extends State<AdminApplicationsPage> {
                                         ? null
                                         : () => review(application, 'approved'),
                                     icon: const Icon(Icons.check),
-                                    label: const Text('قبول'),
+                                    label: const Text('اعتماد كمدرّب'),
                                     style: FilledButton.styleFrom(
-                                      backgroundColor: Colors.green,
+                                      backgroundColor: Colors.green.shade700,
                                     ),
                                   ),
                                 if (status != 'needs_more_info')

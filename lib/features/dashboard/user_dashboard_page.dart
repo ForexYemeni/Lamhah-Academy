@@ -233,6 +233,7 @@ class _UserDashboardState extends State<UserDashboard> {
           ],
         ),
         actions: [
+          const CurrencySelectorAction(darkBackground: true),
           IconButton(
             tooltip: 'مركز الإشعارات',
             onPressed: () => _openAndRefresh(const NotificationsPage()),
@@ -371,6 +372,75 @@ class _UserDashboardState extends State<UserDashboard> {
                       ),
                       const SizedBox(height: 22),
                       _buildKpiStrip(role),
+                      const SizedBox(height: 14),
+                      // Live exchange rate & commission split indicator
+                      ListenableBuilder(
+                        listenable: PlatformConfig.instance,
+                        builder: (context, _) {
+                          final cfg = PlatformConfig.instance;
+                          final yer = cfg.currencyByCode('YER');
+                          final sar = cfg.currencyByCode('SAR');
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: LamhahColors.gold
+                                    .withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Wrap(
+                              spacing: 14,
+                              runSpacing: 6,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.currency_exchange_rounded,
+                                      size: 16,
+                                      color: LamhahColors.gold,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      '1\$ = ${cfg.formatNumberSmart(yer.exchangeRate)} ${yer.symbol}  •  ${cfg.formatNumberSmart(sar.exchangeRate)} ${sar.symbol}',
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      Icons.handshake_rounded,
+                                      size: 16,
+                                      color: LamhahColors.gold,
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'حصة المدرب ${cfg.formatNumberSmart(cfg.instructorShareRate)}% • الأكاديمية ${cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate)}%',
+                                      style: const TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -681,6 +751,26 @@ class _UserDashboardState extends State<UserDashboard> {
             onTap: () => _openAndRefresh(const AdminPaymentsPage()),
           ),
           _LuxuryTileData(
+            icon: Icons.currency_exchange_rounded,
+            accent: const Color(0xFF0D9488),
+            title: 'أسعار الصرف والعملات',
+            subtitle:
+                'التحكم بسعر صرف الدولار مقابل الريال اليمني والسعودي وإضافة عملات جديدة',
+            badge: '1$ = 530 ر.ي',
+            onTap: () =>
+                _openAndRefresh(const AdminPaymentsPage(initialTab: 2)),
+          ),
+          _LuxuryTileData(
+            icon: Icons.handshake_rounded,
+            accent: const Color(0xFFB45309),
+            title: 'اتفاقية نسبة المدرب',
+            subtitle:
+                'تحديد نسبة عمولة الأكاديمية وتحرير بنود اتفاقية الشراكة المالية مع المدربين',
+            badge: 'حصة المدرب 80%',
+            onTap: () =>
+                _openAndRefresh(const AdminPaymentsPage(initialTab: 3)),
+          ),
+          _LuxuryTileData(
             icon: Icons.verified_user_rounded,
             accent: const Color(0xFF7C3AED),
             title: 'طلبات انضمام المدرّسين',
@@ -749,6 +839,21 @@ class _UserDashboardState extends State<UserDashboard> {
             subtitle:
                 'كشف تفصيلي بعوائد المبيعات وطلب تحويل الرصيد المتاح لحسابك',
             onTap: () => _openAndRefresh(const InstructorWalletPage()),
+          ),
+          _LuxuryTileData(
+            icon: Icons.handshake_rounded,
+            accent: const Color(0xFFB45309),
+            title: 'اتفاقية الشراكة ونسبة الأرباح',
+            subtitle:
+                'قراءة بنود اتفاقية الشراكة المالية وتقسيم العوائد بينك وبين الأكاديمية',
+            badge: 'حصة المدرب 80%',
+            onTap: () => showDialog(
+              context: context,
+              builder: (_) => PartnershipAgreementSheet(
+                academyRate:
+                    PlatformConfig.instance.defaultAcademyCommissionRate,
+              ),
+            ),
           ),
           _LuxuryTileData(
             icon: Icons.explore_rounded,
