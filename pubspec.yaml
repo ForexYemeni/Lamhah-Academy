@@ -1,7 +1,7 @@
 name: lamhah_academy
 description: أكاديمية لمحة - منصة تعليمية طبية يمنية
 publish_to: 'none'
-version: 1.3.1+21
+version: 1.3.2+22
 
 environment:
   sdk: ^3.5.0
@@ -20,6 +20,7 @@ dependencies:
   http: ^1.2.2
   qr_flutter: ^4.1.0
   webview_flutter: ^4.8.0
+  webview_flutter_android: ^3.16.9
   video_player: ^2.9.2
   audioplayers: ^6.1.0
   flutter_markdown: ^0.7.4

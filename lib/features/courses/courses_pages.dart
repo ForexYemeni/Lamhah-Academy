@@ -1,9 +1,13 @@
+import 'dart:io' show Platform;
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2744,20 +2748,29 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final vid = _extractYoutubeId(mediaUrl);
         if (vid != null && vid.isNotEmpty) {
           _ytVideoId = vid;
-          // Desktop Chrome UA (no ; wv marker = no WebView detection = no error 153)
-          final embedUrl =
-              'https://www.youtube-nocookie.com/embed/$vid'
-              '?rel=0&modestbranding=1&controls=1&playsinline=1&fs=0'
-              '&iv_load_policy=3&cc_load_policy=0&autohide=1';
+          // Self-contained HTML page that uses YouTube IFrame Player API.
+          // Key fixes for error 153:
+          //  1. Desktop Chrome User-Agent (no "; wv" WebView marker)
+          //  2. setMediaPlaybackRequiresUserGesture(false) on Android
+          //  3. DOM storage enabled by default in webview_flutter 4.x
+          //  4. Privacy-enhanced youtube-nocookie.com
+          //  5. Block all navigation away from the player
+          final html = '<!DOCTYPE html><html><head>'
+              '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
+              '<style>*{margin:0;padding:0;border:0;overflow:hidden}html,body{width:100%;height:100%;background:#000}#player{position:absolute;top:0;left:0;width:100%;height:100%}</style>'
+              '</head><body><div id="player"></div>'
+              '<script src="https://www.youtube.com/iframe_api"></script>'
+              '<script>'
+              'var p;function onYouTubeIframeAPIReady(){'
+              'p=new YT.Player("player",{videoId:"$vid",'
+              'playerVars:{autoplay:0,rel:0,modestbranding:1,controls:1,fs:0,iv_load_policy:3,cc_load_policy:0,playsinline:1,showinfo:0,origin:"https://www.youtube.com"},'
+              'events:{}});}'
+              '</script></body></html>';
           final ctrl = WebViewController()
             ..setJavaScriptMode(JavaScriptMode.unrestricted)
             ..setBackgroundColor(Colors.black)
             ..enableZoom(false)
             ..setUserAgent(
-              // Desktop Chrome UA — YouTube does not show error 153 on desktop
-              // browsers (error 153 is specific to mobile WebView embeds).
-              // Combined with blocking non-embed navigation, this keeps users
-              // inside the app without YouTube's exit links.
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
               '(KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
             )
@@ -2768,21 +2781,30 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               },
               onNavigationRequest: (req) {
                 final u = req.url.toLowerCase();
-                // Allow embed URLs and youtube-nocookie only
-                if (u.contains('youtube-nocookie.com/embed/') ||
-                    u.contains('youtube.com/embed/') ||
-                    u.startsWith('https://www.google.com') ||
-                    u.startsWith('https://google.com') ||
-                    u.contains('googlevideo') ||
-                    u.contains('ytimg') ||
-                    u == 'about:blank') {
+                if (u.startsWith('data:') ||
+                    u.startsWith('about:blank') ||
+                    u.contains('youtube-nocookie.com') ||
+                    u.contains('youtube.com/iframe_api') ||
+                    u.contains('youtube.com/s/') ||
+                    u.contains('googlevideo.com') ||
+                    u.contains('ytimg.com') ||
+                    u.contains('googleapis.com') ||
+                    u.contains('gstatic.com')) {
                   return NavigationDecision.navigate;
                 }
-                // Block logo/channel/share/watch-later clicks
                 return NavigationDecision.prevent;
               },
-            ))
-            ..loadRequest(Uri.parse(embedUrl));
+            ));
+          // Android-specific: allow autoplay without gesture
+          try {
+            if (!kIsWeb && Platform.isAndroid) {
+              final android = ctrl.platform as AndroidWebViewController;
+              android.setMediaPlaybackRequiresUserGesture(false);
+              android.setBuiltInZoomControls(false);
+              android.setDisplayZoomControls(false);
+            }
+          } catch (_) {}
+          ctrl.loadHtmlString(html, baseUrl: 'https://www.youtube-nocookie.com/');
           _ytController = ctrl;
           if (mounted) setState(() {});
         } else {
