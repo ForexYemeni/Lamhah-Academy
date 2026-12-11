@@ -921,21 +921,26 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     setState(() => loading = true);
     try {
       final uid = supabase.auth.currentUser!.id;
-      final m = await supabase
+      final res = await supabase
           .from('staff_members')
           .select('*, staff_roles(name, permissions)')
           .eq('user_id', uid)
+          .eq('is_active', true)
           .order('created_at', ascending: false)
-          .limit(1)
-          .maybeSingle();
-      // If the list endpoint returns an array, grab first item
-      // (some Supabase SDK versions return list even with maybeSingle after limit(1))
+          .limit(1);
+      // Handle both List and Map? responses from Supabase SDK
+      Map<String, dynamic>? m;
+      if (res is List && res.isNotEmpty) {
+        m = Map<String, dynamic>.from(res.first as Map);
+      } else if (res is Map) {
+        m = Map<String, dynamic>.from(res);
+      }
       if (m == null) {
         if (!mounted) return;
-        setState(() => loading = false);
+        setState(() { member = null; loading = false; });
         return;
       }
-      final role = (m['staff_roles'] as Map?);
+      final role = (m['staff_roles'] is Map) ? (m['staff_roles'] as Map) : null;
       final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
       final mid = m['id'].toString();
       final pays = await supabase
@@ -966,9 +971,10 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
         myLog = List<Map<String, dynamic>>.from(logs);
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('Staff loadData error: $e');
       if (!mounted) return;
-      setState(() => loading = false);
+      setState(() { member = null; loading = false; });
     }
   }
 

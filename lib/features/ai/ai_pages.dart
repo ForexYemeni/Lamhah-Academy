@@ -44,6 +44,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   List<Map<String, dynamic>> plans = [];
   bool canSend = true;
   bool loadingEntitlement = true;
+  bool _firstLoad = true;
 
   StreamSubscription<dynamic>? _authSub;
 
@@ -60,6 +61,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         dailyCap = 10;
         planName = null;
         loadingEntitlement = true;
+        _firstLoad = true;
       });
       if (session != null) {
         loadStatus();
@@ -115,15 +117,19 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final serverUsed = ((ent?['daily_used'] as num?) ?? 0).toInt();
       final serverCap = ((ent?['daily_cap'] as num?) ?? 10).toInt();
       final serverPlan = ent?['plan_slug']?.toString();
+      final isFirst = _firstLoad;
       setState(() {
         connected = ps?['ai_connected'] == true;
         enabled = tog?['is_enabled'] == true;
-        // On fresh load (just logged in), trust server; otherwise take max(local, server) to avoid regression
-        dailyUsed = loadingEntitlement ? serverUsed : (dailyUsed > serverUsed ? dailyUsed : serverUsed);
+        // On first load, trust server value. On subsequent refreshes (after send),
+        // take max(local, server) so locally counted messages don't disappear
+        // while the server is still committing the increment.
+        dailyUsed = isFirst ? serverUsed : (dailyUsed > serverUsed ? dailyUsed : serverUsed);
         dailyCap = serverCap;
         planName = serverPlan;
         canSend = ent?['can_send'] == true;
         loadingEntitlement = false;
+        _firstLoad = false;
       });
     } catch (_) {
       if (mounted) setState(() { loadingEntitlement = false; });
