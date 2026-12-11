@@ -209,7 +209,6 @@ class _QrCard extends StatelessWidget {
           data: url,
           version: QrVersions.auto,
           size: 170,
-          foregroundColor: const Color(0xFF0b1f3a),
         ),
         const SizedBox(height: 8),
         const Text('امسح بكاميرا الهاتف', style: TextStyle(color: Colors.black54, fontSize: 11, fontWeight: FontWeight.w600)),
