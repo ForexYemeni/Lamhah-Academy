@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2643,7 +2644,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   bool _videoReady = false;
   String? _videoError;
   String? _ytVideoId;
-  WebViewController? _ytController;
+  YoutubePlayerController? _ytController;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
@@ -2686,6 +2687,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _videoReady = false;
     _videoError = null;
     _ytVideoId = null;
+    _ytController?.close();
     _ytController = null;
   }
 
@@ -2744,38 +2746,22 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final vid = _extractYoutubeId(mediaUrl);
         if (vid != null && vid.isNotEmpty) {
           _ytVideoId = vid;
-          final embedUrl =
-              'https://www.youtube-nocookie.com/embed/$vid'
-              '?rel=0&modestbranding=1&controls=1&playsinline=1&fs=0'
-              '&iv_load_policy=3&cc_load_policy=0&autohide=1&enablejsapi=0';
-          final ctrl = WebViewController()
-            ..setJavaScriptMode(JavaScriptMode.unrestricted)
-            ..setBackgroundColor(Colors.black)
-            ..setUserAgent(
-              // Chrome Mobile on Android — this is the magic: YouTube's error 153
-              // happens only when the UA contains '; wv' (WebView). Use a mobile
-              // Chrome UA that looks like the real Chrome app.
-              'Mozilla/5.0 (Linux; Android 13; SM-G998B) AppleWebKit/537.36 '
-              '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36',
-            )
-            ..setNavigationDelegate(NavigationDelegate(
-              onPageStarted: (_) {},
-              onPageFinished: (_) {
-                if (mounted) setState(() => _videoReady = true);
-              },
-              onNavigationRequest: (req) {
-                final u = req.url.toLowerCase();
-                if (u.contains('youtube-nocookie.com/embed/') ||
-                    u.contains('youtube.com/embed/') ||
-                    u == 'about:blank') {
-                  return NavigationDecision.navigate;
-                }
-                return NavigationDecision.prevent;
-              },
-            ))
-            ..loadRequest(Uri.parse(embedUrl));
-          _ytController = ctrl;
-          // Show loading immediately, WebView will render when ready
+          final yt = YoutubePlayerController.fromVideoId(
+            videoId: vid,
+            autoPlay: false,
+            params: const YoutubePlayerParams(
+              showControls: true,
+              showFullscreenButton: true,
+              strictRelatedVideos: true,
+              enableCaption: false,
+              showVideoAnnotations: false,
+              privacyEnhanced: true,
+              loop: false,
+              playsInline: true,
+            ),
+          );
+          _ytController = yt;
+          _videoReady = true;
           if (mounted) setState(() {});
         } else {
           if (mounted) {
@@ -3288,40 +3274,49 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
   /// YouTube stage: WebView with mobile Chrome UA + Android media settings
   Widget _buildYoutubeStage() {
-    final ready = _videoReady && _ytController != null;
+    if (_ytController == null) {
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
+        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+      );
+    }
+    if (_videoError != null) {
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
+        child: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
+            const SizedBox(height: 8),
+            Text(_videoError!, style: const TextStyle(color: Colors.white)),
+          ]),
+        ),
+      );
+    }
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-      child: Column(children: [
-        AspectRatio(
-          aspectRatio: 16/9,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (ready) WebViewWidget(controller: _ytController!),
-              if (!ready || _videoError != null)
-                Column(mainAxisSize: MainAxisSize.min, children: [
-                  if (_videoError != null) ...[
-                    const Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
-                    const SizedBox(height: 8),
-                    Text(_videoError!, style: const TextStyle(color: Colors.white)),
-                  ] else
-                    const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
-                ]),
-            ],
-          ),
+      child: YoutubePlayerScaffold(
+        controller: _ytController!,
+        aspectRatio: 16 / 9,
+        builder: (ctx, player) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(aspectRatio: 16 / 9, child: player),
+            Container(
+              width: double.infinity,
+              color: LamhahColors.navy,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: const Row(children: [
+                Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
+                SizedBox(width: 8),
+                Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
+              ]),
+            ),
+          ],
         ),
-        Container(
-          width: double.infinity,
-          color: LamhahColors.navy,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: const Row(children: [
-            Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
-            SizedBox(width: 8),
-            Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
-          ]),
-        ),
-      ]),
+      ),
     );
   }
 
