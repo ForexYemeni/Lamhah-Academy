@@ -2745,6 +2745,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         if (vid != null && vid.isNotEmpty) {
           final yt = YoutubePlayerController.fromVideoId(
             videoId: vid,
+            autoPlay: false,
             params: const YoutubePlayerParams(
               showControls: true,
               showFullscreenButton: true,
@@ -2752,7 +2753,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               enableCaption: false,
               showVideoAnnotations: false,
               privacyEnhanced: true,
-              pointerEvents: PointerEvents.auto,
             ),
           );
           _ytController = yt;
