@@ -331,6 +331,11 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: const Icon(Icons.manage_accounts_outlined),
           ),
           IconButton(
+            tooltip: 'تحميل التطبيق',
+            onPressed: () => openExternalLink(context, 'https://forexyemeni.github.io/Lamhah-Academy/#/download'),
+            icon: const Icon(Icons.download_rounded),
+          ),
+          IconButton(
             tooltip: 'تسجيل الخروج',
             onPressed: logout,
             icon: const Icon(Icons.logout_rounded),
