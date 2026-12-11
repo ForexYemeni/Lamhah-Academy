@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2749,18 +2748,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               'https://www.youtube-nocookie.com/embed/$vid'
               '?rel=0&modestbranding=1&controls=1&playsinline=1&fs=0'
               '&iv_load_policy=3&cc_load_policy=0&autohide=1&enablejsapi=0';
-          final ctrl = WebViewController();
-          // Android-specific settings to bypass YouTube WebView detection (error 153)
-          if (ctrl.platform is AndroidWebViewController) {
-            final android = ctrl.platform as AndroidWebViewController;
-            android.setMediaPlaybackRequiresUserGesture(false);
-            android.setBuiltInZoomControls(false);
-            android.setMixedContentMode(AndroidMixedContentMode.alwaysAllow);
-          }
-          ctrl
+          final ctrl = WebViewController()
             ..setJavaScriptMode(JavaScriptMode.unrestricted)
             ..setBackgroundColor(Colors.black)
-            ..enableZoom(false)
             ..setUserAgent(
               // Chrome Mobile on Android — this is the magic: YouTube's error 153
               // happens only when the UA contains '; wv' (WebView). Use a mobile
