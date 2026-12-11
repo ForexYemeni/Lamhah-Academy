@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -40,10 +41,23 @@ class AppUpdater {
       'https://forexyemeni.github.io/Lamhah-Academy/version.json';
   static const String downloadPage =
       'https://forexyemeni.github.io/Lamhah-Academy/#/download';
+  static const String apkFallback =
+      'https://github.com/ForexYemeni/Lamhah-Academy/releases/latest';
 
+  /// Fetch version.json with aggressive cache-busting so the user
+  /// always gets the very latest manifest (no stale browser cache).
   static Future<AppVersionInfo?> fetchLatest() async {
     try {
-      final res = await http.get(Uri.parse(versionUrl)).timeout(const Duration(seconds: 8));
+      // Bust both browser and CDN caches: random param + no-cache headers
+      final uri = Uri.parse('$versionUrl?_cb=${DateTime.now().millisecondsSinceEpoch}&r=${Random().nextInt(999999)}');
+      final res = await http.get(
+        uri,
+        headers: const {
+          'Cache-Control': 'no-cache, no-store, must-revalidate',
+          'Pragma': 'no-cache',
+          'Expires': '0',
+        },
+      ).timeout(const Duration(seconds: 10));
       if (res.statusCode != 200) return null;
       return AppVersionInfo.fromJson(jsonDecode(res.body));
     } catch (_) {
@@ -64,8 +78,8 @@ class AppUpdater {
     final result = await showDialog<bool>(
       context: context,
       barrierDismissible: !forced,
-      builder: (c) => WillPopScope(
-        onWillPop: () async => !forced,
+      builder: (c) => PopScope(
+        canPop: !forced,
         child: Dialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
           child: Padding(
@@ -122,8 +136,9 @@ class AppUpdater {
                     ),
                     onPressed: () async {
                       Navigator.pop(c, true);
-                      final uri = Uri.parse(info.apkUrl.isNotEmpty ? info.apkUrl : downloadPage);
-                      await launchUrl(uri, mode: LaunchMode.externalApplication);
+                      // Prefer direct APK; fall back to releases/latest
+                      final target = info.apkUrl.isNotEmpty ? info.apkUrl : apkFallback;
+                      await launchUrl(Uri.parse(target), mode: LaunchMode.externalApplication);
                     },
                   ),
                 ),

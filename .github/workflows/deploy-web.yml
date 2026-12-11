@@ -2,12 +2,13 @@ name: Build and Deploy Lamhah Academy (Web)
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
+  # Trigger ONLY after APK build succeeds — guarantees version.json points
+  # at a real existing APK. No push trigger here to avoid the race condition
+  # where web finishes before the APK release exists.
   workflow_run:
     workflows: ["Build Lamhah Academy APK"]
     types: [completed]
+    branches: [main]
 
 permissions:
   contents: read
@@ -23,6 +24,8 @@ env:
 
 jobs:
   build:
+    # Only deploy when APK workflow succeeded
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -49,13 +52,28 @@ jobs:
           echo "version=$VERSION" >> $GITHUB_OUTPUT
           echo "buildnum=$BUILD" >> $GITHUB_OUTPUT
 
+      - name: Wait for APK release to exist
+        run: |
+          VER=${{ steps.meta.outputs.version }}
+          URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk"
+          for i in $(seq 1 30); do
+            CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
+            echo "Attempt $i: HTTP $CODE"
+            if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
+              echo "APK is available";
+              exit 0;
+            fi
+            sleep 10
+          done
+          echo "APK not found after 5 minutes, continuing anyway"
+
       - name: Build Web
         run: >
           flutter build web --release
           --base-href /Lamhah-Academy/
           --pwa-strategy none
 
-      - name: Generate version.json
+      - name: Generate version.json (no-cache)
         run: |
           cd build/web
           VER=${{ steps.meta.outputs.version }}
@@ -70,28 +88,39 @@ jobs:
             "download_page": "https://forexyemeni.github.io/Lamhah-Academy/#/download",
             "changelog": "• تحسينات عامة في الأداء والاستقرار\n• إضافة صفحة تحميل التطبيق ونظام التحديث التلقائي",
             "min_build": 1,
-            "force_update": false,
-            "apk_size_mb": 25
+            "force_update": false
           }
           EOF
+          # Compute APK size from release
+          SIZE=$(curl -sL -o /tmp/apk "https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk" 2>&1 && stat -c%s /tmp/apk 2>/dev/null || echo "")
+          if [ -n "$SIZE" ] && [ "$SIZE" -gt 1000 ]; then
+            MB=$(awk "BEGIN {printf \"%.1f\", $SIZE/1048576}")
+            # Inject apk_size_mb into version.json
+            sed -i "s/\"force_update\": false/\"force_update\": false,\n    \"apk_size_mb\": $MB/" version.json
+          fi
 
-      - name: Bust cache + patch index
+      - name: .nojekyll
+        run: touch build/web/.nojekyll
+
+      - name: Bust cache + patch index.html
         run: |
           cd build/web
           TS=$(date +%s)
           sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" index.html
           sed -i "s|flutter\.js|flutter.js?v=$TS|g" index.html || true
-          sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">|' index.html
+          # Aggressive no-cache meta tags
+          sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0"><meta http-equiv="refresh" content="0;url=/">|' index.html
+          # Remove the auto-redirect (keep only no-cache)
+          sed -i 's|<meta http-equiv="refresh" content="0;url=/">||' index.html
+          # Unregister any old service workers so cached content doesn't linger
           sed -i 's|<script>|<script>if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}|' index.html
 
       - name: Upload Web
-        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/web
 
   deploy:
-    if: github.ref == 'refs/heads/main'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
