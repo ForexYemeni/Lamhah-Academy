@@ -1,5 +1,5 @@
 import 'dart:convert';
-import 'dart:math';
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:qr_flutter/qr_flutter.dart';
@@ -41,7 +41,7 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
 
   Future<void> _load() async {
     const base = 'https://forexyemeni.github.io/Lamhah-Academy/version.json';
-    final url = '$base?_cb=${DateTime.now().millisecondsSinceEpoch}&r=${Random().nextInt(999999)}';
+    final url = '$base?_cb=${DateTime.now().millisecondsSinceEpoch}&r=${math.Random().nextInt(999999)}';
     try {
       final res = await http.get(Uri.parse(url), headers: const {
         'Cache-Control': 'no-cache, no-store, must-revalidate',
@@ -57,7 +57,7 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
 
   double _pulseAt(double t, double offset) {
     final x = ((t - offset) % 1.0) * 12 - 1.5;
-    return exp(-x * x);
+    return math.exp(-x * x);
   }
 
   @override
@@ -283,13 +283,13 @@ class _EcgPainter extends CustomPainter {
     for (double x = 0; x <= w; x += 1.5) {
       final rel = ((x - w * progress) % segLen + segLen) % segLen;
       double y = mid;
-      if (rel < 2) { y = mid - 6 * sin(rel / 2 * pi); }
+      if (rel < 2) { y = mid - 6 * math.sin(rel / 2 * math.pi); }
       else if (rel < 10) { y = mid; }
       else if (rel < 13) { y = mid + 6 * ((rel - 10) / 3); }
-      else if (rel < 17) { y = mid - (h * 0.55) * sin((rel - 13) / 4 * pi); }
-      else if (rel < 21) { y = mid + 18 * sin((rel - 17) / 4 * pi); }
+      else if (rel < 17) { y = mid - (h * 0.55) * math.sin((rel - 13) / 4 * math.pi); }
+      else if (rel < 21) { y = mid + 18 * math.sin((rel - 17) / 4 * math.pi); }
       else if (rel < 28) { y = mid; }
-      else if (rel < 42) { y = mid - 14 * sin((rel - 28) / 14 * pi); }
+      else if (rel < 42) { y = mid - 14 * math.sin((rel - 28) / 14 * math.pi); }
       else { y = mid; }
       path.lineTo(x, y);
     }
@@ -302,7 +302,6 @@ class _EcgPainter extends CustomPainter {
     canvas.drawCircle(Offset(cx, mid), 3, Paint()..color = color);
   }
 
-  static double sin(double v) => (v - v*v*v/6 + v*v*v*v*v/120);
 
   @override
   bool shouldRepaint(covariant _EcgPainter old) => old.progress != progress;
