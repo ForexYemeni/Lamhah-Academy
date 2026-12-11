@@ -670,20 +670,109 @@ void showMessage(BuildContext context, String text, {bool isError = false}) {
 }
 
 Widget pageLoading({String? label}) {
-  return Scaffold(
-    body: Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+  return _MedicalLoadingScreen(label: label);
+}
+
+class _MedicalLoadingScreen extends StatefulWidget {
+  final String? label;
+  const _MedicalLoadingScreen({this.label});
+  @override
+  State<_MedicalLoadingScreen> createState() => _MedicalLoadingScreenState();
+}
+
+class _MedicalLoadingScreenState extends State<_MedicalLoadingScreen> with TickerProviderStateMixin {
+  late final AnimationController _ecg = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
+  late final AnimationController _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))..repeat(reverse: true);
+
+  @override
+  void dispose() { _ecg.dispose(); _pulse.dispose(); super.dispose(); }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0B1120),
+      body: Stack(
+        fit: StackFit.expand,
         children: [
-          const CircularProgressIndicator(color: LamhahColors.navy),
-          if (label != null) ...[
-            const SizedBox(height: 14),
-            Text(label, style: const TextStyle(color: Colors.black54)),
-          ],
+          const DecoratedBox(decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [Color(0xFF1A2332), Color(0xFF0F1923), Color(0xFF0B1120)],
+            ),
+          )),
+          Opacity(opacity: 0.18, child: CustomPaint(painter: _SplashEcgPainter(_ecg), size: Size.infinite)),
+          Center(child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedBuilder(
+                animation: _pulse,
+                builder: (c, _) => Transform.scale(
+                  scale: 1.0 + _pulse.value * 0.08,
+                  child: Container(
+                    width: 80, height: 80,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.15),
+                      border: Border.all(color: const Color(0xFF2DD4BF), width: 2),
+                      boxShadow: [
+                        BoxShadow(color: const Color(0xFFEF4444).withValues(alpha: 0.3 + _pulse.value*0.3), blurRadius: 20+_pulse.value*15, spreadRadius: _pulse.value*4),
+                      ],
+                    ),
+                    child: const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 36),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              const Text('لمحة', style: TextStyle(fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 1.2)),
+              const SizedBox(height: 6),
+              const Text('LAMHAH ACADEMY', style: TextStyle(fontSize: 11, letterSpacing: 4, color: Color(0xFF2DD4BF), fontWeight: FontWeight.w600)),
+              const SizedBox(height: 40),
+              const SizedBox(width: 28, height: 28, child: CircularProgressIndicator(
+                color: Color(0xFF2DD4BF), strokeWidth: 2.5,
+              )),
+              if (widget.label != null) ...[
+                const SizedBox(height: 20),
+                Text(widget.label!, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13)),
+              ],
+            ],
+          )),
         ],
       ),
-    ),
-  );
+    );
+  }
+}
+
+class _SplashEcgPainter extends CustomPainter {
+  final Animation<double> anim;
+  _SplashEcgPainter(this.anim) : super(repaint: anim);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..color = const Color(0xFF2DD4BF)..strokeWidth = 1.2..style = PaintingStyle.stroke;
+    final mid = size.height * 0.5;
+    final shift = anim.value * size.width;
+    for (int row = 0; row < 6; row++) {
+      final y = mid + (row - 2.5) * 80.0;
+      final path = Path();
+      bool first = true;
+      for (double x = -size.width; x < size.width * 2; x += 3) {
+        final phase = ((x + shift) % 200) / 200;
+        double yy = y;
+        if (phase > 0.30 && phase <= 0.38) yy = y - 6 + (phase - 0.30) / 0.08 * 6;
+        else if (phase > 0.38 && phase <= 0.42) yy = y;
+        else if (phase > 0.42 && phase <= 0.45) yy = y + 18 * (phase - 0.42) / 0.03;
+        else if (phase > 0.45 && phase <= 0.49) yy = y + 18 - (phase - 0.45) / 0.04 * 52;
+        else if (phase > 0.49 && phase <= 0.53) yy = y - 34 + (phase - 0.49) / 0.04 * 52;
+        else if (phase > 0.53 && phase <= 0.56) yy = y + 18 - (phase - 0.53) / 0.03 * 18;
+        else if (phase > 0.56 && phase <= 0.64) yy = y;
+        if (first) { path.moveTo(x, yy); first = false; } else { path.lineTo(x, yy); }
+      }
+      canvas.drawPath(path, paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SplashEcgPainter old) => true;
 }
 
 String localizeAuthError(String raw) {
