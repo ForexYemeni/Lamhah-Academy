@@ -41,48 +41,40 @@ jobs:
         run: flutter pub get
 
       - name: Install signing keystore + patch build.gradle
-        shell: bash {0}
+        shell: bash
         run: |
-          set -x
-          pwd
-          ls -la ci/
-          ls -la android/app/ | head -10
+          set -e
           # Copy keystore into place
           cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12
           cp -v ci/key.properties android/key.properties
-          # Patch build.gradle using awk
           GRADLE=android/app/build.gradle
-          cp "$GRADLE" "$GRADLE.bak"
-          awk '
-          /^android \{/ && !loaded {
-            print "def keystoreProperties = new Properties()"
-            print "def keystorePropertiesFile = rootProject.file(\"key.properties\")"
-            print "if (keystorePropertiesFile.exists()) {"
-            print "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))"
-            print "}"
-            print ""
-            loaded=1
-          }
-          /^    buildTypes \{/ && !signed {
-            print "    signingConfigs {"
-            print "        release {"
-            print "            keyAlias keystoreProperties[\047keyAlias\047]"
-            print "            keyPassword keystoreProperties[\047keyPassword\047]"
-            print "            storeFile keystoreProperties[\047storeFile\047] ? file(keystoreProperties[\047storeFile\047]) : null"
-            print "            storePassword keystoreProperties[\047storePassword\047]"
-            print "        }"
-            print "    }"
-            print ""
-            signed=1
-          }
-          { print }
-          /^[[:space:]]+release[[:space:]]*\{/ && !rp {
-            print "            signingConfig signingConfigs.release"
-            rp=1
-          }
-          ' "$GRADLE.bak" > "$GRADLE"
-          echo "=== After patch, grep ==="
-          grep -n "keystoreProperties\|signingConfigs\|signingConfig\|release {" "$GRADLE" | head -20
+          # Show original for debugging
+          echo "=== ORIGINAL build.gradle (relevant lines) ==="
+          grep -n "signingConfig\|buildTypes\|release {" "$GRADLE" | head -10
+          # Step 1: Insert keystore loader before "def localProperties"
+          sed -i '/^def localProperties/i\
+def keystoreProperties = new Properties()\
+def keystorePropertiesFile = rootProject.file("key.properties")\
+if (keystorePropertiesFile.exists()) {\
+    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\
+}\
+' "$GRADLE"
+          # Step 2: Insert signingConfigs block before "buildTypes {"
+          sed -i '/^    buildTypes {/i\
+    signingConfigs {\
+        release {\
+            keyAlias keystoreProperties['"'"'keyAlias'"'"']\
+            keyPassword keystoreProperties['"'"'keyPassword'"'"']\
+            storeFile file(keystoreProperties['"'"'storeFile'"'"'])\
+            storePassword keystoreProperties['"'"'storePassword'"'"']\
+        }\
+    }\
+' "$GRADLE"
+          # Step 3: Replace Flutter's default debug signing with release
+          sed -i 's/signingConfigs\.debug/signingConfigs.release/g' "$GRADLE"
+          echo ""
+          echo "=== PATCHED build.gradle (relevant lines) ==="
+          grep -n "keystoreProperties\|signingConfigs\|signingConfig" "$GRADLE"
 
       - name: Configure Android manifest
         run: |
@@ -97,11 +89,11 @@ jobs:
 
       - name: Verify signature
         run: |
-          echo "=== APK signature info ==="
+          echo "=== APK output ==="
           ls -la build/app/outputs/flutter-apk/
           echo ""
-          echo "=== Certificate SHA-256 fingerprint ==="
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner|MD5|SHA1" | head -8 || true
+          echo "=== Certificate fingerprint ==="
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner|SHA1|MD5" | head -8 || true
 
       - name: Measure APK size
         id: size
@@ -139,12 +131,3 @@ jobs:
 
             **صفحة التحميل:** https://forexyemeni.github.io/Lamhah-Academy/#/download
           files: lamhah-academy-v${{ steps.meta.outputs.version }}.apk
-
-      - name: Upload patched build.gradle on failure
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: debug-gradle
-          path: |
-            android/app/build.gradle
-            android/key.properties
