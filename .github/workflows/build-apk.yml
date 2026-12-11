@@ -23,7 +23,9 @@ jobs:
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
-        with: { channel: stable, cache: true }
+        with:
+          channel: beta
+          cache: true
 
       - name: Extract version
         id: meta
