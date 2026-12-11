@@ -3390,51 +3390,19 @@ class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
   bool _loading = true;
   bool _error = false;
 
-  /// Build an embed URL with MAXIMUM privacy — hides YouTube logo, related videos,
-  /// title, share button, watch later, annotations, captions. No links to YouTube.
+  /// Embed URL on youtube-nocookie (privacy-enhanced) with parameters that
+  /// hide channel logo, related videos, share, watch-later and annotations.
   String get _embedUrl =>
-      'https://www.youtube.com/embed/${widget.videoId}'
-      '?rel=0'              // no related videos
-      '&modestbranding=1'   // minimal branding
-      '&controls=1'         // native controls
-      '&playsinline=1'      // inline on iOS
-      '&fs=0'              // no fullscreen button (prevents YouTube redirect)
-      '&iv_load_policy=3'   // no annotations
-      '&cc_load_policy=0'   // no captions by default
-      '&disablekb=1'        // disable keyboard shortcuts (prevents YT shortcuts)
-      '&showinfo=0'         // no title/channel info (deprecated but safe)
-      '&autohide=1'         // hide controls when playing
-      '&color=white'
-      '&enablejsapi=0';     // disable JS API (less tracking)
-
-  /// Custom HTML that fills the entire iframe and hides YouTube's watermark/title bar
-  /// via CSS. The iframe is sandboxed to prevent navigation away.
-  String _embedHtml() => '''<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<style>
-*{margin:0;padding:0;box-sizing:border-box}
-html,body{background:#000;width:100%;height:100%;overflow:hidden}
-.player{position:fixed;top:0;left:0;width:100%;height:100%}
-iframe{width:100%;height:100%;border:0;display:block}
-/* Hide YouTube elements via injected overlay and scroll */
-body::after{content:"";position:fixed;top:0;left:0;right:0;height:0;pointer-events:none}
-</style>
-</head>
-<body>
-<div class="player">
-<iframe
-  src="${_embedUrl}"
-  allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture;fullscreen"
-  allowfullscreen
-  frameborder="0"
-  sandbox="allow-scripts allow-same-origin allow-presentation"
-></iframe>
-</div>
-</body>
-</html>''';
+      'https://www.youtube-nocookie.com/embed/${widget.videoId}'
+      '?rel=0'
+      '&modestbranding=1'
+      '&controls=1'
+      '&playsinline=1'
+      '&fs=0'
+      '&iv_load_policy=3'
+      '&cc_load_policy=0'
+      '&autohide=1'
+      '&enablejsapi=0';
 
   @override
   void initState() {
@@ -3447,12 +3415,6 @@ body::after{content:"";position:fixed;top:0;left:0;right:0;height:0;pointer-even
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.black)
-        // Use Chrome Desktop user-agent to bypass YouTube's "error 153" webview
-        // detection and the "Watch on YouTube" overlay on mobile embeds.
-        ..setUserAgent(
-          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
-          '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
-        )
         ..setNavigationDelegate(NavigationDelegate(
           onPageStarted: (_) {
             if (mounted) setState(() { _loading = true; _error = false; });
@@ -3461,24 +3423,23 @@ body::after{content:"";position:fixed;top:0;left:0;right:0;height:0;pointer-even
             if (mounted) setState(() => _loading = false);
           },
           onWebResourceError: (e) {
-            // Ignore generic resource errors (favicons, analytics, etc.)
-            // Only treat main-frame failures as errors
-            if (e.errorCode == -2 /*net::ERR_INTERNET_DISCONNECTED*/ ||
-                e.errorCode == -8 /*net::ERR_TIMED_OUT*/) {
+            // Only hard-fail on main-frame errors (not analytics / favicons)
+            if (e.errorCode == -2 || e.errorCode == -8) {
               if (mounted) setState(() { _loading = false; _error = true; });
             }
           },
-          // Block any navigation away from our embed (prevents click on YouTube
-          // logo / "Watch on YouTube" button from leaving the app)
           onNavigationRequest: (req) {
             final url = req.url.toLowerCase();
-            if (url.contains('/embed/') || url == 'about:blank' || url.startsWith('data:')) {
+            // Allow embed pages and nothing else (blocks click on logo/share)
+            if (url.contains('youtube-nocookie.com/embed/') ||
+                url.contains('youtube.com/embed/') ||
+                url == 'about:blank') {
               return NavigationDecision.navigate;
             }
             return NavigationDecision.prevent;
           },
-        ));
-      await c.loadHtmlString(_embedHtml());
+        ))
+        ..loadRequest(Uri.parse(_embedUrl));
       if (mounted) setState(() => _controller = c);
     } catch (_) {
       if (mounted) setState(() => _error = true);
