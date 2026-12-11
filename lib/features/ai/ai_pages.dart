@@ -132,7 +132,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         _firstLoad = false;
       });
     } catch (_) {
-      if (mounted) setState(() { loadingEntitlement = false; });
+      if (mounted) setState(() { loadingEntitlement = false; _firstLoad = false; });
     }
   }
 

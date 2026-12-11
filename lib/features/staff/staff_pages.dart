@@ -921,27 +921,33 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     setState(() => loading = true);
     try {
       final uid = supabase.auth.currentUser!.id;
-      final res = await supabase
+      // Query active staff membership for this user
+      final data = await supabase
           .from('staff_members')
           .select('*, staff_roles(name, permissions)')
           .eq('user_id', uid)
           .eq('is_active', true)
           .order('created_at', ascending: false)
-          .limit(1);
-      // Handle both List and Map? responses from Supabase SDK
+          .limit(1)
+          .maybeSingle();
+
+      // .maybeSingle() may return a Map, null, or in some SDK versions a List
       Map<String, dynamic>? m;
-      if (res is List && res.isNotEmpty) {
-        m = Map<String, dynamic>.from(res.first as Map);
-      } else if (res is Map) {
-        m = Map<String, dynamic>.from(res);
+      if (data is Map) {
+        m = Map<String, dynamic>.from(data);
+      } else if (data is List && data.isNotEmpty) {
+        final first = data.first;
+        if (first is Map) m = Map<String, dynamic>.from(first);
       }
+
       if (m == null) {
         if (!mounted) return;
         setState(() { member = null; loading = false; });
         return;
       }
-      final role = (m['staff_roles'] is Map) ? (m['staff_roles'] as Map) : null;
-      final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
+      final staffRoles = m['staff_roles'];
+      final role = (staffRoles is Map) ? staffRoles : null;
+      final perms = ((role?['permissions'] as Map?) ?? const {}).cast<String, dynamic>();
       final mid = m['id'].toString();
       List<Map<String, dynamic>> pays = [];
       List<Map<String, dynamic>> payouts = [];
