@@ -2773,15 +2773,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               'function hideChrome(){'
               'try{'
               'var s=document.createElement("style");'
-              's.textContent=['
-              '".ytp-chrome-top,.ytp-chrome-top-buttons,.ytp-title,.ytp-show-cards-title,"+'"
-              '".ytp-share-button,.ytp-watch-later-button,.ytp-button[data-tooltip-target-id*=share],"+'"
-              '".ytp-more-button,.ytp-size-button,.ytp-miniplayer-button,"+'"
-              '".ytp-endscreen-content,.ytp-endscreen-preferred,.ytp-ce-element,"+'"
-              '".ytp-pause-overlay,.ytp-cards-teaser,.ytp-watermark,"+'"
-              '".ytp-title-channel,.ytp-title-channel-logo,.ytp-spinner-message,"+'"
-              '"a.ytp-title-link,.ytp-youtube-button,.ytp-logo,.ytp-branding{display:none!important;}"'
-              '].join("");'
+              's.textContent=".ytp-chrome-top,.ytp-chrome-top-buttons,.ytp-title,.ytp-show-cards-title,.ytp-share-button,.ytp-watch-later-button,.ytp-button[data-tooltip-target-id*=share],.ytp-more-button,.ytp-size-button,.ytp-miniplayer-button,.ytp-endscreen-content,.ytp-endscreen-preferred,.ytp-ce-element,.ytp-pause-overlay,.ytp-cards-teaser,.ytp-watermark,.ytp-title-channel,.ytp-title-channel-logo,.ytp-spinner-message,a.ytp-title-link,.ytp-youtube-button,.ytp-logo,.ytp-branding{display:none!important;}";'
               'document.head.appendChild(s);'
               '}catch(e){}'
               'setTimeout(hideChrome,1500);setTimeout(hideChrome,4000);'
