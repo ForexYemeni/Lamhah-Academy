@@ -921,8 +921,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     setState(() => loading = true);
     try {
       final uid = supabase.auth.currentUser!.id;
-      // Query active staff membership for this user
-      final data = await supabase
+      final m = await supabase
           .from('staff_members')
           .select('*, staff_roles(name, permissions)')
           .eq('user_id', uid)
@@ -930,43 +929,43 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
           .order('created_at', ascending: false)
           .limit(1)
           .maybeSingle();
-
-      // .maybeSingle() may return a Map, null, or in some SDK versions a List
-      Map<String, dynamic>? m;
-      if (data is Map) {
-        m = Map<String, dynamic>.from(data);
-      } else if (data is List && data.isNotEmpty) {
-        final first = data.first;
-        if (first is Map) m = Map<String, dynamic>.from(first);
-      }
-
       if (m == null) {
         if (!mounted) return;
         setState(() { member = null; loading = false; });
         return;
       }
-      final staffRoles = m['staff_roles'];
-      final role = (staffRoles is Map) ? staffRoles : null;
-      final perms = ((role?['permissions'] as Map?) ?? const {}).cast<String, dynamic>();
+      final role = (m['staff_roles'] as Map?);
+      final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
       final mid = m['id'].toString();
-      List<Map<String, dynamic>> pays = [];
-      List<Map<String, dynamic>> payouts = [];
-      List<Map<String, dynamic>> logs = [];
-      try { pays = List<Map<String, dynamic>>.from(await supabase.from('staff_payments').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20)); } catch(_){}
-      try { payouts = List<Map<String, dynamic>>.from(await supabase.from('staff_payout_requests').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20)); } catch(_){}
-      try { logs = List<Map<String, dynamic>>.from(await supabase.from('staff_activity_log').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20)); } catch(_){}
+      final pays = await supabase
+          .from('staff_payments')
+          .select('*')
+          .eq('staff_id', mid)
+          .order('created_at', ascending: false)
+          .limit(20);
+      final payouts = await supabase
+          .from('staff_payout_requests')
+          .select('*')
+          .eq('staff_id', mid)
+          .order('created_at', ascending: false)
+          .limit(20);
+      final logs = await supabase
+          .from('staff_activity_log')
+          .select('*')
+          .eq('staff_id', mid)
+          .order('created_at', ascending: false)
+          .limit(20);
       if (!mounted) return;
       setState(() {
         member = Map<String, dynamic>.from(m);
         roleName = (role?['name'] ?? 'مشرف عام').toString();
         permissions = perms;
-        myPayments = pays;
-        myPayouts = payouts;
-        myLog = logs;
+        myPayments = List<Map<String, dynamic>>.from(pays);
+        myPayouts = List<Map<String, dynamic>>.from(payouts);
+        myLog = List<Map<String, dynamic>>.from(logs);
         loading = false;
       });
-    } catch (e) {
-      debugPrint('Staff loadData error: $e');
+    } catch (_) {
       if (!mounted) return;
       setState(() { member = null; loading = false; });
     }
