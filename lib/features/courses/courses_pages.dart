@@ -1,13 +1,9 @@
-import 'dart:io' show Platform;
-
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
-import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2795,15 +2791,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 return NavigationDecision.prevent;
               },
             ));
-          // Android-specific: allow autoplay without gesture
-          try {
-            if (!kIsWeb && Platform.isAndroid) {
-              final android = ctrl.platform as AndroidWebViewController;
-              android.setMediaPlaybackRequiresUserGesture(false);
-              android.setBuiltInZoomControls(false);
-              android.setDisplayZoomControls(false);
-            }
-          } catch (_) {}
           ctrl.loadHtmlString(html, baseUrl: 'https://www.youtube-nocookie.com/');
           _ytController = ctrl;
           if (mounted) setState(() {});
