@@ -2752,10 +2752,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             params: const YoutubePlayerParams(
               showControls: true,
               showFullscreenButton: false,
-              privacyEnhancedMode: true,
-              loop: false,
-              enableCaption: false,
-              strictRelatedVideos: true,
+              mute: false,
             ),
           );
           _ytController = yt;
@@ -3295,30 +3292,27 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-      child: YoutubePlayerControllerProvider(
-        controller: _ytController!,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AspectRatio(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AspectRatio(
+            aspectRatio: 16 / 9,
+            child: YoutubePlayer(
+              controller: _ytController!,
               aspectRatio: 16 / 9,
-              child: YoutubePlayer(
-                controller: _ytController!,
-                aspectRatio: 16 / 9,
-              ),
             ),
-            Container(
-              width: double.infinity,
-              color: LamhahColors.navy,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: const Row(children: [
-                Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
-                SizedBox(width: 8),
-                Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
-              ]),
-            ),
-          ],
-        ),
+          ),
+          Container(
+            width: double.infinity,
+            color: LamhahColors.navy,
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+            child: const Row(children: [
+              Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
+              SizedBox(width: 8),
+              Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
+            ]),
+          ),
+        ],
       ),
     );
   }
