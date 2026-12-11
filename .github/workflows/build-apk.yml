@@ -41,40 +41,7 @@ jobs:
         run: flutter pub get
 
       - name: Install signing keystore + patch build.gradle
-        shell: bash
-        run: |
-          set -e
-          # Copy keystore into place
-          cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12
-          cp -v ci/key.properties android/key.properties
-          GRADLE=android/app/build.gradle
-          # Show original for debugging
-          echo "=== ORIGINAL build.gradle (relevant lines) ==="
-          grep -n "signingConfig\|buildTypes\|release {" "$GRADLE" | head -10
-          # Step 1: Insert keystore loader before "def localProperties"
-          sed -i '/^def localProperties/i\
-def keystoreProperties = new Properties()\
-def keystorePropertiesFile = rootProject.file("key.properties")\
-if (keystorePropertiesFile.exists()) {\
-    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\
-}\
-' "$GRADLE"
-          # Step 2: Insert signingConfigs block before "buildTypes {"
-          sed -i '/^    buildTypes {/i\
-    signingConfigs {\
-        release {\
-            keyAlias keystoreProperties['"'"'keyAlias'"'"']\
-            keyPassword keystoreProperties['"'"'keyPassword'"'"']\
-            storeFile file(keystoreProperties['"'"'storeFile'"'"'])\
-            storePassword keystoreProperties['"'"'storePassword'"'"']\
-        }\
-    }\
-' "$GRADLE"
-          # Step 3: Replace Flutter's default debug signing with release
-          sed -i 's/signingConfigs\.debug/signingConfigs.release/g' "$GRADLE"
-          echo ""
-          echo "=== PATCHED build.gradle (relevant lines) ==="
-          grep -n "keystoreProperties\|signingConfigs\|signingConfig" "$GRADLE"
+        run: bash ci/apply-signing.sh
 
       - name: Configure Android manifest
         run: |
