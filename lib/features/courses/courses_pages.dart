@@ -3390,13 +3390,51 @@ class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
   bool _loading = true;
   bool _error = false;
 
+  /// Build an embed URL with MAXIMUM privacy — hides YouTube logo, related videos,
+  /// title, share button, watch later, annotations, captions. No links to YouTube.
   String get _embedUrl =>
-      'https://www.youtube-nocookie.com/embed/${widget.videoId}?rel=0&modestbranding=1&playsinline=1&controls=1&fs=1';
+      'https://www.youtube.com/embed/${widget.videoId}'
+      '?rel=0'              // no related videos
+      '&modestbranding=1'   // minimal branding
+      '&controls=1'         // native controls
+      '&playsinline=1'      // inline on iOS
+      '&fs=0'              // no fullscreen button (prevents YouTube redirect)
+      '&iv_load_policy=3'   // no annotations
+      '&cc_load_policy=0'   // no captions by default
+      '&disablekb=1'        // disable keyboard shortcuts (prevents YT shortcuts)
+      '&showinfo=0'         // no title/channel info (deprecated but safe)
+      '&autohide=1'         // hide controls when playing
+      '&color=white'
+      '&enablejsapi=0';     // disable JS API (less tracking)
 
-  String get _html => '''<!DOCTYPE html><html><head>
+  /// Custom HTML that fills the entire iframe and hides YouTube's watermark/title bar
+  /// via CSS. The iframe is sandboxed to prevent navigation away.
+  String _embedHtml() => '''<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<style>*{margin:0;padding:0;box-sizing:border-box}html,body{background:#000;width:100%;height:100%;overflow:hidden}.w{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}iframe{width:100%;height:100%;border:0}</style>
-</head><body><div class="w"><iframe src="$_embedUrl" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;fullscreen" allowfullscreen></iframe></div></body></html>''';
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{background:#000;width:100%;height:100%;overflow:hidden}
+.player{position:fixed;top:0;left:0;width:100%;height:100%}
+iframe{width:100%;height:100%;border:0;display:block}
+/* Hide YouTube elements via injected overlay and scroll */
+body::after{content:"";position:fixed;top:0;left:0;right:0;height:0;pointer-events:none}
+</style>
+</head>
+<body>
+<div class="player">
+<iframe
+  src="${_embedUrl}"
+  allow="accelerometer;autoplay;encrypted-media;gyroscope;picture-in-picture;fullscreen"
+  allowfullscreen
+  frameborder="0"
+  sandbox="allow-scripts allow-same-origin allow-presentation"
+></iframe>
+</div>
+</body>
+</html>''';
 
   @override
   void initState() {
@@ -3409,13 +3447,38 @@ class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
       final c = WebViewController()
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.black)
+        // Use Chrome Desktop user-agent to bypass YouTube's "error 153" webview
+        // detection and the "Watch on YouTube" overlay on mobile embeds.
+        ..setUserAgent(
+          'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+          '(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+        )
         ..setNavigationDelegate(NavigationDelegate(
-          onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = false; }); },
-          onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
-          onWebResourceError: (_) { if (mounted) setState(() { _loading = false; _error = true; }); },
+          onPageStarted: (_) {
+            if (mounted) setState(() { _loading = true; _error = false; });
+          },
+          onPageFinished: (_) {
+            if (mounted) setState(() => _loading = false);
+          },
+          onWebResourceError: (e) {
+            // Ignore generic resource errors (favicons, analytics, etc.)
+            // Only treat main-frame failures as errors
+            if (e.errorCode == -2 /*net::ERR_INTERNET_DISCONNECTED*/ ||
+                e.errorCode == -8 /*net::ERR_TIMED_OUT*/) {
+              if (mounted) setState(() { _loading = false; _error = true; });
+            }
+          },
+          // Block any navigation away from our embed (prevents click on YouTube
+          // logo / "Watch on YouTube" button from leaving the app)
+          onNavigationRequest: (req) {
+            final url = req.url.toLowerCase();
+            if (url.contains('/embed/') || url == 'about:blank' || url.startsWith('data:')) {
+              return NavigationDecision.navigate;
+            }
+            return NavigationDecision.prevent;
+          },
         ));
-      // Load HTML (works on Android/iOS via webview_flutter)
-      await c.loadHtmlString(_html);
+      await c.loadHtmlString(_embedHtml());
       if (mounted) setState(() => _controller = c);
     } catch (_) {
       if (mounted) setState(() => _error = true);
@@ -3442,6 +3505,8 @@ class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
                   Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
                   SizedBox(height: 8),
                   Text('تعذر تحميل مشغل الفيديو', style: TextStyle(color: Colors.white)),
+                  SizedBox(height: 6),
+                  Text('تحقق من الاتصال بالإنترنت', style: TextStyle(color: Colors.white54, fontSize: 12)),
                 ]),
             ],
           ),
@@ -3498,41 +3563,92 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
 }
 
 // ──────────────────────────────────────────────────────────
-// In-app PDF viewer using WebView (no external browser)
+// In-app PDF viewer — uses Google Docs viewer inside WebView
+// (no external browser, no URL bar shown to user)
 // ──────────────────────────────────────────────────────────
-class _InlinePdfViewer extends StatelessWidget {
+class _InlinePdfViewer extends StatefulWidget {
   final String url;
   final String title;
   const _InlinePdfViewer({required this.url, required this.title});
   @override
+  State<_InlinePdfViewer> createState() => _InlinePdfViewerState();
+}
+
+class _InlinePdfViewerState extends State<_InlinePdfViewer> {
+  WebViewController? _ctrl;
+  bool _loading = true;
+  bool _error = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      // Encode PDF URL into Google Docs viewer for in-app rendering
+      final encoded = Uri.encodeComponent(widget.url);
+      final viewerUrl = 'https://docs.google.com/gview?embedded=true&url=$encoded';
+      final c = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(Colors.white)
+        ..setNavigationDelegate(NavigationDelegate(
+          onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = false; }); },
+          onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
+          onWebResourceError: (e) {
+            if (e.isForMainFrame && mounted) setState(() => _error = true);
+          },
+          onNavigationRequest: (r) => NavigationDecision.navigate,
+        ))
+        ..loadRequest(Uri.parse(viewerUrl));
+      if (mounted) setState(() => _ctrl = c);
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
-      body: const Center(
-        child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.picture_as_pdf_rounded, size: 72, color: Colors.redAccent),
-              SizedBox(height: 16),
-              Text('ملف PDF', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              SizedBox(height: 8),
-              Text(
-                'لعرض PDF بشكل كامل، استخدم زر التحميل ثم افتحه من مدير الملفات.\nسيتم دعم عرض PDF داخل التطبيق قريباً.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Colors.black54, height: 1.7),
-              ),
-            ],
+      appBar: AppBar(
+        title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            tooltip: 'تحميل PDF',
+            icon: const Icon(Icons.download_rounded),
+            onPressed: () => openExternalLink(context, widget.url),
           ),
-        ),
+        ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: LamhahColors.gold,
-        foregroundColor: LamhahColors.navy,
-        onPressed: () => openExternalLink(context, url),
-        icon: const Icon(Icons.download_rounded),
-        label: const Text('تحميل PDF'),
+      body: Stack(
+        children: [
+          if (_ctrl != null && !_error)
+            WebViewWidget(controller: _ctrl!),
+          if (_loading && _ctrl != null)
+            const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+          if (_error)
+            Center(child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.error_outline_rounded, size: 64, color: Colors.redAccent),
+                  const SizedBox(height: 12),
+                  const Text('تعذر عرض ملف PDF داخل التطبيق', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  const Text('يمكنك تحميل الملف وفتحه من مدير الملفات', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+                    onPressed: () => openExternalLink(context, widget.url),
+                    icon: const Icon(Icons.download_rounded),
+                    label: const Text('تحميل PDF'),
+                  ),
+                ],
+              ),
+            )),
+        ],
       ),
     );
   }

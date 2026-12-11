@@ -143,6 +143,30 @@ class _AppDownloadPageState extends State<AppDownloadPage> {
                           onPressed: () => _openUrl(m.webUrl),
                         ),
                       ),
+                      const SizedBox(height: 16),
+                      // Install notice banner
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.amber.withValues(alpha:0.15),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.amber.withValues(alpha:0.4)),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: const [
+                            Icon(Icons.info_outline_rounded, color: Colors.amber, size: 20),
+                            SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'ملاحظة: إذا كان لديك إصدار قديم من التطبيق، قم بحذفه أولاً ثم ثبّت هذا الإصدار. بعد ذلك، ستُثبَّت جميع التحديثات تلقائياً فوق التطبيق بدون حاجة للحذف.',
+                                style: TextStyle(color: Colors.amber, fontSize: 11.5, height: 1.6),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                       const SizedBox(height: 22),
                       _QrCard(url: m.apkUrl),
                       const SizedBox(height: 18),
