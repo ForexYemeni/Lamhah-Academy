@@ -2751,13 +2751,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             autoPlay: false,
             params: const YoutubePlayerParams(
               showControls: true,
-              showFullscreenButton: true,
-              strictRelatedVideos: true,
-              enableCaption: false,
-              showVideoAnnotations: false,
-              privacyEnhanced: true,
+              showFullscreenButton: false,
+              privacyEnhancedMode: true,
               loop: false,
-              playsInline: true,
+              enableCaption: false,
+              strictRelatedVideos: true,
             ),
           );
           _ytController = yt;
@@ -3297,13 +3295,18 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-      child: YoutubePlayerScaffold(
+      child: YoutubePlayerControllerProvider(
         controller: _ytController!,
-        aspectRatio: 16 / 9,
-        builder: (ctx, player) => Column(
+        child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AspectRatio(aspectRatio: 16 / 9, child: player),
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: YoutubePlayer(
+                controller: _ytController!,
+                aspectRatio: 16 / 9,
+              ),
+            ),
             Container(
               width: double.infinity,
               color: LamhahColors.navy,
