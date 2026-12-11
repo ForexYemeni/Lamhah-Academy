@@ -40,6 +40,16 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Install signing keystore + key.properties
+        run: |
+          cp ci/upload-keystore.p12 android/app/upload-keystore.p12
+          cp ci/key.properties android/key.properties
+          python3 ci/signing.patch.py
+          echo "--- key.properties ---"
+          cat android/key.properties
+          echo "--- signing block in build.gradle ---"
+          grep -A 8 "signingConfigs" android/app/build.gradle | head -12
+
       - name: Configure Android manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
@@ -47,9 +57,21 @@ jobs:
           if ! grep -q 'android.permission.INTERNET' "$f"; then
             sed -i 's#\(<manifest[^>]*>\)#\1\n    <uses-permission android:name="android.permission.INTERNET" />#' "$f"
           fi
+          # Request APK installation permission for update flow
+          if ! grep -q 'REQUEST_INSTALL_PACKAGES' "$f"; then
+            sed -i '/<uses-permission android:name="android.permission.INTERNET"/a\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' "$f"
+          fi
 
-      - name: Build release APK
+      - name: Build release APK (signed with consistent keystore)
         run: flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
+
+      - name: Verify signature
+        run: |
+          echo "=== APK signature info ==="
+          $ANDROID_HOME/build-tools/*/apksigner verify --print-certs --verbose build/app/outputs/flutter-apk/app-release.apk 2>&1 | head -20 || true
+          echo ""
+          echo "=== SHA-256 fingerprint ==="
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner" | head -5
 
       - name: Measure APK size
         id: size
@@ -78,9 +100,12 @@ jobs:
             ## أكاديمية لمحة — الإصدار ${{ steps.meta.outputs.version }}
             **رقم البناء:** ${{ steps.meta.outputs.buildnum }}
             **الحجم:** ~${{ steps.size.outputs.mb }} MB
+            **التوقيع:** ثابت (نفس المفتاح في كل التحديثات — لا تحتاج لحذف التطبيق القديم)
+
             ### طريقة التثبيت
             1. حمّل الـ APK المرفق أدناه
             2. افتحه على الهاتف واسمح بالتثبيت من مصادر غير معروفة
-            3. التحديثات تعمل تلقائياً عند فتح التطبيق
+            3. التحديثات المستقبلية تُثبَّت فوق الإصدار الحالي مباشرةً (بدون حذف)
+
             **صفحة التحميل:** https://forexyemeni.github.io/Lamhah-Academy/#/download
           files: lamhah-academy-v${{ steps.meta.outputs.version }}.apk
