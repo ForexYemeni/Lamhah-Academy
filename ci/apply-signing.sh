@@ -13,74 +13,75 @@ storeFile=app/upload-keystore.p12
 EOF
 
 GRADLE="android/app/build.gradle"
-echo "=== Before patch (buildTypes block) ==="
+echo "=== Before patch (buildTypes/signing lines) ==="
 grep -n "buildTypes\|signingConfig\|signingConfigs" "$GRADLE" || true
 
 python3 - "$GRADLE" <<'PYEOF'
 import sys, re
 p = sys.argv[1]
-src = open(p).read()
+with open(p) as f:
+    lines = f.readlines()
 
-loader = (
-    'def keystoreProperties = new Properties()\n'
-    'def keystorePropertiesFile = rootProject.file("key.properties")\n'
-    'if (keystorePropertiesFile.exists()) {\n'
-    '    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n'
-    '}\n\n'
-)
+out = []
+loader_added = False
+signing_added = False
+i = 0
+while i < len(lines):
+    line = lines[i]
 
-signing_block = (
-    '    signingConfigs {\n'
-    '        release {\n'
-    "            keyAlias keystoreProperties['keyAlias']\n"
-    "            keyPassword keystoreProperties['keyPassword']\n"
-    "            storeFile file(keystoreProperties['storeFile'])\n"
-    "            storePassword keystoreProperties['storePassword']\n"
-    '        }\n'
-    '    }\n'
-)
+    # Insert keystoreProperties loader before def localProperties
+    if not loader_added and 'def localProperties' in line:
+        out.append('def keystoreProperties = new Properties()\n')
+        out.append('def keystorePropertiesFile = rootProject.file("key.properties")\n')
+        out.append('if (keystorePropertiesFile.exists()) {\n')
+        out.append('    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n')
+        out.append('}\n')
+        out.append('\n')
+        loader_added = True
 
-# 1. Insert keystoreProperties loader before localProperties if not present
-if 'keystoreProperties' not in src:
-    src = src.replace('def localProperties', loader + 'def localProperties', 1)
+    # Insert signingConfigs block right before buildTypes line
+    if not signing_added and re.match(r'^\s*buildTypes\s*\{', line):
+        indent_match = re.match(r'^(\s*)', line)
+        indent = indent_match.group(1) if indent_match else '    '
+        out.append(indent + 'signingConfigs {\n')
+        out.append(indent + '    release {\n')
+        out.append(indent + "        keyAlias keystoreProperties['keyAlias']\n")
+        out.append(indent + "        keyPassword keystoreProperties['keyPassword']\n")
+        out.append(indent + "        storeFile file(keystoreProperties['storeFile'])\n")
+        out.append(indent + "        storePassword keystoreProperties['storePassword']\n")
+        out.append(indent + '    }\n')
+        out.append(indent + '}\n')
+        out.append('\n')
+        signing_added = True
 
-# 2. Remove any stale signingConfigs block to avoid duplicate definitions
-src = re.sub(
-    r'[ \t]*signingConfigs\s*\{[^{}]*(\{[^{}]*\}[^{}]*)*\}\n?',
-    '',
-    src,
-    count=1,
-    flags=re.DOTALL,
-)
+    # Detect "release {" line and inject signingConfig inside
+    if re.match(r'^\s+release\s*\{', line):
+        indent_match = re.match(r'^(\s*)', line)
+        rel_indent = indent_match.group(1) if indent_match else '        '
+        out.append(line)
+        # Check next non-empty lines for existing signingConfig
+        j = i + 1
+        already = False
+        while j < len(lines):
+            nxt = lines[j]
+            if nxt.strip() == '}':
+                break
+            if 'signingConfig' in nxt:
+                already = True
+                break
+            if nxt.strip() != '':
+                break
+            j += 1
+        if not already:
+            out.append(rel_indent + '    signingConfig signingConfigs.release\n')
+        i += 1
+        continue
 
-# 3. Insert signingConfigs { release { ... } } right before buildTypes
-src = re.sub(
-    r'^([ \t]*buildTypes\s*\{)',
-    signing_block + r'\1',
-    src,
-    count=1,
-    flags=re.MULTILINE,
-)
+    out.append(line)
+    i += 1
 
-# 4. Make sure buildTypes.release uses signingConfigs.release
-#    Find the release block and inject signingConfig if not already there
-def inject_release_signing(m):
-    block = m.group(0)
-    # Remove any pre-existing signingConfig line inside this block
-    block = re.sub(r'[ \t]*signingConfig[^\n]*\n', '', block)
-    # Add signingConfigs.release right after the opening brace of release {
-    block = block.replace('{', '{\n            signingConfig signingConfigs.release', 1)
-    return block
-
-src = re.sub(
-    r'[ \t]*release\s*\{(?:[^{}]|\{[^{}]*\})*\}',
-    inject_release_signing,
-    src,
-    count=1,
-    flags=re.DOTALL,
-)
-
-open(p, 'w').write(src)
+with open(p, 'w') as f:
+    f.writelines(out)
 print("Patched OK")
 PYEOF
 
@@ -90,3 +91,6 @@ grep -n "keystoreProperties\|signingConfigs\|signingConfig\|storeFile" "$GRADLE"
 echo ""
 echo "=== key.properties ==="
 cat android/key.properties
+echo ""
+echo "=== Verify files ==="
+ls -la android/app/upload-keystore.p12 android/key.properties
