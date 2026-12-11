@@ -793,7 +793,14 @@ class _AnnouncementsAdminState extends State<_AnnouncementsAdmin> {
     });
     _save();
   }
-  void _toggle(int i) { setState(() => announcements[i]['active'] = !(announcements[i]['active'] == true)); _save(); }
+  void _toggle(int i) {
+    setState(() {
+      final item = Map<String, dynamic>.from(announcements[i] as Map);
+      item['active'] = !(item['active'] == true);
+      announcements[i] = item;
+    });
+    _save();
+  }
   void _remove(int i) { setState(() => announcements.removeAt(i)); _save(); }
 
   @override
@@ -825,7 +832,9 @@ class _AnnouncementsAdminState extends State<_AnnouncementsAdmin> {
         if (announcements.isEmpty)
           const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد إعلانات', style: TextStyle(color: Colors.black54))))
         else ...announcements.asMap().entries.map((e) {
-          final i = e.key; final a = e.value as Map;
+          final i = e.key; final a = Map<String, dynamic>.from(e.value as Map);
+          a['id'] ??= i.toString();
+          a['active'] ??= true;
           return Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
             leading: Icon(a['active'] == true ? Icons.campaign_rounded : Icons.visibility_off_rounded,
                          color: a['active'] == true ? LamhahColors.emerald : Colors.grey),
@@ -1011,14 +1020,16 @@ class _DisplaySettingsState extends State<_DisplaySettings> {
         icon: const Icon(Icons.save_rounded), label: const Text('حفظ'), onPressed: _save)),
     ]);
   }
-  String _label(k) => switch(k) {
-    'show_community' => 'إظهار قسم المجتمع',
-    'show_live' => 'إظهار الجلسات المباشرة',
-    'show_library' => 'إظهار مكتبة المعرفة',
-    'show_atlas' => 'إظهار الأطلس الطبي',
-    'show_ai' => 'إظهار المساعد الذكي',
-    _ => k,
-  };
+  String _label(String k) {
+    switch (k) {
+      case 'show_community': return 'إظهار قسم المجتمع';
+      case 'show_live': return 'إظهار الجلسات المباشرة';
+      case 'show_library': return 'إظهار مكتبة المعرفة';
+      case 'show_atlas': return 'إظهار الأطلس الطبي';
+      case 'show_ai': return 'إظهار المساعد الذكي';
+      default: return k;
+    }
+  }
 }
 
 // ======================================================
