@@ -943,32 +943,20 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       final role = (m['staff_roles'] is Map) ? (m['staff_roles'] as Map) : null;
       final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
       final mid = m['id'].toString();
-      final pays = await supabase
-          .from('staff_payments')
-          .select('*')
-          .eq('staff_id', mid)
-          .order('created_at', ascending: false)
-          .limit(20);
-      final payouts = await supabase
-          .from('staff_payout_requests')
-          .select('*')
-          .eq('staff_id', mid)
-          .order('created_at', ascending: false)
-          .limit(20);
-      final logs = await supabase
-          .from('staff_activity_log')
-          .select('*')
-          .eq('staff_id', mid)
-          .order('created_at', ascending: false)
-          .limit(20);
+      List<Map<String, dynamic>> pays = [];
+      List<Map<String, dynamic>> payouts = [];
+      List<Map<String, dynamic>> logs = [];
+      try { pays = List<Map<String, dynamic>>.from(await supabase.from('staff_payments').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20)); } catch(_){}
+      try { payouts = List<Map<String, dynamic>>.from(await supabase.from('staff_payout_requests').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20)); } catch(_){}
+      try { logs = List<Map<String, dynamic>>.from(await supabase.from('staff_activity_log').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20)); } catch(_){}
       if (!mounted) return;
       setState(() {
         member = Map<String, dynamic>.from(m);
         roleName = (role?['name'] ?? 'مشرف عام').toString();
         permissions = perms;
-        myPayments = List<Map<String, dynamic>>.from(pays);
-        myPayouts = List<Map<String, dynamic>>.from(payouts);
-        myLog = List<Map<String, dynamic>>.from(logs);
+        myPayments = pays;
+        myPayouts = payouts;
+        myLog = logs;
         loading = false;
       });
     } catch (e) {
