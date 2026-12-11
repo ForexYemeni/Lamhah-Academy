@@ -33,7 +33,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 9, vsync: this);
+    _tabController = TabController(length: 8, vsync: this);
     _tabController.addListener(() {
       // Refresh stats when returning to overview
       if (_tabController.index == 0 && !_tabController.indexIsChanging) loadStats();
@@ -82,8 +82,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
             Tab(icon: Icon(Icons.tune_rounded), text: 'مفاتيح التشغيل'),
             Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات العامة'),
             Tab(icon: Icon(Icons.fact_check_rounded), text: 'سجل التدقيق'),
-            Tab(icon: Icon(Icons.dashboard_customize_rounded), text: 'الموقع'),
-            Tab(icon: Icon(Icons.delete_forever_rounded), text: 'الحذف النهائي'),
+            Tab(icon: Icon(Icons.web_rounded), text: 'إدارة الموقع'),
           ],
         ),
       ),
@@ -98,7 +97,6 @@ class _SuperAdminPageState extends State<SuperAdminPage>
           const _GeneralSettingsTab(),
           const _AuditLogTab(),
           const _SiteManagementTab(),
-          const _DangerZoneTab(),
         ],
       ),
     );
@@ -715,36 +713,312 @@ class _SystemContentHub extends StatelessWidget {
 // tools — banners, pages, menu, announcements).
 // ======================================================
 
-class _SiteManagementTab extends StatelessWidget {
+class _SiteManagementTab extends StatefulWidget {
   const _SiteManagementTab();
   @override
+  State<_SiteManagementTab> createState() => _SiteManagementTabState();
+}
+
+class _SiteManagementTabState extends State<_SiteManagementTab> with SingleTickerProviderStateMixin {
+  late final TabController _tabs = TabController(length: 4, vsync: this);
+  @override
+  void dispose() { _tabs.dispose(); super.dispose(); }
+  @override
   Widget build(BuildContext context) {
+    return Column(children: [
+      TabBar(
+        controller: _tabs,
+        isScrollable: true,
+        labelColor: LamhahColors.navy,
+        unselectedLabelColor: Colors.black54,
+        tabs: const [
+          Tab(icon: Icon(Icons.campaign_rounded), text: 'الإعلانات'),
+          Tab(icon: Icon(Icons.home_rounded), text: 'الواجهة الرئيسية'),
+          Tab(icon: Icon(Icons.contact_page_rounded), text: 'التواصل والصفحات'),
+          Tab(icon: Icon(Icons.settings_applications_rounded), text: 'إعدادات العرض'),
+        ],
+      ),
+      Expanded(child: TabBarView(
+        controller: _tabs,
+        children: const [
+          _AnnouncementsAdmin(),
+          _HomepageEditor(),
+          _ContactPagesEditor(),
+          _DisplaySettings(),
+        ],
+      )),
+    ]);
+  }
+}
+
+// -------- Announcements (stored in platform_settings JSON) --------
+class _AnnouncementsAdmin extends StatefulWidget {
+  const _AnnouncementsAdmin();
+  @override
+  State<_AnnouncementsAdmin> createState() => _AnnouncementsAdminState();
+}
+class _AnnouncementsAdminState extends State<_AnnouncementsAdmin> {
+  bool loading = true;
+  List<dynamic> announcements = [];
+  final titleCtrl = TextEditingController();
+  final bodyCtrl = TextEditingController();
+
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    setState(() => loading = true);
+    try {
+      final row = await supabase.from('platform_settings').select('announcements').eq('id', 1).maybeSingle();
+      final list = (row?['announcements'] as List?) ?? [];
+      setState(() => announcements = List<dynamic>.from(list));
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+  Future<void> _save() async {
+    await supabase.from('platform_settings').update({'announcements': announcements}).eq('id', 1);
+    try { await supabase.rpc('write_audit', params: {'p_action': 'announcements_updated', 'p_entity_table': 'platform_settings'}); } catch(_) {}
+    if (mounted) showMessage(context, 'تم حفظ الإعلانات ✓');
+  }
+  void _add() {
+    if (titleCtrl.text.trim().isEmpty) return;
+    setState(() {
+      announcements.add({
+        'id': DateTime.now().millisecondsSinceEpoch.toString(),
+        'title': titleCtrl.text.trim(),
+        'body': bodyCtrl.text.trim(),
+        'active': true,
+        'created_at': DateTime.now().toIso8601String(),
+      });
+      titleCtrl.clear(); bodyCtrl.clear();
+    });
+    _save();
+  }
+  void _toggle(int i) { setState(() => announcements[i]['active'] = !(announcements[i]['active'] == true)); _save(); }
+  void _remove(int i) { setState(() => announcements.removeAt(i)); _save(); }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
     return ListView(
       padding: const EdgeInsets.all(16),
-      children: const [
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Icon(Icons.web_rounded, color: LamhahColors.navy),
-                  SizedBox(width: 10),
-                  Text('إدارة الموقع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
-                ]),
-                SizedBox(height: 10),
-                Text(
-                  'من هذه الصفحة يمكنك التحكم في محتوى الواجهة الرئيسية، الإعلانات، الصفحات الثابتة، والإشعارات العامة. هذه الأدوات ستُضاف في التحديثات القادمة.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
-                ),
-              ],
+      children: [
+        Card(child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('إضافة إعلان جديد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            const SizedBox(height: 10),
+            TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'عنوان الإعلان', border: OutlineInputBorder())),
+            const SizedBox(height: 8),
+            TextField(controller: bodyCtrl, maxLines: 3, decoration: const InputDecoration(labelText: 'نص الإعلان', border: OutlineInputBorder())),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: FilledButton.icon(
+                icon: const Icon(Icons.add_rounded),
+                label: const Text('نشر الإعلان'),
+                onPressed: _add,
+              ),
             ),
-          ),
-        ),
+          ]),
+        )),
+        const SizedBox(height: 12),
+        if (announcements.isEmpty)
+          const Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد إعلانات', style: TextStyle(color: Colors.black54))))
+        else ...announcements.asMap().entries.map((e) {
+          final i = e.key; final a = e.value as Map;
+          return Card(margin: const EdgeInsets.only(bottom: 8), child: ListTile(
+            leading: Icon(a['active'] == true ? Icons.campaign_rounded : Icons.visibility_off_rounded,
+                         color: a['active'] == true ? LamhahColors.emerald : Colors.grey),
+            title: Text(a['title'].toString(), style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text((a['body']?.toString() ?? ''), maxLines: 2, overflow: TextOverflow.ellipsis),
+            trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+              IconButton(icon: Icon(a['active'] == true ? Icons.visibility_off : Icons.visibility),
+                        tooltip: a['active'] == true ? 'إخفاء' : 'إظهار',
+                        onPressed: () => _toggle(i)),
+              IconButton(icon: const Icon(Icons.delete_outline, color: Colors.red),
+                        onPressed: () => _remove(i)),
+            ]),
+          ));
+        }),
       ],
     );
   }
+}
+
+// -------- Homepage editor (hero title/description) --------
+class _HomepageEditor extends StatefulWidget {
+  const _HomepageEditor();
+  @override
+  State<_HomepageEditor> createState() => _HomepageEditorState();
+}
+class _HomepageEditorState extends State<_HomepageEditor> {
+  bool loading = true;
+  final titleCtrl = TextEditingController();
+  final subtitleCtrl = TextEditingController();
+  final ctaCtrl = TextEditingController();
+
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final row = await supabase.from('platform_settings').select('home_title, home_subtitle, home_cta').eq('id',1).maybeSingle();
+      titleCtrl.text = row?['home_title']?.toString() ?? 'أكاديمية لمحة';
+      subtitleCtrl.text = row?['home_subtitle']?.toString() ?? 'منصة تعليمية طبية يمنية';
+      ctaCtrl.text = row?['home_cta']?.toString() ?? 'ابدأ التعلم الآن';
+    } catch(_) {}
+    if (mounted) setState(() => loading = false);
+  }
+  Future<void> _save() async {
+    await supabase.from('platform_settings').update({
+      'home_title': titleCtrl.text.trim(),
+      'home_subtitle': subtitleCtrl.text.trim(),
+      'home_cta': ctaCtrl.text.trim(),
+    }).eq('id', 1);
+    try { await supabase.rpc('write_audit', params: {'p_action': 'homepage_updated', 'p_entity_table': 'platform_settings'}); } catch(_) {}
+    if (mounted) showMessage(context, 'تم حفظ محتوى الواجهة الرئيسية ✓');
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      Card(child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('الواجهة الرئيسية', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        const SizedBox(height: 12),
+        TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'العنوان الرئيسي', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: subtitleCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'العنوان الفرعي / الوصف', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: ctaCtrl, decoration: const InputDecoration(labelText: 'زر الدعوة للعمل', border: OutlineInputBorder())),
+        const SizedBox(height: 14),
+        Align(alignment: Alignment.centerRight, child: FilledButton.icon(
+          icon: const Icon(Icons.save_rounded), label: const Text('حفظ'), onPressed: _save)),
+      ]))),
+    ]);
+  }
+}
+
+// -------- Contact pages editor --------
+class _ContactPagesEditor extends StatefulWidget {
+  const _ContactPagesEditor();
+  @override
+  State<_ContactPagesEditor> createState() => _ContactPagesEditorState();
+}
+class _ContactPagesEditorState extends State<_ContactPagesEditor> {
+  bool loading = true;
+  final whatsappCtrl = TextEditingController();
+  final emailCtrl = TextEditingController();
+  final bannedMsgCtrl = TextEditingController();
+  final privacyCtrl = TextEditingController();
+  final termsCtrl = TextEditingController();
+  final aboutCtrl = TextEditingController();
+
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final row = await supabase.from('platform_settings').select('support_whatsapp,support_email,banned_message,privacy_policy,terms_of_service,about_text').eq('id',1).maybeSingle();
+      whatsappCtrl.text = row?['support_whatsapp']?.toString() ?? '';
+      emailCtrl.text = row?['support_email']?.toString() ?? '';
+      bannedMsgCtrl.text = row?['banned_message']?.toString() ?? '';
+      privacyCtrl.text = row?['privacy_policy']?.toString() ?? '';
+      termsCtrl.text = row?['terms_of_service']?.toString() ?? '';
+      aboutCtrl.text = row?['about_text']?.toString() ?? '';
+    } catch(_) {}
+    if (mounted) setState(() => loading = false);
+  }
+  Future<void> _save() async {
+    await supabase.from('platform_settings').update({
+      'support_whatsapp': whatsappCtrl.text.trim(),
+      'support_email': emailCtrl.text.trim(),
+      'banned_message': bannedMsgCtrl.text.trim(),
+      'privacy_policy': privacyCtrl.text.trim(),
+      'terms_of_service': termsCtrl.text.trim(),
+      'about_text': aboutCtrl.text.trim(),
+    }).eq('id', 1);
+    try { await supabase.rpc('write_audit', params: {'p_action': 'contact_pages_updated', 'p_entity_table': 'platform_settings'}); } catch(_) {}
+    if (mounted) showMessage(context, 'تم حفظ معلومات التواصل ✓');
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      _field(whatsappCtrl, 'رقم واتساب الدعم', Icons.phone_rounded),
+      _field(emailCtrl, 'البريد الإلكتروني للدعم', Icons.email_outlined),
+      _field(bannedMsgCtrl, 'رسالة إيقاف الحساب الافتراضية', Icons.block_rounded, lines: 3),
+      _field(aboutCtrl, 'نص "عن الأكاديمية"', Icons.info_outline_rounded, lines: 4),
+      _field(privacyCtrl, 'سياسة الخصوصية', Icons.privacy_tip_outlined, lines: 5),
+      _field(termsCtrl, 'شروط الاستخدام', Icons.article_outlined, lines: 5),
+      const SizedBox(height: 10),
+      Align(alignment: Alignment.centerRight, child: FilledButton.icon(
+        icon: const Icon(Icons.save_rounded), label: const Text('حفظ الكل'), onPressed: _save)),
+      const SizedBox(height: 24),
+    ]);
+  }
+  Widget _field(TextEditingController c, String label, IconData i, {int lines=1}) {
+    return Padding(padding: const EdgeInsets.only(bottom: 12),
+      child: TextField(controller: c, maxLines: lines, decoration: InputDecoration(
+        labelText: label, prefixIcon: Icon(i), border: const OutlineInputBorder())));
+  }
+}
+
+// -------- Display settings (show/hide sections) --------
+class _DisplaySettings extends StatefulWidget {
+  const _DisplaySettings();
+  @override
+  State<_DisplaySettings> createState() => _DisplaySettingsState();
+}
+class _DisplaySettingsState extends State<_DisplaySettings> {
+  bool loading = true;
+  Map<String, bool> toggles = {
+    'show_community': true,
+    'show_live': true,
+    'show_library': true,
+    'show_atlas': true,
+    'show_ai': true,
+  };
+
+  @override
+  void initState() { super.initState(); _load(); }
+  Future<void> _load() async {
+    try {
+      final row = await supabase.from('platform_settings').select('display_toggles').eq('id',1).maybeSingle();
+      final dt = (row?['display_toggles'] as Map?) ?? {};
+      setState(() {
+        for (final k in toggles.keys) {
+          if (dt[k] != null) toggles[k] = dt[k] == true;
+        }
+      });
+    } catch(_) {}
+    if (mounted) setState(() => loading = false);
+  }
+  Future<void> _save() async {
+    await supabase.from('platform_settings').update({'display_toggles': toggles}).eq('id', 1);
+    if (mounted) showMessage(context, 'تم حفظ إعدادات العرض ✓');
+  }
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return ListView(padding: const EdgeInsets.all(16), children: [
+      const Card(child: Padding(padding: EdgeInsets.all(14), child: Text('التحكم في ظهور الأقسام في الواجهة الرئيسية', style: TextStyle(fontSize: 14, color: Colors.black54)))),
+      const SizedBox(height: 8),
+      ...toggles.entries.map((e) => SwitchListTile(
+        title: Text(_label(e.key)),
+        value: e.value,
+        onChanged: (v) => setState(() => toggles[e.key] = v),
+      )),
+      const SizedBox(height: 10),
+      Align(alignment: Alignment.centerRight, child: FilledButton.icon(
+        icon: const Icon(Icons.save_rounded), label: const Text('حفظ'), onPressed: _save)),
+    ]);
+  }
+  String _label(k) => switch(k) {
+    'show_community' => 'إظهار قسم المجتمع',
+    'show_live' => 'إظهار الجلسات المباشرة',
+    'show_library' => 'إظهار مكتبة المعرفة',
+    'show_atlas' => 'إظهار الأطلس الطبي',
+    'show_ai' => 'إظهار المساعد الذكي',
+    _ => k,
+  };
 }
 
 // ======================================================

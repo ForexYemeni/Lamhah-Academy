@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
@@ -155,47 +156,156 @@ class _AuthGateState extends State<AuthGate> {
   }
 }
 
-class BannedAccountPage extends StatelessWidget {
-  const BannedAccountPage({super.key});
+class BannedAccountPage extends StatefulWidget {
+  final String? status;
+  final String? reason;
+  const BannedAccountPage({super.key, this.status, this.reason});
+
+  @override
+  State<BannedAccountPage> createState() => _BannedAccountPageState();
+}
+
+class _BannedAccountPageState extends State<BannedAccountPage> {
+  bool checking = false;
+  Map<String, dynamic> settings = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loadSettings();
+  }
+
+  Future<void> _loadSettings() async {
+    try {
+      final row = await supabase.from('platform_settings').select('support_whatsapp, support_email, social_links, banned_message').eq('id', 1).maybeSingle();
+      if (row != null && mounted) setState(() => settings = row);
+    } catch (_) {}
+  }
+
+  Future<void> _retry() async {
+    setState(() => checking = true);
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) { await supabase.auth.signOut(); return; }
+      final row = await supabase.from('profiles').select('account_status, suspend_reason').eq('id', user.id).maybeSingle();
+      if (!mounted) return;
+      if (row == null || row['account_status'] == 'active') {
+        // Account reactivated — force rebuild by signing out then back in via stream
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('تم تفعيل حسابك، سيتم إعادة تحميل الصفحة...'), backgroundColor: Colors.green),
+          );
+        }
+        await Future.delayed(const Duration(seconds: 1));
+        // Simple approach: signOut and back in won't work without password; instead
+        // push replacement to the AuthGate which will re-check.
+        if (!mounted) return;
+        Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const AuthGate()));
+        return;
+      }
+      setState(() {}); // refresh
+      if (mounted) showMessage(context, 'الحساب ما زال موقوفاً', isError: true);
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر التحقق من الحالة', isError: true);
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
+
+  String get _statusTitle {
+    switch (widget.status) {
+      case 'suspended': return 'تم إيقاف حسابك';
+      case 'banned': return 'تم حظر حسابك';
+      case 'pending': return 'الحساب قيد المراجعة';
+      case 'unverified': return 'الحساب غير موثق';
+      default: return 'تم إيقاف حسابك';
+    }
+  }
+
+  String get _statusMsg {
+    if (settings['banned_message']?.toString().isNotEmpty == true) return settings['banned_message'].toString();
+    if (widget.reason?.isNotEmpty == true) return widget.reason!;
+    return 'يبدو أن حسابك موقوف من قِبل الإدارة. يرجى التواصل مع الدعم الفني لمعرفة السبب وإعادة التفعيل.';
+  }
 
   @override
   Widget build(BuildContext context) {
+    final whatsapp = settings['support_whatsapp']?.toString() ?? '';
+    final email = settings['support_email']?.toString() ?? '';
     return Scaffold(
+      backgroundColor: const Color(0xFF0B1120),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
-            colors: [Color(0xFF1a1a2e), Color(0xFF16213e)],
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
+            colors: [Color(0xFF1A2332), Color(0xFF0F1923), Color(0xFF0B1120)],
+            begin: Alignment.topCenter, end: Alignment.bottomCenter,
           ),
         ),
         child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(28),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                const Icon(Icons.block_rounded, color: Colors.redAccent, size: 72),
-                const SizedBox(height: 20),
-                const Text(
-                  'تم حظر حسابك',
-                  style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white),
-                  textAlign: TextAlign.center,
+                Container(
+                  width: 90, height: 90,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: Colors.red.withValues(alpha: 0.12),
+                    border: Border.all(color: Colors.redAccent, width: 2),
+                  ),
+                  child: const Icon(Icons.block_rounded, color: Colors.redAccent, size: 48),
                 ),
+                const SizedBox(height: 24),
+                Text(_statusTitle, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.white)),
                 const SizedBox(height: 12),
-                const Text(
-                  'يبدو أن حسابك موقوف من قِبل الإدارة. يرجى التواصل مع الدعم الفني.',
-                  style: TextStyle(color: Colors.white70, fontSize: 15, height: 1.6),
-                  textAlign: TextAlign.center,
+                Text(_statusMsg, style: TextStyle(color: Colors.white.withValues(alpha: 0.75), fontSize: 14, height: 1.7), textAlign: TextAlign.center),
+                const SizedBox(height: 28),
+                // Contact info
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                  ),
+                  child: Column(children: [
+                    const Text('للتواصل مع الإدارة:', style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 13, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 10),
+                    if (whatsapp.isNotEmpty)
+                      _contactRow(Icons.phone_rounded, 'واتساب', whatsapp,
+                        () => launchUrl(Uri.parse('https://wa.me/$whatsapp'.replaceAll('+', '').replaceAll(' ', '')), mode: LaunchMode.externalApplication)),
+                    if (email.isNotEmpty)
+                      _contactRow(Icons.email_outlined, 'البريد الإلكتروني', email,
+                        () => launchUrl(Uri.parse('mailto:$email'), mode: LaunchMode.externalApplication)),
+                    if (whatsapp.isEmpty && email.isEmpty)
+                      const Text('سيتم توفير وسيلة تواصل قريباً', style: TextStyle(color: Colors.white54, fontSize: 12)),
+                  ]),
                 ),
                 const SizedBox(height: 28),
                 SizedBox(
                   width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFF2DD4BF),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: checking ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                         : const Icon(Icons.refresh_rounded),
+                    label: Text(checking ? 'جارٍ التحقق...' : 'إعادة المحاولة'),
+                    onPressed: checking ? null : _retry,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  width: double.infinity,
                   child: OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: Colors.white,
-                      side: const BorderSide(color: Colors.white54),
+                      foregroundColor: Colors.white70,
+                      side: BorderSide(color: Colors.white.withValues(alpha: 0.2)),
                       padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                     icon: const Icon(Icons.logout_rounded),
                     label: const Text('تسجيل الخروج'),
@@ -206,6 +316,24 @@ class BannedAccountPage extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _contactRow(IconData icon, String label, String value, VoidCallback onTap) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6),
+        child: Row(children: [
+          Icon(icon, color: const Color(0xFF2DD4BF), size: 18),
+          const SizedBox(width: 10),
+          Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+            Text(value, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
+          ]),
+        ]),
       ),
     );
   }
