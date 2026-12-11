@@ -3,7 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2642,8 +2642,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   VideoPlayerController? _videoController;
   bool _videoReady = false;
   String? _videoError;
-
-  YoutubePlayerController? _ytController;
+  String? _ytVideoId;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
@@ -2685,8 +2684,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _videoController = null;
     _videoReady = false;
     _videoError = null;
-    _ytController?.close();
-    _ytController = null;
+    _ytVideoId = null;
   }
 
   String? _extractYoutubeId(String url) {
@@ -2743,19 +2741,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       if (_isYoutubeUrl(mediaUrl)) {
         final vid = _extractYoutubeId(mediaUrl);
         if (vid != null && vid.isNotEmpty) {
-          final yt = YoutubePlayerController.fromVideoId(
-            videoId: vid,
-            autoPlay: false,
-            params: const YoutubePlayerParams(
-              showControls: true,
-              showFullscreenButton: true,
-              strictRelatedVideos: true,
-              enableCaption: false,
-              showVideoAnnotations: false,
-              privacyEnhanced: true,
-            ),
-          );
-          _ytController = yt;
+          _ytVideoId = vid;
           if (mounted) {
             setState(() => _videoReady = true);
           }
@@ -3043,43 +3029,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   Widget _buildVideoStage(String url) {
-    // ── YouTube: inline player (no external browser, no "open" arrow) ──
-    if (_ytController != null) {
-      return Container(
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(22),
-        ),
-        child: Column(
-          children: [
-            AspectRatio(
-              aspectRatio: 16 / 9,
-              child: YoutubePlayer(
-                controller: _ytController!,
-                aspectRatio: 16 / 9,
-              ),
-            ),
-            Container(
-              width: double.infinity,
-              color: LamhahColors.navy,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              child: const Row(
-                children: [
-                  Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      'مشغل YouTube مدمج - كل الحقوق محفوظة',
-                      style: TextStyle(color: Colors.white70, fontSize: 11.5),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
+    // ── YouTube: inline WebView player (no external browser, no URL visible) ──
+    if (_ytVideoId != null) {
+      return _YoutubeInlinePlayer(videoId: _ytVideoId!);
     }
 
     // ── Direct video file (storage/CDN) ──
@@ -3424,6 +3376,92 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 }
 
 // ──────────────────────────────────────────────────────────
+// Inline YouTube player via WebView (hides source, no external browser)
+// ──────────────────────────────────────────────────────────
+class _YoutubeInlinePlayer extends StatefulWidget {
+  final String videoId;
+  const _YoutubeInlinePlayer({required this.videoId});
+  @override
+  State<_YoutubeInlinePlayer> createState() => _YoutubeInlinePlayerState();
+}
+
+class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
+  WebViewController? _controller;
+  bool _loading = true;
+  bool _error = false;
+
+  String get _embedUrl =>
+      'https://www.youtube-nocookie.com/embed/${widget.videoId}?rel=0&modestbranding=1&playsinline=1&controls=1&fs=1';
+
+  String get _html => '''<!DOCTYPE html><html><head>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>*{margin:0;padding:0;box-sizing:border-box}html,body{background:#000;width:100%;height:100%;overflow:hidden}.w{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}iframe{width:100%;height:100%;border:0}</style>
+</head><body><div class="w"><iframe src="$_embedUrl" allow="accelerometer;autoplay;clipboard-write;encrypted-media;gyroscope;picture-in-picture;fullscreen" allowfullscreen></iframe></div></body></html>''';
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    try {
+      final c = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+        ..setBackgroundColor(Colors.black)
+        ..setNavigationDelegate(NavigationDelegate(
+          onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = false; }); },
+          onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
+          onWebResourceError: (_) { if (mounted) setState(() { _loading = false; _error = true; }); },
+        ));
+      // Load HTML (works on Android/iOS via webview_flutter)
+      await c.loadHtmlString(_html);
+      if (mounted) setState(() => _controller = c);
+    } catch (_) {
+      if (mounted) setState(() => _error = true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
+      child: Column(children: [
+        AspectRatio(
+          aspectRatio: 16/9,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (_controller != null && !_error)
+                WebViewWidget(controller: _controller!),
+              if (_loading && _controller != null)
+                const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
+              if (_error)
+                Column(mainAxisSize: MainAxisSize.min, children: const [
+                  Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
+                  SizedBox(height: 8),
+                  Text('تعذر تحميل مشغل الفيديو', style: TextStyle(color: Colors.white)),
+                ]),
+            ],
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          color: LamhahColors.navy,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: const Row(children: [
+            Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
+            SizedBox(width: 8),
+            Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
+          ]),
+        ),
+      ]),
+    );
+  }
+}
+
+// ──────────────────────────────────────────────────────────
 // Fullscreen video player (no external browser)
 // ──────────────────────────────────────────────────────────
 class _FullscreenVideoPlayer extends StatefulWidget {
@@ -3509,9 +3547,8 @@ class _InlineWebViewer extends StatelessWidget {
   const _InlineWebViewer({required this.url});
   @override
   Widget build(BuildContext context) {
-    // Open in external browser (safer for non-YouTube, non-video links).
-    // YouTube videos are already handled inline by YoutubePlayer; video files
-    // by VideoPlayer; this stage is only reached by generic links.
+    // Open in external browser for non-video, non-YouTube links.
+    // YouTube videos are handled inline by WebView; video files by VideoPlayer.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       openExternalLink(context, url);
       Navigator.pop(context);
