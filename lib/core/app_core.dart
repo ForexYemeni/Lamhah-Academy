@@ -670,91 +670,50 @@ void showMessage(BuildContext context, String text, {bool isError = false}) {
 }
 
 Widget pageLoading({String? label}) {
-  return _MedicalLoadingScreen(label: label);
-}
-
-class _MedicalLoadingScreen extends StatefulWidget {
-  final String? label;
-  const _MedicalLoadingScreen({this.label});
-  @override
-  State<_MedicalLoadingScreen> createState() => _MedicalLoadingScreenState();
-}
-
-class _MedicalLoadingScreenState extends State<_MedicalLoadingScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse = AnimationController(
-    vsync: this, duration: const Duration(milliseconds: 1200),
-  )..repeat(reverse: true);
-
-  @override
-  void dispose() { _pulse.dispose(); super.dispose(); }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0B1120),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A2332), Color(0xFF0F1923), Color(0xFF0B1120)],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Pulsing heart logo
-              AnimatedBuilder(
-                animation: _pulse,
-                builder: (c, _) => Transform.scale(
-                  scale: 1.0 + _pulse.value * 0.08,
-                  child: Container(
-                    width: 80, height: 80,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF2DD4BF).withValues(alpha: 0.15),
-                      border: Border.all(color: const Color(0xFF2DD4BF), width: 2),
-                      boxShadow: [
-                        BoxShadow(
-                          color: const Color(0xFFEF4444).withValues(alpha: 0.3 + _pulse.value * 0.3),
-                          blurRadius: 20 + _pulse.value * 15,
-                          spreadRadius: _pulse.value * 4,
-                        ),
-                      ],
-                    ),
-                    child: const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 36),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 28),
-              const Text('لمحة', style: TextStyle(
-                fontSize: 32, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 1.2,
-              )),
-              const SizedBox(height: 6),
-              const Text('LAMHAH ACADEMY', style: TextStyle(
-                fontSize: 11, letterSpacing: 4, color: Color(0xFF2DD4BF), fontWeight: FontWeight.w600,
-              )),
-              const SizedBox(height: 40),
-              // ECG-style progress indicator
-              const SizedBox(
-                width: 40, height: 40,
-                child: CircularProgressIndicator(
-                  color: Color(0xFF2DD4BF), strokeWidth: 2.5,
-                ),
-              ),
-              if (widget.label != null) ...[
-                const SizedBox(height: 20),
-                Text(
-                  widget.label!,
-                  style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13),
-                ),
-              ],
-            ],
-          ),
+  return Scaffold(
+    backgroundColor: const Color(0xFF0B1120),
+    body: Container(
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter, end: Alignment.bottomCenter,
+          colors: [Color(0xFF1A2332), Color(0xFF0F1923), Color(0xFF0B1120)],
         ),
       ),
-    );
-  }
+      child: Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 72, height: 72,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF2DD4BF).withValues(alpha: 0.15),
+                border: Border.all(color: const Color(0xFF2DD4BF), width: 2),
+              ),
+              child: const Icon(Icons.favorite, color: Color(0xFFEF4444), size: 32),
+            ),
+            const SizedBox(height: 24),
+            const Text('لمحة', style: TextStyle(
+              fontSize: 28, fontWeight: FontWeight.w700, color: Colors.white, letterSpacing: 1.2,
+            )),
+            const SizedBox(height: 6),
+            const Text('LAMHAH ACADEMY', style: TextStyle(
+              fontSize: 10, letterSpacing: 4, color: Color(0xFF2DD4BF), fontWeight: FontWeight.w600,
+            )),
+            const SizedBox(height: 32),
+            const SizedBox(
+              width: 28, height: 28,
+              child: CircularProgressIndicator(color: Color(0xFF2DD4BF), strokeWidth: 2.5),
+            ),
+            if (label != null) ...[
+              const SizedBox(height: 16),
+              Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 13)),
+            ],
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 String localizeAuthError(String raw) {
