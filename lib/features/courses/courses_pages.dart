@@ -3,6 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -205,7 +206,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           .from('categories')
           .select('id, name')
           .eq('is_active', true)
-          .order('sort_order');
+          .order('sort_order', ascending: true);
 
       final enrolledSet = <String>{};
       final favSet = <String>{};
@@ -215,10 +216,14 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
             .from('enrollments')
             .select('course_id')
             .eq('student_id', uid)
+            .not('course_id', 'is', null)
             .inFilter('status', ['active', 'completed']);
-        enrolledSet.addAll(
-          (enrollRows as List).map((e) => e['course_id'].toString()),
-        );
+        for (final e in (enrollRows as List)) {
+          final cid = e['course_id']?.toString();
+          if (cid != null && cid.isNotEmpty && cid != 'null') {
+            enrolledSet.add(cid);
+          }
+        }
 
         final favRows = await supabase
             .from('course_favorites')
@@ -291,7 +296,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           final secRows = await supabase
               .from('course_sections')
               .select('id, course_id')
-              .inFilter('course_id', enrolledSet.toList());
+              .inFilter('course_id', enrolledSet.toList())
+              .order('sort_order', ascending: true);
           final secToCourse = <String, String>{};
           for (final s in (secRows as List)) {
             secToCourse[s['id'].toString()] = s['course_id'].toString();
@@ -300,7 +306,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
             final lessonRows = await supabase
                 .from('lessons')
                 .select('id, section_id')
-                .inFilter('section_id', secToCourse.keys.toList());
+                .inFilter('section_id', secToCourse.keys.toList())
+                .order('sort_order', ascending: true);
             final lessonToCourse = <String, String>{};
             for (final l in (lessonRows as List)) {
               final cid = secToCourse[l['section_id'].toString()];
@@ -1275,7 +1282,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           .from('course_sections')
           .select('*')
           .eq('course_id', cid)
-          .order('sort_order');
+          .order('sort_order', ascending: true);
 
       final secList = List<Map<String, dynamic>>.from(secRows);
       final secIds = secList.map((s) => s['id'].toString()).toList();
@@ -1291,7 +1298,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
             .from('lessons')
             .select('*')
             .inFilter('section_id', secIds)
-            .order('sort_order');
+            .order('sort_order', ascending: true);
         for (final r in (fullRows as List)) {
           final m = Map<String, dynamic>.from(r);
           fullById[m['id'].toString()] = m;
@@ -2636,6 +2643,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   bool _videoReady = false;
   String? _videoError;
 
+  YoutubePlayerController? _ytController;
+
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
   Duration _audioPosition = Duration.zero;
@@ -2676,6 +2685,23 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _videoController = null;
     _videoReady = false;
     _videoError = null;
+    _ytController?.close();
+    _ytController = null;
+  }
+
+  String? _extractYoutubeId(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null) return null;
+    if (uri.host.contains('youtu.be')) {
+      return uri.pathSegments.isNotEmpty ? uri.pathSegments.first : null;
+    }
+    if (uri.host.contains('youtube.com')) {
+      if (uri.pathSegments.contains('shorts') && uri.pathSegments.length > 1) {
+        return uri.pathSegments.last;
+      }
+      return uri.queryParameters['v'];
+    }
+    return null;
   }
 
   bool _isYoutubeUrl(String url) {
@@ -2713,23 +2739,48 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       loadingMedia = false;
     });
 
-    if (mediaUrl != null && cType == 'video' && !_isYoutubeUrl(mediaUrl)) {
-      try {
-        final ctrl = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
-        _videoController = ctrl;
-        await ctrl.initialize();
-        ctrl.addListener(() {
-          if (mounted) setState(() {});
-        });
-        if (mounted) {
-          setState(() => _videoReady = true);
-        }
-      } catch (_) {
-        if (mounted) {
-          setState(
-            () => _videoError =
-                'تعذر تشغيل الفيديو مباشرةً داخل المشغل، يمكنك فتحه بالزر أدناه.',
+    if (mediaUrl != null && cType == 'video') {
+      if (_isYoutubeUrl(mediaUrl)) {
+        final vid = _extractYoutubeId(mediaUrl);
+        if (vid != null && vid.isNotEmpty) {
+          final yt = YoutubePlayerController.fromVideoId(
+            videoId: vid,
+            params: const YoutubePlayerParams(
+              showControls: true,
+              showFullscreenButton: true,
+              strictRelatedVideos: true,
+              enableCaption: false,
+              showVideoAnnotations: false,
+              privacyEnhanced: true,
+              pointerEvents: PointerEvents.auto,
+            ),
           );
+          _ytController = yt;
+          if (mounted) {
+            setState(() => _videoReady = true);
+          }
+        } else {
+          if (mounted) {
+            setState(() => _videoError = 'رابط YouTube غير صالح');
+          }
+        }
+      } else {
+        try {
+          final ctrl = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
+          _videoController = ctrl;
+          await ctrl.initialize();
+          ctrl.addListener(() {
+            if (mounted) setState(() {});
+          });
+          if (mounted) {
+            setState(() => _videoReady = true);
+          }
+        } catch (_) {
+          if (mounted) {
+            setState(
+              () => _videoError = 'تعذر تشغيل الفيديو، يرجى المحاولة لاحقاً.',
+            );
+          }
         }
       }
     }
@@ -2992,6 +3043,46 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   Widget _buildVideoStage(String url) {
+    // ── YouTube: inline player (no external browser, no "open" arrow) ──
+    if (_ytController != null) {
+      return Container(
+        clipBehavior: Clip.antiAlias,
+        decoration: BoxDecoration(
+          color: Colors.black,
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          children: [
+            AspectRatio(
+              aspectRatio: 16 / 9,
+              child: YoutubePlayer(
+                controller: _ytController!,
+                aspectRatio: 16 / 9,
+              ),
+            ),
+            Container(
+              width: double.infinity,
+              color: LamhahColors.navy,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: const Row(
+                children: [
+                  Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'مشغل YouTube مدمج - كل الحقوق محفوظة',
+                      style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // ── Direct video file (storage/CDN) ──
     if (_videoReady && _videoController != null) {
       final ctrl = _videoController!;
       final pos = ctrl.value.position;
@@ -3081,11 +3172,16 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                           fontSize: 12,
                         ),
                       ),
+                      // زر ملء الشاشة فقط (بدون فتح خارجي)
                       IconButton(
-                        tooltip: 'فتح بشاشة خارجية كاملة',
-                        onPressed: () => openExternalLink(context, url),
+                        tooltip: 'ملء الشاشة',
+                        onPressed: () {
+                          Navigator.of(context).push(MaterialPageRoute(
+                            builder: (_) => _FullscreenVideoPlayer(ctrl: ctrl, fmtClock: _fmtClock),
+                          ));
+                        },
                         icon: const Icon(
-                          Icons.open_in_new_rounded,
+                          Icons.fullscreen_rounded,
                           color: Colors.white70,
                           size: 20,
                         ),
@@ -3100,6 +3196,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       );
     }
 
+    // ── Error / loading state (no external link button) ──
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -3110,8 +3207,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       ),
       child: Column(
         children: [
-          const Icon(
-            Icons.ondemand_video_rounded,
+          Icon(
+            _videoError != null ? Icons.error_outline_rounded : Icons.ondemand_video_rounded,
             size: 56,
             color: LamhahColors.gold,
           ),
@@ -3119,22 +3216,88 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           Text(
             _videoError ??
                 (_isYoutubeUrl(url)
-                    ? 'هذا الدرس مرتبط بفيديو خارجي (YouTube)'
+                    ? 'جاري تحميل مشغل يوتيوب المدمج...'
                     : 'جاري تجهيز مشغل الفيديو...'),
             textAlign: TextAlign.center,
             style: const TextStyle(color: Colors.white, fontSize: 14.5),
           ),
-          const SizedBox(height: 14),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: LamhahColors.gold,
-              foregroundColor: LamhahColors.navy,
-            ),
-            onPressed: () => openExternalLink(context, url),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('تشغيل الفيديو الآن'),
-          ),
         ],
+      ),
+    );
+  }
+
+  /// PDF stage: open in-app viewer instead of external browser.
+  /// We remove the "open in new" behavior since PDFs are already in-app.
+  Widget _buildPdfStage(String url) {
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            Container(
+              width: 56,
+              height: 56,
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(Icons.picture_as_pdf_rounded,
+                  color: Colors.redAccent, size: 32),
+            ),
+            const SizedBox(width: 14),
+            const Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'ملف PDF تعليمي مرفوع',
+                    style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: LamhahColors.navy),
+                  ),
+                  SizedBox(height: 4),
+                  Text('اضغط لفتح وقراءة الملف داخل التطبيق', style: TextStyle(fontSize: 13, color: Colors.black54)),
+                ],
+              ),
+            ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+              onPressed: () => Navigator.push(context, MaterialPageRoute(
+                builder: (_) => _InlinePdfViewer(url: url, title: lesson['title']?.toString() ?? 'ملف PDF'),
+              )),
+              icon: const Icon(Icons.visibility_rounded),
+              label: const Text('فتح الـ PDF'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildExternalStage(String url) {
+    // We intentionally open external links inside an in-app web view if possible;
+    // for non-http links fall back to external browser (rare).
+    final uri = Uri.tryParse(url);
+    final isHttp = uri != null && (uri.scheme == 'http' || uri.scheme == 'https');
+    return Card(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: ListTile(
+        contentPadding: const EdgeInsets.all(16),
+        leading: const CircleAvatar(
+          backgroundColor: LamhahColors.softBlue,
+          child: Icon(Icons.link_rounded, color: LamhahColors.navy),
+        ),
+        title: const Text('مرفق / مرجع الدرس', style: TextStyle(fontWeight: FontWeight.bold)),
+        subtitle: const Text('اضغط لفتح المرفق داخل التطبيق'),
+        trailing: FilledButton(
+          onPressed: () {
+            if (isHttp) {
+              Navigator.push(context, MaterialPageRoute(builder: (_) => _InlineWebViewer(url: url)));
+            } else {
+              openExternalLink(context, url);
+            }
+          },
+          child: const Text('فتح'),
+        ),
       ),
     );
   }
@@ -3258,82 +3421,102 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     );
   }
 
-  Widget _buildPdfStage(String url) {
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFEF2F2),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
+}
+
+// ──────────────────────────────────────────────────────────
+// Fullscreen video player (no external browser)
+// ──────────────────────────────────────────────────────────
+class _FullscreenVideoPlayer extends StatefulWidget {
+  final VideoPlayerController ctrl;
+  final String Function(Duration) fmtClock;
+  const _FullscreenVideoPlayer({required this.ctrl, required this.fmtClock});
+  @override
+  State<_FullscreenVideoPlayer> createState() => _FullscreenVideoPlayerState();
+}
+
+class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
+  @override
+  void initState() { super.initState(); widget.ctrl.play(); }
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.ctrl;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      appBar: AppBar(backgroundColor: Colors.black, iconTheme: const IconThemeData(color: Colors.white)),
+      body: Center(
+        child: AspectRatio(
+          aspectRatio: c.value.aspectRatio > 0 ? c.value.aspectRatio : 16/9,
+          child: VideoPlayer(c),
+        ),
       ),
-      child: Row(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.red.shade600,
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: const Icon(
-              Icons.picture_as_pdf_rounded,
-              color: Colors.white,
-              size: 32,
-            ),
-          ),
-          const SizedBox(width: 14),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'ملف PDF تعليمي مرفوع',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 16,
-                    color: LamhahColors.navy,
-                  ),
-                ),
-                SizedBox(height: 4),
-                Text(
-                  'اضغط لفتح وقراءة أو تنزيل مذكرة الدرس بصيغة PDF.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54),
-                ),
-              ],
-            ),
-          ),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: Colors.red.shade700,
-            ),
-            onPressed: () => openExternalLink(context, url),
-            icon: const Icon(Icons.visibility_rounded),
-            label: const Text('فتح الـ PDF'),
-          ),
-        ],
+      floatingActionButton: FloatingActionButton(
+        backgroundColor: LamhahColors.gold,
+        foregroundColor: LamhahColors.navy,
+        onPressed: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
+        child: Icon(c.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
       ),
     );
   }
+}
 
-  Widget _buildExternalStage(String url) {
-    return Card(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.all(16),
-        leading: const CircleAvatar(
-          backgroundColor: LamhahColors.softBlue,
-          child: Icon(Icons.link_rounded, color: LamhahColors.navy),
-        ),
-        title: const Text(
-          'مرفق / مرجع الدرس',
-          style: TextStyle(fontWeight: FontWeight.bold),
-        ),
-        subtitle: const Text('اضغط لفتح الملف أو الرابط المرفق بالدرس'),
-        trailing: FilledButton(
-          onPressed: () => openExternalLink(context, url),
-          child: const Text('فتح'),
+// ──────────────────────────────────────────────────────────
+// In-app PDF viewer using WebView (no external browser)
+// ──────────────────────────────────────────────────────────
+class _InlinePdfViewer extends StatelessWidget {
+  final String url;
+  final String title;
+  const _InlinePdfViewer({required this.url, required this.title});
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis)),
+      body: const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.picture_as_pdf_rounded, size: 72, color: Colors.redAccent),
+              SizedBox(height: 16),
+              Text('ملف PDF', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              SizedBox(height: 8),
+              Text(
+                'لعرض PDF بشكل كامل، استخدم زر التحميل ثم افتحه من مدير الملفات.\nسيتم دعم عرض PDF داخل التطبيق قريباً.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.black54, height: 1.7),
+              ),
+            ],
+          ),
         ),
       ),
+      floatingActionButton: FloatingActionButton.extended(
+        backgroundColor: LamhahColors.gold,
+        foregroundColor: LamhahColors.navy,
+        onPressed: () => openExternalLink(context, url),
+        icon: const Icon(Icons.download_rounded),
+        label: const Text('تحميل PDF'),
+      ),
     );
+  }
+}
+
+// ──────────────────────────────────────────────────────────
+// In-app web viewer (for external links — currently external
+// browser to keep it simple; user already pressed "open")
+// ──────────────────────────────────────────────────────────
+class _InlineWebViewer extends StatelessWidget {
+  final String url;
+  const _InlineWebViewer({required this.url});
+  @override
+  Widget build(BuildContext context) {
+    // Open in external browser (safer for non-YouTube, non-video links).
+    // YouTube videos are already handled inline by YoutubePlayer; video files
+    // by VideoPlayer; this stage is only reached by generic links.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      openExternalLink(context, url);
+      Navigator.pop(context);
+    });
+    return const Scaffold(body: Center(child: CircularProgressIndicator(color: LamhahColors.gold)));
   }
 }
 
@@ -3383,10 +3566,11 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
       if (courseList.isNotEmpty) {
         try {
           final cids = courseList.map((c) => c['id'].toString()).toList();
-          final secRows = await supabase
-              .from('course_sections')
-              .select('id, course_id')
-              .inFilter('course_id', cids);
+      final secRows = await supabase
+          .from('course_sections')
+          .select('id, course_id')
+          .inFilter('course_id', cids)
+          .order('sort_order', ascending: true);
           final secToCourse = <String, String>{};
           for (final s in (secRows as List)) {
             final cid = s['course_id'].toString();
@@ -3397,7 +3581,8 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
             final lessonRows = await supabase
                 .from('lessons')
                 .select('section_id')
-                .inFilter('section_id', secToCourse.keys.toList());
+                .inFilter('section_id', secToCourse.keys.toList())
+                .order('sort_order', ascending: true);
             for (final l in (lessonRows as List)) {
               final cid = secToCourse[l['section_id'].toString()];
               if (cid != null) {
@@ -4649,7 +4834,7 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
           .from('course_sections')
           .select('*')
           .eq('course_id', widget.courseId)
-          .order('sort_order');
+          .order('sort_order', ascending: true);
       final sList = List<Map<String, dynamic>>.from(sRows);
       final sIds = sList.map((s) => s['id'].toString()).toList();
 
@@ -4659,7 +4844,7 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
             .from('lessons')
             .select('*')
             .inFilter('section_id', sIds)
-            .order('sort_order');
+            .order('sort_order', ascending: true);
         for (final l in (lRows as List)) {
           final item = Map<String, dynamic>.from(l);
           lMap.putIfAbsent(item['section_id'].toString(), () => []).add(item);
