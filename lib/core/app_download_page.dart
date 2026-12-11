@@ -149,19 +149,29 @@ class _AppDownloadPageState extends State<AppDownloadPage> {
                         width: double.infinity,
                         padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.amber.withValues(alpha:0.15),
+                          color: Colors.redAccent.withValues(alpha:0.15),
                           borderRadius: BorderRadius.circular(14),
-                          border: Border.all(color: Colors.amber.withValues(alpha:0.4)),
+                          border: Border.all(color: Colors.redAccent.withValues(alpha:0.4)),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: const [
-                            Icon(Icons.info_outline_rounded, color: Colors.amber, size: 20),
+                            Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 22),
                             SizedBox(width: 10),
                             Expanded(
-                              child: Text(
-                                'ملاحظة: إذا كان لديك إصدار قديم من التطبيق، قم بحذفه أولاً ثم ثبّت هذا الإصدار. بعد ذلك، ستُثبَّت جميع التحديثات تلقائياً فوق التطبيق بدون حاجة للحذف.',
-                                style: TextStyle(color: Colors.amber, fontSize: 11.5, height: 1.6),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '⚠️ هام قبل التثبيت',
+                                    style: TextStyle(color: Colors.redAccent, fontSize: 13, fontWeight: FontWeight.bold, height: 1.6),
+                                  ),
+                                  SizedBox(height: 4),
+                                  Text(
+                                    'إذا كان لديك أي إصدار سابق من التطبيق، قم بحذفه تماماً أولاً ثم ثبّت هذا الإصدار. من الآن فصاعداً جميع التحديثات القادمة ستُثبَّت تلقائياً فوق التطبيق بدون حاجة للحذف.',
+                                    style: TextStyle(color: Colors.redAccent, fontSize: 11.5, height: 1.6),
+                                  ),
+                                ],
                               ),
                             ),
                           ],

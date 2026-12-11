@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2643,6 +2644,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   bool _videoReady = false;
   String? _videoError;
   String? _ytVideoId;
+  YoutubePlayerController? _ytController;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
@@ -2685,6 +2687,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _videoReady = false;
     _videoError = null;
     _ytVideoId = null;
+    _ytController?.close();
+    _ytController = null;
   }
 
   String? _extractYoutubeId(String url) {
@@ -2742,6 +2746,23 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final vid = _extractYoutubeId(mediaUrl);
         if (vid != null && vid.isNotEmpty) {
           _ytVideoId = vid;
+          final yt = YoutubePlayerController.fromVideoId(
+            videoId: vid,
+            autoPlay: false,
+            params: const YoutubePlayerParams(
+              showControls: true,
+              showFullscreenButton: false,
+              strictRelatedVideos: true,
+              enableCaption: false,
+              showVideoAnnotations: false,
+              privacyEnhanced: true,
+              pointerEvents: PointerEvents.auto,
+              loop: false,
+              playsInline: true,
+              color: 'white',
+            ),
+          );
+          _ytController = yt;
           if (mounted) {
             setState(() => _videoReady = true);
           }
@@ -3029,9 +3050,17 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   Widget _buildVideoStage(String url) {
-    // ── YouTube: inline WebView player (no external browser, no URL visible) ──
-    if (_ytVideoId != null) {
-      return _YoutubeInlinePlayer(videoId: _ytVideoId!);
+    // ── YouTube: official YoutubePlayer iframe (handles error 153 internally) ──
+    if (_ytVideoId != null && _ytController != null) {
+      return _buildYoutubeStage();
+    }
+    if (_ytVideoId != null && _ytController == null) {
+      // Controller still initializing
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
+        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+      );
     }
 
     // ── Direct video file (storage/CDN) ──
@@ -3254,6 +3283,34 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     );
   }
 
+  /// YouTube stage: uses youtube_player_iframe with YoutubePlayerScaffold to avoid error 153
+  Widget _buildYoutubeStage() {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
+      child: Column(children: [
+        AspectRatio(
+          aspectRatio: 16/9,
+          child: YoutubePlayer(
+            controller: _ytController!,
+            aspectRatio: 16/9,
+            keepAlive: true,
+          ),
+        ),
+        Container(
+          width: double.infinity,
+          color: LamhahColors.navy,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          child: const Row(children: [
+            Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
+            SizedBox(width: 8),
+            Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   Widget _buildAudioStage(String url) {
     final maxSec = _audioDuration.inSeconds > 0
         ? _audioDuration.inSeconds.toDouble()
@@ -3375,113 +3432,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
 }
 
-// ──────────────────────────────────────────────────────────
-// Inline YouTube player via WebView (hides source, no external browser)
-// ──────────────────────────────────────────────────────────
-class _YoutubeInlinePlayer extends StatefulWidget {
-  final String videoId;
-  const _YoutubeInlinePlayer({required this.videoId});
-  @override
-  State<_YoutubeInlinePlayer> createState() => _YoutubeInlinePlayerState();
-}
-
-class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
-  WebViewController? _controller;
-  bool _loading = true;
-  bool _error = false;
-
-  /// Embed URL on youtube-nocookie (privacy-enhanced) with parameters that
-  /// hide channel logo, related videos, share, watch-later and annotations.
-  String get _embedUrl =>
-      'https://www.youtube-nocookie.com/embed/${widget.videoId}'
-      '?rel=0'
-      '&modestbranding=1'
-      '&controls=1'
-      '&playsinline=1'
-      '&fs=0'
-      '&iv_load_policy=3'
-      '&cc_load_policy=0'
-      '&autohide=1'
-      '&enablejsapi=0';
-
-  @override
-  void initState() {
-    super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    try {
-      final c = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
-        ..setBackgroundColor(Colors.black)
-        ..setNavigationDelegate(NavigationDelegate(
-          onPageStarted: (_) {
-            if (mounted) setState(() { _loading = true; _error = false; });
-          },
-          onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
-          },
-          onNavigationRequest: (req) {
-            final url = req.url.toLowerCase();
-            // Allow embed pages and nothing else (blocks click on logo/share)
-            if (url.contains('youtube-nocookie.com/embed/') ||
-                url.contains('youtube.com/embed/') ||
-                url == 'about:blank') {
-              return NavigationDecision.navigate;
-            }
-            return NavigationDecision.prevent;
-          },
-        ))
-        ..loadRequest(Uri.parse(_embedUrl));
-      if (mounted) setState(() => _controller = c);
-    } catch (_) {
-      if (mounted) setState(() => _error = true);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-      child: Column(children: [
-        AspectRatio(
-          aspectRatio: 16/9,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (_controller != null && !_error)
-                WebViewWidget(controller: _controller!),
-              if (_loading && _controller != null)
-                const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
-              if (_error)
-                Column(mainAxisSize: MainAxisSize.min, children: const [
-                  Icon(Icons.error_outline_rounded, color: Colors.redAccent, size: 48),
-                  SizedBox(height: 8),
-                  Text('تعذر تحميل مشغل الفيديو', style: TextStyle(color: Colors.white)),
-                  SizedBox(height: 6),
-                  Text('تحقق من الاتصال بالإنترنت', style: TextStyle(color: Colors.white54, fontSize: 12)),
-                ]),
-            ],
-          ),
-        ),
-        Container(
-          width: double.infinity,
-          color: LamhahColors.navy,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: const Row(children: [
-            Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
-            SizedBox(width: 8),
-            Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
-          ]),
-        ),
-      ]),
-    );
-  }
-}
-
-// ──────────────────────────────────────────────────────────
 // Fullscreen video player (no external browser)
 // ──────────────────────────────────────────────────────────
 class _FullscreenVideoPlayer extends StatefulWidget {
