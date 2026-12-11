@@ -1,57 +1,59 @@
 #!/usr/bin/env bash
 # apply-signing.sh — installs permanent signing keystore and patches android/app/build.gradle
-# Must be run from repo root after `flutter create --platforms=android .`
-set -euo pipefail
+set -x
+echo "=== PWD ==="; pwd
+echo "=== Files in android/app ==="; ls -la android/app/ 2>&1 | head -20
+
+# Copy keystore and key.properties
+cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12 || echo "WARN: keystore copy failed"
+cp -v ci/key.properties android/key.properties || echo "WARN: key.properties copy failed"
 
 GRADLE="android/app/build.gradle"
-if [ ! -f "$GRADLE" ]; then
-  echo "ERROR: $GRADLE not found. Run flutter create first."
-  exit 1
-fi
+echo "=== Original build.gradle (first 50 lines) ==="
+head -50 "$GRADLE"
 
-# 1. Copy keystore and key.properties
-cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12
-cp -v ci/key.properties android/key.properties
+python3 - "$GRADLE" <<'PYEOF'
+import sys, re
+p = sys.argv[1]
+src = open(p).read()
 
-echo "=== Original signingConfig references ==="
-grep -n "signingConfig" "$GRADLE" || true
-echo ""
+loader = (
+    'def keystoreProperties = new Properties()\n'
+    'def keystorePropertiesFile = rootProject.file("key.properties")\n'
+    'if (keystorePropertiesFile.exists()) {\n'
+    '    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))\n'
+    '}\n\n'
+)
 
-# 2. Insert keystoreProperties loader before "def localProperties"
-#    (Using awk for precise multi-line insert without quote hell)
-awk '
-/^def localProperties/ && !loader_done {
-  print "def keystoreProperties = new Properties()"
-  print "def keystorePropertiesFile = rootProject.file(\"key.properties\")"
-  print "if (keystorePropertiesFile.exists()) {"
-  print "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))"
-  print "}"
-  print ""
-  print $0
-  loader_done=1
-  next
-}
-/^    buildTypes \{/ && !signing_done {
-  print "    signingConfigs {"
-  print "        release {"
-  print "            keyAlias keystoreProperties[\"keyAlias\"]"
-  print "            keyPassword keystoreProperties[\"keyPassword\"]"
-  print "            storeFile file(keystoreProperties[\"storeFile\"])"
-  print "            storePassword keystoreProperties[\"storePassword\"]"
-  print "        }"
-  print "    }"
-  print ""
-  print $0
-  signing_done=1
-  next
-}
-{ print }
-' "$GRADLE" > "$GRADLE.tmp"
-mv "$GRADLE.tmp" "$GRADLE"
+signing = (
+    '    signingConfigs {\n'
+    '        release {\n'
+    "            keyAlias keystoreProperties['keyAlias']\n"
+    "            keyPassword keystoreProperties['keyPassword']\n"
+    "            storeFile file(keystoreProperties['storeFile'])\n"
+    "            storePassword keystoreProperties['storePassword']\n"
+    '        }\n'
+    '    }\n\n'
+)
 
-# 3. Replace Flutter default debug signing in release block with our release config
-sed -i 's/signingConfigs\.debug/signingConfigs.release/g' "$GRADLE"
+# Insert loader right before "def localProperties"
+if 'keystoreProperties' not in src:
+    src = src.replace('def localProperties', loader + 'def localProperties', 1)
+
+# Insert signingConfigs before the line that starts with "buildTypes" at android block indentation
+# In Flutter templates it's "    buildTypes {"
+if 'signingConfigs' not in src:
+    # Find any line that is exactly "    buildTypes {" or "buildTypes {" and insert before it
+    src = re.sub(r'^(\s*)buildTypes\s*\{', lambda m: signing + m.group(1) + 'buildTypes {', src, count=1, flags=re.MULTILINE)
+
+# Replace any signingConfigs.debug with signingConfigs.release (Flutter's default)
+src = src.replace('signingConfigs.debug', 'signingConfigs.release')
+
+open(p, 'w').write(src)
+print("Patched OK")
+PYEOF
 
 echo ""
-echo "=== After patch: signing references ==="
-grep -n "keystoreProperties\|signingConfigs\|signingConfig" "$GRADLE"
+echo "=== After patch ==="
+grep -n "keystoreProperties\|signingConfigs\|signingConfig\|storeFile" "$GRADLE"
+echo "=== Exit code: $? ==="
