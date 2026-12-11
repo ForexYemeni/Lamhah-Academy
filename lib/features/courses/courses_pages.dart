@@ -3,8 +3,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
-import 'package:webview_flutter/webview_flutter.dart' as wv;
-import 'package:youtube_player/youtube_player.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2644,7 +2643,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   bool _videoReady = false;
   String? _videoError;
   String? _ytVideoId;
-  YoutubePlayerController? _ytController;
+  WebViewController? _ytController;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
@@ -2687,7 +2686,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _videoReady = false;
     _videoError = null;
     _ytVideoId = null;
-    _ytController?.close();
     _ytController = null;
   }
 
@@ -2746,37 +2744,46 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final vid = _extractYoutubeId(mediaUrl);
         if (vid != null && vid.isNotEmpty) {
           _ytVideoId = vid;
-          final yt = YoutubePlayerController.fromVideoId(
-            videoId: vid,
-            autoPlay: false,
-            params: const YoutubePlayerParams(
-              showControls: true,
-              showFullscreenButton: false,
-              mute: false,
-            ),
-            // Hide YouTube branding elements (logo, title, channel, share, etc.)
-            elementVisibility: (element) {
-              switch (element) {
-                case PlayerElement.youtubeLogo:
-                case PlayerElement.title:
-                case PlayerElement.channel:
-                case PlayerElement.shareButton:
-                case PlayerElement.watchLaterButton:
-                case PlayerElement.copyLinkButton:
-                case PlayerElement.moreVideos:
-                case PlayerElement.relatedVideos:
-                case PlayerElement.cards:
-                case PlayerElement.endScreen:
-                  return false;
-                default:
-                  return true;
-              }
-            },
-            // Block all navigation away from the player — keep user inside the app
-            onNavigationRequest: (request) => NavigationDecision.prevent,
-          );
-          _ytController = yt;
-          _videoReady = true;
+          // Desktop Chrome UA (no ; wv marker = no WebView detection = no error 153)
+          final embedUrl =
+              'https://www.youtube-nocookie.com/embed/$vid'
+              '?rel=0&modestbranding=1&controls=1&playsinline=1&fs=0'
+              '&iv_load_policy=3&cc_load_policy=0&autohide=1';
+          final ctrl = WebViewController()
+            ..setJavaScriptMode(JavaScriptMode.unrestricted)
+            ..setBackgroundColor(Colors.black)
+            ..enableZoom(false)
+            ..setUserAgent(
+              // Desktop Chrome UA — YouTube does not show error 153 on desktop
+              // browsers (error 153 is specific to mobile WebView embeds).
+              // Combined with blocking non-embed navigation, this keeps users
+              // inside the app without YouTube's exit links.
+              'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
+              '(KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
+            )
+            ..setNavigationDelegate(NavigationDelegate(
+              onPageStarted: (_) {},
+              onPageFinished: (_) {
+                if (mounted) setState(() => _videoReady = true);
+              },
+              onNavigationRequest: (req) {
+                final u = req.url.toLowerCase();
+                // Allow embed URLs and youtube-nocookie only
+                if (u.contains('youtube-nocookie.com/embed/') ||
+                    u.contains('youtube.com/embed/') ||
+                    u.startsWith('https://www.google.com') ||
+                    u.startsWith('https://google.com') ||
+                    u.contains('googlevideo') ||
+                    u.contains('ytimg') ||
+                    u == 'about:blank') {
+                  return NavigationDecision.navigate;
+                }
+                // Block logo/channel/share/watch-later clicks
+                return NavigationDecision.prevent;
+              },
+            ))
+            ..loadRequest(Uri.parse(embedUrl));
+          _ytController = ctrl;
           if (mounted) setState(() {});
         } else {
           if (mounted) {
@@ -3317,9 +3324,13 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         children: [
           AspectRatio(
             aspectRatio: 16 / 9,
-            child: YoutubePlayer(
-              controller: _ytController!,
-              aspectRatio: 16 / 9,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                WebViewWidget(controller: _ytController!),
+                if (!_videoReady)
+                  const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
+              ],
             ),
           ),
           Container(
@@ -3506,7 +3517,7 @@ class _InlinePdfViewer extends StatefulWidget {
 }
 
 class _InlinePdfViewerState extends State<_InlinePdfViewer> {
-  wv.WebViewController? _ctrl;
+  WebViewController? _ctrl;
   bool _loading = true;
   bool _error = false;
 
@@ -3521,13 +3532,13 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
       // Encode PDF URL into Google Docs viewer for in-app rendering
       final encoded = Uri.encodeComponent(widget.url);
       final viewerUrl = 'https://docs.google.com/gview?embedded=true&url=$encoded';
-      final c = wv.WebViewController()
-        ..setJavaScriptMode(wv.JavaScriptMode.unrestricted)
+      final c = WebViewController()
+        ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.white)
-        ..setNavigationDelegate(wv.NavigationDelegate(
+        ..setNavigationDelegate(NavigationDelegate(
           onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = false; }); },
           onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
-          onNavigationRequest: (r) => wv.NavigationDecision.navigate,
+          onNavigationRequest: (r) => NavigationDecision.navigate,
         ))
         ..loadRequest(Uri.parse(viewerUrl));
       if (mounted) setState(() => _ctrl = c);
@@ -3552,7 +3563,7 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
       body: Stack(
         children: [
           if (_ctrl != null && !_error)
-            wv.WebViewWidget(controller: _ctrl!),
+            WebViewWidget(controller: _ctrl!),
           if (_loading && _ctrl != null)
             const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
           if (_error)
