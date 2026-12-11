@@ -3,8 +3,8 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
-import 'package:webview_flutter/webview_flutter.dart';
-import 'package:youtube_player_iframe/youtube_player_iframe.dart';
+import 'package:webview_flutter/webview_flutter.dart' as wv;
+import 'package:youtube_player/youtube_player.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2754,6 +2754,26 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               showFullscreenButton: false,
               mute: false,
             ),
+            // Hide YouTube branding elements (logo, title, channel, share, etc.)
+            elementVisibility: (element) {
+              switch (element) {
+                case PlayerElement.youtubeLogo:
+                case PlayerElement.title:
+                case PlayerElement.channel:
+                case PlayerElement.shareButton:
+                case PlayerElement.watchLaterButton:
+                case PlayerElement.copyLinkButton:
+                case PlayerElement.moreVideos:
+                case PlayerElement.relatedVideos:
+                case PlayerElement.cards:
+                case PlayerElement.endScreen:
+                  return false;
+                default:
+                  return true;
+              }
+            },
+            // Block all navigation away from the player — keep user inside the app
+            onNavigationRequest: (request) => NavigationDecision.prevent,
           );
           _ytController = yt;
           _videoReady = true;
@@ -3486,7 +3506,7 @@ class _InlinePdfViewer extends StatefulWidget {
 }
 
 class _InlinePdfViewerState extends State<_InlinePdfViewer> {
-  WebViewController? _ctrl;
+  wv.WebViewController? _ctrl;
   bool _loading = true;
   bool _error = false;
 
@@ -3501,13 +3521,13 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
       // Encode PDF URL into Google Docs viewer for in-app rendering
       final encoded = Uri.encodeComponent(widget.url);
       final viewerUrl = 'https://docs.google.com/gview?embedded=true&url=$encoded';
-      final c = WebViewController()
-        ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      final c = wv.WebViewController()
+        ..setJavaScriptMode(wv.JavaScriptMode.unrestricted)
         ..setBackgroundColor(Colors.white)
-        ..setNavigationDelegate(NavigationDelegate(
+        ..setNavigationDelegate(wv.NavigationDelegate(
           onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = false; }); },
           onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
-          onNavigationRequest: (r) => NavigationDecision.navigate,
+          onNavigationRequest: (r) => wv.NavigationDecision.navigate,
         ))
         ..loadRequest(Uri.parse(viewerUrl));
       if (mounted) setState(() => _ctrl = c);
@@ -3532,7 +3552,7 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
       body: Stack(
         children: [
           if (_ctrl != null && !_error)
-            WebViewWidget(controller: _ctrl!),
+            wv.WebViewWidget(controller: _ctrl!),
           if (_loading && _ctrl != null)
             const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
           if (_error)
