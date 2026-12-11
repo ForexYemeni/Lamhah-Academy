@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../core/app_core.dart';
+import 'app_core.dart';
 
 class AppDownloadPage extends StatefulWidget {
   const AppDownloadPage({super.key});
@@ -205,9 +205,11 @@ class _QrCard extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: [BoxShadow(color: Colors.black.withValues(alpha:0.25), blurRadius: 24, offset: const Offset(0,12))]),
       child: Column(children: [
-        QrImageView(data: url, version: QrVersions.auto, size: 170,
-          eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Color(0xFF0b1f3a)),
-          dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Color(0xFF0b1f3a)),
+        QrImageView(
+          data: url,
+          version: QrVersions.auto,
+          size: 170,
+          foregroundColor: const Color(0xFF0b1f3a),
         ),
         const SizedBox(height: 8),
         const Text('امسح بكاميرا الهاتف', style: TextStyle(color: Colors.black54, fontSize: 11, fontWeight: FontWeight.w600)),
