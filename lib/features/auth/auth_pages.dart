@@ -2,12 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/app_updater.dart';
 import '../dashboard/user_dashboard_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../certificates/verify_certificate_page.dart';
 
-class AuthGate extends StatelessWidget {
+class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
+
+  @override
+  State<AuthGate> createState() => _AuthGateState();
+}
+
+class _AuthGateState extends State<AuthGate> {
+  bool _checked = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
+  }
+
+  Future<void> _checkUpdate() async {
+    await AppUpdater.guardStartup(context);
+    if (mounted) setState(() => _checked = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_checked) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return _AuthGateInner();
+  }
+}
+
+class _AuthGateInner extends StatelessWidget {
+  const _AuthGateInner();
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +57,6 @@ class AuthGate extends StatelessWidget {
             }
             final profile = snap.data;
             if (profile == null) {
-              // Profile might not exist yet; sign out
               supabase.auth.signOut();
               return const LoginPage();
             }

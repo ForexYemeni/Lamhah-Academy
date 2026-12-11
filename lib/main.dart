@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
+import 'core/app_download_page.dart';
 import 'features/auth/auth_pages.dart';
 
 Future<void> main() async {
@@ -54,6 +55,13 @@ class LamhahApp extends StatelessWidget {
           textDirection: TextDirection.rtl,
           child: child ?? const SizedBox.shrink(),
         );
+      },
+      onGenerateRoute: (settings) {
+        final name = settings.name ?? '';
+        if (name == '/download' || name.endsWith('/download')) {
+          return MaterialPageRoute(builder: (_) => const AppDownloadPage(), settings: settings);
+        }
+        return null;
       },
       home: configError ? const ErrorPage() : const AuthGate(),
     );
