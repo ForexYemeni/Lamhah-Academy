@@ -139,3 +139,12 @@ jobs:
 
             **صفحة التحميل:** https://forexyemeni.github.io/Lamhah-Academy/#/download
           files: lamhah-academy-v${{ steps.meta.outputs.version }}.apk
+
+      - name: Upload patched build.gradle on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: debug-gradle
+          path: |
+            android/app/build.gradle
+            android/key.properties
