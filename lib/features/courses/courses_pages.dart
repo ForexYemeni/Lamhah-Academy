@@ -2756,7 +2756,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               enableCaption: false,
               showVideoAnnotations: false,
               privacyEnhanced: true,
-              pointerEvents: PointerEvents.auto,
               loop: false,
               playsInline: true,
               color: 'white',
@@ -3283,31 +3282,31 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     );
   }
 
-  /// YouTube stage: uses youtube_player_iframe with YoutubePlayerScaffold to avoid error 153
+  /// YouTube stage: wraps YoutubePlayer in YoutubePlayerScaffold to satisfy the
+  /// package's requirement of having the scaffold above the player in the tree.
   Widget _buildYoutubeStage() {
-    return Container(
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-      child: Column(children: [
-        AspectRatio(
-          aspectRatio: 16/9,
-          child: YoutubePlayer(
-            controller: _ytController!,
-            aspectRatio: 16/9,
-            keepAlive: true,
-          ),
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: YoutubePlayerScaffold(
+        controller: _ytController!,
+        aspectRatio: 16/9,
+        builder: (context, player) => Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AspectRatio(aspectRatio: 16/9, child: player),
+            Container(
+              width: double.infinity,
+              color: LamhahColors.navy,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: const Row(children: [
+                Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
+                SizedBox(width: 8),
+                Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
+              ]),
+            ),
+          ],
         ),
-        Container(
-          width: double.infinity,
-          color: LamhahColors.navy,
-          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-          child: const Row(children: [
-            Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
-            SizedBox(width: 8),
-            Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
-          ]),
-        ),
-      ]),
+      ),
     );
   }
 
