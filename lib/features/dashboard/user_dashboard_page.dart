@@ -358,7 +358,8 @@ class _UserDashboardState extends State<UserDashboard> {
                 const Positioned(
                   top: 6, right: 6,
                   child: SizedBox(width:8, height:8, child: DecoratedBox(
-                    decoration: BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                    decoration: const BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                    child: SizedBox.expand(),
                   )),
                 ),
               ],

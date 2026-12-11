@@ -81,17 +81,17 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
             ),
           ),
           Positioned(top: -80, right: -60,
-            child: Icon(Icons.add_rounded, size: 320, color: teal.withValues(alpha:0.04))),
+            child: Icon(Icons.add_rounded, size: 320, color: teal.withOpacity(0.04))),
           Positioned(bottom: -100, left: -80,
-            child: Icon(Icons.favorite_rounded, size: 280, color: pulse.withValues(alpha:0.05))),
+            child: Icon(Icons.favorite_rounded, size: 280, color: pulse.withOpacity(0.05))),
 
           // Animated ECG lines
           Positioned(top: 180, left: 0, right: 0,
             child: SizedBox(height: 110, child: AnimatedBuilder(animation: _ecgCtrl,
-              builder: (_, __) => CustomPaint(painter: _EcgPainter(progress: _ecgCtrl.value, color: teal.withValues(alpha:0.55)))))),
+              builder: (_, __) => CustomPaint(painter: _EcgPainter(progress: _ecgCtrl.value, color: teal.withOpacity(0.55)))))),
           Positioned(top: 340, left: 0, right: 0,
             child: SizedBox(height: 80, child: AnimatedBuilder(animation: _ecgCtrl,
-              builder: (_, __) => CustomPaint(painter: _EcgPainter(progress: (_ecgCtrl.value + 0.4) % 1.0, color: pulse.withValues(alpha:0.35), width: 1.4))))),
+              builder: (_, __) => CustomPaint(painter: _EcgPainter(progress: (_ecgCtrl.value + 0.4) % 1.0, color: pulse.withOpacity(0.35), width: 1.4))))),
 
           SafeArea(child: Center(child: RefreshIndicator(
             onRefresh: _load, color: gold,
@@ -103,9 +103,9 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                   // Top medical badge
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-                    decoration: BoxDecoration(color: teal.withValues(alpha:0.12),
+                    decoration: BoxDecoration(color: teal.withOpacity(0.12),
                       borderRadius: BorderRadius.circular(30),
-                      border: Border.all(color: teal.withValues(alpha:0.45))),
+                      border: Border.all(color: teal.withOpacity(0.45))),
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
                       AnimatedBuilder(animation: _heartbeatCtrl, builder: (_, __) {
                         final t = _heartbeatCtrl.value;
@@ -129,12 +129,12 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                         gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight,
                           colors: [teal, life, Color(0xFF0D9488)]),
                         boxShadow: [
-                          BoxShadow(color: teal.withValues(alpha:0.4), blurRadius: 40, offset: const Offset(0,14)),
-                          BoxShadow(color: pulse.withValues(alpha:0.2), blurRadius: 60, offset: const Offset(0,6)),
+                          BoxShadow(color: teal.withOpacity(0.4), blurRadius: 40, offset: const Offset(0,14)),
+                          BoxShadow(color: pulse.withOpacity(0.2), blurRadius: 60, offset: const Offset(0,6)),
                         ]),
                       child: Stack(alignment: Alignment.center, children: [
                         Container(width: 110, height: 110, decoration: BoxDecoration(shape: BoxShape.circle,
-                          border: Border.all(color: Colors.white.withValues(alpha:0.25), width: 1.5))),
+                          border: Border.all(color: Colors.white.withOpacity(0.25), width: 1.5))),
                         const Icon(Icons.medical_services_rounded, color: Colors.white, size: 58),
                         Positioned(bottom: 12, right: 14,
                           child: Icon(Icons.favorite_rounded, color: pulse, size: 22)),
@@ -147,12 +147,12 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                     textAlign: TextAlign.center),
                   const SizedBox(height: 6),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Container(width: 28, height: 2, color: teal.withValues(alpha:0.6)),
+                    Container(width: 28, height: 2, color: teal.withOpacity(0.6)),
                     const SizedBox(width: 10),
                     const Text('تعلّم الطب… واصنع مستقبلاً صحياً',
                       style: TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.w500)),
                     const SizedBox(width: 10),
-                    Container(width: 28, height: 2, color: teal.withValues(alpha:0.6)),
+                    Container(width: 28, height: 2, color: teal.withOpacity(0.6)),
                   ]),
                   const SizedBox(height: 24),
 
@@ -179,7 +179,7 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                   SizedBox(width: double.infinity, height: 50,
                     child: OutlinedButton.icon(
                       style: OutlinedButton.styleFrom(foregroundColor: Colors.white,
-                        side: BorderSide(color: Colors.white.withValues(alpha:0.25)),
+                        side: BorderSide(color: Colors.white.withOpacity(0.25)),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
                       icon: const Icon(Icons.language_rounded, size: 22),
                       label: const Text('فتح النسخة على المتصفح', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
@@ -188,9 +188,9 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                   const SizedBox(height: 20),
 
                   Container(width: double.infinity, padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(color: pulse.withValues(alpha:0.1),
+                    decoration: BoxDecoration(color: pulse.withOpacity(0.1),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: pulse.withValues(alpha:0.35))),
+                      border: Border.all(color: pulse.withOpacity(0.35))),
                     child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                       AnimatedBuilder(animation: _heartbeatCtrl, builder: (_, __) {
                         final s = 1.0 + 0.12 * _pulseAt(_heartbeatCtrl.value, 0.5);
@@ -210,13 +210,13 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                   _QrCard(url: m.apkUrl),
                   const SizedBox(height: 14),
                   Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.qr_code_2_rounded, color: teal.withValues(alpha:0.7), size: 14),
+                    Icon(Icons.qr_code_2_rounded, color: teal.withOpacity(0.7), size: 14),
                     const SizedBox(width: 6),
                     const Text('امسح الكود بالهاتف لتحميل التطبيق مباشرة', style: TextStyle(color: Colors.white60, fontSize: 12)),
                   ]),
                   const SizedBox(height: 8),
                   Text(error ? 'تأكد من الاتصال بالإنترنت ثم اسحب للأسفل للتحديث' : 'نظام التحديث التلقائي مفعل  •  آخر إصدار ${m.version}',
-                    style: TextStyle(color: Colors.white.withValues(alpha:0.35), fontSize: 11), textAlign: TextAlign.center),
+                    style: TextStyle(color: Colors.white.withOpacity(0.35), fontSize: 11), textAlign: TextAlign.center),
                   const SizedBox(height: 10),
                 ]),
               ),
@@ -245,13 +245,13 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
     ];
     return items.map((e) => Padding(padding: const EdgeInsets.only(bottom: 10),
       child: Container(padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(color: Colors.white.withValues(alpha:0.05),
+        decoration: BoxDecoration(color: Colors.white.withOpacity(0.05),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: e.$4.withValues(alpha:0.25))),
+          border: Border.all(color: e.$4.withOpacity(0.25))),
         child: Row(children: [
           Container(padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(color: e.$4.withValues(alpha:0.15), borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: e.$4.withValues(alpha:0.3), blurRadius: 8, offset: const Offset(0,2))]),
+            decoration: BoxDecoration(color: e.$4.withOpacity(0.15), borderRadius: BorderRadius.circular(12),
+              boxShadow: [BoxShadow(color: e.$4.withOpacity(0.3), blurRadius: 8, offset: const Offset(0,2))]),
             child: Icon(e.$1, color: e.$4, size: 22)),
           const SizedBox(width: 14),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -259,7 +259,7 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
             const SizedBox(height: 3),
             Text(e.$3, style: const TextStyle(color: Colors.white60, fontSize: 12, height: 1.4)),
           ])),
-          Icon(Icons.chevron_left_rounded, color: Colors.white.withValues(alpha:0.3), size: 20),
+          Icon(Icons.chevron_left_rounded, color: Colors.white.withOpacity(0.3), size: 20),
         ]),
       ),
     )).toList();
@@ -274,8 +274,12 @@ class _EcgPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color..strokeWidth = width
-      ..style = PaintingStyle.stroke..strokeCap = StrokeCap.round..strokeJoin = StrokeJoin.round;
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = width
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round
+      ..strokeJoin = StrokeJoin.round;
     final path = Path();
     final w = size.width, h = size.height, mid = h * 0.65;
     final segLen = w * 0.18;
@@ -293,9 +297,12 @@ class _EcgPainter extends CustomPainter {
       else { y = mid; }
       path.lineTo(x, y);
     }
-    final glow = Paint()..color = color.withValues(alpha:0.25)..strokeWidth = width + 4
+    final glow = Paint()
+      ..color = color.withOpacity(0.25)
+      ..strokeWidth = width + 4
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)
-      ..style = PaintingStyle.stroke..strokeCap = StrokeCap.round;
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
     canvas.drawPath(path, glow);
     canvas.drawPath(path, paint);
     final cx = (w * progress) % w;
@@ -317,13 +324,13 @@ class _VersionCard extends StatelessWidget {
     const life = Color(0xFF10B981);
     final accent = error ? const Color(0xFFEF4444) : teal;
     return Container(width: double.infinity, padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(color: Colors.white.withValues(alpha:0.05),
+      decoration: BoxDecoration(color: Colors.white.withOpacity(0.05),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: accent.withValues(alpha:0.35)),
-        boxShadow: [BoxShadow(color: accent.withValues(alpha:0.1), blurRadius: 20, offset: const Offset(0,8))]),
+        border: Border.all(color: accent.withOpacity(0.35)),
+        boxShadow: [BoxShadow(color: accent.withOpacity(0.1), blurRadius: 20, offset: const Offset(0,8))]),
       child: Row(children: [
         Container(padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(color: accent.withValues(alpha:0.15), borderRadius: BorderRadius.circular(12)),
+          decoration: BoxDecoration(color: accent.withOpacity(0.15), borderRadius: BorderRadius.circular(12)),
           child: Icon(error ? Icons.wifi_off_rounded : Icons.health_and_safety_rounded, color: accent, size: 24)),
         const SizedBox(width: 14),
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -338,7 +345,7 @@ class _VersionCard extends StatelessWidget {
           Container(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(gradient: const LinearGradient(colors: [life, Color(0xFF34D399)]),
               borderRadius: BorderRadius.circular(20),
-              boxShadow: [BoxShadow(color: life.withValues(alpha:0.4), blurRadius: 8)]),
+              boxShadow: [BoxShadow(color: life.withOpacity(0.4), blurRadius: 8)]),
             child: const Row(mainAxisSize: MainAxisSize.min, children: [
               Icon(Icons.verified_rounded, color: Colors.white, size: 12),
               SizedBox(width: 4),
@@ -357,8 +364,8 @@ class _QrCard extends StatelessWidget {
     return Container(padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22),
         boxShadow: [
-          BoxShadow(color: teal.withValues(alpha:0.25), blurRadius: 30, offset: const Offset(0,12)),
-          BoxShadow(color: Colors.black.withValues(alpha:0.15), blurRadius: 20, offset: const Offset(0,8)),
+          BoxShadow(color: teal.withOpacity(0.25), blurRadius: 30, offset: const Offset(0,12)),
+          BoxShadow(color: Colors.black.withOpacity(0.15), blurRadius: 20, offset: const Offset(0,8)),
         ]),
       child: Column(children: [
         Stack(alignment: Alignment.center, children: [
@@ -368,7 +375,7 @@ class _QrCard extends StatelessWidget {
           Positioned(child: Container(padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12),
               border: Border.all(color: const Color(0xFF061528), width: 2),
-              boxShadow: [BoxShadow(color: teal.withValues(alpha:0.4), blurRadius: 12)]),
+              boxShadow: [BoxShadow(color: teal.withOpacity(0.4), blurRadius: 12)]),
             child: const Icon(Icons.medical_services_rounded, color: Color(0xFFEF4444), size: 28))),
         ]),
         const SizedBox(height: 10),

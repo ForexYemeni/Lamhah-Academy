@@ -45,7 +45,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool canSend = true;
   bool loadingEntitlement = true;
 
-  StreamSubscription<AuthState>? _authSub;
+  StreamSubscription<dynamic>? _authSub;
 
   @override
   void initState() {
