@@ -700,7 +700,7 @@ class _MedicalLoadingScreenState extends State<_MedicalLoadingScreen> with Ticke
               colors: [Color(0xFF1A2332), Color(0xFF0F1923), Color(0xFF0B1120)],
             ),
           )),
-          Opacity(opacity: 0.18, child: CustomPaint(painter: _SplashEcgPainter(_ecg), size: Size.infinite)),
+          Positioned.fill(child: Opacity(opacity: 0.18, child: CustomPaint(painter: _SplashEcgPainter(_ecg)))),
           Center(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
