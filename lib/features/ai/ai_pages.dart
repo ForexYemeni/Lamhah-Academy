@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
@@ -44,16 +45,41 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool canSend = true;
   bool loadingEntitlement = true;
 
+  StreamSubscription<AuthState>? _authSub;
+
   @override
   void initState() {
     super.initState();
+    _authSub = supabase.auth.onAuthStateChange.listen((data) {
+      // Reset state on login/logout to prevent counter resetting to 0 or
+      // showing the wrong user's data/messages.
+      final session = data.session;
+      setState(() {
+        messages = [];
+        dailyUsed = 0;
+        dailyCap = 10;
+        planName = null;
+        loadingEntitlement = true;
+      });
+      if (session != null) {
+        loadStatus();
+        loadHistory();
+        loadPlans();
+      } else {
+        setState(() => loadingEntitlement = false);
+      }
+    });
     loadStatus();
     loadHistory();
     loadPlans();
-    // Refresh entitlement when auth state changes (login/logout)
-    supabase.auth.onAuthStateChange.listen((data) {
-      if (data.session != null) loadStatus();
-    });
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    controller.dispose();
+    scroll.dispose();
+    super.dispose();
   }
 
   Future<void> loadPlans() async {
@@ -65,18 +91,17 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     } catch(_) {}
   }
 
-  @override
-  void dispose() {
-    controller.dispose();
-    scroll.dispose();
-    super.dispose();
-  }
-
   Future<void> loadStatus() async {
     try {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null) {
-        if (mounted) setState(() { loadingEntitlement = false; });
+        if (mounted) setState(() {
+          loadingEntitlement = false;
+          dailyUsed = 0;
+          dailyCap = 10;
+          planName = null;
+          canSend = false;
+        });
         return;
       }
       setState(() { loadingEntitlement = true; });

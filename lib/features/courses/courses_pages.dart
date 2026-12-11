@@ -2751,16 +2751,41 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           //  3. DOM storage enabled by default in webview_flutter 4.x
           //  4. Privacy-enhanced youtube-nocookie.com
           //  5. Block all navigation away from the player
+          // controls=0 hides ALL YouTube chrome (share/settings/title/channel/logo).
+          // We inject CSS to hide residual elements that YouTube renders outside controls.
+          // Desktop UA + IFrame API + blocking navigation = no exit links, no branding.
           final html = '<!DOCTYPE html><html><head>'
               '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
-              '<style>*{margin:0;padding:0;border:0;overflow:hidden}html,body{width:100%;height:100%;background:#000}#player{position:absolute;top:0;left:0;width:100%;height:100%}</style>'
+              '<style>'
+              '*{margin:0;padding:0;border:0;overflow:hidden}'
+              'html,body{width:100%;height:100%;background:#000}'
+              'iframe{border:0;width:100%;height:100%}'
+              '#player{position:absolute;top:0;left:0;width:100%;height:100%}'
+              '</style>'
               '</head><body><div id="player"></div>'
               '<script src="https://www.youtube.com/iframe_api"></script>'
               '<script>'
               'var p;function onYouTubeIframeAPIReady(){'
               'p=new YT.Player("player",{videoId:"$vid",'
-              'playerVars:{autoplay:0,rel:0,modestbranding:1,controls:1,fs:0,iv_load_policy:3,cc_load_policy:0,playsinline:1,showinfo:0,origin:"https://www.youtube.com"},'
-              'events:{}});}'
+              'playerVars:{autoplay:0,rel:0,modestbranding:1,controls:0,fs:0,iv_load_policy:3,cc_load_policy:0,playsinline:1,showinfo:0,disablekb:1,origin:"https://www.youtube.com",widget_referrer:"https://www.youtube.com"},'
+              'events:{onReady:function(){setTimeout(hideChrome,300);}}});'
+              '}'
+              'function hideChrome(){'
+              'try{'
+              'var s=document.createElement("style");'
+              's.textContent=['
+              '".ytp-chrome-top,.ytp-chrome-top-buttons,.ytp-title,.ytp-show-cards-title,"+'"
+              '".ytp-share-button,.ytp-watch-later-button,.ytp-button[data-tooltip-target-id*=share],"+'"
+              '".ytp-more-button,.ytp-size-button,.ytp-miniplayer-button,"+'"
+              '".ytp-endscreen-content,.ytp-endscreen-preferred,.ytp-ce-element,"+'"
+              '".ytp-pause-overlay,.ytp-cards-teaser,.ytp-watermark,"+'"
+              '".ytp-title-channel,.ytp-title-channel-logo,.ytp-spinner-message,"+'"
+              '"a.ytp-title-link,.ytp-youtube-button,.ytp-logo,.ytp-branding{display:none!important;}"'
+              '].join("");'
+              'document.head.appendChild(s);'
+              '}catch(e){}'
+              'setTimeout(hideChrome,1500);setTimeout(hideChrome,4000);'
+              '}'
               '</script></body></html>';
           final ctrl = WebViewController()
             ..setJavaScriptMode(JavaScriptMode.unrestricted)

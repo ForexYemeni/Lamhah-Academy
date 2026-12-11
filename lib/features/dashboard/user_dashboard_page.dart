@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/app_updater.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage;
 import '../certificates/verify_certificate_page.dart';
@@ -38,11 +39,14 @@ class _UserDashboardState extends State<UserDashboard> {
   String? error;
   Timer? _statusCheckTimer;
   RealtimeChannel? _profileChannel;
+  AppVersionInfo? _updateInfo;
+  bool _checkingUpdate = false;
 
   @override
   void initState() {
     super.initState();
     loadProfile();
+    _checkForUpdate();
     // Periodic check every 20 seconds for account status (in case admin suspends while user is online)
     _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkAccountStatus());
     // Realtime subscription to my own profile for instant logout
@@ -88,6 +92,18 @@ class _UserDashboardState extends State<UserDashboard> {
         await supabase.auth.signOut();
       }
     } catch (_) {}
+  }
+
+  Future<void> _checkForUpdate() async {
+    if (_checkingUpdate) return;
+    _checkingUpdate = true;
+    try {
+      final info = await AppUpdater.fetchLatest();
+      if (info == null || !mounted) return;
+      final (cur, _) = await AppUpdater.checkNeedsUpdate();
+      if (mounted) setState(() { _updateInfo = (info.buildNumber > cur) ? info : null; });
+    } catch (_) {}
+    finally { _checkingUpdate = false; }
   }
 
   Future<void> loadProfile() async {
@@ -330,11 +346,23 @@ class _UserDashboardState extends State<UserDashboard> {
             },
             icon: const Icon(Icons.manage_accounts_outlined),
           ),
-          IconButton(
-            tooltip: 'تحميل التطبيق',
-            onPressed: () => openExternalLink(context, 'https://forexyemeni.github.io/Lamhah-Academy/#/download'),
-            icon: const Icon(Icons.download_rounded),
-          ),
+          if (_updateInfo != null)
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                IconButton(
+                  tooltip: 'يتوفر تحديث جديد',
+                  onPressed: () => AppUpdater.showUpdateDialog(context, _updateInfo!),
+                  icon: const Icon(Icons.download_rounded, color: LamhahColors.gold),
+                ),
+                const Positioned(
+                  top: 6, right: 6,
+                  child: SizedBox(width:8, height:8, child: DecoratedBox(
+                    decoration: BoxDecoration(color: Colors.redAccent, shape: BoxShape.circle),
+                  )),
+                ),
+              ],
+            ),
           IconButton(
             tooltip: 'تسجيل الخروج',
             onPressed: logout,
