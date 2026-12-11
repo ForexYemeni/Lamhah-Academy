@@ -3422,12 +3422,6 @@ class _YoutubeInlinePlayerState extends State<_YoutubeInlinePlayer> {
           onPageFinished: (_) {
             if (mounted) setState(() => _loading = false);
           },
-          onWebResourceError: (e) {
-            // Only hard-fail on main-frame errors (not analytics / favicons)
-            if (e.errorCode == -2 || e.errorCode == -8) {
-              if (mounted) setState(() { _loading = false; _error = true; });
-            }
-          },
           onNavigationRequest: (req) {
             final url = req.url.toLowerCase();
             // Allow embed pages and nothing else (blocks click on logo/share)
@@ -3557,9 +3551,6 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
         ..setNavigationDelegate(NavigationDelegate(
           onPageStarted: (_) { if (mounted) setState(() { _loading = true; _error = false; }); },
           onPageFinished: (_) { if (mounted) setState(() => _loading = false); },
-          onWebResourceError: (e) {
-            if (e.isForMainFrame && mounted) setState(() => _error = true);
-          },
           onNavigationRequest: (r) => NavigationDecision.navigate,
         ))
         ..loadRequest(Uri.parse(viewerUrl));
