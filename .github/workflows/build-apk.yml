@@ -40,15 +40,8 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Install signing keystore + key.properties
-        run: |
-          cp ci/upload-keystore.p12 android/app/upload-keystore.p12
-          cp ci/key.properties android/key.properties
-          python3 ci/signing.patch.py
-          echo "--- key.properties ---"
-          cat android/key.properties
-          echo "--- signing block in build.gradle ---"
-          grep -A 8 "signingConfigs" android/app/build.gradle | head -12
+      - name: Install signing keystore + patch build.gradle
+        run: bash ci/apply-signing.sh
 
       - name: Configure Android manifest
         run: |
@@ -57,10 +50,6 @@ jobs:
           if ! grep -q 'android.permission.INTERNET' "$f"; then
             sed -i 's#\(<manifest[^>]*>\)#\1\n    <uses-permission android:name="android.permission.INTERNET" />#' "$f"
           fi
-          # Request APK installation permission for update flow
-          if ! grep -q 'REQUEST_INSTALL_PACKAGES' "$f"; then
-            sed -i '/<uses-permission android:name="android.permission.INTERNET"/a\    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />' "$f"
-          fi
 
       - name: Build release APK (signed with consistent keystore)
         run: flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
@@ -68,10 +57,10 @@ jobs:
       - name: Verify signature
         run: |
           echo "=== APK signature info ==="
-          $ANDROID_HOME/build-tools/*/apksigner verify --print-certs --verbose build/app/outputs/flutter-apk/app-release.apk 2>&1 | head -20 || true
+          ls -la build/app/outputs/flutter-apk/
           echo ""
-          echo "=== SHA-256 fingerprint ==="
-          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner" | head -5
+          echo "=== Certificate SHA-256 fingerprint ==="
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner|MD5|SHA1" | head -8 || true
 
       - name: Measure APK size
         id: size
