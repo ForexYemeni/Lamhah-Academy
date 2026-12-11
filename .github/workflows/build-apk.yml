@@ -41,7 +41,48 @@ jobs:
         run: flutter pub get
 
       - name: Install signing keystore + patch build.gradle
-        run: bash ci/apply-signing.sh
+        shell: bash {0}
+        run: |
+          set -x
+          pwd
+          ls -la ci/
+          ls -la android/app/ | head -10
+          # Copy keystore into place
+          cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12
+          cp -v ci/key.properties android/key.properties
+          # Patch build.gradle using awk
+          GRADLE=android/app/build.gradle
+          cp "$GRADLE" "$GRADLE.bak"
+          awk '
+          /^android \{/ && !loaded {
+            print "def keystoreProperties = new Properties()"
+            print "def keystorePropertiesFile = rootProject.file(\"key.properties\")"
+            print "if (keystorePropertiesFile.exists()) {"
+            print "    keystoreProperties.load(new FileInputStream(keystorePropertiesFile))"
+            print "}"
+            print ""
+            loaded=1
+          }
+          /^    buildTypes \{/ && !signed {
+            print "    signingConfigs {"
+            print "        release {"
+            print "            keyAlias keystoreProperties[\047keyAlias\047]"
+            print "            keyPassword keystoreProperties[\047keyPassword\047]"
+            print "            storeFile keystoreProperties[\047storeFile\047] ? file(keystoreProperties[\047storeFile\047]) : null"
+            print "            storePassword keystoreProperties[\047storePassword\047]"
+            print "        }"
+            print "    }"
+            print ""
+            signed=1
+          }
+          { print }
+          /^[[:space:]]+release[[:space:]]*\{/ && !rp {
+            print "            signingConfig signingConfigs.release"
+            rp=1
+          }
+          ' "$GRADLE.bak" > "$GRADLE"
+          echo "=== After patch, grep ==="
+          grep -n "keystoreProperties\|signingConfigs\|signingConfig\|release {" "$GRADLE" | head -20
 
       - name: Configure Android manifest
         run: |
