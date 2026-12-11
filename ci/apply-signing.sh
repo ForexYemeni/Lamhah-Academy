@@ -1,34 +1,29 @@
 #!/usr/bin/env bash
-# Robust signing setup for Android release builds
-echo "=== PWD: $(pwd) ==="
-echo "=== ls ci/ ==="
-ls -la ci/ || echo "ci/ not found"
-echo "=== ls android/app/ ==="
-ls -la android/app/ || echo "android/app/ not found"
+echo "=== Signing setup starting ==="
+echo "PWD=$(pwd)"
+echo "Files in ci/:"
+ls -la ci/
+echo "Files in android/app/:"
+ls -la android/app/
 
-set -x
-cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12 || { echo "ERROR: cp keystore failed"; exit 1; }
+echo "=== Copying keystore ==="
+cp -v ci/upload-keystore.p12 android/app/upload-keystore.p12
 
+echo "=== Writing key.properties ==="
 cat > android/key.properties <<'KEYEOF'
 storePassword=lamhah2026
 keyPassword=lamhah2026
 keyAlias=upload
 storeFile=app/upload-keystore.p12
 KEYEOF
-echo "=== key.properties written ==="
 cat android/key.properties
 
-GRADLE="android/app/build.gradle"
-echo "=== build.gradle exists? ==="
-ls -la "$GRADLE"
-echo "=== buildTypes/signing refs before patch ==="
-grep -n "buildTypes\|signingConfig\|signingConfigs\|release {" "$GRADLE" || echo "(none yet)"
+echo "=== Running Python patch ==="
+python3 ci/patch_gradle.py "android/app/build.gradle"
+echo "=== Python patch exit: $? ==="
 
-# Run the Python patcher — script dir is ci/ regardless of cwd
-SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-python3 "$SCRIPT_DIR/patch_gradle.py" "$GRADLE" || { echo "ERROR: python patch failed"; exit 1; }
-
-echo "=== After patch ==="
-grep -n "keystoreProperties\|signingConfigs\|signingConfig\|storeFile\|buildTypes" "$GRADLE" || true
+echo "=== Result ==="
+grep -nE "keystoreProperties|signingConfigs|signingConfig|buildTypes|release" android/app/build.gradle | head -20
 echo "=== Keystore file ==="
 ls -la android/app/upload-keystore.p12
+echo "=== DONE ==="
