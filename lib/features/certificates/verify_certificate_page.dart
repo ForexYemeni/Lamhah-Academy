@@ -1,0 +1,423 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+
+import '../../core/app_core.dart';
+
+class VerifyCertificatePage extends StatefulWidget {
+  final String? initialCode;
+
+  const VerifyCertificatePage({super.key, this.initialCode});
+
+  @override
+  State<VerifyCertificatePage> createState() => _VerifyCertificatePageState();
+}
+
+class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
+  late final TextEditingController codeController;
+  bool checking = false;
+  Map<String, dynamic>? verificationResult;
+
+  @override
+  void initState() {
+    super.initState();
+    codeController = TextEditingController(text: widget.initialCode ?? '');
+    if ((widget.initialCode ?? '').isNotEmpty) {
+      verifyCode();
+    }
+  }
+
+  @override
+  void dispose() {
+    codeController.dispose();
+    super.dispose();
+  }
+
+  Future<void> verifyCode() async {
+    final code = codeController.text.trim();
+    if (code.isEmpty) {
+      showMessage(context, 'أدخل رقم الشهادة أو رمز التحقق', isError: true);
+      return;
+    }
+
+    setState(() {
+      checking = true;
+      verificationResult = null;
+    });
+
+    try {
+      final res = await supabase.rpc(
+        'verify_certificate_code',
+        params: {'p_code': code},
+      );
+      if (!mounted) return;
+      setState(() {
+        verificationResult = Map<String, dynamic>.from(res as Map);
+      });
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'تعذر التحقق من الشهادة حالياً', isError: true);
+      }
+    } finally {
+      if (mounted) setState(() => checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = verificationResult?['valid'] == true;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('التحقق من الشهادات')),
+      body: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                buildGradientBanner(
+                  title: 'بوابة التحقق من الشهادات',
+                  subtitle:
+                      'أدخل رقم الشهادة أو رمز التحقق للتأكد من صحتها واعتمادها في أكاديمية لمحة.',
+                  trailing: const Icon(
+                    Icons.verified_rounded,
+                    color: LamhahColors.gold,
+                    size: 44,
+                  ),
+                ),
+                const SizedBox(height: 20),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        TextField(
+                          controller: codeController,
+                          onSubmitted: (_) => verifyCode(),
+                          decoration: appInput(
+                            'رقم الشهادة أو رمز التحقق',
+                            Icons.qr_code_scanner,
+                            hint: 'مثال: LMH-2026-XXXXXXXX',
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          height: 48,
+                          child: FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: LamhahColors.navy,
+                            ),
+                            onPressed: checking ? null : verifyCode,
+                            icon: const Icon(Icons.search),
+                            label: Text(checking ? 'جاري التحقق...' : 'تحقق الآن'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (verificationResult != null) ...[
+                  const SizedBox(height: 18),
+                  Card(
+                    color: valid ? Colors.green.shade50 : Colors.red.shade50,
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: valid
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                const Row(
+                                  children: [
+                                    Icon(
+                                      Icons.verified,
+                                      color: Colors.green,
+                                      size: 30,
+                                    ),
+                                    SizedBox(width: 10),
+                                    Text(
+                                      'شهادة صحيحة ومعتمدة',
+                                      style: TextStyle(
+                                        fontSize: 18,
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.green,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const Divider(height: 24),
+                                _row('اسم المتدرب', verificationResult!['student_name']),
+                                _row('عنوان الدورة', verificationResult!['course_title']),
+                                _row('رقم الشهادة', verificationResult!['certificate_number']),
+                                _row('رمز التحقق', verificationResult!['verification_code']),
+                                _row(
+                                  'تاريخ الإصدار',
+                                  formatDateAr(verificationResult!['issued_at']),
+                                ),
+                              ],
+                            )
+                          : const Row(
+                              children: [
+                                Icon(Icons.error_outline, color: Colors.red),
+                                SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'لم يتم العثور على شهادة مطابقة لهذا الرمز. يرجى التأكد من الرقم والمحاولة مجدداً.',
+                                    style: TextStyle(color: Colors.red),
+                                  ),
+                                ),
+                              ],
+                            ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _row(String label, dynamic value) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 110,
+            child: Text(
+              '$label:',
+              style: const TextStyle(
+                fontWeight: FontWeight.bold,
+                color: LamhahColors.navy,
+              ),
+            ),
+          ),
+          Expanded(child: SelectableText((value ?? '').toString())),
+        ],
+      ),
+    );
+  }
+}
+
+class StudentCertificatesPage extends StatefulWidget {
+  const StudentCertificatesPage({super.key});
+
+  @override
+  State<StudentCertificatesPage> createState() =>
+      _StudentCertificatesPageState();
+}
+
+class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
+  bool loading = true;
+  List<Map<String, dynamic>> certificates = [];
+  String studentName = '';
+
+  @override
+  void initState() {
+    super.initState();
+    loadCertificates();
+  }
+
+  Future<void> loadCertificates() async {
+    setState(() => loading = true);
+    try {
+      final uid = supabase.auth.currentUser!.id;
+      final profile = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', uid)
+          .maybeSingle();
+      studentName = (profile?['full_name'] ?? '').toString();
+
+      final rows = await supabase
+          .from('certificates')
+          .select('*, courses(title)')
+          .eq('student_id', uid)
+          .order('issued_at', ascending: false);
+
+      if (!mounted) return;
+      setState(() {
+        certificates = List<Map<String, dynamic>>.from(rows);
+        loading = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      showMessage(context, 'تعذر تحميل الشهادات', isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('شهاداتي'),
+        actions: [
+          IconButton(
+            tooltip: 'التحقق من شهادة',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const VerifyCertificatePage(),
+                ),
+              );
+            },
+            icon: const Icon(Icons.verified_outlined),
+          ),
+        ],
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : RefreshIndicator(
+              onRefresh: loadCertificates,
+              child: ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  buildGradientBanner(
+                    title: 'شهاداتي وإنجازاتي',
+                    subtitle:
+                        'تُصدر الشهادة فور إكمال جميع دروس الدورة واجتياز اختباراتها المنشورة.',
+                    badge: 'إجمالي الشهادات: ${certificates.length}',
+                    trailing: const Icon(
+                      Icons.workspace_premium,
+                      color: LamhahColors.gold,
+                      size: 46,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  if (certificates.isEmpty)
+                    const Card(
+                      child: Padding(
+                        padding: EdgeInsets.all(28),
+                        child: Column(
+                          children: [
+                            Icon(
+                              Icons.workspace_premium_outlined,
+                              size: 48,
+                              color: Colors.black38,
+                            ),
+                            SizedBox(height: 10),
+                            Text(
+                              'لا توجد شهادات مصدرة بعد.\nأكمل دروس دورتك واطلب إصدار الشهادة من صفحة الدورة.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(color: Colors.black54),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ...certificates.map((cert) {
+                    final courseMap = cert['courses'] as Map?;
+                    final courseTitle =
+                        (courseMap?['title'] ?? 'دورة تدريبية').toString();
+                    final certNumber = cert['certificate_number'].toString();
+                    final verifCode = cert['verification_code'].toString();
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: LamhahColors.gold,
+                          width: 2,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: LamhahColors.navy.withValues(alpha: 0.08),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      padding: const EdgeInsets.all(22),
+                      child: Column(
+                        children: [
+                          const Icon(
+                            Icons.workspace_premium,
+                            color: LamhahColors.gold,
+                            size: 52,
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            'شهادة إتمام دورة تدريبية',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          const Text(
+                            'أكاديمية لمحة التعليمية',
+                            style: TextStyle(color: Colors.black54),
+                          ),
+                          const Divider(height: 24),
+                          Text(
+                            'تشهد أكاديمية لمحة بأن المتدرب/ـة:',
+                            style: TextStyle(color: Colors.grey.shade700),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            studentName.isEmpty ? 'طالب الأكاديمية' : studentName,
+                            style: const TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: LamhahColors.blue,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text('قد أتم بنجاح متطلبات دورة:'),
+                          const SizedBox(height: 6),
+                          Text(
+                            courseTitle,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.bold,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              Chip(
+                                label: Text('رقم الشهادة: $certNumber'),
+                              ),
+                              Chip(
+                                label: Text('رمز التحقق: $verifCode'),
+                              ),
+                              Chip(
+                                label: Text(
+                                  'الإصدار: ${formatDateAr(cert['issued_at'])}',
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () {
+                              Clipboard.setData(ClipboardData(text: verifCode));
+                              showMessage(context, 'تم نسخ رمز التحقق');
+                            },
+                            icon: const Icon(Icons.copy, size: 18),
+                            label: const Text('نسخ رمز التحقق'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
+              ),
+            ),
+    );
+  }
+}

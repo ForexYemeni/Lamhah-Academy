@@ -1,0 +1,163 @@
+name: Supabase Deploy
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'supabase/**'
+      - '.github/workflows/deploy-supabase.yml'
+      - '.github/supabase-live.flag'
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run only: list pending migrations without applying anything'
+        type: boolean
+        required: false
+        default: false
+
+concurrency:
+  group: supabase-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  deploy:
+    name: Migrations & Edge Functions
+    runs-on: ubuntu-latest
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - name: Checkout repository
+        id: checkout
+        uses: actions/checkout@v4
+        continue-on-error: true
+
+      - name: Setup Supabase CLI (official action)
+        id: setup_cli
+        uses: supabase/setup-cli@v1
+        with:
+          version: latest
+        continue-on-error: true
+
+      - name: Fallback: install CLI via npm
+        if: ${{ steps.setup_cli.outcome != 'success' }}
+        run: npm install -g supabase --no-fund --no-audit
+
+      - name: Pre-flight gate
+        run: |
+          if [ "${{ steps.checkout.outcome }}" != "success" ]; then
+            echo "::error::Checkout failed"
+            exit 1
+          fi
+          if ! command -v supabase >/dev/null 2>&1; then
+            echo "::error::Supabase CLI not available (official action and npm fallback both failed)"
+            exit 1
+          fi
+          supabase --version 2>&1 | tee cli_version.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::supabase CLI broken"
+            exit 1
+          fi
+
+      - name: Verify access token
+        run: |
+          supabase projects list 2>&1 | tee token_check.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is invalid, expired, or missing"
+            exit 1
+          fi
+
+      - name: Link to Supabase project
+        env:
+          SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" 2>&1 | tee link_output.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::supabase link failed"
+            exit 1
+          fi
+
+      - name: Dry run (list pending migrations, nothing applied)
+        run: |
+          supabase db push --dry-run 2>&1 | tee dry_run.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::supabase db push --dry-run failed"
+            exit 1
+          fi
+
+      - name: Publish deploy report as issue comment
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ -f cli_version.txt ] || echo "(cli version unavailable)" > cli_version.txt
+          [ -f token_check.txt ] || echo "(token check did not run — an earlier step failed)" > token_check.txt
+          [ -f link_output.txt ] || echo "(link did not run — an earlier step failed)" > link_output.txt
+          [ -f dry_run.txt ] || echo "(dry-run did not run — an earlier step failed)" > dry_run.txt
+          {
+            echo "## Supabase Deploy Report"
+            echo ""
+            echo "- Trigger: \`${{ github.event_name }}\`"
+            echo "- Commit: \`${{ github.sha }}\`"
+            echo "- Run: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo ""
+            echo "### 0. Step outcomes"
+            echo "- checkout: \`${{ steps.checkout.outcome }}\`"
+            echo "- setup-cli (official action): \`${{ steps.setup_cli.outcome }}\`"
+            echo ""
+            echo "### 0b. CLI version"
+            echo '```'
+            cat cli_version.txt
+            echo '```'
+            echo ""
+            echo "### 1. supabase projects list (access token check)"
+            echo '```'
+            tail -n 8 token_check.txt
+            echo '```'
+            echo ""
+            echo "### 2. supabase link"
+            echo '```'
+            tail -n 15 link_output.txt
+            echo '```'
+            echo ""
+            echo "### 3. supabase db push --dry-run"
+            echo '```'
+            tail -n 40 dry_run.txt
+            echo '```'
+          } > report.md
+          TITLE="Supabase Deploy Report"
+          NUM=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$TITLE in:title" --json number --jq '.[0].number')
+          if [ -n "$NUM" ]; then
+            gh issue comment "$NUM" --repo "$GITHUB_REPOSITORY" --body-file report.md
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$TITLE" --body-file report.md
+          fi
+
+      - name: Apply migrations (live)
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: supabase db push
+
+      - name: Deploy Edge Functions (live)
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          shopt -s nullglob
+          found=0
+          for dir in supabase/functions/*/; do
+            name=$(basename "$dir")
+            if [ -f "$dir/index.ts" ]; then
+              found=1
+              echo "Deploying edge function: $name"
+              supabase functions deploy "$name"
+            else
+              echo "Skipping '$name' (no index.ts)"
+            fi
+          done
+          if [ "$found" -eq 0 ]; then
+            echo "No edge functions found to deploy."
+          fi

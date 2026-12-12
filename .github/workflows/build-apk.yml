@@ -6,17 +6,17 @@ on:
     branches:
       - main
 
+permissions:
+  contents: write
+
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
-  # Public, publishable Supabase values (safe to embed in a client app).
-  # NEVER put the service_role / secret key here or in the Flutter code.
   SUPABASE_URL: "https://ebsnhvrdabbvtcmzenqo.supabase.co"
-  SUPABASE_PUBLISHABLE_KEY: "sb_publishable_Z1Ezcu-KlHdIeVyjgi5zqQ_8FjZxY0f"
+  SUPABASE_PUBLISHABLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
 
 jobs:
   build-apk:
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -27,29 +27,76 @@ jobs:
           channel: stable
           cache: true
 
+      - name: Extract version
+        id: meta
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ')
+          VERSION=${V%+*}
+          BUILD=${V#*+}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "buildnum=$BUILD" >> $GITHUB_OUTPUT
+
       - name: Add Android platform
         run: flutter create --platforms=android .
 
       - name: Install dependencies
         run: flutter pub get
 
-      - name: Configure Android manifest (Arabic label + INTERNET permission)
+      - name: Install signing keystore + patch build.gradle
+        run: bash ci/apply-signing.sh
+
+      - name: Configure Android manifest
         run: |
           f=android/app/src/main/AndroidManifest.xml
-          echo "Editing $f"
-          # Arabic app name on the device launcher
           sed -i 's#android:label="[^"]*"#android:label="أكاديمية لمحة"#' "$f"
-          # Guarantee network access in release builds
           if ! grep -q 'android.permission.INTERNET' "$f"; then
             sed -i 's#\(<manifest[^>]*>\)#\1\n    <uses-permission android:name="android.permission.INTERNET" />#' "$f"
           fi
 
-      - name: Build release APK
+      - name: Build release APK (signed with consistent keystore)
         run: flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}'
 
-      - name: Upload APK
+      - name: Verify signature
+        run: |
+          echo "=== APK output ==="
+          ls -la build/app/outputs/flutter-apk/
+          echo ""
+          echo "=== Certificate fingerprint ==="
+          keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner|SHA1|MD5" | head -8 || true
+
+      - name: Measure APK size
+        id: size
+        run: |
+          BYTES=$(stat -c%s build/app/outputs/flutter-apk/app-release.apk)
+          MB=$(awk "BEGIN {printf \"%.1f\", $BYTES/1048576}")
+          echo "mb=$MB" >> $GITHUB_OUTPUT
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk lamhah-academy-v${{ steps.meta.outputs.version }}.apk
+
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lamhah-academy-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          name: lamhah-academy-v${{ steps.meta.outputs.version }}
+          path: lamhah-academy-v${{ steps.meta.outputs.version }}.apk
           if-no-files-found: error
+
+      - name: Create/update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: Lamhah Academy v${{ steps.meta.outputs.version }}
+          prerelease: false
+          body: |
+            ## أكاديمية لمحة — الإصدار ${{ steps.meta.outputs.version }}
+            **رقم البناء:** ${{ steps.meta.outputs.buildnum }}
+            **الحجم:** ~${{ steps.size.outputs.mb }} MB
+            **التوقيع:** ثابت (نفس المفتاح في كل التحديثات — لا تحتاج لحذف التطبيق القديم)
+
+            ### طريقة التثبيت
+            1. حمّل الـ APK المرفق أدناه
+            2. افتحه على الهاتف واسمح بالتثبيت من مصادر غير معروفة
+            3. التحديثات المستقبلية تُثبَّت فوق الإصدار الحالي مباشرةً (بدون حذف)
+
+            **صفحة التحميل:** https://forexyemeni.github.io/Lamhah-Academy/#/download
+          files: lamhah-academy-v${{ steps.meta.outputs.version }}.apk

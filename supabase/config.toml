@@ -1,0 +1,4 @@
+# Minimal Supabase CLI configuration.
+# Used by GitHub Actions for: supabase link, supabase db push, supabase functions deploy.
+# Local development settings can be added later if needed.
+project_id = "lamhah-academy"
