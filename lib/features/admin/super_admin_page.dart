@@ -720,7 +720,12 @@ class _SiteManagementTab extends StatefulWidget {
 }
 
 class _SiteManagementTabState extends State<_SiteManagementTab> with SingleTickerProviderStateMixin {
-  late final TabController _tabs = TabController(length: 4, vsync: this);
+  late final TabController _tabs;
+  @override
+  void initState() {
+    super.initState();
+    _tabs = TabController(length: 4, vsync: this);
+  }
   @override
   void dispose() { _tabs.dispose(); super.dispose(); }
   @override
