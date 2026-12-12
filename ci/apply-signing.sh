@@ -37,7 +37,7 @@ cat > android/key.properties <<KEYEOF
 storePassword=${ANDROID_KEYSTORE_PASSWORD}
 keyPassword=${ANDROID_KEY_PASSWORD}
 keyAlias=${ANDROID_KEY_ALIAS}
-storeFile=app/upload-keystore.p12
+storeFile=upload-keystore.p12
 KEYEOF
 echo "=== key.properties written (alias: ${ANDROID_KEY_ALIAS}) ==="
 
