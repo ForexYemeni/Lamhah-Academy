@@ -1,26 +1,46 @@
-# Signing Keystore
+# CI helpers
 
-هذا المجلد يحتوي على مفتاح التوقيع الدائم للتطبيق (PKCS12 keystore).
+## Android signing (secrets-based — the keystore is NOT in the repository anymore)
 
-## ⚠️ هام جداً — لا تحذف هذه الملفات
-- `upload-keystore.p12`: المفتاح الخاص بالتوقيع (يستخدم لتوقيع كل إصدارات APK)
-- `key.properties`: كلمات المرور للمفتاح
-- `signing.patch.py`: سكربت يضيف إعدادات التوقيع أثناء البناء
+The keystore and its passwords were previously committed to this public
+repository, which means they are **permanently compromised**. They have been
+removed from the working tree, and a brand-new keystore must be generated and
+distributed through GitHub Actions secrets.
 
-## لماذا التوقيع الثابت مهم؟
-- بدون توقيع ثابت، كل build سيكون له توقيع مختلف، وسيتعين على المستخدم حذف التطبيق قبل تثبيت أي تحديث
-- مع التوقيع الثابت، التحديثات تُثبَّت فوق التطبيق الحالي مباشرةً (مثل أي تطبيق عادي)
-- نظام التحديث التلقائي (AppUpdater) يعمل بشكل سلس
+### One-time setup (owner)
 
-## كلمة المرور
-`lamhah2026` (ليست سراً لأن التطبيق لا يُنشر على Google Play — التوزيع عبر GitHub Releases فقط)
+1. Generate a NEW keystore:
 
-## نسخة احتياطية
-احتفظ بنسخة من `upload-keystore.p12` خارج المستودع. إذا ضاع المفتاح، لن تستطيع إصدار تحديثات للمستخدمين الحاليين وسيتوجب عليهم حذف التطبيق.
+   ```bash
+   keytool -genkeypair -v \
+     -keystore upload-keystore.p12 -storetype PKCS12 \
+     -alias upload -keyalg RSA -keysize 2048 -validity 10000
+   ```
 
-## معلومات الشهادة
-- **CN:** Lamhah Academy
-- **OU:** Development
-- **O:** LamhahAcademy
-- **L:** Sanaa, Yemen
-- **Validity:** 25 سنة
+2. Base64-encode it:
+
+   ```bash
+   base64 -w0 upload-keystore.p12 > keystore.b64
+   ```
+
+3. In GitHub: **Settings → Secrets and actions → Actions → New repository
+   secret**, add:
+
+   | Secret name | Value |
+   | --- | --- |
+   | `ANDROID_KEYSTORE_BASE64` | contents of `keystore.b64` |
+   | `ANDROID_KEYSTORE_PASSWORD` | the keystore password you chose |
+   | `ANDROID_KEY_ALIAS` | `upload` |
+   | `ANDROID_KEY_PASSWORD` | the key password you chose |
+
+4. Note: APK updates signed with the new key will not install on top of
+   builds signed with the old (compromised) key — users must uninstall and
+   reinstall once. After this one-time switch, updates stay consistent again.
+
+### How it works
+
+`.github/workflows/build-apk.yml` passes the secrets to `ci/apply-signing.sh`,
+which decodes the keystore into `android/app/upload-keystore.p12`, writes
+`android/key.properties`, and patches the Gradle signing config via
+`ci/patch_gradle.py`. If any secret is missing, the build fails fast with a
+clear error message instead of silently producing an unsigned/untrusted APK.

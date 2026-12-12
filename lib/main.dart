@@ -59,6 +59,11 @@ class LamhahApp extends StatelessWidget {
       onGenerateRoute: (settings) {
         final name = settings.name ?? '';
         if (name == '/download' || name.endsWith('/download')) {
+          // The APK download page is for signed-in users only (admin request:
+          // it must never appear before login, wherever it is opened from).
+          if (supabase.auth.currentSession == null) {
+            return MaterialPageRoute(builder: (_) => const AuthGate(), settings: settings);
+          }
           return MaterialPageRoute(builder: (_) => const AppDownloadPage(), settings: settings);
         }
         return null;

@@ -86,7 +86,7 @@ jobs:
             "apk_url": "$APK",
             "web_url": "https://forexyemeni.github.io/Lamhah-Academy/",
             "download_page": "https://forexyemeni.github.io/Lamhah-Academy/#/download",
-            "changelog": "• تحسينات عامة في الأداء والاستقرار\n• إضافة صفحة تحميل التطبيق ونظام التحديث التلقائي",
+            "changelog": "• شاشة تحميل فاخرة جديدة بهوية لمحة\n• إصلاح حفظ محادثات المساعد الذكي واسترجاعها\n• سجل تدقيق تفاعلي مع بحث وفلاتر\n• واجهة إدارة الموقع والإعلانات\n• محرر الحالات الطبية موسع (10 خطوات)\n• تحسينات الأمان والصلاحيات (RBAC)",
             "min_build": 1,
             "force_update": false
           }
