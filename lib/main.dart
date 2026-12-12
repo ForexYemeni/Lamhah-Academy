@@ -90,7 +90,7 @@ class _SplashGateState extends State<_SplashGate> {
         try {
           await PlatformConfig.instance.refresh().timeout(const Duration(seconds: 6));
         } catch (_) {}
-        await Future.delayed(const Duration(milliseconds: 1800));
+        await Future.delayed(const Duration(milliseconds: 800));
       },
       onFinished: () { if (mounted) setState(() => _done = true); },
     );

@@ -885,7 +885,12 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   String? loadError;
   String _filter = 'all';
   bool _isAdmin = false;
+  bool _canReview = false;
+  bool _canPublish = false;
+  bool _canManage = false;
   String? _myId;
+
+  bool get _canSeeAll => _isAdmin || _canReview || _canPublish || _canManage;
 
   @override
   void initState() {
@@ -896,12 +901,14 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   Future<void> _init() async {
     final u = supabase.auth.currentUser;
     _myId = u?.id;
+    final perms = widget.permissions;
     if (u != null) {
-      try {
-        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
-        if (mounted) setState(() { _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin'; });
-      } catch (_) {}
+      _isAdmin = await appPermCache.isAdmin();
     }
+    _canReview = perms?['review_medical_cases'] == true;
+    _canPublish = perms?['publish_medical_cases'] == true;
+    _canManage = perms?['manage_medical_cases'] == true;
+    if (mounted) setState(() {});
     await load();
   }
 
@@ -909,7 +916,7 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     setState(() { loading = true; loadError = null; });
     try {
       var q = supabase.from('medical_cases').select('*');
-      if (!_isAdmin && _myId != null) q = q.eq('author_id', _myId!);
+      if (!_canSeeAll && _myId != null) q = q.eq('author_id', _myId!);
       if (_filter == 'draft') q = q.eq('status', 'draft');
       else if (_filter == 'pending_review') q = q.eq('status', 'pending_review');
       else if (_filter == 'published') q = q.eq('status', 'published');
@@ -996,15 +1003,15 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     if (loading) return pageLoading(label: 'جاري التحميل...');
     return Scaffold(
       appBar: AppBar(
-        title: Text(_isAdmin ? 'إدارة الحالات الطبية' : 'حالاتي الطبية'),
+        title: Text(_canSeeAll ? 'إدارة الحالات الطبية' : 'حالاتي الطبية'),
         actions: [
-          IconButton(tooltip: _isAdmin ? 'إضافة حالة' : 'إرسال حالة جديدة', onPressed: _openCreate,
+          IconButton(tooltip: _canSeeAll ? 'إضافة حالة' : 'إرسال حالة جديدة', onPressed: _openCreate,
             icon: const Icon(Icons.add_circle_outline)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openCreate, icon: const Icon(Icons.add),
-        label: Text(_isAdmin ? 'حالة جديدة' : 'إرسال حالة جديدة'),
+        label: Text(_canSeeAll ? 'حالة جديدة' : 'إرسال حالة جديدة'),
         backgroundColor: LamhahColors.navy, foregroundColor: LamhahColors.gold,
       ),
       body: RefreshIndicator(onRefresh: load, child: loadError != null
@@ -1104,7 +1111,7 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
           const Divider(height: 1),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            if (_isAdmin && status != 'published') FilledButton.tonalIcon(
+            if ((_isAdmin || _canPublish || _canManage) && status != 'published') FilledButton.tonalIcon(
               style: FilledButton.styleFrom(backgroundColor: Colors.green.shade50, foregroundColor: Colors.green.shade800, visualDensity: VisualDensity.compact),
               onPressed: () => setStatus(c, 'published'),
               icon: const Icon(Icons.publish_rounded, size: 15), label: const Text('نشر')),
@@ -1112,16 +1119,16 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
               style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.teal),
               onPressed: () => setStatus(c, status, caseOfDay: true),
               icon: const Icon(Icons.wb_twilight_rounded, size: 14), label: const Text('حالة اليوم')),
-            TextButton.icon(
+            if (_isAdmin || _canManage) TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: LamhahColors.goldDeep),
               onPressed: () => setStatus(c, 'draft', pinned: true),
               icon: Icon(c['is_pinned'] == true ? Icons.push_pin_rounded : Icons.push_pin_outlined, size: 14),
               label: Text(c['is_pinned'] == true ? 'إلغاء التثبيت' : 'تثبيت')),
-            if (status != 'archived') TextButton.icon(
+            if ((_isAdmin || _canReview || _canManage) && status != 'archived') TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.blueGrey),
               onPressed: () => setStatus(c, 'archived'),
               icon: const Icon(Icons.archive_outlined, size: 14), label: const Text('أرشفة')),
-            TextButton.icon(
+            if (_isAdmin) TextButton.icon(
               style: TextButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.red),
               onPressed: () => _deleteCase(c),
               icon: const Icon(Icons.delete_outline_rounded, size: 14), label: const Text('حذف')),
@@ -1170,8 +1177,12 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   bool _saving = false;
   int _step = 0;
   bool _isAdmin = false;
+  bool _canPublish = false;
+  bool _canManage = false;
   String _authorName = '';
   String _myId = '';
+
+  bool get _canPublishDirectly => _isAdmin || _canPublish || _canManage;
 
   Future<void> _initRole() async {
     final u = supabase.auth.currentUser;
@@ -1181,7 +1192,17 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
       final p = await supabase.from('profiles').select('role,full_name').eq('id', u.id).maybeSingle();
       final role = (p?['role'] ?? '').toString();
       _authorName = (p?['full_name'] ?? 'إدارة الأكاديمية').toString();
-      if (mounted) setState(() { _isAdmin = role == 'admin' || role == 'superadmin'; });
+      _isAdmin = role == 'admin' || role == 'superadmin';
+      // الموظفون المخولون بالنشر من صفحة الإشراف
+      if (!_isAdmin) {
+        try {
+          final sm = await supabase.from('staff_members').select('is_active, staff_roles(permissions)').eq('user_id', u.id).eq('is_active', true).maybeSingle();
+          final perms = ((sm?['staff_roles'] as Map?)?['permissions'] as Map?) ?? const {};
+          _canPublish = perms['publish_medical_cases'] == true;
+          _canManage = perms['manage_medical_cases'] == true;
+        } catch (_) {}
+      }
+      if (mounted) setState(() {});
     } catch (_) {}
   }
   final _specialties = const ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'أنف وأذن', 'عام'];
@@ -1266,13 +1287,13 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
         'explanation': _explanationCtrl.text.trim(),
         'learning_points': lpList,
         'status': publish
-            ? (_isAdmin ? 'published' : 'pending_review')
+            ? (_canPublishDirectly ? 'published' : 'pending_review')
             : _status,
         'author_id': _myId.isNotEmpty ? _myId : null,
         'author_name': _authorName.isNotEmpty ? _authorName : null,
         'author_role': _isAdmin ? 'admin' : 'instructor',
       };
-      if (publish && _isAdmin) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
+      if (publish && _canPublishDirectly) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
       if (widget.existing != null) {
         await supabase.from('medical_cases').update(payload).eq('id', widget.existing!['id'].toString());
       } else {
@@ -1280,7 +1301,7 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
       }
       if (!mounted) return;
       final msg = publish
-          ? (_isAdmin ? '✅ تم نشر الحالة' : '✅ تم إرسال الحالة للمراجعة؛ ستُنشر بعد موافقة الإدارة.')
+          ? (_canPublishDirectly ? '✅ تم نشر الحالة' : '✅ تم إرسال الحالة للمراجعة؛ ستُنشر بعد موافقة الإدارة.')
           : '✅ تم حفظ الحالة كمسودة';
       showMessage(context, msg);
       Navigator.pop(context, true);
@@ -1331,8 +1352,8 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
               else { _save(publish: true); }
             },
             icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Icon(_step == _steps.length - 1 ? (_isAdmin ? Icons.publish_rounded : Icons.send_rounded) : Icons.arrow_forward_rounded, size: 18),
-            label: Text(_saving ? 'جاري الحفظ...' : _step == _steps.length - 1 ? (_isAdmin ? 'نشر الحالة' : 'إرسال للمراجعة') : 'التالي'),
+              : Icon(_step == _steps.length - 1 ? (_canPublishDirectly ? Icons.publish_rounded : Icons.send_rounded) : Icons.arrow_forward_rounded, size: 18),
+            label: Text(_saving ? 'جاري الحفظ...' : _step == _steps.length - 1 ? (_canPublishDirectly ? 'نشر الحالة' : 'إرسال للمراجعة') : 'التالي'),
           )),
           const SizedBox(width: 8),
           if (_step == _steps.length - 1) TextButton.icon(

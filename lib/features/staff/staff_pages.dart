@@ -6,8 +6,10 @@ import '../../core/app_core.dart';
 import '../community/community_page.dart' show CommunityAdminPage;
 import '../library/library_page.dart' show LibraryAdminPage;
 import '../live/live_sessions_page.dart' show LiveAdminPage;
+import '../medical/medical_atlas_page.dart';
 import '../medical/medical_cases_page.dart' show MedicalCasesAdminPage;
 import '../payments/payments_and_wallet_page.dart' show AdminUsersAndFinancePage;
+import '../courses/courses_pages.dart' show CoursesCatalogPage;
 
 // ======================================================
 // LAMHAH STAFF — Supervisors & Employees RBAC System
@@ -998,36 +1000,15 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       final role = (m['staff_roles'] as Map?);
       final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
       final mid = m['id'].toString();
-      List<Map<String, dynamic>> pays = [];
-      List<Map<String, dynamic>> payouts = [];
-      List<Map<String, dynamic>> logs = [];
-      try {
-        final pr = await supabase
-            .from('staff_payments')
-            .select('*')
-            .eq('staff_id', mid)
-            .order('created_at', ascending: false)
-            .limit(20);
-        pays = List<Map<String, dynamic>>.from(pr);
-      } catch (e) { debugPrint('staff_payments load err: $e'); }
-      try {
-        final pr = await supabase
-            .from('staff_payout_requests')
-            .select('*')
-            .eq('staff_id', mid)
-            .order('created_at', ascending: false)
-            .limit(20);
-        payouts = List<Map<String, dynamic>>.from(pr);
-      } catch (e) { debugPrint('staff_payout_requests load err: $e'); }
-      try {
-        final lr = await supabase
-            .from('staff_activity_log')
-            .select('*')
-            .eq('staff_id', mid)
-            .order('created_at', ascending: false)
-            .limit(20);
-        logs = List<Map<String, dynamic>>.from(lr);
-      } catch (e) { debugPrint('staff_activity_log load err: $e'); }
+      // تحميل البيانات بالتوازي لتسريع الصفحة
+      final results = await Future.wait([
+        supabase.from('staff_payments').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20).then((r) => List<Map<String,dynamic>>.from(r)).catchError((e) { debugPrint('staff_payments err: $e'); return <Map<String,dynamic>>[]; }),
+        supabase.from('staff_payout_requests').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20).then((r) => List<Map<String,dynamic>>.from(r)).catchError((e) { debugPrint('staff_payout_requests err: $e'); return <Map<String,dynamic>>[]; }),
+        supabase.from('staff_activity_log').select('*').eq('staff_id', mid).order('created_at', ascending: false).limit(20).then((r) => List<Map<String,dynamic>>.from(r)).catchError((e) { debugPrint('staff_activity_log err: $e'); return <Map<String,dynamic>>[]; }),
+      ]);
+      final pays = results[0];
+      final payouts = results[1];
+      final logs = results[2];
       if (!mounted) return;
       setState(() {
         member = Map<String, dynamic>.from(m);
@@ -1177,7 +1158,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
 
     if (_hasAny(coursePerms)) {
       actions.add(_StaffAction('الدورات', Icons.video_library_rounded, LamhahColors.blue,
-        () => showMessage(context, 'إدارة الدورات متاحة في لوحة الإدارة الكاملة.', isError: false)));
+        () => _navTo(const CoursesCatalogPage())));
     }
     if (_hasAny(medicalPerms)) {
       actions.add(_StaffAction('الحالات الطبية', Icons.medical_services_rounded, Colors.teal,
@@ -1189,7 +1170,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
     if (_hasAny(atlasPerms)) {
       actions.add(_StaffAction('الأطلس الطبي', Icons.public_rounded, Colors.indigo,
-        () => showMessage(context, 'قسم الأطلس الطبي — افتح لوحة الإدارة الكاملة.', isError: false)));
+        () => _navTo(const MedicalAtlasPage())));
     }
     if (_hasAny(livePerms)) {
       actions.add(_StaffAction('الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent,
@@ -1201,7 +1182,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
     // المستخدمون (كامل الصلاحيات) — منفصل عن المدربين
     if (_hasAny(usersPerms)) {
-      actions.add(_StaffAction('المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F),
+      actions.add(_StaffAction('المستخدمون', Icons.people_alt_rounded, const LamhahColors.goldBrown,
         () => _navTo(AdminUsersAndFinancePage.staffMode(permissions: p, initialTab: 'users'))));
     }
     // المدربون وطلبات التقديم — صلاحية محدودة لا تفتح لوحة المالية
@@ -1215,11 +1196,11 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
     if (_hasAny(staffPerms)) {
       actions.add(_StaffAction('فريق العمل', Icons.badge_rounded, Colors.deepOrange,
-        () => showMessage(context, 'إدارة فريق العمل متاحة في لوحة الإدارة الكاملة.', isError: false)));
+        () => _navTo(const StaffAdminPage(embedded: true))));
     }
     if (p['view_reports'] == true) {
       actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey,
-        () => showMessage(context, 'التقارير متاحة في لوحة الإدارة الكاملة.', isError: false)));
+        () => _navTo(const StaffAdminPage(embedded: true))));
     }
     if (actions.isEmpty) {
       return Card(
@@ -1348,7 +1329,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF1A237E), Color(0xFF283593), Color(0xFF3949AB)], begin: Alignment.topRight, end: Alignment.bottomLeft),
+                gradient: const LinearGradient(colors: [LamhahColors.royalDark, LamhahColors.navyLight, LamhahColors.navyLighter], begin: Alignment.topRight, end: Alignment.bottomLeft),
                 borderRadius: BorderRadius.circular(24),
                 boxShadow: [BoxShadow(color: LamhahColors.navy.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 6))],
               ),
@@ -1439,7 +1420,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
               margin: const EdgeInsets.only(bottom: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0x1F2E7D32), child: Icon(Icons.check_circle_rounded, color: Color(0xFF2E7D32), size: 20)),
+                leading: const CircleAvatar(backgroundColor: LamhahColors.successGreenBg, child: Icon(Icons.check_circle_rounded, color: LamhahColors.successGreen, size: 20)),
                 title: Text('\$${p['amount']} • ${p['payment_type'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                 subtitle: Text('${_statusLabel(p['status'].toString())} • ${formatDateAr(p['created_at'])}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
               ),
@@ -1454,7 +1435,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
               margin: const EdgeInsets.only(bottom: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: ListTile(
-                leading: const CircleAvatar(backgroundColor: Color(0x1FE8F5E9), child: Icon(Icons.task_alt_rounded, color: Color(0xFF2E7D32), size: 20)),
+                leading: const CircleAvatar(backgroundColor: LamhahColors.successGreenBg, child: Icon(Icons.task_alt_rounded, color: LamhahColors.successGreen, size: 20)),
                 title: Text(l['action']?.toString() ?? 'نشاط', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
                 subtitle: Text('${l['details'] ?? ''} • ${formatDateAr(l['created_at'])}', style: const TextStyle(fontSize: 11, color: Colors.black54)),
               ),
@@ -1542,33 +1523,11 @@ class _StaffInstructorSupervisorPageState extends State<StaffInstructorSuperviso
   Future<void> _load() async {
     setState(() { loading = true; error = null; });
     try {
-      if (_canViewInstructors) {
-        try {
-          final rows = await supabase.rpc('staff_list_instructors');
-          instructors = List<Map<String, dynamic>>.from(rows);
-        } catch (e) {
-          instructors = [];
-        }
-      }
-      if (_canViewApplications) {
-        try {
-          final rows = await supabase.from('instructor_applications')
-              .select('*').order('created_at', ascending: false);
-          applications = List<Map<String, dynamic>>.from(rows);
-        } catch (e) {
-          applications = [];
-        }
-      }
-      if (_canViewCourses) {
-        try {
-          final rows = await supabase.from('courses')
-              .select('*, instructor:profiles!courses_instructor_id_fkey(full_name)')
-              .order('created_at', ascending: false).limit(100);
-          courses = List<Map<String, dynamic>>.from(rows);
-        } catch (e) {
-          courses = [];
-        }
-      }
+      final futures = <Future>[];
+      if (_canViewInstructors) futures.add(supabase.rpc('staff_list_instructors').then((r) => instructors = List<Map<String,dynamic>>.from(r)).catchError((_) => instructors = []));
+      if (_canViewApplications) futures.add(supabase.from('instructor_applications').select('*').order('created_at', ascending: false).then((r) => applications = List<Map<String,dynamic>>.from(r)).catchError((_) => applications = []));
+      if (_canViewCourses) futures.add(supabase.from('courses').select('*, instructor:profiles!courses_instructor_id_fkey(full_name)').order('created_at', ascending: false).limit(100).then((r) => courses = List<Map<String,dynamic>>.from(r)).catchError((_) => courses = []));
+      await Future.wait(futures);
       if (mounted) setState(() => loading = false);
     } catch (e) {
       if (mounted) setState(() { loading = false; error = e.toString(); });
