@@ -7,7 +7,7 @@ import '../community/community_page.dart' show CommunityAdminPage;
 import '../library/library_page.dart' show LibraryAdminPage;
 import '../live/live_sessions_page.dart' show LiveAdminPage;
 import '../medical/medical_cases_page.dart' show MedicalCasesAdminPage;
-import '../payments/payments_and_wallet_page.dart' show PaymentsWalletPage;
+import '../payments/payments_and_wallet_page.dart' show AdminUsersAndFinancePage;
 
 // ======================================================
 // LAMHAH STAFF — Supervisors & Employees RBAC System
@@ -1179,9 +1179,9 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     hasAny((k) => k.contains('community') || k.contains('report') || k.contains('post') || k.contains('comment') || k.contains('warn') || k.contains('restrict'), 'المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple,
       () => _navTo(const CommunityAdminPage()));
     hasAny((k) => k.contains('user') || k.contains('enrollment') || k.contains('progress') || k.contains('instructor') || k.contains('application'), 'المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F),
-      () => _navTo(const PaymentsWalletPage()));
+      () => _navTo(const AdminUsersAndFinancePage()));
     hasAny((k) => k.contains('payment') || k.contains('payout'), 'المدفوعات', Icons.payments_rounded, Colors.green,
-      () => _navTo(const PaymentsWalletPage()));
+      () => _navTo(const AdminUsersAndFinancePage()));
     hasAny((k) => k.contains('staff'), 'فريق العمل', Icons.badge_rounded, Colors.deepOrange,
       () => showMessage(context, 'إدارة فريق العمل متاحة في لوحة الإدارة الكاملة.', isError: false));
     if (p['view_reports'] == true) actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey,
