@@ -943,7 +943,11 @@ class _BlockedUsersPageState extends State<_BlockedUsersPage> {
 // ======================================================
 
 class CommunityAdminPage extends StatefulWidget {
-  const CommunityAdminPage({super.key});
+  final Map<String, dynamic>? permissions;
+  const CommunityAdminPage({super.key, this.permissions});
+
+  factory CommunityAdminPage.staffMode({required Map<String, dynamic> permissions}) =>
+      CommunityAdminPage(permissions: permissions);
 
   @override
   State<CommunityAdminPage> createState() => _CommunityAdminPageState();
@@ -952,11 +956,24 @@ class CommunityAdminPage extends StatefulWidget {
 class _CommunityAdminPageState extends State<CommunityAdminPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  bool _isAdmin = false;
+  bool get _canDelete => _isAdmin || (widget.permissions?['delete_posts'] == true);
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _init();
+  }
+
+  Future<void> _init() async {
+    final u = supabase.auth.currentUser;
+    if (u != null) {
+      try {
+        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
+        if (mounted) setState(() => _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin');
+      } catch (_) {}
+    }
   }
 
   @override

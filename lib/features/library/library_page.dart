@@ -549,7 +549,11 @@ class _LibraryItemDetailPageState extends State<_LibraryItemDetailPage> {
 // ======================================================
 
 class LibraryAdminPage extends StatefulWidget {
-  const LibraryAdminPage({super.key});
+  final Map<String, dynamic>? permissions;
+  const LibraryAdminPage({super.key, this.permissions});
+
+  factory LibraryAdminPage.staffMode({required Map<String, dynamic> permissions}) =>
+      LibraryAdminPage(permissions: permissions);
 
   @override
   State<LibraryAdminPage> createState() => _LibraryAdminPageState();
@@ -558,11 +562,25 @@ class LibraryAdminPage extends StatefulWidget {
 class _LibraryAdminPageState extends State<LibraryAdminPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  bool _isAdmin = false;
+  bool get _canManage => _isAdmin || (widget.permissions?['manage_library'] == true);
+  bool get _canDelete => _isAdmin; // الحذف للإدارة فقط
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 2, vsync: this);
+    _init();
+  }
+
+  Future<void> _init() async {
+    final u = supabase.auth.currentUser;
+    if (u != null) {
+      try {
+        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
+        if (mounted) setState(() => _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin');
+      } catch (_) {}
+    }
   }
 
   @override
@@ -639,6 +657,7 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
   }
 
   Future<void> togglePublish(Map<String, dynamic> item) async {
+    if (!_canManage) { showMessage(context, 'ليس لديك صلاحية النشر.', isError: true); return; }
     final published = item['status'] == 'published';
     await supabase.from('library_items').update({'status': published ? 'draft' : 'published'}).eq('id', item['id'].toString());
     if (!mounted) return;
@@ -647,6 +666,7 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
   }
 
   Future<void> _deleteItem(Map<String, dynamic> item) async {
+    if (!_canDelete) { showMessage(context, 'ليس لديك صلاحية الحذف (للإدارة العامة فقط).', isError: true); return; }
     final ok = await confirmDeleteDialog(context, 'حذف المادة',
         'سيتم حذف المادة "${item['title']}" من المكتبة. سجلات الشراء ستبقى محفوظة.');
     if (!ok) return;

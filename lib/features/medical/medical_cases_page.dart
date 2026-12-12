@@ -869,7 +869,11 @@ class _MedicalCaseDetailPageState extends State<_MedicalCaseDetailPage> {
 // ---------------- Admin: manage cases (luxury) ----------------
 
 class MedicalCasesAdminPage extends StatefulWidget {
-  const MedicalCasesAdminPage({super.key});
+  final Map<String, dynamic>? permissions;
+  const MedicalCasesAdminPage({super.key, this.permissions});
+
+  factory MedicalCasesAdminPage.staffMode({required Map<String, dynamic> permissions}) =>
+      MedicalCasesAdminPage(permissions: permissions);
 
   @override
   State<MedicalCasesAdminPage> createState() => _MedicalCasesAdminPageState();

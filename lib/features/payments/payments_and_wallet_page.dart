@@ -1971,7 +1971,14 @@ class _PayoutRequestDialogState extends State<_PayoutRequestDialog> {
 // ======================================================
 
 class AdminUsersAndFinancePage extends StatefulWidget {
-  const AdminUsersAndFinancePage({super.key});
+  final Map<String, dynamic>? permissions;
+  final String initialTab; // 'users', 'payments', 'courses', 'announcements'
+  const AdminUsersAndFinancePage({super.key, this.permissions, this.initialTab = 'users'});
+
+  /// وضع الموظف: يمرر صلاحياته لتقييد الواجهة
+  factory AdminUsersAndFinancePage.staffMode({required Map<String, dynamic> permissions, String initialTab = 'users'}) {
+    return AdminUsersAndFinancePage(permissions: permissions, initialTab: initialTab);
+  }
 
   @override
   State<AdminUsersAndFinancePage> createState() =>
@@ -1984,28 +1991,57 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   List<Map<String, dynamic>> wallets = [];
   List<Map<String, dynamic>> payouts = [];
   List<Map<String, dynamic>> announcements = [];
+  bool _isAdmin = false;
+
+  bool _has(String perm) => widget.permissions?[perm] == true;
+
+  // الصلاحيات المشتقة
+  bool get _canViewUsers => _isAdmin || _has('view_users') || _has('view_enrollments') || _has('view_progress');
+  bool get _canManageUsers => _isAdmin || _has('manage_users');
+  bool get _canToggleStatus => _isAdmin; // إيقاف/تفعيل الحساب للإدارة فقط
+  bool get _canViewPayments => _isAdmin || _has('view_payments') || _has('review_payments') || _has('view_payouts');
+  bool get _canManagePayments => _isAdmin || _has('review_payments') || _has('manage_payments');
+  bool get _canDeleteAnything => _isAdmin; // الحذف للإدارة العامة فقط
+  bool get _canManageAnnouncements => _isAdmin;
 
   @override
   void initState() {
     super.initState();
-    loadData();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final u = supabase.auth.currentUser;
+    if (u != null) {
+      try {
+        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
+        if (mounted) setState(() => _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin');
+      } catch (_) {}
+    }
+    await loadData();
   }
 
   Future<void> loadData() async {
     setState(() => loading = true);
     try {
       await PlatformConfig.instance.refresh();
-      // Use SECURITY DEFINER RPC to get users with emails (excludes admin accounts)
-      final uRows = await supabase.rpc('admin_list_users');
-      final wRows = await supabase.from('instructor_wallets').select('*');
-      final pRows = await supabase
-          .from('payout_requests')
-          .select('*')
-          .order('created_at', ascending: false);
-      final aRows = await supabase
-          .from('announcements')
-          .select('*')
-          .order('created_at', ascending: false);
+      // تحميل البيانات حسب الصلاحيات
+      List<dynamic> uRows = const [];
+      List<dynamic> wRows = const [];
+      List<dynamic> pRows = const [];
+      List<dynamic> aRows = const [];
+      if (_canViewUsers) {
+        try { uRows = await supabase.rpc('admin_list_users'); } catch (_) {}
+      }
+      if (_canViewPayments) {
+        try { wRows = await supabase.from('instructor_wallets').select('*'); } catch (_) {}
+        try {
+          pRows = await supabase.from('payout_requests').select('*').order('created_at', ascending: false);
+        } catch (_) {}
+      }
+      if (_canManageAnnouncements) {
+        try { aRows = await supabase.from('announcements').select('*').order('created_at', ascending: false); } catch (_) {}
+      }
 
       if (!mounted) return;
       setState(() {
@@ -2018,11 +2054,14 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل بيانات المستخدمين', isError: true);
+      showMessage(context, 'تعذر تحميل البيانات', isError: true);
     }
   }
 
   Future<void> toggleUserStatus(Map<String, dynamic> u) async {
+    if (!_canToggleStatus) {
+      showMessage(context, 'ليس لديك صلاحية تغيير حالة الحسابات.', isError: true); return;
+    }
     final uid = supabase.auth.currentUser?.id;
     if (u['id'] == uid) {
       showMessage(context, 'لا يمكنك إيقاف حسابك الشخصي', isError: true);
@@ -2062,6 +2101,9 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 
   Future<void> _deleteUser(Map<String, dynamic> u) async {
+    if (!_canDeleteAnything) {
+      showMessage(context, 'ليس لديك صلاحية الحذف.', isError: true); return;
+    }
     if (u['id'] == supabase.auth.currentUser?.id) {
       showMessage(context, 'لا يمكنك حذف حسابك الشخصي', isError: true); return;
     }
@@ -2081,6 +2123,9 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 
   Future<void> releasePendingEarnings(Map<String, dynamic> w) async {
+    if (!_canManagePayments) {
+      showMessage(context, 'ليس لديك صلاحية إدارة المدفوعات.', isError: true); return;
+    }
     final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
     if (pending <= 0) return;
 
@@ -2101,6 +2146,9 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 
   Future<void> processPayout(Map<String, dynamic> p, String newStatus) async {
+    if (!_canManagePayments) {
+      showMessage(context, 'ليس لديك صلاحية مراجعة السحوبات.', isError: true); return;
+    }
     try {
       await supabase
           .from('payout_requests')
@@ -2124,6 +2172,9 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 
   Future<void> addAnnouncement() async {
+    if (!_canManageAnnouncements) {
+      showMessage(context, 'ليس لديك صلاحية إدارة الإعلانات.', isError: true); return;
+    }
     final res = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (_) => const _AnnouncementDialog(),
@@ -2146,27 +2197,41 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
         u['id'].toString(): (u['full_name'] ?? 'مستخدم').toString(),
     };
 
+    final tabs = <Tab>[];
+    final tabViews = <Widget>[];
+    if (_canViewUsers) { tabs.add(const Tab(text: 'المستخدمون')); tabViews.add(_buildUsersTab()); }
+    if (_canViewPayments) { tabs.add(const Tab(text: 'أرباح وسحوبات المدرّبين')); tabViews.add(_buildPaymentsTab(nameById, cfg)); }
+    if (_canManageAnnouncements) { tabs.add(const Tab(text: 'الإعلانات')); tabViews.add(_buildAnnouncementsTab()); }
+    if (tabs.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('لوحة الإدارة')),
+        body: const Center(child: Text('ليس لديك صلاحيات كافية لعرض هذه الصفحة.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54))),
+      );
+    }
+    final initialIdx = {
+      'users': 0, 'payments': tabs.indexWhere((t) => t.text == 'أرباح وسحوبات المدرّبين'),
+      'announcements': tabs.indexWhere((t) => t.text == 'الإعلانات'),
+    }[widget.initialTab] ?? 0;
     return DefaultTabController(
-      length: 3,
+      length: tabs.length,
+      initialIndex: initialIdx.clamp(0, tabs.length - 1),
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('المستخدمون والسحوبات والإعلانات'),
+          title: const Text('لوحة الإدارة'),
           actions: const [CurrencySelectorAction()],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'المستخدمون'),
-              Tab(text: 'أرباح وسحوبات المدرّبين'),
-              Tab(text: 'الإعلانات'),
-            ],
-          ),
+          bottom: TabBar(tabs: tabs),
         ),
         body: loading
             ? const Center(child: CircularProgressIndicator())
-            : TabBarView(
-                children: [
-                  ListView.builder(
-                    padding: const EdgeInsets.all(14),
-                    itemCount: users.length,
+            : TabBarView(children: tabViews),
+      ),
+    );
+  }
+
+  Widget _buildUsersTab() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(14),
+      itemCount: users.length,
                     itemBuilder: (context, index) {
                       final u = users[index];
                       final active = u['account_status'] == 'active';
@@ -2300,49 +2365,56 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                               ],
                             ),
                             isThreeLine: true,
-                            trailing: PopupMenuButton<String>(
-                              icon: const Icon(Icons.more_vert_rounded),
-                              onSelected: (v) {
-                                if (v == 'toggle') toggleUserStatus(u);
-                                if (v == 'delete') _deleteUser(u);
-                              },
-                              itemBuilder: (ctx) => [
-                                PopupMenuItem(
-                                  value: 'toggle',
-                                  child: Row(children: [
-                                    Icon(
-                                      active ? Icons.block_rounded : Icons.check_circle_rounded,
-                                      color: active ? Colors.orange : Colors.green,
-                                      size: 18,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
-                                  ]),
-                                ),
-                                PopupMenuItem(
-                                  value: 'delete',
-                                  child: Row(children: [
-                                    Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 18),
-                                    const SizedBox(width: 8),
-                                    Text('حذف نهائي', style: TextStyle(color: Colors.red.shade700)),
-                                  ]),
-                                ),
-                              ],
-                            ),
+                            trailing: (_canToggleStatus || _canDeleteAnything)
+                                ? PopupMenuButton<String>(
+                                    icon: const Icon(Icons.more_vert_rounded),
+                                    onSelected: (v) {
+                                      if (v == 'toggle' && _canToggleStatus) toggleUserStatus(u);
+                                      if (v == 'delete' && _canDeleteAnything) _deleteUser(u);
+                                    },
+                                    itemBuilder: (ctx) => [
+                                      if (_canToggleStatus)
+                                        PopupMenuItem(
+                                          value: 'toggle',
+                                          child: Row(children: [
+                                            Icon(
+                                              active ? Icons.block_rounded : Icons.check_circle_rounded,
+                                              color: active ? Colors.orange : Colors.green,
+                                              size: 18,
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
+                                          ]),
+                                        ),
+                                      if (_canDeleteAnything)
+                                        PopupMenuItem(
+                                          value: 'delete',
+                                          child: Row(children: [
+                                            Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 18),
+                                            const SizedBox(width: 8),
+                                            Text('حذف نهائي', style: TextStyle(color: Colors.red.shade700)),
+                                          ]),
+                                        ),
+                                    ],
+                                  )
+                                : null,
                           ),
                         ),
                       );
                     },
-                  ),
-                  ListView(
-                    padding: const EdgeInsets.all(14),
-                    children: [
-                      const Text(
-                        'محافظ المدرّبين (تحرير الأرباح المعلقة):',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: LamhahColors.navy,
+                  );
+  }
+
+  Widget _buildPaymentsTab(Map<String, String> nameById, PlatformConfig cfg) {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        const Text(
+          'محافظ المدرّبين (تحرير الأرباح المعلقة):',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: LamhahColors.navy,
                         ),
                       ),
                       const SizedBox(height: 8),
@@ -2364,7 +2436,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                             subtitle: Text(
                               'معلق: ${cfg.formatPriceUsd(pending)}  •  متاح للسحب: ${cfg.formatPriceUsd(avail)}',
                             ),
-                            trailing: pending > 0
+                            trailing: (pending > 0 && _canManagePayments)
                                 ? FilledButton(
                                     style: FilledButton.styleFrom(
                                       backgroundColor: LamhahColors.emerald,
@@ -2435,7 +2507,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                                   value: p['payout_details'].toString(),
                                   copyLabel: 'رقم حساب المدرب',
                                 ),
-                                if (st == 'pending') ...[
+                                if (st == 'pending' && _canManagePayments) ...[
                                   const SizedBox(height: 12),
                                   Row(
                                     children: [
@@ -2471,21 +2543,24 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                         );
                       }),
                     ],
-                  ),
-                  ListView(
-                    padding: const EdgeInsets.all(14),
-                    children: [
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: LamhahColors.navy,
-                        ),
-                        onPressed: addAnnouncement,
-                        icon: const Icon(Icons.campaign),
-                        label: const Text('نشر إعلان جديد للطلاب والمدرّبين'),
-                      ),
-                      const SizedBox(height: 12),
-                      ...announcements.map((a) {
-                        return Card(
+                  );
+  }
+
+  Widget _buildAnnouncementsTab() {
+    return ListView(
+      padding: const EdgeInsets.all(14),
+      children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: LamhahColors.navy,
+          ),
+          onPressed: addAnnouncement,
+          icon: const Icon(Icons.campaign),
+          label: const Text('نشر إعلان جديد للطلاب والمدرّبين'),
+        ),
+        const SizedBox(height: 12),
+        ...announcements.map((a) {
+          return Card(
                           child: ListTile(
                             title: Text(
                               a['title'].toString(),
@@ -2510,11 +2585,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
                         );
                       }),
                     ],
-                  ),
-                ],
-              ),
-      ),
-    );
+                  );
   }
 }
 
