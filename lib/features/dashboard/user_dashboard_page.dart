@@ -19,6 +19,7 @@ import '../medical/medical_cases_page.dart';
 import '../notifications/notifications_and_profile_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
+import '../auth/auth_pages.dart' show BannedAccountPage;
 
 class UserDashboard extends StatefulWidget {
   const UserDashboard({super.key});
@@ -59,10 +60,23 @@ class _UserDashboardState extends State<UserDashboard> {
             schema: 'public',
             table: 'profiles',
             filter: PostgresChangeFilter(type: PostgresChangeFilterType.eq, column: 'id', value: uid),
-            callback: (payload) {
+            callback: (payload) async {
               final newRow = payload.newRecord;
               if (newRow != null && newRow['account_status'] != 'active') {
-                supabase.auth.signOut();
+                final st = newRow['account_status']?.toString() ?? 'suspended';
+                var reason = newRow['suspend_reason']?.toString() ?? '';
+                if (reason.isEmpty) {
+                  try {
+                    final pr = await supabase.from('profiles')
+                        .select('suspend_reason').eq('id', uid).maybeSingle();
+                    reason = pr?['suspend_reason']?.toString() ?? '';
+                  } catch (_) {}
+                }
+                if (mounted) {
+                  Navigator.of(context).pushReplacement(MaterialPageRoute(
+                    builder: (_) => BannedAccountPage(status: st, reason: reason),
+                  ));
+                }
               }
             },
           )
@@ -85,11 +99,18 @@ class _UserDashboardState extends State<UserDashboard> {
       final user = supabase.auth.currentUser;
       if (user == null) return;
       final row = await supabase.from('profiles')
-          .select('account_status')
+          .select('account_status, suspend_reason')
           .eq('id', user.id)
           .maybeSingle();
       if (row != null && row['account_status'] != 'active') {
-        await supabase.auth.signOut();
+        final st = row['account_status']?.toString() ?? 'suspended';
+        final reason = row['suspend_reason']?.toString() ?? '';
+        if (mounted) {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(
+            builder: (_) => BannedAccountPage(status: st, reason: reason),
+          ));
+        }
+        return;
       }
     } catch (_) {}
   }
@@ -113,12 +134,18 @@ class _UserDashboardState extends State<UserDashboard> {
 
       final result = await supabase
           .from('profiles')
-          .select('full_name, phone, role, account_status')
+          .select('full_name, phone, role, account_status, suspend_reason')
           .eq('id', user.id)
           .single();
 
       if (result['account_status'] != 'active') {
-        await supabase.auth.signOut();
+        final st = result['account_status']?.toString() ?? 'suspended';
+        final reason = result['suspend_reason']?.toString() ?? '';
+        if (mounted) {
+          Navigator.of(context).pushReplacement(MaterialPageRoute(
+            builder: (_) => BannedAccountPage(status: st, reason: reason),
+          ));
+        }
         return;
       }
 
