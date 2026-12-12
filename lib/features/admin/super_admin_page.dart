@@ -33,7 +33,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 8, vsync: this);
+    _tabController = TabController(length: 9, vsync: this);
     _tabController.addListener(() {
       // Refresh stats when returning to overview
       if (_tabController.index == 0 && !_tabController.indexIsChanging) loadStats();
@@ -82,7 +82,8 @@ class _SuperAdminPageState extends State<SuperAdminPage>
             Tab(icon: Icon(Icons.tune_rounded), text: 'مفاتيح التشغيل'),
             Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات العامة'),
             Tab(icon: Icon(Icons.fact_check_rounded), text: 'سجل التدقيق'),
-            Tab(icon: Icon(Icons.web_rounded), text: 'إدارة الموقع'),
+            Tab(icon: Icon(Icons.dashboard_customize_rounded), text: 'الموقع'),
+            Tab(icon: Icon(Icons.delete_forever_rounded), text: 'الحذف النهائي'),
           ],
         ),
       ),
@@ -97,6 +98,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
           const _GeneralSettingsTab(),
           const _AuditLogTab(),
           const _SiteManagementTab(),
+          const _DangerZoneTab(),
         ],
       ),
     );
