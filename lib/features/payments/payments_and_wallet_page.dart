@@ -2052,7 +2052,6 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
       List<dynamic> wRows = wFuture != null ? await wFuture : const [];
       List<dynamic> pRows = pFuture != null ? await pFuture : const [];
       List<dynamic> aRows = aFuture != null ? await aFuture : const [];
-      }
 
       if (!mounted) return;
       setState(() {
