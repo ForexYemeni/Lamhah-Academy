@@ -458,8 +458,8 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
 
   Future<void> handleInstructorJoinTap() async {
     final shouldRegister = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
-      title: const Text('الانضمام إلى مدرّسي لمحة', style: TextStyle(color: LamhahColors.navy, fontWeight: FontWeight.bold)),
-      content: const Text('لتقديم طلب الانضمام كمدرّس، يرجى تسجيل الدخول أو إنشاء حساب جديد ثم التقديم من لوحة التحكم.'),
+      title: const Text('الانضمام إلى مدربي لمحة', style: TextStyle(color: LamhahColors.navy, fontWeight: FontWeight.bold)),
+      content: const Text('لتقديم طلب الانضمام كمدرب، يرجى تسجيل الدخول أو إنشاء حساب جديد ثم التقديم من لوحة التحكم.'),
       actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('لدي حساب (تسجيل الدخول)')),
         FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => Navigator.pop(ctx, true), child: const Text('إنشاء حساب جديد')),
@@ -518,7 +518,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                   OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage())),
                     icon: const Icon(Icons.person_add_alt_1), label: const Text('إنشاء حساب طالب جديد')),
                   const SizedBox(height: 6),
-                  TextButton.icon(onPressed: handleInstructorJoinTap, icon: const Icon(Icons.workspace_premium_outlined), label: const Text('أريد الانضمام كمدرّس')),
+                  TextButton.icon(onPressed: handleInstructorJoinTap, icon: const Icon(Icons.workspace_premium_outlined), label: const Text('أريد الانضمام كمدرب')),
                   TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerifyCertificatePage())),
                     icon: const Icon(Icons.verified_outlined), label: const Text('التحقق من صحة شهادة')),
                 ]),
@@ -691,7 +691,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                       child: const Icon(Icons.person_add_rounded, color: _kLifeGreen, size: 22)),
                     const SizedBox(width: 10),
                     Expanded(child: Text(
-                      widget.wantInstructorAfterSignup ? 'التقديم كمدرّس' : 'إنشاء حساب جديد',
+                      widget.wantInstructorAfterSignup ? 'التقديم كمدرب' : 'إنشاء حساب جديد',
                       style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: LamhahColors.navy))),
                   ]),
                   const SizedBox(height: 4),
@@ -720,7 +720,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                   )),
                   const SizedBox(height: 12),
                   Text(
-                    widget.wantInstructorAfterSignup ? 'بعد تفعيل الحساب والدخول يمكنك تعبئة نموذج الانضمام كمدرّس مباشرة.' : 'سيتم إنشاء الحساب بصلاحية طالب تلقائياً.',
+                    widget.wantInstructorAfterSignup ? 'بعد تفعيل الحساب والدخول يمكنك تعبئة نموذج الانضمام كمدرب مباشرة.' : 'سيتم إنشاء الحساب بصلاحية طالب تلقائياً.',
                     textAlign: TextAlign.center, style: const TextStyle(color: Colors.black54, fontSize: 12)),
                 ]),
                 _medicalFooter(),

@@ -993,35 +993,48 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       final role = (m['staff_roles'] as Map?);
       final perms = ((role?['permissions'] as Map?) ?? {}).cast<String, dynamic>();
       final mid = m['id'].toString();
-      final pays = await supabase
-          .from('staff_payments')
-          .select('*')
-          .eq('staff_id', mid)
-          .order('created_at', ascending: false)
-          .limit(20);
-      final payouts = await supabase
-          .from('staff_payout_requests')
-          .select('*')
-          .eq('staff_id', mid)
-          .order('created_at', ascending: false)
-          .limit(20);
-      final logs = await supabase
-          .from('staff_activity_log')
-          .select('*')
-          .eq('staff_id', mid)
-          .order('created_at', ascending: false)
-          .limit(20);
+      List<Map<String, dynamic>> pays = [];
+      List<Map<String, dynamic>> payouts = [];
+      List<Map<String, dynamic>> logs = [];
+      try {
+        final pr = await supabase
+            .from('staff_payments')
+            .select('*')
+            .eq('staff_id', mid)
+            .order('created_at', ascending: false)
+            .limit(20);
+        pays = List<Map<String, dynamic>>.from(pr);
+      } catch (e) { debugPrint('staff_payments load err: $e'); }
+      try {
+        final pr = await supabase
+            .from('staff_payout_requests')
+            .select('*')
+            .eq('staff_id', mid)
+            .order('created_at', ascending: false)
+            .limit(20);
+        payouts = List<Map<String, dynamic>>.from(pr);
+      } catch (e) { debugPrint('staff_payout_requests load err: $e'); }
+      try {
+        final lr = await supabase
+            .from('staff_activity_log')
+            .select('*')
+            .eq('staff_id', mid)
+            .order('created_at', ascending: false)
+            .limit(20);
+        logs = List<Map<String, dynamic>>.from(lr);
+      } catch (e) { debugPrint('staff_activity_log load err: $e'); }
       if (!mounted) return;
       setState(() {
         member = Map<String, dynamic>.from(m);
         roleName = (role?['name'] ?? 'مشرف عام').toString();
         permissions = perms;
-        myPayments = List<Map<String, dynamic>>.from(pays);
-        myPayouts = List<Map<String, dynamic>>.from(payouts);
-        myLog = List<Map<String, dynamic>>.from(logs);
+        myPayments = pays;
+        myPayouts = payouts;
+        myLog = logs;
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('staff dashboard load err: $e');
       if (!mounted) return;
       setState(() { member = null; loading = false; });
     }

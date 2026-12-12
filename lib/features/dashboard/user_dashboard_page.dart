@@ -733,7 +733,7 @@ class _UserDashboardState extends State<UserDashboard> {
           badge: pendingPays > 0 ? pendingPays : null,
         ),
         _KpiItem(
-          pendingApps > 0 ? 'طلبات مدرّسين جدد' : 'إيرادات معتمدة',
+          pendingApps > 0 ? 'طلبات مدربين جدد' : 'إيرادات معتمدة',
           pendingApps > 0 ? '$pendingApps' : '\$${stats['total_revenue'] ?? 0}',
           pendingApps > 0 ? Icons.person_add_rounded : Icons.trending_up_rounded,
           highlight: pendingApps > 0,
@@ -898,7 +898,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.ondemand_video_rounded,
             accent: const Color(0xFF1D4ED8),
             title: 'إدارة واعتماد الدورات',
-            subtitle: 'إنشاء الدورات ورفع الدروس ومراجعة محتوى المدرّسين ونشره',
+            subtitle: 'إنشاء الدورات ورفع الدروس ومراجعة محتوى المدربين ونشره',
             badge:
                 pendingCourses > 0 ? '$pendingCourses بانتظار المراجعة' : null,
             onTap: () => _openAndRefresh(const ManageCoursesPage(isAdmin: true)),
@@ -934,7 +934,7 @@ class _UserDashboardState extends State<UserDashboard> {
           _LuxuryTileData(
             icon: Icons.verified_user_rounded,
             accent: const Color(0xFF7C3AED),
-            title: 'طلبات انضمام المدرّسين',
+            title: 'طلبات انضمام المدربين',
             subtitle: 'فحص طلبات المدربين الجدد واعتمادهم تلقائياً في المنصة',
             badge: pendingApps > 0 ? '$pendingApps طلب جديد' : null,
             onTap: () => _openAndRefresh(const AdminApplicationsPage()),
@@ -944,7 +944,7 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFFD97706),
             title: 'الأعضاء والمحافظ والإعلانات',
             subtitle:
-                'إدارة حسابات المستخدمين، تحرير أرباح المدرّسين، ونشر الإعلانات',
+                'إدارة حسابات المستخدمين، تحرير أرباح المدربين، ونشر الإعلانات',
             onTap: () => _openAndRefresh(const AdminUsersAndFinancePage()),
           ),
           _LuxuryTileData(
@@ -1231,7 +1231,7 @@ class _UserDashboardState extends State<UserDashboard> {
             _LuxuryTileData(
               icon: Icons.co_present_rounded,
               accent: const Color(0xFF0EA5E9),
-              title: 'الانضمام كمدرّس في الأكاديمية',
+              title: 'الانضمام كمدرب في الأكاديمية',
               subtitle: 'شارك خبرتك المهنية وابدأ بتقديم دوراتك وتحقيق الدخل',
               onTap: () async {
                 final submitted = await Navigator.push<bool>(
