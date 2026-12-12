@@ -171,7 +171,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     try {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null) return;
-      setState(() => _loadingConversations = true);
+      if (mounted) setState(() => _loadingConversations = true);
       final convRows = await supabase.from('ai_conversations')
           .select('id, title, created_at, updated_at')
           .eq('user_id', uid).eq('is_deleted', false)
@@ -206,7 +206,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       });
       _scrollToBottom();
     } catch (e) {
-      debugPrint('load convos error: $e');
+      // debugPrint avoided
       if (!mounted) return;
       setState(() => _loadingConversations = false);
     }
@@ -224,7 +224,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       if (!mounted) return;
       setState(() { _currentConversationId = convId; messages = list; });
       _scrollToBottom();
-    } catch (e) { debugPrint('load msgs error: $e'); }
+    } catch (_) {}
   }
 
   Future<void> _newConversation() async {
@@ -401,7 +401,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             ]);
             _renameConversationIfNeeded(text);
             _refreshConversationsList();
-          } catch (e) { debugPrint('save msgs: $e'); }
+          } catch (_) {}
         }
         try {
           final ok = await supabase.rpc('increment_ai_usage', params: {
@@ -802,7 +802,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         title: const Text('مساعد لمحة الذكي'),
         actions: [
           IconButton(
-            icon: const Icon(Icons.add_comment_rounded),
+            icon: const Icon(Icons.add_rounded),
             tooltip: 'محادثة جديدة',
             onPressed: _newConversation,
           ),
@@ -812,7 +812,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             onPressed: _showMySubscriptions,
           ),
           Builder(builder: (context) => IconButton(
-            icon: const Icon(Icons.menu_rounded),
+            icon: const Icon(Icons.menu),
             tooltip: 'سجل المحادثات',
             onPressed: () => Scaffold.of(context).openEndDrawer(),
           )),
@@ -1008,7 +1008,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                     final title = (c['title']?.toString() ?? 'محادثة').trim();
                     final date = c['updated_at']?.toString() ?? '';
                     return ListTile(
-                      leading: Icon(isCurrent ? Icons.chat_bubble_rounded : Icons.chat_bubble_outline_rounded,
+                      leading: Icon(isCurrent ? Icons.chat_rounded : Icons.chat_outlined,
                                    color: isCurrent ? LamhahColors.emerald : Colors.black45),
                       title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
                                   style: TextStyle(fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal)),
