@@ -2040,12 +2040,20 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     try {
       final List<Future> futures = [PlatformConfig.instance.refresh()];
       Future<List<dynamic>>? uFuture, wFuture, pFuture, aFuture;
-      if (_canViewUsers) uFuture = supabase.rpc('admin_list_users').catchError((_) => const []);
+      if (_canViewUsers) {
+        uFuture = supabase.rpc('admin_list_users').catchError((_) => const []);
+        futures.add(uFuture!);
+      }
       if (_canViewPayments) {
         wFuture = supabase.from('instructor_wallets').select('*').then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
         pFuture = supabase.from('payout_requests').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
+        futures.add(wFuture!);
+        futures.add(pFuture!);
       }
-      if (_canManageAnnouncements) aFuture = supabase.from('announcements').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
+      if (_canManageAnnouncements) {
+        aFuture = supabase.from('announcements').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
+        futures.add(aFuture!);
+      }
 
       await Future.wait(futures);
       List<dynamic> uRows = uFuture != null ? await uFuture : const [];
