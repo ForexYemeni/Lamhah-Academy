@@ -1,7 +1,7 @@
 name: lamhah_academy
 description: أكاديمية لمحة - منصة تعليمية طبية يمنية
 publish_to: 'none'
-version: 1.5.4+40
+version: 1.5.5+41
 
 environment:
   sdk: ^3.5.0
