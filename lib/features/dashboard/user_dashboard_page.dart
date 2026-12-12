@@ -4,7 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
-import '../auth/auth_pages.dart' show BannedAccountPage, AuthGate;
+import '../auth/auth_pages.dart' show BannedAccountPage;
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage;
 import '../certificates/verify_certificate_page.dart';

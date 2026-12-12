@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
@@ -273,11 +272,9 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
                     const Text('للتواصل مع الإدارة:', style: TextStyle(color: Color(0xFF2DD4BF), fontSize: 13, fontWeight: FontWeight.bold)),
                     const SizedBox(height: 10),
                     if (whatsapp.isNotEmpty)
-                      _contactRow(Icons.phone_rounded, 'واتساب', whatsapp,
-                        () => launchUrl(Uri.parse('https://wa.me/$whatsapp'.replaceAll('+', '').replaceAll(' ', '')), mode: LaunchMode.externalApplication)),
+                      _contactRow(Icons.phone_rounded, 'واتساب', whatsapp, null),
                     if (email.isNotEmpty)
-                      _contactRow(Icons.email_outlined, 'البريد الإلكتروني', email,
-                        () => launchUrl(Uri.parse('mailto:$email'), mode: LaunchMode.externalApplication)),
+                      _contactRow(Icons.email_outlined, 'البريد الإلكتروني', email, null),
                     if (whatsapp.isEmpty && email.isEmpty)
                       const Text('سيتم توفير وسيلة تواصل قريباً', style: TextStyle(color: Colors.white54, fontSize: 12)),
                   ]),
@@ -320,7 +317,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
     );
   }
 
-  Widget _contactRow(IconData icon, String label, String value, VoidCallback onTap) {
+  Widget _contactRow(IconData icon, String label, String value, VoidCallback? onTap) {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),

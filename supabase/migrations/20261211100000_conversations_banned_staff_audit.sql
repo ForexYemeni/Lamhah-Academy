@@ -4,7 +4,7 @@
 -- 2) Audit logs table (was referenced but never created)
 -- 3) Helper RPC for atomic AI message counting
 -- 4) Staff delete function (soft delete with audit)
--- 5) Audit log RPC helper
+-- 5) Audit log RPC helper + support columns for banned page
 -- =========================================================
 
 -- =========================================================
@@ -22,13 +22,11 @@ CREATE TABLE IF NOT EXISTS public.ai_conversations (
 
 CREATE INDEX IF NOT EXISTS idx_ai_conv_user_time ON public.ai_conversations(user_id, updated_at DESC) WHERE is_deleted = false;
 
--- Add conversation_id to existing chat messages (nullable first for back-compat)
 ALTER TABLE public.ai_chat_messages
   ADD COLUMN IF NOT EXISTS conversation_id uuid REFERENCES public.ai_conversations(id) ON DELETE CASCADE;
 
 CREATE INDEX IF NOT EXISTS idx_ai_msg_conv_time ON public.ai_chat_messages(conversation_id, created_at);
 
--- RLS for conversations
 ALTER TABLE public.ai_conversations ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS ai_conversations_owner_all ON public.ai_conversations;
@@ -50,8 +48,7 @@ CREATE POLICY ai_chat_messages_conv_scope ON public.ai_chat_messages
   )
   WITH CHECK (user_id = auth.uid());
 
--- Backfill: assign existing messages (without conversation_id) to a new default
--- conversation for each user so history isn't lost.
+-- Backfill: assign existing messages to a default conversation per user
 INSERT INTO public.ai_conversations (user_id, title, created_at, updated_at)
 SELECT DISTINCT m.user_id, 'محادثة سابقة', COALESCE(MIN(m.created_at), now()), COALESCE(MAX(m.created_at), now())
 FROM public.ai_chat_messages m
@@ -66,7 +63,7 @@ WHERE m.conversation_id IS NULL
   AND m.user_id = c.user_id
   AND c.title = 'محادثة سابقة';
 
--- Trigger: auto-update updated_at
+-- Trigger: auto-update updated_at on new message
 CREATE OR REPLACE FUNCTION private.touch_ai_conversation()
 RETURNS trigger LANGUAGE plpgsql AS $$
 BEGIN
@@ -107,14 +104,11 @@ CREATE POLICY audit_logs_admin_read ON public.audit_logs
   FOR SELECT TO authenticated
   USING ((SELECT private.is_admin()));
 
--- Allow authenticated users to INSERT audit entries (writes go through
--- write_audit RPC below, but direct insert is permitted for admin UIs).
 DROP POLICY IF EXISTS audit_logs_authenticated_insert ON public.audit_logs;
 CREATE POLICY audit_logs_authenticated_insert ON public.audit_logs
   FOR INSERT TO authenticated
   WITH CHECK (auth.uid() IS NOT NULL);
 
--- Secure RPC for writing audit logs (server-side enforced actor)
 CREATE OR REPLACE FUNCTION public.write_audit(
   p_action text,
   p_entity_table text DEFAULT '',
@@ -136,7 +130,7 @@ $$;
 GRANT EXECUTE ON FUNCTION public.write_audit(text,text,text,uuid,jsonb) TO authenticated;
 
 -- =========================================================
--- 3) STAFF SOFT DELETE (preserves history, removes access)
+-- 3) STAFF SOFT DELETE
 -- =========================================================
 
 CREATE OR REPLACE FUNCTION public.admin_delete_staff_member(p_staff_id uuid, p_reason text DEFAULT '')
@@ -144,7 +138,6 @@ RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path TO public AS $
 DECLARE
   v_user_id uuid;
 BEGIN
-  -- Only super admin can delete
   IF NOT (SELECT private.is_admin()) THEN
     RAISE EXCEPTION 'غير مصرح';
   END IF;
@@ -152,7 +145,6 @@ BEGIN
   SELECT user_id INTO v_user_id FROM public.staff_members WHERE id = p_staff_id;
   IF NOT FOUND THEN RETURN false; END IF;
 
-  -- Log before deletion
   PERFORM public.write_audit(
     'staff_member_deleted',
     'staff_members',
@@ -161,13 +153,9 @@ BEGIN
     jsonb_build_object('reason', p_reason)
   );
 
-  -- Log activity
   INSERT INTO public.staff_activity_log (staff_id, action, details)
   VALUES (p_staff_id, 'staff_deleted', 'تم حذف/إنهاء عضوية الموظف. السبب: ' || p_reason);
 
-  -- Delete the row (FK cascade will clean payments/payouts/logs references
-  -- that have ON DELETE CASCADE, but staff_activity_log keeps history via
-  -- the logged action above).
   DELETE FROM public.staff_members WHERE id = p_staff_id;
   RETURN true;
 END;
@@ -176,10 +164,9 @@ $$;
 GRANT EXECUTE ON FUNCTION public.admin_delete_staff_member(uuid, text) TO authenticated;
 
 -- =========================================================
--- 4) IMPROVE increment_ai_usage TO BE ATOMIC WITH DAILY CHECK
+-- 4) ATOMIC increment_ai_usage (returns false if limit reached)
 -- =========================================================
 
--- Wrapper that checks limit BEFORE incrementing, to prevent race conditions
 CREATE OR REPLACE FUNCTION public.increment_ai_usage(
   p_uid uuid,
   p_tokens integer,
@@ -192,7 +179,6 @@ DECLARE
   v_cap integer;
   v_used integer;
 BEGIN
-  -- Get current cap
   SELECT GREATEST(COALESCE(a.daily_cap, 0), COALESCE(s.ai_daily_free_messages, 10))
     INTO v_cap
   FROM public.platform_settings s
@@ -204,12 +190,10 @@ BEGIN
     ORDER BY p.tier DESC LIMIT 1
   ) a ON true;
 
-  -- Get current usage
   SELECT COALESCE(messages_used, 0) INTO v_used
   FROM public.ai_daily_usage
   WHERE user_id = p_uid AND usage_date = today;
 
-  -- If at or over cap, refuse (returns false = daily_limit_reached)
   IF v_cap > 0 AND COALESCE(v_used, 0) >= v_cap THEN
     RETURN false;
   END IF;
@@ -251,20 +235,12 @@ $$;
 
 GRANT EXECUTE ON FUNCTION public.ai_get_or_create_conversation(text) TO authenticated;
 
--- RPC: rename conversation (owner only check in RLS via policy update path)
--- (we can rely on the regular update path since RLS enforces ownership)
-
 -- =========================================================
--- 6) ENSURE social_links / contact columns exist on platform_settings
---    (idempotent - add columns if missing)
+-- 6) Add support columns for banned account page
 -- =========================================================
 
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='social_links') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN social_links jsonb NOT NULL DEFAULT '{}'::jsonb;
-  END IF;
   IF NOT EXISTS (SELECT 1 FROM information_schema.columns
                  WHERE table_schema='public' AND table_name='platform_settings' AND column_name='support_whatsapp') THEN
     ALTER TABLE public.platform_settings ADD COLUMN support_whatsapp text NOT NULL DEFAULT '';
@@ -281,48 +257,4 @@ BEGIN
                  WHERE table_schema='public' AND table_name='profiles' AND column_name='suspend_reason') THEN
     ALTER TABLE public.profiles ADD COLUMN suspend_reason text NOT NULL DEFAULT '';
   END IF;
-  -- Site management columns on platform_settings
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='home_title') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN home_title text NOT NULL DEFAULT 'أكاديمية لمحة';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='home_subtitle') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN home_subtitle text NOT NULL DEFAULT 'منصة تعليمية طبية يمنية';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='home_cta') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN home_cta text NOT NULL DEFAULT 'ابدأ التعلم الآن';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='privacy_policy') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN privacy_policy text NOT NULL DEFAULT '';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='terms_of_service') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN terms_of_service text NOT NULL DEFAULT '';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='about_text') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN about_text text NOT NULL DEFAULT '';
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='announcements') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN announcements jsonb NOT NULL DEFAULT '[]'::jsonb;
-  END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns
-                 WHERE table_schema='public' AND table_name='platform_settings' AND column_name='display_toggles') THEN
-    ALTER TABLE public.platform_settings ADD COLUMN display_toggles jsonb NOT NULL DEFAULT '{"show_community":true,"show_live":true,"show_library":true,"show_atlas":true,"show_ai":true}'::jsonb;
-  END IF;
 END $$;
-
--- =========================================================
--- 7) RLS: ensure staff_payments/staff_payout_requests/staff_activity_log
---    self-read uses EXISTS against staff_members (not join on staff_id)
---    so that when a staff member is deleted, self queries don't error
---    (they simply return empty, which is correct for ex-staff).
--- =========================================================
-
--- We don't need to change existing policies because the staff dashboard
--- queries these with staff_id (from a successfully-loaded member).
--- The fix is in Flutter: wrap each sub-query in try/catch.
