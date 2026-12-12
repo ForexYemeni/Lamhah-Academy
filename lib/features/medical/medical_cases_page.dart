@@ -102,6 +102,13 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
     if (changed == true) load();
   }
 
+  Future<void> _openCreate() async {
+    final changed = await Navigator.push<bool>(context,
+      MaterialPageRoute(builder: (_) => const _AdminMedicalCaseEditPage()),
+    );
+    if (changed == true) load();
+  }
+
   @override
   Widget build(BuildContext context) {
     final filtered = searchQuery.trim().isEmpty
