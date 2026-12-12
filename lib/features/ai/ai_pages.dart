@@ -190,7 +190,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   Future<void> _renameConversationIfNeeded(String firstMessage) async {
     if (_currentConversationId == null) return;
     try {
-      final conv = _conversations.firstWhere((c) => c['id'].toString() == _currentConversationId, orElse: () => {});
+      final conv = _conversations.firstWhere((c) => c['id'].toString() == _currentConversationId, orElse: () => <String,dynamic>{});
       if (conv.isNotEmpty && (conv['title'] == 'محادثة جديدة' || conv['title'] == null)) {
         final title = firstMessage.length > 40 ? firstMessage.substring(0, 40) + '…' : firstMessage;
         await supabase.from('ai_conversations').update({'title': title}).eq('id', _currentConversationId);
@@ -374,14 +374,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             if (mounted) setState(() => _currentConversationId = convId);
           } catch (_) {}
         }
-        try {
-          await supabase.from('ai_chat_messages').insert([
-            {'user_id': uid, 'role': 'user', 'content': text, 'conversation_id': convId},
-            {'user_id': uid, 'role': 'assistant', 'content': reply, 'model': (data['model'] ?? '').toString(), 'conversation_id': convId},
-          ]);
-          _renameConversationIfNeeded(text);
-          _refreshConversationsList();
-        } catch (e) { debugPrint('save messages error: $e'); }
+        if (convId != null) {
+          try {
+            await supabase.from('ai_chat_messages').insert([
+              {'user_id': uid, 'role': 'user', 'content': text, 'conversation_id': convId},
+              {'user_id': uid, 'role': 'assistant', 'content': reply, 'model': (data['model'] ?? '').toString(), 'conversation_id': convId},
+            ]);
+            _renameConversationIfNeeded(text);
+            _refreshConversationsList();
+          } catch (e) { debugPrint('save messages error: $e'); }
+        }
         try {
           final ok = await supabase.rpc('increment_ai_usage', params: {
             'p_uid': uid,
