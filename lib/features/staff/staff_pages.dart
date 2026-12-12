@@ -8,7 +8,6 @@ import '../library/library_page.dart' show LibraryAdminPage;
 import '../live/live_sessions_page.dart' show LiveAdminPage;
 import '../medical/medical_cases_page.dart' show MedicalCasesAdminPage;
 import '../payments/payments_and_wallet_page.dart' show PaymentsWalletPage;
-import '../admin/super_admin_page.dart' show SuperAdminPage;
 
 // ======================================================
 // LAMHAH STAFF — Supervisors & Employees RBAC System
@@ -1168,13 +1167,13 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
     final isAdm = p.isNotEmpty && p.values.any((v) => v == true);
     hasAny((k) => k.contains('course') || k.contains('lesson'), 'الدورات', Icons.video_library_rounded, LamhahColors.blue,
-      () => _navTo(const SuperAdminPage()));
+      () => showMessage(context, 'قسم الدورات — افتح لوحة الإدارة الكاملة للوصول.', isError: false));
     hasAny((k) => k.contains('medical'), 'الحالات الطبية', Icons.medical_services_rounded, Colors.teal,
       () => _navTo(const MedicalCasesAdminPage()));
     hasAny((k) => k.contains('library'), 'المكتبة', Icons.menu_book_rounded, Colors.brown,
       () => _navTo(const LibraryAdminPage()));
     hasAny((k) => k.contains('atlas'), 'الأطلس الطبي', Icons.public_rounded, Colors.indigo,
-      () => _navTo(const SuperAdminPage()));
+      () => showMessage(context, 'قسم الأطلس الطبي — افتح لوحة الإدارة الكاملة.', isError: false));
     hasAny((k) => k.contains('live') || k.contains('attendance'), 'الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent,
       () => _navTo(const LiveAdminPage()));
     hasAny((k) => k.contains('community') || k.contains('report') || k.contains('post') || k.contains('comment') || k.contains('warn') || k.contains('restrict'), 'المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple,
@@ -1184,9 +1183,9 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     hasAny((k) => k.contains('payment') || k.contains('payout'), 'المدفوعات', Icons.payments_rounded, Colors.green,
       () => _navTo(const PaymentsWalletPage()));
     hasAny((k) => k.contains('staff'), 'فريق العمل', Icons.badge_rounded, Colors.deepOrange,
-      () => _navTo(const SuperAdminPage()));
+      () => showMessage(context, 'إدارة فريق العمل متاحة في لوحة الإدارة الكاملة.', isError: false));
     if (p['view_reports'] == true) actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey,
-      () => _navTo(const SuperAdminPage())));
+      () => showMessage(context, 'التقارير متاحة في لوحة الإدارة الكاملة.', isError: false)));
     if (actions.isEmpty) {
       return Card(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
