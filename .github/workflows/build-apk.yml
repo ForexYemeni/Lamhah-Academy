@@ -42,7 +42,14 @@ jobs:
       - name: Install dependencies
         run: flutter pub get
 
+      # SECURITY: the keystore is provided via GitHub Secrets (base64),
+      # never committed to the repository. See ci/README.md.
       - name: Install signing keystore + patch build.gradle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: bash ci/apply-signing.sh
 
       - name: Configure Android manifest
