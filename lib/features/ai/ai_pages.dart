@@ -147,12 +147,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null) return;
       setState(() { _loadingConvs = true; });
-      final convRows = await supabase.from('ai_conversations')
-          .select('id, title, created_at, updated_at')
-          .eq('user_id', uid)
-          .eq('is_deleted', false)
-          .order('updated_at', ascending: false);
-      List<Map<String, dynamic>> convs = List<Map<String, dynamic>>.from(convRows);
+      List<Map<String, dynamic>> convs = [];
+      try {
+        final convRows = await supabase.from('ai_conversations')
+            .select('id, title, pinned, last_message_at, created_at, updated_at')
+            .eq('user_id', uid)
+            .eq('is_deleted', false)
+            .order('pinned', ascending: false)
+            .order('last_message_at', ascending: false);
+        convs = List<Map<String, dynamic>>.from(convRows);
+      } catch (_) {}
       String? convId;
       if (convs.isNotEmpty) {
         convId = convs.first['id'].toString();
@@ -161,7 +165,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
           convId = newId.toString();
           convs.insert(0, <String, dynamic>{
-            'id': convId, 'title': 'محادثة جديدة',
+            'id': convId, 'title': 'محادثة جديدة', 'pinned': false,
+            'last_message_at': DateTime.now().toIso8601String(),
             'created_at': DateTime.now().toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
           });
@@ -175,7 +180,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
               .eq('user_id', uid)
               .eq('conversation_id', convId)
               .order('created_at', ascending: true)
-              .limit(200);
+              .limit(500);
           msgs = List<Map<String, dynamic>>.from(mRows);
         } catch (_) {}
       }
@@ -211,12 +216,13 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   Future<void> _newConversation() async {
     try {
-      final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
+      final newId = await supabase.rpc('ai_create_new_conversation', params: {'p_title': 'محادثة جديدة'});
       final convId = newId.toString();
       if (!mounted) return;
       setState(() {
         _conversations.insert(0, <String, dynamic>{
-          'id': convId, 'title': 'محادثة جديدة',
+          'id': convId, 'title': 'محادثة جديدة', 'pinned': false,
+          'last_message_at': DateTime.now().toIso8601String(),
           'created_at': DateTime.now().toIso8601String(),
           'updated_at': DateTime.now().toIso8601String(),
         });
@@ -233,7 +239,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     final ok = await confirmDeleteDialog(context, 'حذف المحادثة', 'سيتم حذف هذه المحادثة وسجل رسائلها نهائياً.');
     if (!ok) return;
     try {
-      await supabase.from('ai_conversations').update({'is_deleted': true}).eq('id', convId);
+      await supabase.from('ai_conversations').update({'is_deleted': true, 'deleted_at': DateTime.now().toIso8601String()}).eq('id', convId);
       try { await supabase.from('ai_chat_messages').delete().eq('conversation_id', convId); } catch (_) {}
       if (!mounted) return;
       setState(() { _conversations.removeWhere((c) => c['id'].toString() == convId); });
@@ -254,9 +260,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null) return;
       final rows = await supabase.from('ai_conversations')
-          .select('id, title, created_at, updated_at')
+          .select('id, title, pinned, last_message_at, created_at, updated_at')
           .eq('user_id', uid).eq('is_deleted', false)
-          .order('updated_at', ascending: false).limit(50);
+          .order('pinned', ascending: false)
+          .order('last_message_at', ascending: false).limit(50);
       if (mounted) setState(() { _conversations = List<Map<String, dynamic>>.from(rows); });
     } catch (_) {}
   }
@@ -283,12 +290,31 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     final uid = supabase.auth.currentUser?.id;
     if (uid == null) return;
 
+    // Ensure we have a conversation FIRST
+    String? cid = _currentConvId;
+    if (cid == null) {
+      try {
+        final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
+        cid = newId.toString();
+        if (mounted) setState(() { _currentConvId = cid; });
+      } catch (_) {}
+    }
+
     setState(() {
       messages.add({'role': 'user', 'content': text});
       sending = true;
       controller.clear();
     });
     _scrollToBottom();
+
+    // Persist user message immediately so nothing is lost
+    if (cid != null) {
+      try {
+        await supabase.from('ai_chat_messages').insert({
+          'user_id': uid, 'role': 'user', 'content': text, 'conversation_id': cid,
+        });
+      } catch (_) {}
+    }
     try {
       final history = messages.length > 1
           ? messages.sublist(0, messages.length - 1)
@@ -346,41 +372,38 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       final reply = data['reply']?.toString();
       final errMsg = data['error']?.toString();
       if (!mounted) return;
+      String displayReply;
+      bool replyOk = reply != null && reply.isNotEmpty;
+      if (replyOk) displayReply = reply;
+      else if (errMsg != null && errMsg.isNotEmpty) displayReply = '⚠️ $errMsg';
+      else displayReply = 'تعذر الحصول على رد. حاول مرة أخرى.';
       setState(() {
         sending = false;
-        if (reply != null && reply.isNotEmpty) {
-          messages.add({'role': 'assistant', 'content': reply});
-          dailyUsed = dailyUsed + 1; // Increment local counter immediately
-        } else if (errMsg != null && errMsg.isNotEmpty) {
-          messages.add({'role': 'assistant', 'content': '⚠️ $errMsg'});
-        } else {
-          messages.add({'role': 'assistant', 'content': 'تعذر الحصول على رد. حاول مرة أخرى.'});
-        }
+        messages.add({'role': 'assistant', 'content': displayReply});
+        if (replyOk) dailyUsed = dailyUsed + 1;
       });
       _scrollToBottom();
-      // Save messages and increment usage counter
-      if (reply != null && reply.isNotEmpty) {
-        String? cid = _currentConvId;
-        if (cid == null) {
+      if (replyOk && cid != null) {
+        try {
+          await supabase.from('ai_chat_messages').insert({
+            'user_id': uid, 'role': 'assistant', 'content': reply!,
+            'model': (data['model'] ?? '').toString(), 'conversation_id': cid,
+          });
+          // Auto-title new conversations
           try {
-            final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
-            cid = newId.toString();
-            if (mounted) setState(() { _currentConvId = cid; });
+            final curConv = _conversations.firstWhere((c) => c['id'].toString() == cid, orElse: () => {});
+            final curTitle = (curConv['title'] ?? '').toString();
+            if (curTitle.isEmpty || curTitle == 'محادثة جديدة') {
+              final newTitle = text.length > 40 ? '${text.substring(0, 40)}…' : text;
+              await supabase.from('ai_conversations').update({'title': newTitle}).eq('id', cid);
+            }
           } catch (_) {}
-        }
-        if (cid != null) {
-          try {
-            await supabase.from('ai_chat_messages').insert([
-              {'user_id': uid, 'role': 'user', 'content': text, 'conversation_id': cid},
-              {'user_id': uid, 'role': 'assistant', 'content': reply, 'model': (data['model'] ?? '').toString(), 'conversation_id': cid},
-            ]);
-            _refreshConvs();
-          } catch (_) {}
-        }
+          _refreshConvs();
+        } catch (_) {}
         try {
           await supabase.rpc('increment_ai_usage', params: {
             'p_uid': uid,
-            'p_model': (data['model'] ?? aiCfg?['model'] ?? '').toString(),
+            'p_model': (data['model'] ?? aiCfg['model'] ?? '').toString(),
             'p_tokens': 0, 'p_cost': 0,
           });
         } catch(_) {}
