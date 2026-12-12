@@ -10,6 +10,17 @@ import '../../core/app_core.dart';
 // progress/results, archive, AI-assisted badge.
 // ======================================================
 
+const _genderCodes = <String, String>{
+  'male': 'ذكر', 'female': 'أنثى', 'other': 'آخر',
+  'ذكر': 'male', 'أنثى': 'female', 'آخر': 'other',
+};
+String normalizeGenderCode(String raw) {
+  final r = raw.trim().toLowerCase();
+  if (r == 'male' || r == 'female' || r == 'other') return r;
+  return _genderCodes[raw.trim()] ?? 'male';
+}
+String genderLabel(String code) => _genderCodes[normalizeGenderCode(code)] ?? 'غير محدد';
+
 class MedicalCasesPage extends StatefulWidget {
   const MedicalCasesPage({super.key});
 
@@ -761,7 +772,7 @@ class _MedicalCaseDetailPageState extends State<_MedicalCaseDetailPage> {
                     ),
                 ],
                 if (step == 1) _section('بيانات المريض والشكوى الرئيسية',
-                    '${c['patient_age'] != null ? 'العمر: ${c['patient_age']}\n' : ''}${c['patient_gender'] != null ? 'الجنس: ${c['patient_gender']}\n\n' : '\n'}الشكوى الرئيسية:\n${c['chief_complaint']}\n\nالتاريخ المرضي:\n${c['history']}',
+                    '${c['patient_age'] != null ? 'العمر: ${c['patient_age']}\n' : ''}${c['patient_gender'] != null ? 'الجنس: ${genderLabel(c['patient_gender'].toString())}\n\n' : '\n'}الشكوى الرئيسية:\n${c['chief_complaint']}\n\nالتاريخ المرضي:\n${c['history']}',
                     Icons.person_outline_rounded, Colors.blue),
                 if (step == 2) _section('الأعراض والعلامات السريرية',
                     'الأعراض:\n${c['symptoms']}\n\nالعلامات السريرية:\n${c['clinical_signs']}',
@@ -1111,7 +1122,7 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   final _explanationCtrl = TextEditingController();
   final _learningPointsCtrl = TextEditingController();
   final _patientAgeCtrl = TextEditingController();
-  final _patientGenderCtrl = TextEditingController(text: 'ذكر');
+  final _patientGenderCtrl = TextEditingController(text: 'male');
   final _patientInfoCtrl = TextEditingController();
   final _vitalTempCtrl = TextEditingController();
   final _vitalHrCtrl = TextEditingController();
@@ -1124,7 +1135,7 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   bool _saving = false;
   int _step = 0;
   final _specialties = const ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'أنف وأذن', 'عام'];
-  final List<String> _steps = ['البيانات الأساسية', 'المريض والشكوى', 'التاريخ المرضي', 'الأعراض والعل��مات', 'العلامات الحيوية', 'الفحص والتحاليل', 'التشخيصات', 'الخطة والتفسير', 'نقاط تعليمية', 'المراجعة والنشر'];
+  final List<String> _steps = ['البيانات الأساسية', 'المريض والشكوى', 'التاريخ المرضي', 'الأعراض والعلامات', 'العلامات الحيوية', 'الفحص والتحاليل', 'التشخيصات', 'الخطة والتفسير', 'نقاط تعليمية', 'المراجعة والنشر'];
 
   @override
   void initState() {
@@ -1146,7 +1157,7 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
       _explanationCtrl.text = (e['explanation'] ?? '').toString();
       _learningPointsCtrl.text = (e['learning_points'] is List ? (e['learning_points'] as List).join('\n• ') : (e['learning_points'] ?? '').toString());
       _patientAgeCtrl.text = (e['patient_age'] ?? '').toString();
-      _patientGenderCtrl.text = (e['patient_gender'] ?? 'ذكر').toString();
+      _patientGenderCtrl.text = normalizeGenderCode((e['patient_gender'] ?? 'male').toString());
       _patientInfoCtrl.text = (e['patient_info'] ?? '').toString();
       _vitalTempCtrl.text = (e['vital_temp'] ?? '').toString();
       _vitalHrCtrl.text = (e['vital_hr'] ?? '').toString();
@@ -1328,13 +1339,15 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
     Row(children: [
       Expanded(child: _luxuryField(_patientAgeCtrl, 'العمر', Icons.cake_rounded)),
       const SizedBox(width: 10),
-      Expanded(child: DropdownButtonFormField<String>(value: _patientGenderCtrl.text.isEmpty ? 'ذكر' : _patientGenderCtrl.text,
+      Expanded(child: DropdownButtonFormField<String>(
+        value: normalizeGenderCode(_patientGenderCtrl.text),
         decoration: appInput('الجنس', Icons.person_outline),
         items: const [
-          DropdownMenuItem(value: 'ذكر', child: Text('ذكر')),
-          DropdownMenuItem(value: 'أنثى', child: Text('أنثى')),
+          DropdownMenuItem(value: 'male', child: Text('ذكر')),
+          DropdownMenuItem(value: 'female', child: Text('أنثى')),
+          DropdownMenuItem(value: 'other', child: Text('آخر')),
         ],
-        onChanged: (v) => setState(() => _patientGenderCtrl.text = v ?? 'ذكر'))),
+        onChanged: (v) => setState(() => _patientGenderCtrl.text = v ?? 'male'))),
     ]),
     _luxuryField(_patientInfoCtrl, 'معلومات المريض الافتراضية', Icons.info_outline_rounded, lines: 3,
         hint: 'مثل: مريض افتراضي يعمل كـ، لا يعاني من أمراض مزمنة...'),
@@ -1426,7 +1439,7 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
     if (_subtitleCtrl.text.isNotEmpty) _previewTile('العنوان المختصر', _subtitleCtrl.text, Icons.short_text),
     _previewTile('التخصص', _specialty, Icons.category),
     _previewTile('المستوى', levelLabelAr(_difficulty), Icons.bar_chart),
-    _previewTile('المريض', '${_patientAgeCtrl.text} سنة / ${_patientGenderCtrl.text}', Icons.person),
+    _previewTile('المريض', '${_patientAgeCtrl.text} سنة / ${genderLabel(_patientGenderCtrl.text)}', Icons.person),
     _previewTile('الشكوى الرئيسية', _complaintCtrl.text, Icons.sick),
     _previewTile('التاريخ المرضي', _historyCtrl.text, Icons.history),
     _previewTile('الأعراض', _symptomsCtrl.text, Icons.sick),

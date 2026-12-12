@@ -242,8 +242,97 @@ class _SuperAdminPageState extends State<SuperAdminPage>
               );
             },
           ),
+          const SizedBox(height: 18),
+          _quickActionsCard(),
         ],
       ),
+    );
+  }
+
+  Widget _quickActionsCard() {
+    Future<void> openUserStatus() async {
+      final ctrl = TextEditingController();
+      String search = '';
+      List<Map<String,dynamic>> results = [];
+      Map<String,dynamic>? picked;
+      String status = 'suspended';
+      final reasonCtrl = TextEditingController();
+
+      await showDialog<void>(context: context, builder: (ctx) => StatefulBuilder(builder: (sctx, setS) {
+        Future<void> doSearch() async {
+          if (search.trim().length < 2) { setS(() => results = []); return; }
+          try {
+            final r = await supabase.from('profiles')
+              .select('id, full_name, email, phone, role, account_status')
+              .or('full_name.ilike.%$search%,email.ilike.%$search%,phone.ilike.%$search%')
+              .limit(20);
+            setS(() => results = List<Map<String,dynamic>>.from(r));
+          } catch (_) { setS(() => results = []); }
+        }
+        return AlertDialog(
+          title: const Text('إيقاف/تفعيل حساب مستخدم'),
+          content: SizedBox(width: 420, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(controller: ctrl, decoration: const InputDecoration(
+              labelText: 'ابحث بالاسم أو البريد أو الهاتف', border: OutlineInputBorder(), prefixIcon: Icon(Icons.search),
+            ), onChanged: (v) { search = v; doSearch(); }),
+            const SizedBox(height: 10),
+            if (results.isEmpty && search.length >= 2) const Text('لا نتائج', style: TextStyle(color: Colors.black54)),
+            if (results.isNotEmpty)
+              Container(constraints: const BoxConstraints(maxHeight: 220), child: ListView(shrinkWrap: true, children: results.map((u) {
+                final sel = picked?['id'] == u['id'];
+                return ListTile(
+                  selected: sel, selectedTileColor: LamhahColors.softBlue,
+                  title: Text((u['full_name'] ?? 'بدون اسم').toString()),
+                  subtitle: Text('${u['email'] ?? ''} • ${u['role']} • ${u['account_status']}'),
+                  onTap: () => setS(() => picked = u),
+                );
+              }).toList())),
+            if (picked != null) ...[
+              const Divider(),
+              Text('المستخدم: ${picked!['full_name']} (${picked!['account_status']})'),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(value: status, decoration: const InputDecoration(labelText: 'الحالة الجديدة', border: OutlineInputBorder()),
+                items: const [
+                  DropdownMenuItem(value: 'active', child: Text('نشط')),
+                  DropdownMenuItem(value: 'suspended', child: Text('موقوف مؤقتاً')),
+                  DropdownMenuItem(value: 'banned', child: Text('محظور نهائياً')),
+                ], onChanged: (v) => setS(() => status = v ?? 'suspended')),
+              const SizedBox(height: 8),
+              TextField(controller: reasonCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'السبب', border: OutlineInputBorder())),
+            ],
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red),
+              onPressed: picked == null ? null : () async {
+                try {
+                  await supabase.rpc('admin_set_user_status', params: {
+                    'p_user_id': picked!['id'], 'p_status': status, 'p_reason': reasonCtrl.text.trim().isEmpty ? null : reasonCtrl.text.trim(),
+                  });
+                  if (!ctx.mounted) return;
+                  Navigator.pop(ctx);
+                  if (!mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('تم تحديث حالة الحساب إلى ${status == 'active' ? 'نشط' : status == 'banned' ? 'محظور' : 'موقوف'}')));
+                } catch (e) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('فشل: $e'), backgroundColor: Colors.red));
+                }
+              }, child: const Text('تطبيق')),
+          ],
+        );
+      }));
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: LamhahColors.navy.withValues(alpha:0.08))),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('إجراءات سريعة', style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 10, runSpacing: 10, children: [
+          ActionChip(avatar: const Icon(Icons.person_off_rounded, size: 18), label: const Text('إيقاف/تفعيل حساب'), onPressed: openUserStatus),
+          ActionChip(avatar: const Icon(Icons.refresh_rounded, size: 18), label: const Text('تحديث الإحصائيات'), onPressed: loadStats),
+        ]),
+      ]),
     );
   }
 }
