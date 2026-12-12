@@ -748,9 +748,7 @@ class LiveAdminPage extends StatefulWidget {
   State<LiveAdminPage> createState() => _LiveAdminPageState();
 }
 
-class _LiveAdminPageState extends State<LiveAdminPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _LiveAdminPageState extends State<LiveAdminPage> {
   bool _isAdmin = false;
   bool _canCancel = false;
   bool _canApprove = false;
@@ -759,7 +757,6 @@ class _LiveAdminPageState extends State<LiveAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: _isAdmin ? 3 : 1, vsync: this);
     _init();
   }
 
@@ -772,13 +769,10 @@ class _LiveAdminPageState extends State<LiveAdminPage>
   }
 
   @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    if (!_loaded) {
+      return Scaffold(appBar: AppBar(title: const Text('إدارة الجلسات المباشرة')), body: const Center(child: CircularProgressIndicator()));
+    }
     final tabs = <Tab>[const Tab(icon: Icon(Icons.hourglass_top_rounded), text: 'المراجعة')];
     final views = <Widget>[_LiveReviewTab(canApprove: _canApprove, canCancel: _canCancel, isAdmin: _isAdmin)];
     if (_isAdmin) {
@@ -786,9 +780,6 @@ class _LiveAdminPageState extends State<LiveAdminPage>
       tabs.add(const Tab(icon: Icon(Icons.settings_rounded), text: 'مزود البث'));
       views.add(const _LivePermissionsTab());
       views.add(const _LiveProviderTab());
-    }
-    if (!_loaded) {
-      return Scaffold(appBar: AppBar(title: const Text('إدارة الجلسات المباشرة')), body: const Center(child: CircularProgressIndicator()));
     }
     return DefaultTabController(
       length: tabs.length,
