@@ -1368,9 +1368,9 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
       Expanded(child: _luxuryField(_vitalHrCtrl, 'معدل النبض (bpm)', Icons.favorite_rounded)),
     ]),
     Row(children: [
-      Expanded(child: _luxuryField(_vitalBpCtrl, 'ضغط الدم (مثل 120/80)', Icons.bloodtype_rounded)),
+      Expanded(child: _luxuryField(_vitalBpCtrl, 'ضغط الدم (مثل 120/80)', Icons.monitor_heart_rounded)),
       const SizedBox(width: 10),
-      Expanded(child: _luxuryField(_vitalRrCtrl, 'معدل التنفس', Icons.air_rounded)),
+      Expanded(child: _luxuryField(_vitalRrCtrl, 'معدل التنفس', Icons.masks_rounded)),
     ]),
     Row(children: [
       Expanded(child: _luxuryField(_vitalSpo2Ctrl, 'تشبع الأكسجين SpO₂ (%)', Icons.water_drop_rounded)),
@@ -1383,7 +1383,7 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
 
   Widget _stepExamLabs() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.fact_check_outlined, 'الفحص السريري', 'Physical Examination'),
-    _luxuryField(_examCtrl, 'نتائج الفحص السريري المفصّل', Icons.stethoscope_rounded, lines: 7,
+    _luxuryField(_examCtrl, 'نتائج الفحص السريري المفصّل', Icons.medical_services_rounded, lines: 7,
         hint: 'فحص عام + فحص موجه للجهاز المصاب + النتائج الطبيعية وغير الطبيعية'),
     const SizedBox(height: 8),
     _sectionHeader(Icons.science_outlined, 'التحاليل والصور', 'Investigations & Imaging'),
