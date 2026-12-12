@@ -646,19 +646,6 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
     loadData();
   }
 
-  Future<void> deleteItem(Map<String, dynamic> item) async {
-    final ok = await confirmDeleteDialog(context, 'حذف المادة', 'هل تريد حذف "${item['title']}"؟ سيتم إخفاؤها (حذف ناعم).');
-    if (!ok) return;
-    try {
-      await supabase.from('library_items').update({'deleted_at': DateTime.now().toIso8601String()}).eq('id', item['id'].toString());
-      if (!mounted) return;
-      showMessage(context, 'تم حذف المادة');
-      loadData();
-    } catch (e) {
-      if (!mounted) showMessage(context, 'تعذر الحذف', isError: true);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
@@ -717,11 +704,6 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
                       tooltip: 'تعديل',
                       onPressed: () => openEditor(item: item),
                       icon: const Icon(Icons.edit_outlined, color: LamhahColors.blue),
-                    ),
-                    IconButton(
-                      tooltip: 'حذف',
-                      onPressed: () => deleteItem(item),
-                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
                     ),
                   ],
                 ),
