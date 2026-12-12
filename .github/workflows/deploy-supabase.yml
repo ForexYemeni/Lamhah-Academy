@@ -44,7 +44,7 @@ jobs:
           version: latest
         continue-on-error: true
 
-      - name: Fallback: install CLI via npm
+      - name: "Fallback: install CLI via npm"
         if: ${{ steps.setup_cli.outcome != 'success' }}
         run: npm install -g supabase --no-fund --no-audit
 
@@ -140,7 +140,12 @@ jobs:
           fi
 
       - name: Apply migrations (live)
+        # Migrations were applied manually via the Management API, so they are
+        # not recorded in schema_migrations and db push may fail on old
+        # non-idempotent files. A migration failure must NOT block the edge
+        # function deploy below (that is what keeps AI working).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        continue-on-error: true
         run: supabase db push
 
       - name: Deploy Edge Functions (live)
