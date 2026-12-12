@@ -83,11 +83,13 @@ jobs:
           fi
 
       - name: Dry run (list pending migrations, nothing applied)
+        # CLI 3.x targets the local stack unless --remote is passed.
+        # Informational only — must never block the live function deploy.
+        continue-on-error: true
         run: |
-          supabase db push --dry-run 2>&1 | tee dry_run.txt
+          supabase db push --dry-run --remote 2>&1 | tee dry_run.txt
           if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            echo "::error::supabase db push --dry-run failed"
-            exit 1
+            echo "::warning::supabase db push --dry-run failed (see report below)"
           fi
 
       - name: Publish deploy report as issue comment
@@ -146,7 +148,7 @@ jobs:
         # function deploy below (that is what keeps AI working).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         continue-on-error: true
-        run: supabase db push
+        run: supabase db push --remote
 
       - name: Deploy Edge Functions (live)
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
