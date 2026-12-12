@@ -738,7 +738,11 @@ class _LiveSessionEditorPageState extends State<_LiveSessionEditorPage> {
 // ======================================================
 
 class LiveAdminPage extends StatefulWidget {
-  const LiveAdminPage({super.key});
+  final Map<String, dynamic>? permissions;
+  const LiveAdminPage({super.key, this.permissions});
+
+  factory LiveAdminPage.staffMode({required Map<String, dynamic> permissions}) =>
+      LiveAdminPage(permissions: permissions);
 
   @override
   State<LiveAdminPage> createState() => _LiveAdminPageState();
@@ -747,11 +751,25 @@ class LiveAdminPage extends StatefulWidget {
 class _LiveAdminPageState extends State<LiveAdminPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
+  bool _isAdmin = false;
+  bool get _canCancel => _isAdmin || (widget.permissions?['cancel_live'] == true);
+  bool get _canApprove => _isAdmin || (widget.permissions?['approve_live'] == true);
 
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 3, vsync: this);
+    _init();
+  }
+
+  Future<void> _init() async {
+    final u = supabase.auth.currentUser;
+    if (u != null) {
+      try {
+        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
+        if (mounted) setState(() => _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin');
+      } catch (_) {}
+    }
   }
 
   @override

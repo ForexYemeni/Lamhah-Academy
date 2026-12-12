@@ -1158,49 +1158,107 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
+  bool _hasAny(Set<String> keys) => keys.any((k) => permissions[k] == true);
+
   Widget _actionGrid() {
     final actions = <_StaffAction>[];
     final p = permissions;
-    void hasAny(bool Function(String key) check, String title, IconData icon, Color color, VoidCallback onTap) {
-      final keys = p.keys.where((k) => check(k)).toList();
-      if (keys.any((k) => p[k] == true)) actions.add(_StaffAction(title, icon, color, onTap));
+    // مجموعات الصلاحيات الدقيقة لكل قسم — نستخدم قوائم صريحة بدلاً من substring matching
+    const coursePerms = {'view_courses','review_courses','approve_courses','manage_courses','view_lessons','manage_lessons'};
+    const medicalPerms = {'view_medical_cases','review_medical_cases','publish_medical_cases','manage_medical_cases'};
+    const libraryPerms = {'view_library','manage_library','view_library_sales'};
+    const atlasPerms = {'view_atlas','manage_atlas'};
+    const livePerms = {'view_live','approve_live','cancel_live','view_attendance'};
+    const communityPerms = {'view_community','moderate_community','delete_posts','hide_comments','review_reports','warn_users','restrict_posting'};
+    const usersPerms = {'view_users','view_enrollments','view_progress'};
+    const instructorPerms = {'view_instructors','view_applications','view_instructor_courses'};
+    const paymentsPerms = {'view_payments','review_payments','view_payouts'};
+    const staffPerms = {'view_staff','manage_staff'};
+
+    if (_hasAny(coursePerms)) {
+      actions.add(_StaffAction('الدورات', Icons.video_library_rounded, LamhahColors.blue,
+        () => showMessage(context, 'إدارة الدورات متاحة في لوحة الإدارة الكاملة.', isError: false)));
     }
-    final isAdm = p.isNotEmpty && p.values.any((v) => v == true);
-    hasAny((k) => k.contains('course') || k.contains('lesson'), 'الدورات', Icons.video_library_rounded, LamhahColors.blue,
-      () => showMessage(context, 'قسم الدورات — افتح لوحة الإدارة الكاملة للوصول.', isError: false));
-    hasAny((k) => k.contains('medical'), 'الحالات الطبية', Icons.medical_services_rounded, Colors.teal,
-      () => _navTo(const MedicalCasesAdminPage()));
-    hasAny((k) => k.contains('library'), 'المكتبة', Icons.menu_book_rounded, Colors.brown,
-      () => _navTo(const LibraryAdminPage()));
-    hasAny((k) => k.contains('atlas'), 'الأطلس الطبي', Icons.public_rounded, Colors.indigo,
-      () => showMessage(context, 'قسم الأطلس الطبي — افتح لوحة الإدارة الكاملة.', isError: false));
-    hasAny((k) => k.contains('live') || k.contains('attendance'), 'الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent,
-      () => _navTo(const LiveAdminPage()));
-    hasAny((k) => k.contains('community') || k.contains('report') || k.contains('post') || k.contains('comment') || k.contains('warn') || k.contains('restrict'), 'المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple,
-      () => _navTo(const CommunityAdminPage()));
-    hasAny((k) => k.contains('user') || k.contains('enrollment') || k.contains('progress') || k.contains('instructor') || k.contains('application'), 'المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F),
-      () => _navTo(const AdminUsersAndFinancePage()));
-    hasAny((k) => k.contains('payment') || k.contains('payout'), 'المدفوعات', Icons.payments_rounded, Colors.green,
-      () => _navTo(const AdminUsersAndFinancePage()));
-    hasAny((k) => k.contains('staff'), 'فريق العمل', Icons.badge_rounded, Colors.deepOrange,
-      () => showMessage(context, 'إدارة فريق العمل متاحة في لوحة الإدارة الكاملة.', isError: false));
-    if (p['view_reports'] == true) actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey,
-      () => showMessage(context, 'التقارير متاحة في لوحة الإدارة الكاملة.', isError: false)));
+    if (_hasAny(medicalPerms)) {
+      actions.add(_StaffAction('الحالات الطبية', Icons.medical_services_rounded, Colors.teal,
+        () => _navTo(MedicalCasesAdminPage.staffMode(permissions: p))));
+    }
+    if (_hasAny(libraryPerms)) {
+      actions.add(_StaffAction('المكتبة', Icons.menu_book_rounded, Colors.brown,
+        () => _navTo(LibraryAdminPage.staffMode(permissions: p))));
+    }
+    if (_hasAny(atlasPerms)) {
+      actions.add(_StaffAction('الأطلس الطبي', Icons.public_rounded, Colors.indigo,
+        () => showMessage(context, 'قسم الأطلس الطبي — افتح لوحة الإدارة الكاملة.', isError: false)));
+    }
+    if (_hasAny(livePerms)) {
+      actions.add(_StaffAction('الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent,
+        () => _navTo(LiveAdminPage.staffMode(permissions: p))));
+    }
+    if (_hasAny(communityPerms)) {
+      actions.add(_StaffAction('المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple,
+        () => _navTo(CommunityAdminPage.staffMode(permissions: p))));
+    }
+    // المستخدمون (كامل الصلاحيات) — منفصل عن المدربين
+    if (_hasAny(usersPerms)) {
+      actions.add(_StaffAction('المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F),
+        () => _navTo(AdminUsersAndFinancePage.staffMode(permissions: p, initialTab: 'users'))));
+    }
+    // المدربون وطلبات التقديم — صلاحية محدودة لا تفتح لوحة المالية
+    if (_hasAny(instructorPerms)) {
+      actions.add(_StaffAction('المدربون', Icons.school_rounded, Colors.indigo.shade700,
+        () => _navTo(StaffInstructorSupervisorPage(permissions: p))));
+    }
+    if (_hasAny(paymentsPerms)) {
+      actions.add(_StaffAction('المدفوعات', Icons.payments_rounded, Colors.green,
+        () => _navTo(AdminUsersAndFinancePage.staffMode(permissions: p, initialTab: 'payments'))));
+    }
+    if (_hasAny(staffPerms)) {
+      actions.add(_StaffAction('فريق العمل', Icons.badge_rounded, Colors.deepOrange,
+        () => showMessage(context, 'إدارة فريق العمل متاحة في لوحة الإدارة الكاملة.', isError: false)));
+    }
+    if (p['view_reports'] == true) {
+      actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey,
+        () => showMessage(context, 'التقارير متاحة في لوحة الإدارة الكاملة.', isError: false)));
+    }
     if (actions.isEmpty) {
       return Card(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         child: const Padding(padding: EdgeInsets.all(18), child: Text('لا توجد صلاحيات تشغيلية مفعلة. تواصل مع الإدارة لتفعيل صلاحيات إضافية.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, fontSize: 13))),
       );
     }
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3,
-      mainAxisSpacing: 10,
-      crossAxisSpacing: 10,
-      childAspectRatio: 0.95,
-      children: actions.map((a) => _actionCard(a)).toList(),
-    );
+    return Column(children: [
+      GridView.count(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        crossAxisCount: 3,
+        mainAxisSpacing: 10,
+        crossAxisSpacing: 10,
+        childAspectRatio: 0.95,
+        children: actions.map((a) => _actionCard(a)).toList(),
+      ),
+      // عرض الصلاحيات الممنوحة كـ chips لكي يعرف الموظف صلاحياته بوضوح
+      const SizedBox(height: 14),
+      Align(
+        alignment: Alignment.centerRight,
+        child: Text('الصلاحيات الممنوحة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.grey[700])),
+      ),
+      const SizedBox(height: 8),
+      Wrap(
+        spacing: 6, runSpacing: 6, alignment: WrapAlignment.end,
+        children: p.entries
+            .where((e) => e.value == true)
+            .map((e) => Chip(
+                  label: Text(_permissionLabels[e.key] ?? e.key,
+                      style: const TextStyle(fontSize: 10, color: Colors.white)),
+                  backgroundColor: LamhahColors.navy.withValues(alpha: 0.75),
+                  padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 0),
+                  visualDensity: VisualDensity.compact,
+                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ))
+            .toList(),
+      ),
+    ]);
   }
 
   Widget _actionCard(_StaffAction a) {
@@ -1443,4 +1501,204 @@ class _StaffAction {
   final Color color;
   final VoidCallback onTap;
   _StaffAction(this.title, this.icon, this.color, this.onTap);
+}
+
+// ======================================================
+// صفحة مشرف المدربين (للموظفين ذوي صلاحيات محدودة)
+// ======================================================
+class StaffInstructorSupervisorPage extends StatefulWidget {
+  final Map<String, dynamic> permissions;
+  const StaffInstructorSupervisorPage({super.key, required this.permissions});
+
+  @override
+  State<StaffInstructorSupervisorPage> createState() => _StaffInstructorSupervisorPageState();
+}
+
+class _StaffInstructorSupervisorPageState extends State<StaffInstructorSupervisorPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tab;
+  bool loading = true;
+  List<Map<String, dynamic>> instructors = [];
+  List<Map<String, dynamic>> applications = [];
+  List<Map<String, dynamic>> courses = [];
+  String? error;
+
+  bool get _canViewInstructors => widget.permissions['view_instructors'] == true ||
+                                 widget.permissions['view_instructor_courses'] == true;
+  bool get _canViewApplications => widget.permissions['view_applications'] == true;
+  bool get _canViewCourses => widget.permissions['view_instructor_courses'] == true;
+
+  @override
+  void initState() {
+    super.initState();
+    int tabs = (_canViewInstructors ? 1 : 0) + (_canViewApplications ? 1 : 0) + (_canViewCourses ? 1 : 0);
+    _tab = TabController(length: tabs, vsync: this);
+    _load();
+  }
+
+  @override
+  void dispose() { _tab.dispose(); super.dispose(); }
+
+  Future<void> _load() async {
+    setState(() { loading = true; error = null; });
+    try {
+      if (_canViewInstructors) {
+        try {
+          final rows = await supabase.rpc('staff_list_instructors');
+          instructors = List<Map<String, dynamic>>.from(rows);
+        } catch (e) {
+          instructors = [];
+        }
+      }
+      if (_canViewApplications) {
+        try {
+          final rows = await supabase.from('instructor_applications')
+              .select('*').order('created_at', ascending: false);
+          applications = List<Map<String, dynamic>>.from(rows);
+        } catch (e) {
+          applications = [];
+        }
+      }
+      if (_canViewCourses) {
+        try {
+          final rows = await supabase.from('courses')
+              .select('*, instructor:profiles!courses_instructor_id_fkey(full_name)')
+              .order('created_at', ascending: false).limit(100);
+          courses = List<Map<String, dynamic>>.from(rows);
+        } catch (e) {
+          courses = [];
+        }
+      }
+      if (mounted) setState(() => loading = false);
+    } catch (e) {
+      if (mounted) setState(() { loading = false; error = e.toString(); });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = <Tab>[];
+    final views = <Widget>[];
+    if (_canViewInstructors) {
+      tabs.add(const Tab(icon: Icon(Icons.school_rounded), text: 'المدربون'));
+      views.add(_instructorsTab());
+    }
+    if (_canViewApplications) {
+      tabs.add(const Tab(icon: Icon(Icons.assignment_turned_in_rounded), text: 'طلبات التقديم'));
+      views.add(_applicationsTab());
+    }
+    if (_canViewCourses) {
+      tabs.add(const Tab(icon: Icon(Icons.video_library_rounded), text: 'دورات المدربين'));
+      views.add(_coursesTab());
+    }
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('إشراف المدربين'),
+        bottom: tabs.isNotEmpty ? TabBar(controller: _tab, tabs: tabs) : null,
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : error != null
+              ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('خطأ: $error', textAlign: TextAlign.center)))
+              : TabBarView(controller: _tab, children: views),
+    );
+  }
+
+  Widget _instructorsTab() {
+    if (instructors.isEmpty) {
+      return const Center(child: Text('لا يوجد مدربون.', style: TextStyle(color: Colors.black54)));
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: instructors.length,
+        separatorBuilder: (_, __) => const Divider(height: 1),
+        itemBuilder: (c, i) {
+          final u = instructors[i];
+          final statusColor = u['account_status'] == 'active' ? Colors.green : Colors.orange;
+          return ListTile(
+            leading: CircleAvatar(
+              backgroundColor: LamhahColors.navy.withValues(alpha:0.1),
+              child: Text((u['full_name']?.toString() ?? '?').characters.first, style: const TextStyle(color: LamhahColors.navy, fontWeight: FontWeight.bold)),
+            ),
+            title: Text(u['full_name']?.toString() ?? '—', style: const TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(u['phone']?.toString() ?? ''),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(color: statusColor.withValues(alpha:0.15), borderRadius: BorderRadius.circular(8)),
+              child: Text(u['account_status'] == 'active' ? 'نشط' : (u['account_status']?.toString() ?? '—'), style: TextStyle(color: statusColor, fontSize: 11)),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _applicationsTab() {
+    if (applications.isEmpty) {
+      return const Center(child: Text('لا توجد طلبات تقديم.', style: TextStyle(color: Colors.black54)));
+    }
+    final statusLabels = {'pending':'قيد المراجعة','approved':'مقبول','rejected':'مرفوض','needs_more_info':'بحاجة لمزيد من المعلومات'};
+    final statusColors = {'pending':Colors.orange,'approved':Colors.green,'rejected':Colors.red,'needs_more_info':Colors.blue};
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: applications.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (c, i) {
+          final a = applications[i];
+          final st = a['status']?.toString() ?? 'pending';
+          return Card(
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(child: Text('طلب مدرب', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: LamhahColors.navy))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(color: (statusColors[st] ?? Colors.grey).withValues(alpha:0.15), borderRadius: BorderRadius.circular(8)),
+                    child: Text(statusLabels[st] ?? st, style: TextStyle(color: statusColors[st] ?? Colors.grey, fontSize: 11)),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Text('الهاتف: ${a['phone'] ?? '—'}'),
+                if ((a['qualifications']?.toString() ?? '').isNotEmpty)
+                  Padding(padding: const EdgeInsets.only(top:4), child: Text('المؤهلات: ${a['qualifications']}', maxLines: 2, overflow: TextOverflow.ellipsis)),
+                if ((a['experience_years'] ?? 0) != null)
+                  Text('سنوات الخبرة: ${a['experience_years']}'),
+              ]),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _coursesTab() {
+    if (courses.isEmpty) {
+      return const Center(child: Text('لا توجد دورات.', style: TextStyle(color: Colors.black54)));
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.separated(
+        padding: const EdgeInsets.all(16),
+        itemCount: courses.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (c, i) {
+          final co = courses[i];
+          final prof = co['instructor'] as Map?;
+          return Card(
+            child: ListTile(
+              leading: const CircleAvatar(child: Icon(Icons.play_circle_fill_rounded)),
+              title: Text(co['title']?.toString() ?? 'بدون عنوان', style: const TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text('المدرب: ${prof?['full_name'] ?? '—'}'),
+              trailing: Text(co['status']?.toString() ?? '', style: const TextStyle(fontSize: 11, color: Colors.black54)),
+            ),
+          );
+        },
+      ),
+    );
+  }
 }
