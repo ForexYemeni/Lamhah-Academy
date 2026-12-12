@@ -160,7 +160,7 @@ jobs:
             if [ -f "$dir/index.ts" ]; then
               found=1
               echo "Deploying edge function: $name"
-              supabase functions deploy "$name"
+              supabase functions deploy "$name" --yes
             else
               echo "Skipping '$name' (no index.ts)"
             fi
