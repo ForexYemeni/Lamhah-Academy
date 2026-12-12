@@ -604,9 +604,13 @@ class _LibraryAdminPageState extends State<LibraryAdminPage>
       ),
       body: TabBarView(
         controller: _tabController,
-        children: const [
-          _LibraryItemsAdminTab(),
-          _LibraryPurchasesAdminTab(),
+        children: [
+          _LibraryItemsAdminTab(
+            isAdmin: _isAdmin,
+            canManage: _canManage,
+            canDelete: _canDelete,
+          ),
+          const _LibraryPurchasesAdminTab(),
         ],
       ),
     );
@@ -614,7 +618,14 @@ class _LibraryAdminPageState extends State<LibraryAdminPage>
 }
 
 class _LibraryItemsAdminTab extends StatefulWidget {
-  const _LibraryItemsAdminTab();
+  final bool isAdmin;
+  final bool canManage;
+  final bool canDelete;
+  const _LibraryItemsAdminTab({
+    required this.isAdmin,
+    required this.canManage,
+    required this.canDelete,
+  });
 
   @override
   State<_LibraryItemsAdminTab> createState() => _LibraryItemsAdminTabState();
@@ -649,6 +660,10 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
   }
 
   Future<void> openEditor({Map<String, dynamic>? item}) async {
+    if (!widget.canManage) {
+      showMessage(context, 'ليس لديك صلاحية إدارة المكتبة.', isError: true);
+      return;
+    }
     final saved = await Navigator.push<bool>(
       context,
       MaterialPageRoute(builder: (_) => _LibraryItemEditorPage(item: item, categories: categories)),
@@ -657,7 +672,7 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
   }
 
   Future<void> togglePublish(Map<String, dynamic> item) async {
-    if (!_canManage) { showMessage(context, 'ليس لديك صلاحية النشر.', isError: true); return; }
+    if (!widget.canManage) { showMessage(context, 'ليس لديك صلاحية النشر.', isError: true); return; }
     final published = item['status'] == 'published';
     await supabase.from('library_items').update({'status': published ? 'draft' : 'published'}).eq('id', item['id'].toString());
     if (!mounted) return;
@@ -666,7 +681,7 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
   }
 
   Future<void> _deleteItem(Map<String, dynamic> item) async {
-    if (!_canDelete) { showMessage(context, 'ليس لديك صلاحية الحذف (للإدارة العامة فقط).', isError: true); return; }
+    if (!widget.canDelete) { showMessage(context, 'ليس لديك صلاحية الحذف (للإدارة العامة فقط).', isError: true); return; }
     final ok = await confirmDeleteDialog(context, 'حذف المادة',
         'سيتم حذف المادة "${item['title']}" من المكتبة. سجلات الشراء ستبقى محفوظة.');
     if (!ok) return;
@@ -694,15 +709,16 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
         children: [
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
-              onPressed: () => openEditor(),
-              icon: const Icon(Icons.add),
-              label: const Text('إضافة مادة جديدة'),
+          if (widget.canManage)
+            SizedBox(
+              height: 48,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+                onPressed: () => openEditor(),
+                icon: const Icon(Icons.add),
+                label: const Text('إضافة مادة جديدة'),
+              ),
             ),
-          ),
           const SizedBox(height: 14),
           if (items.isEmpty)
             const Card(

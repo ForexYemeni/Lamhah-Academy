@@ -2681,9 +2681,10 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     }
     if (initialIdx < 0) initialIdx = 0;
 
+    final safeIdx = initialIdx < 0 ? 0 : (initialIdx >= tabList.length ? tabList.length - 1 : initialIdx);
     return DefaultTabController(
       length: tabList.length,
-      initialIndex: initialIdx.clamp(0, tabList.length - 1),
+      initialIndex: safeIdx,
       child: Scaffold(
         appBar: AppBar(
           title: const Text('لوحة الإدارة'),
