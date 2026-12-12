@@ -65,7 +65,7 @@ class _UserDashboardState extends State<UserDashboard> {
               if (newRow != null && newRow['account_status'] != 'active') {
                 final st = newRow['account_status']?.toString() ?? 'suspended';
                 var reason = '';
-                try { reason = newRow['suspension_reason']?.toString() ?? newRow['suspend_reason']?.toString() ?? ''; } catch (_) {}
+                try { reason = newRow['status_reason']?.toString() ?? ''; } catch (_) {}
                 if (mounted) {
                   Navigator.of(context).pushReplacement(MaterialPageRoute(
                     builder: (_) => BannedAccountPage(status: st, reason: reason),
@@ -100,8 +100,8 @@ class _UserDashboardState extends State<UserDashboard> {
         final st = row['account_status']?.toString() ?? 'suspended';
         var reason = '';
         try {
-          final rr = await supabase.from('profiles').select('suspension_reason').eq('id', user.id).maybeSingle();
-          reason = rr?['suspension_reason']?.toString() ?? '';
+          final rr = await supabase.from('profiles').select('status_reason').eq('id', user.id).maybeSingle();
+          reason = rr?['status_reason']?.toString() ?? '';
         } catch (_) {}
         if (mounted) {
           Navigator.of(context).pushReplacement(MaterialPageRoute(
@@ -140,8 +140,8 @@ class _UserDashboardState extends State<UserDashboard> {
         final st = result['account_status']?.toString() ?? 'suspended';
         var reason = '';
         try {
-          final rr = await supabase.from('profiles').select('suspension_reason').eq('id', user.id).maybeSingle();
-          reason = rr?['suspension_reason']?.toString() ?? '';
+          final rr = await supabase.from('profiles').select('status_reason').eq('id', user.id).maybeSingle();
+          reason = rr?['status_reason']?.toString() ?? '';
         } catch (_) {}
         if (mounted) {
           Navigator.of(context).pushReplacement(MaterialPageRoute(

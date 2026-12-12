@@ -212,7 +212,7 @@ class _LamhahSplashScreenState extends State<LamhahSplashScreen>
               bottom: 22, left: 0, right: 0,
               child: FadeTransition(
                 opacity: _fadeIn,
-                child: Center(child: Text('Lamhah Academy v1.5.3',
+                child: Center(child: Text('Lamhah Academy v1.5.4',
                     style: TextStyle(color: Colors.white.withValues(alpha: 0.4), fontSize: 11, letterSpacing: 0.8, fontWeight: FontWeight.w500))),
               ),
             ),

@@ -670,109 +670,22 @@ void showMessage(BuildContext context, String text, {bool isError = false}) {
 }
 
 // Luxury medical loading splash — used globally while app boots, data loads, etc.
-class _LuxuryMedicalSplash extends StatefulWidget {
-  final String? label;
-  const _LuxuryMedicalSplash({this.label});
-  @override
-  State<_LuxuryMedicalSplash> createState() => _LuxuryMedicalSplashState();
-}
-
-class _LuxuryMedicalSplashState extends State<_LuxuryMedicalSplash>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _c;
-  @override
-  void initState() {
-    super.initState();
-    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
-  }
-  @override
-  void dispose() { _c.dispose(); super.dispose(); }
-
-  @override
-  Widget build(BuildContext context) {
-    const emerald = Color(0xFF2DD4BF);
-    const medicalIcons = [
-      Icons.medical_services_rounded,
-      Icons.masks_rounded,
-      Icons.medication_rounded,
-      Icons.science_rounded,
-      Icons.favorite_rounded,
-      Icons.monitor_heart_rounded,
-      Icons.remove_red_eye_rounded,
-      Icons.psychology_rounded,
-      Icons.healing_rounded,
-      Icons.local_hospital_rounded,
-    ];
-    return Scaffold(
-      backgroundColor: const Color(0xFF060B18),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0xFF0E1B2C), Color(0xFF08101D), Color(0xFF060B18)],
-          ),
-        ),
-        child: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Medical specialty icons row (static, pulsing)
-              AnimatedBuilder(
-                animation: _c,
-                builder: (context, _) {
-                  final t = _c.value;
-                  return Opacity(
-                    opacity: 0.45 + 0.55 * t,
-                    child: Wrap(
-                      spacing: 8, runSpacing: 8, alignment: WrapAlignment.center,
-                      children: medicalIcons.map((ic) => Icon(ic,
-                        color: Color.lerp(emerald.withValues(alpha:0.35), Colors.white.withValues(alpha:0.95), t),
-                        size: 20,
-                      )).toList(),
-                    ),
-                  );
-                }
-              ),
-              const SizedBox(height: 32),
-              // Logo
-              Container(
-                width: 88, height: 88,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: emerald.withValues(alpha: 0.12),
-                  border: Border.all(color: emerald, width: 2),
-                  boxShadow: [BoxShadow(color: emerald.withValues(alpha:0.25), blurRadius: 24, spreadRadius: 2)],
-                ),
-                child: const Icon(Icons.local_hospital_rounded, color: emerald, size: 44),
-              ),
-              const SizedBox(height: 24),
-              const Text('لمحة', style: TextStyle(
-                fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1.2,
-              )),
-              const SizedBox(height: 6),
-              const Text('LAMHAH ACADEMY', style: TextStyle(
-                fontSize: 10, letterSpacing: 5, color: emerald, fontWeight: FontWeight.w700,
-              )),
-              const SizedBox(height: 8),
-              Text('المعرفة الطبية تبدأ من هنا',
-                style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 13, fontWeight: FontWeight.w500),
-              ),
-              const SizedBox(height: 32),
-              const SizedBox(width: 28, height: 28,
-                child: CircularProgressIndicator(color: emerald, strokeWidth: 2.5)),
-              if (widget.label != null) ...[
-                const SizedBox(height: 16),
-                Text(widget.label!, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-Widget pageLoading({String? label}) => _LuxuryMedicalSplash(label: label);
+/// مؤشر تحميل بسيط داخل الصفحة — لا يعرض Scaffold حتى لا يغطي إطار الصفحة الحالية
+Widget pageLoading({String? label}) => Container(
+  color: Colors.white,
+  child: Center(
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const CircularProgressIndicator(color: LamhahColors.navy, strokeWidth: 3),
+        if (label != null) ...[
+          const SizedBox(height: 16),
+          Text(label, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+        ],
+      ],
+    ),
+  ),
+);
 
 String localizeAuthError(String raw) {
   final msg = raw.toLowerCase();
