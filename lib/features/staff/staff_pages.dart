@@ -183,9 +183,46 @@ class _StaffMembersTabState extends State<_StaffMembersTab> {
   Future<void> toggleActive(Map<String, dynamic> m) async {
     final active = m['is_active'] == true;
     await supabase.from('staff_members').update({'is_active': !active}).eq('id', m['id'].toString());
+    try { await supabase.rpc('write_audit', params: {
+      'p_action': active ? 'staff_deactivated' : 'staff_activated',
+      'p_entity_table': 'staff_members',
+      'p_entity_id': m['id'].toString(),
+      'p_target_user_id': m['user_id'],
+    }); } catch (_) {}
     if (!mounted) return;
     showMessage(context, active ? 'تم إيقاف عضوية الموظف' : 'تم تفعيل عضوية الموظف');
     loadData();
+  }
+
+  Future<void> deleteMember(Map<String, dynamic> m) async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('إنهاء عضوية الموظف'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        const Text('سيتم حذف هذا الموظف من قائمة الموظفين (سجلاته ستبقى محفوظة).', style: TextStyle(fontSize: 13)),
+        const SizedBox(height: 12),
+        TextField(controller: reasonCtrl, maxLines: 2, decoration: const InputDecoration(
+          labelText: 'السبب (اختياري)', border: OutlineInputBorder(),
+        )),
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+        TextButton(style: TextButton.styleFrom(foregroundColor: Colors.red),
+          onPressed: () => Navigator.pop(c, true), child: const Text('تأكيد الحذف')),
+      ],
+    ));
+    if (ok != true) return;
+    try {
+      await supabase.rpc('admin_delete_staff_member', params: {
+        'p_staff_id': m['id'], 'p_reason': reasonCtrl.text.trim(),
+      });
+      if (!mounted) return;
+      showMessage(context, 'تم حذف الموظف');
+      loadData();
+    } catch (e) {
+      if (!mounted) return;
+      showMessage(context, 'تعذر حذف الموظف', isError: true);
+    }
   }
 
   @override
@@ -250,6 +287,11 @@ class _StaffMembersTabState extends State<_StaffMembersTab> {
                       tooltip: 'تعديل',
                       onPressed: () => openMemberEditor(member: m),
                       icon: const Icon(Icons.edit_outlined, color: LamhahColors.blue),
+                    ),
+                    IconButton(
+                      tooltip: 'حذف',
+                      onPressed: () => deleteMember(m),
+                      icon: const Icon(Icons.person_remove_alt_1_rounded, color: Colors.red),
                     ),
                   ],
                 ),
