@@ -38,6 +38,8 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
   String difficultyFilter = 'all';
   bool canCreate = false;     // instructors + admins can add cases
   bool isAdmin = false;      // only admins see admin panel / management actions
+  bool isInstructor = false;
+  String myRole = 'student';
 
   @override
   void initState() {
@@ -50,11 +52,13 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
     try {
       final uid = supabase.auth.currentUser?.id;
       final prof = uid != null
-          ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
+          ? await supabase.from('profiles').select('role,full_name').eq('id', uid).maybeSingle()
           : null;
       final role = prof?['role']?.toString() ?? '';
+      myRole = role;
       isAdmin = role == 'admin' || role == 'superadmin';
-      canCreate = isAdmin || role == 'instructor';
+      isInstructor = role == 'instructor';
+      canCreate = isAdmin || isInstructor;
 
       final catRows = await supabase.from('medical_case_categories').select('id, name').eq('is_active', true).order('sort_order');
       var q = supabase.from('medical_cases').select('*').eq('status', 'published');
@@ -358,6 +362,8 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
                   final slug = 'case-${DateTime.now().millisecondsSinceEpoch}-${slugBase.substring(0, slugBase.length > 20 ? 20 : slugBase.length)}'
                       .toLowerCase()
                       .replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
+                  final uid = supabase.auth.currentUser?.id;
+                  final pname = (await supabase.from('profiles').select('full_name,role').eq('id', uid!).maybeSingle());
                   await supabase.from('medical_cases').insert({
                     'title': titleCtrl.text.trim(),
                     'slug': slug,
@@ -366,7 +372,10 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
                     'chief_complaint': complaintCtrl.text.trim(),
                     'history': historyCtrl.text.trim(),
                     'examination': examCtrl.text.trim(),
-                    'status': 'draft',
+                    'status': isAdmin ? 'draft' : 'pending_review',
+                    'author_id': uid,
+                    'author_name': pname?['full_name'] ?? '',
+                    'author_role': isAdmin ? 'admin' : 'instructor',
                   });
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 } catch (e) {
@@ -1134,12 +1143,28 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   String _status = 'draft';
   bool _saving = false;
   int _step = 0;
+  bool _isAdmin = false;
+  String _authorName = '';
+  String _myId = '';
+
+  Future<void> _initRole() async {
+    final u = supabase.auth.currentUser;
+    if (u == null) return;
+    _myId = u.id;
+    try {
+      final p = await supabase.from('profiles').select('role,full_name').eq('id', u.id).maybeSingle();
+      final role = (p?['role'] ?? '').toString();
+      _authorName = (p?['full_name'] ?? 'إدارة الأكاديمية').toString();
+      if (mounted) setState(() { _isAdmin = role == 'admin' || role == 'superadmin'; });
+    } catch (_) {}
+  }
   final _specialties = const ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'أنف وأذن', 'عام'];
   final List<String> _steps = ['البيانات الأساسية', 'المريض والشكوى', 'التاريخ المرضي', 'الأعراض والعلامات', 'العلامات الحيوية', 'الفحص والتحاليل', 'التشخيصات', 'الخطة والتفسير', 'نقاط تعليمية', 'المراجعة والنشر'];
 
   @override
   void initState() {
     super.initState();
+    _initRole();
     final e = widget.existing;
     if (e != null) {
       _titleCtrl.text = (e['title'] ?? '').toString();
@@ -1214,16 +1239,24 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
         'management_plan': _planCtrl.text.trim(),
         'explanation': _explanationCtrl.text.trim(),
         'learning_points': lpList,
-        'status': publish ? 'published' : _status,
+        'status': publish
+            ? (_isAdmin ? 'published' : 'pending_review')
+            : _status,
+        'author_id': _myId.isNotEmpty ? _myId : null,
+        'author_name': _authorName.isNotEmpty ? _authorName : null,
+        'author_role': _isAdmin ? 'admin' : 'instructor',
       };
-      if (publish) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
+      if (publish && _isAdmin) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
       if (widget.existing != null) {
         await supabase.from('medical_cases').update(payload).eq('id', widget.existing!['id'].toString());
       } else {
         await supabase.from('medical_cases').insert(payload);
       }
       if (!mounted) return;
-      showMessage(context, publish ? '✅ تم نشر الحالة' : '✅ تم حفظ الحالة');
+      final msg = publish
+          ? (_isAdmin ? '✅ تم نشر الحالة' : '✅ تم إرسال الحالة للمراجعة؛ ستُنشر بعد موافقة الإدارة.')
+          : '✅ تم حفظ الحالة كمسودة';
+      showMessage(context, msg);
       Navigator.pop(context, true);
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
@@ -1272,8 +1305,8 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
               else { _save(publish: true); }
             },
             icon: _saving ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-              : Icon(_step == _steps.length - 1 ? Icons.publish_rounded : Icons.arrow_forward_rounded, size: 18),
-            label: Text(_saving ? 'جاري الحفظ...' : _step == _steps.length - 1 ? 'نشر الحالة' : 'التالي'),
+              : Icon(_step == _steps.length - 1 ? (_isAdmin ? Icons.publish_rounded : Icons.send_rounded) : Icons.arrow_forward_rounded, size: 18),
+            label: Text(_saving ? 'جاري الحفظ...' : _step == _steps.length - 1 ? (_isAdmin ? 'نشر الحالة' : 'إرسال للمراجعة') : 'التالي'),
           )),
           const SizedBox(width: 8),
           if (_step == _steps.length - 1) TextButton.icon(

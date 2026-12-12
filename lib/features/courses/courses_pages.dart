@@ -258,7 +258,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         if (pRows is List) {
           for (final p in pRows) {
             instMap[p['id'].toString()] =
-                (p['full_name'] ?? 'مدرّس الأكاديمية').toString();
+                (p['full_name'] ?? 'مدرب الأكاديمية').toString();
           }
         }
       }
@@ -680,7 +680,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     final isFree = course['is_free'] == true || price == 0;
     final catName = ((course['categories'] as Map?)?['name'] ?? 'عام').toString();
     final instName =
-        instructorNames[course['instructor_id'].toString()] ?? 'مدرّس الأكاديمية';
+        instructorNames[course['instructor_id'].toString()] ?? 'مدرب الأكاديمية';
     final coverUrl =
         publicStorageUrl('course-covers', course['cover_path']?.toString());
     final avg = avgRatings[cid];
@@ -1687,7 +1687,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'تقديم المدرّس: ${widget.instructorName}',
+                              'تقديم المدرب: ${widget.instructorName}',
                               style: const TextStyle(
                                 color: LamhahColors.gold,
                                 fontWeight: FontWeight.w600,

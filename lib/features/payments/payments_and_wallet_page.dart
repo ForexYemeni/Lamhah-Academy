@@ -2023,18 +2023,42 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 
   Future<void> toggleUserStatus(Map<String, dynamic> u) async {
-    if (u['id'] == supabase.auth.currentUser?.id) {
+    final uid = supabase.auth.currentUser?.id;
+    if (u['id'] == uid) {
       showMessage(context, 'لا يمكنك إيقاف حسابك الشخصي', isError: true);
       return;
     }
-    final next = u['account_status'] == 'active' ? 'suspended' : 'active';
+    final active = u['account_status'] == 'active';
+    final next = active ? 'suspended' : 'active';
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
+      content: Column(mainAxisSize: MainAxisSize.min, children: [
+        Text(active ? 'سيتم إيقاف حساب المستخدم ومنعه من تسجيل الدخول.' : 'سيتمكن المستخدم من تسجيل الدخول واستخدام المنصة مجدداً.'),
+        if (active) ...[
+          const SizedBox(height: 12),
+          TextField(controller: reasonCtrl, maxLines: 2, decoration: const InputDecoration(
+            labelText: 'سبب الإيقاف (اختياري)', border: OutlineInputBorder(),
+          )),
+        ],
+      ]),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: active ? Colors.orange : Colors.green),
+          onPressed: () => Navigator.pop(c, true), child: Text(active ? 'إيقاف' : 'تفعيل')),
+      ],
+    ));
+    if (confirmed != true) return;
     try {
-      await supabase
-          .from('profiles')
-          .update({'account_status': next})
-          .eq('id', u['id'].toString());
-      await loadData();
-    } catch (_) {}
+      await supabase.rpc('admin_set_user_status', params: {
+        'p_user_id': u['id'].toString(),
+        'p_status': next,
+        'p_reason': (active && reasonCtrl.text.trim().isNotEmpty) ? reasonCtrl.text.trim() : null,
+      });
+      if (mounted) { showMessage(context, active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب'); await loadData(); }
+    } catch (e) {
+      if (mounted) showMessage(context, 'خطأ: $e', isError: true);
+    }
   }
 
   Future<void> _deleteUser(Map<String, dynamic> u) async {

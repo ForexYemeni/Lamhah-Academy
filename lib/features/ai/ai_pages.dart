@@ -145,19 +145,14 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
 
   Future<void> _loadConversations() async {
     try {
-      final uid = supabase.auth.currentUser?.id;
-      if (uid == null) return;
       setState(() { _loadingConvs = true; });
       List<Map<String, dynamic>> convs = [];
       try {
-        final convRows = await supabase.from('ai_conversations')
-            .select('id, title, pinned, last_message_at, created_at, updated_at')
-            .eq('user_id', uid)
-            .eq('is_deleted', false)
-            .order('pinned', ascending: false)
-            .order('last_message_at', ascending: false);
-        convs = List<Map<String, dynamic>>.from(convRows);
-      } catch (_) {}
+        final convRows = await supabase.rpc('ai_list_my_conversations');
+        convs = (convRows as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
+      } catch (e) {
+        debugPrint('list convs failed: $e');
+      }
       String? convId;
       if (convs.isNotEmpty) {
         convId = convs.first['id'].toString();
@@ -170,20 +165,16 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
             'last_message_at': DateTime.now().toIso8601String(),
             'created_at': DateTime.now().toIso8601String(),
             'updated_at': DateTime.now().toIso8601String(),
+            'msg_count': 0, 'last_preview': '',
           });
-        } catch (_) {}
+        } catch (e) { debugPrint('create conv failed: $e'); }
       }
       List<Map<String, dynamic>> msgs = [];
       if (convId != null) {
         try {
-          final mRows = await supabase.from('ai_chat_messages')
-              .select('role, content, created_at')
-              .eq('user_id', uid)
-              .eq('conversation_id', convId)
-              .order('created_at', ascending: true)
-              .limit(500);
-          msgs = List<Map<String, dynamic>>.from(mRows);
-        } catch (_) {}
+          final mRows = await supabase.rpc('ai_get_messages', params: {'p_conversation_id': convId});
+          msgs = (mRows as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
+        } catch (e) { debugPrint('get msgs failed: $e'); }
       }
       if (!mounted) return;
       setState(() {
@@ -193,26 +184,22 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         _loadingConvs = false;
       });
       _scrollToBottom();
-    } catch (_) {
+    } catch (e) {
+      debugPrint('loadConversations failed: $e');
       if (mounted) setState(() { _loadingConvs = false; });
     }
   }
 
   Future<void> _switchConversation(String convId) async {
     try {
-      final uid = supabase.auth.currentUser?.id;
-      if (uid == null) return;
-      final mRows = await supabase.from('ai_chat_messages')
-          .select('role, content, created_at')
-          .eq('user_id', uid)
-          .eq('conversation_id', convId)
-          .order('created_at', ascending: true)
-          .limit(200);
-      final list = List<Map<String, dynamic>>.from(mRows);
+      final mRows = await supabase.rpc('ai_get_messages', params: {'p_conversation_id': convId});
+      final list = (mRows as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
       if (!mounted) return;
       setState(() { _currentConvId = convId; messages = list; });
       _scrollToBottom();
-    } catch (_) {}
+    } catch (e) {
+      debugPrint('switch conv failed: $e');
+    }
   }
 
   Future<void> _newConversation() async {
@@ -240,8 +227,7 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     final ok = await confirmDeleteDialog(context, 'حذف المحادثة', 'سيتم حذف هذه المحادثة وسجل رسائلها نهائياً.');
     if (!ok) return;
     try {
-      await supabase.from('ai_conversations').update({'is_deleted': true, 'deleted_at': DateTime.now().toIso8601String()}).eq('id', convId);
-      try { await supabase.from('ai_chat_messages').delete().eq('conversation_id', convId); } catch (_) {}
+      await supabase.rpc('ai_delete_conversation', params: {'p_conversation_id': convId});
       if (!mounted) return;
       setState(() { _conversations.removeWhere((c) => c['id'].toString() == convId); });
       if (_currentConvId == convId) {
@@ -251,22 +237,21 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           _newConversation();
         }
       }
-    } catch (_) {
+    } catch (e) {
+      debugPrint('delete conv failed: $e');
       if (mounted) showMessage(context, 'تعذر حذف المحادثة', isError: true);
     }
   }
 
   Future<void> _refreshConvs() async {
     try {
-      final uid = supabase.auth.currentUser?.id;
-      if (uid == null) return;
-      final rows = await supabase.from('ai_conversations')
-          .select('id, title, pinned, last_message_at, created_at, updated_at')
-          .eq('user_id', uid).eq('is_deleted', false)
-          .order('pinned', ascending: false)
-          .order('last_message_at', ascending: false).limit(50);
-      if (mounted) setState(() { _conversations = List<Map<String, dynamic>>.from(rows); });
-    } catch (_) {}
+      final rows = await supabase.rpc('ai_list_my_conversations');
+      if (mounted) setState(() {
+        _conversations = (rows as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
+      });
+    } catch (e) {
+      debugPrint('refresh convs failed: $e');
+    }
   }
 
   void _scrollToBottom() {

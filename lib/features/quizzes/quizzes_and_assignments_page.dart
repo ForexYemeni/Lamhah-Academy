@@ -1178,7 +1178,7 @@ class _CourseAssignmentsPageState extends State<CourseAssignmentsPage> {
                                   .toString()
                                   .isNotEmpty) ...[
                                 const SizedBox(height: 4),
-                                Text('ملاحظة المدرّس: ${sub['feedback']}'),
+                                Text('ملاحظة المدرب: ${sub['feedback']}'),
                               ],
                               const SizedBox(height: 8),
                             ],
