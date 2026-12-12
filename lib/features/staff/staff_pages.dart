@@ -183,73 +183,9 @@ class _StaffMembersTabState extends State<_StaffMembersTab> {
   Future<void> toggleActive(Map<String, dynamic> m) async {
     final active = m['is_active'] == true;
     await supabase.from('staff_members').update({'is_active': !active}).eq('id', m['id'].toString());
-    try {
-      await supabase.rpc('write_audit', params: {
-        'p_action': active ? 'staff_member_deactivated' : 'staff_member_activated',
-        'p_entity_table': 'staff_members',
-        'p_entity_id': m['id'].toString(),
-        'p_target_user_id': m['user_id'],
-        'p_details': {'name': userNames[m['user_id'].toString()] ?? '', 'job_title': m['job_title'] ?? ''},
-      });
-    } catch (_) {}
     if (!mounted) return;
     showMessage(context, active ? 'تم إيقاف عضوية الموظف' : 'تم تفعيل عضوية الموظف');
     loadData();
-  }
-
-  Future<void> deleteMember(Map<String, dynamic> m) async {
-    final name = userNames[m['user_id'].toString()] ?? 'الموظف';
-    final reasonCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (c) => AlertDialog(
-        title: const Text('إنهاء / حذف عضوية الموظف'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('سيتم إنهاء ارتباط "$name" بالطاقم الوظيفي بشكل نهائي.'),
-            const SizedBox(height: 8),
-            const Text('• لن يتم حذف حساب المستخدم الأساسي.',
-                style: TextStyle(color: Colors.black54, fontSize: 12)),
-            const Text('• لن يتم حذف سجلاته التاريخية.',
-                style: TextStyle(color: Colors.black54, fontSize: 12)),
-            const Text('• سيفقد الوصول إلى لوحة الموظف.',
-                style: TextStyle(color: Colors.black54, fontSize: 12)),
-            const SizedBox(height: 12),
-            TextField(
-              controller: reasonCtrl,
-              decoration: const InputDecoration(
-                labelText: 'سبب الإنهاء (اختياري)',
-                border: OutlineInputBorder(),
-              ),
-              maxLines: 2,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-          FilledButton(
-            style: FilledButton.styleFrom(backgroundColor: Colors.red),
-            onPressed: () => Navigator.pop(c, true),
-            child: const Text('تأكيد الإنهاء'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    try {
-      await supabase.rpc('admin_delete_staff_member', params: {
-        'p_staff_id': m['id'].toString(),
-        'p_reason': reasonCtrl.text.trim(),
-      });
-      if (!mounted) return;
-      showMessage(context, 'تم إنهاء عضوية الموظف بنجاح');
-      loadData();
-    } catch (e) {
-      if (!mounted) return;
-      showMessage(context, 'خطأ: $e', isError: true);
-    }
   }
 
   @override
@@ -314,11 +250,6 @@ class _StaffMembersTabState extends State<_StaffMembersTab> {
                       tooltip: 'تعديل',
                       onPressed: () => openMemberEditor(member: m),
                       icon: const Icon(Icons.edit_outlined, color: LamhahColors.blue),
-                    ),
-                    IconButton(
-                      tooltip: 'إنهاء/حذف',
-                      onPressed: () => deleteMember(m),
-                      icon: const Icon(Icons.person_remove_alt_1_rounded, color: Colors.red),
                     ),
                   ],
                 ),

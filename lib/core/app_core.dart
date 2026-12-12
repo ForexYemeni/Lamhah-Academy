@@ -669,10 +669,7 @@ void showMessage(BuildContext context, String text, {bool isError = false}) {
     );
 }
 
-Widget pageLoading({String? label}) {
-  return _LuxuryMedicalSplash(label: label);
-}
-
+// Luxury medical loading splash — used globally while app boots, data loads, etc.
 class _LuxuryMedicalSplash extends StatefulWidget {
   final String? label;
   const _LuxuryMedicalSplash({this.label});
@@ -680,132 +677,102 @@ class _LuxuryMedicalSplash extends StatefulWidget {
   State<_LuxuryMedicalSplash> createState() => _LuxuryMedicalSplashState();
 }
 
-class _LuxuryMedicalSplashState extends State<_LuxuryMedicalSplash> with SingleTickerProviderStateMixin {
-  late final AnimationController _pulse;
-
+class _LuxuryMedicalSplashState extends State<_LuxuryMedicalSplash>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c;
   @override
   void initState() {
     super.initState();
-    _pulse = AnimationController(
-      vsync: this, duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat(reverse: true);
   }
-
   @override
-  void dispose() { _pulse.dispose(); super.dispose(); }
+  void dispose() { _c.dispose(); super.dispose(); }
 
   @override
   Widget build(BuildContext context) {
+    const emerald = Color(0xFF2DD4BF);
+    const medicalIcons = [
+      Icons.medical_services_rounded,
+      Icons.masks_rounded,
+      Icons.medication_rounded,
+      Icons.science_rounded,
+      Icons.favorite_rounded,
+      Icons.monitor_heart_rounded,
+      Icons.remove_red_eye_rounded,
+      Icons.psychology_rounded,
+      Icons.healing_rounded,
+      Icons.local_hospital_rounded,
+    ];
     return Scaffold(
-      backgroundColor: const Color(0xFF060C18),
+      backgroundColor: const Color(0xFF060B18),
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter, end: Alignment.bottomCenter,
-            colors: [Color(0xFF0F1C2E), Color(0xFF0A1420), Color(0xFF050A14)],
+            colors: [Color(0xFF0E1B2C), Color(0xFF08101D), Color(0xFF060B18)],
           ),
         ),
-        child: Center(child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedBuilder(
-              animation: _pulse,
-              builder: (c, _) => Transform.scale(
-                scale: 1.0 + _pulse.value * 0.1,
-                child: Container(
-                  width: 88, height: 88,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF2DD4BF), Color(0xFF0D9488)],
-                      begin: Alignment.topLeft, end: Alignment.bottomRight,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Medical specialty icons row (static, pulsing)
+              AnimatedBuilder(
+                animation: _c,
+                builder: (context, _) {
+                  final t = _c.value;
+                  return Opacity(
+                    opacity: 0.45 + 0.55 * t,
+                    child: Wrap(
+                      spacing: 8, runSpacing: 8, alignment: WrapAlignment.center,
+                      children: medicalIcons.map((ic) => Icon(ic,
+                        color: Color.lerp(emerald.withValues(alpha:0.35), Colors.white.withValues(alpha:0.95), t),
+                        size: 20,
+                      )).toList(),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFEF4444).withValues(alpha: 0.4 + _pulse.value*0.3),
-                        blurRadius: 30 + _pulse.value*20,
-                        spreadRadius: _pulse.value*6,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(Icons.favorite_rounded, color: Colors.white, size: 44),
-                ),
+                  );
+                }
               ),
-            ),
-            const SizedBox(height: 22),
-            Row(mainAxisSize: MainAxisSize.min, children: const [
-              Icon(Icons.medical_services_rounded, color: Color(0xFF2DD4BF), size: 18),
-              SizedBox(width: 14),
-              Icon(Icons.medication_rounded, color: Color(0xFFEF4444), size: 18),
-              SizedBox(width: 14),
-              Icon(Icons.science_rounded, color: Color(0xFF60A5FA), size: 18),
-              SizedBox(width: 14),
-              Icon(Icons.healing_rounded, color: Color(0xFF10B981), size: 18),
-              SizedBox(width: 14),
-              Icon(Icons.emergency_rounded, color: Color(0xFFF59E0B), size: 18),
-            ]),
-            const SizedBox(height: 22),
-            const Text('لمحة', style: TextStyle(
-              fontSize: 38, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1.5,
-            )),
-            const SizedBox(height: 8),
-            const Text('LAMHAH ACADEMY', style: TextStyle(
-              fontSize: 11, letterSpacing: 5, color: Color(0xFF2DD4BF), fontWeight: FontWeight.w700,
-            )),
-            const SizedBox(height: 18),
-            Text('المعرفة الطبية تبدأ من هنا', style: TextStyle(
-              fontSize: 14, color: Colors.white.withValues(alpha: 0.75), fontWeight: FontWeight.w500,
-            )),
-            const SizedBox(height: 40),
-            SizedBox(
-              width: 160, height: 28,
-              child: CustomPaint(painter: _MiniEcgPainter(_pulse)),
-            ),
-            const SizedBox(height: 14),
-            const SizedBox(width: 26, height: 26, child: CircularProgressIndicator(
-              color: Color(0xFF2DD4BF), strokeWidth: 2.2,
-            )),
-            if (widget.label != null) ...[
-              const SizedBox(height: 18),
-              Text(widget.label!, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
+              const SizedBox(height: 32),
+              // Logo
+              Container(
+                width: 88, height: 88,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: emerald.withValues(alpha: 0.12),
+                  border: Border.all(color: emerald, width: 2),
+                  boxShadow: [BoxShadow(color: emerald.withValues(alpha:0.25), blurRadius: 24, spreadRadius: 2)],
+                ),
+                child: const Icon(Icons.local_hospital_rounded, color: emerald, size: 44),
+              ),
+              const SizedBox(height: 24),
+              const Text('لمحة', style: TextStyle(
+                fontSize: 30, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 1.2,
+              )),
+              const SizedBox(height: 6),
+              const Text('LAMHAH ACADEMY', style: TextStyle(
+                fontSize: 10, letterSpacing: 5, color: emerald, fontWeight: FontWeight.w700,
+              )),
+              const SizedBox(height: 8),
+              Text('المعرفة الطبية تبدأ من هنا',
+                style: TextStyle(color: Colors.white.withValues(alpha: 0.65), fontSize: 13, fontWeight: FontWeight.w500),
+              ),
+              const SizedBox(height: 32),
+              const SizedBox(width: 28, height: 28,
+                child: CircularProgressIndicator(color: emerald, strokeWidth: 2.5)),
+              if (widget.label != null) ...[
+                const SizedBox(height: 16),
+                Text(widget.label!, style: TextStyle(color: Colors.white.withValues(alpha: 0.6), fontSize: 12)),
+              ],
             ],
-          ],
-        )),
+          ),
+        ),
       ),
     );
   }
 }
 
-class _MiniEcgPainter extends CustomPainter {
-  final Animation<double> anim;
-  _MiniEcgPainter(this.anim) : super(repaint: anim);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = const Color(0xFF2DD4BF)..strokeWidth = 1.8..style = PaintingStyle.stroke;
-    final glow = Paint()..color = const Color(0xFFEF4444).withValues(alpha: 0.5)..strokeWidth = 3..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4)..style = PaintingStyle.stroke;
-    final path = Path();
-    final mid = size.height * 0.55;
-    final w = size.width;
-    path.moveTo(0, mid);
-    final shift = anim.value * w;
-    for (double x = 0; x <= w; x += 2) {
-      final rel = ((x + shift) % (w * 0.3)) / (w * 0.3);
-      double y = mid;
-      if (rel > 0.3 && rel <= 0.4) y = mid - 4 + (rel - 0.3)/0.1*4;
-      else if (rel > 0.42 && rel <= 0.45) y = mid + 8*(rel - 0.42)/0.03;
-      else if (rel > 0.45 && rel <= 0.49) y = mid + 8 - (rel - 0.45)/0.04*24;
-      else if (rel > 0.49 && rel <= 0.53) y = mid - 16 + (rel - 0.49)/0.04*24;
-      else if (rel > 0.53 && rel <= 0.56) y = mid + 8 - (rel - 0.53)/0.03*8;
-      path.lineTo(x, y);
-    }
-    canvas.drawPath(path, glow);
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _MiniEcgPainter old) => true;
-}
+Widget pageLoading({String? label}) => _LuxuryMedicalSplash(label: label);
 
 String localizeAuthError(String raw) {
   final msg = raw.toLowerCase();

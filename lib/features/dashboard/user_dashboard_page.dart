@@ -4,7 +4,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
-import '../auth/auth_pages.dart' show BannedAccountPage;
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage;
 import '../certificates/verify_certificate_page.dart';
@@ -63,13 +62,7 @@ class _UserDashboardState extends State<UserDashboard> {
             callback: (payload) {
               final newRow = payload.newRecord;
               if (newRow != null && newRow['account_status'] != 'active') {
-                if (!mounted) return;
-                Navigator.of(context).pushReplacement(MaterialPageRoute(
-                  builder: (_) => BannedAccountPage(
-                    status: newRow['account_status']?.toString(),
-                    reason: newRow['suspend_reason']?.toString(),
-                  ),
-                ));
+                supabase.auth.signOut();
               }
             },
           )
@@ -96,11 +89,7 @@ class _UserDashboardState extends State<UserDashboard> {
           .eq('id', user.id)
           .maybeSingle();
       if (row != null && row['account_status'] != 'active') {
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) => BannedAccountPage(status: row['account_status']?.toString()),
-        ));
-        return;
+        await supabase.auth.signOut();
       }
     } catch (_) {}
   }
@@ -129,13 +118,7 @@ class _UserDashboardState extends State<UserDashboard> {
           .single();
 
       if (result['account_status'] != 'active') {
-        if (!mounted) return;
-        Navigator.of(context).pushReplacement(MaterialPageRoute(
-          builder: (_) => BannedAccountPage(
-            status: result['account_status']?.toString(),
-            reason: result['suspend_reason']?.toString(),
-          ),
-        ));
+        await supabase.auth.signOut();
         return;
       }
 
