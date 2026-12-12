@@ -64,14 +64,8 @@ class _UserDashboardState extends State<UserDashboard> {
               final newRow = payload.newRecord;
               if (newRow != null && newRow['account_status'] != 'active') {
                 final st = newRow['account_status']?.toString() ?? 'suspended';
-                var reason = newRow['suspend_reason']?.toString() ?? '';
-                if (reason.isEmpty) {
-                  try {
-                    final pr = await supabase.from('profiles')
-                        .select('suspend_reason').eq('id', uid).maybeSingle();
-                    reason = pr?['suspend_reason']?.toString() ?? '';
-                  } catch (_) {}
-                }
+                var reason = '';
+                try { reason = newRow['suspension_reason']?.toString() ?? newRow['suspend_reason']?.toString() ?? ''; } catch (_) {}
                 if (mounted) {
                   Navigator.of(context).pushReplacement(MaterialPageRoute(
                     builder: (_) => BannedAccountPage(status: st, reason: reason),
@@ -99,12 +93,16 @@ class _UserDashboardState extends State<UserDashboard> {
       final user = supabase.auth.currentUser;
       if (user == null) return;
       final row = await supabase.from('profiles')
-          .select('account_status, suspend_reason')
+          .select('account_status')
           .eq('id', user.id)
           .maybeSingle();
       if (row != null && row['account_status'] != 'active') {
         final st = row['account_status']?.toString() ?? 'suspended';
-        final reason = row['suspend_reason']?.toString() ?? '';
+        var reason = '';
+        try {
+          final rr = await supabase.from('profiles').select('suspension_reason').eq('id', user.id).maybeSingle();
+          reason = rr?['suspension_reason']?.toString() ?? '';
+        } catch (_) {}
         if (mounted) {
           Navigator.of(context).pushReplacement(MaterialPageRoute(
             builder: (_) => BannedAccountPage(status: st, reason: reason),
@@ -134,13 +132,17 @@ class _UserDashboardState extends State<UserDashboard> {
 
       final result = await supabase
           .from('profiles')
-          .select('full_name, phone, role, account_status, suspend_reason')
+          .select('full_name, phone, role, account_status')
           .eq('id', user.id)
           .single();
 
       if (result['account_status'] != 'active') {
         final st = result['account_status']?.toString() ?? 'suspended';
-        final reason = result['suspend_reason']?.toString() ?? '';
+        var reason = '';
+        try {
+          final rr = await supabase.from('profiles').select('suspension_reason').eq('id', user.id).maybeSingle();
+          reason = rr?['suspension_reason']?.toString() ?? '';
+        } catch (_) {}
         if (mounted) {
           Navigator.of(context).pushReplacement(MaterialPageRoute(
             builder: (_) => BannedAccountPage(status: st, reason: reason),
