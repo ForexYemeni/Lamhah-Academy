@@ -33,12 +33,36 @@ jobs:
       SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
     steps:
       - name: Checkout repository
+        id: checkout
         uses: actions/checkout@v4
+        continue-on-error: true
 
-      - name: Setup Supabase CLI
+      - name: Setup Supabase CLI (official action)
+        id: setup_cli
         uses: supabase/setup-cli@v1
         with:
           version: latest
+        continue-on-error: true
+
+      - name: Fallback: install CLI via npm
+        if: ${{ steps.setup_cli.outcome != 'success' }}
+        run: npm install -g supabase --no-fund --no-audit
+
+      - name: Pre-flight gate
+        run: |
+          if [ "${{ steps.checkout.outcome }}" != "success" ]; then
+            echo "::error::Checkout failed"
+            exit 1
+          fi
+          if ! command -v supabase >/dev/null 2>&1; then
+            echo "::error::Supabase CLI not available (official action and npm fallback both failed)"
+            exit 1
+          fi
+          supabase --version 2>&1 | tee cli_version.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::supabase CLI broken"
+            exit 1
+          fi
 
       - name: Verify access token
         run: |
@@ -72,6 +96,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          [ -f cli_version.txt ] || echo "(cli version unavailable)" > cli_version.txt
           [ -f token_check.txt ] || echo "(token check did not run — an earlier step failed)" > token_check.txt
           [ -f link_output.txt ] || echo "(link did not run — an earlier step failed)" > link_output.txt
           [ -f dry_run.txt ] || echo "(dry-run did not run — an earlier step failed)" > dry_run.txt
@@ -81,6 +106,15 @@ jobs:
             echo "- Trigger: \`${{ github.event_name }}\`"
             echo "- Commit: \`${{ github.sha }}\`"
             echo "- Run: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
+            echo ""
+            echo "### 0. Step outcomes"
+            echo "- checkout: \`${{ steps.checkout.outcome }}\`"
+            echo "- setup-cli (official action): \`${{ steps.setup_cli.outcome }}\`"
+            echo ""
+            echo "### 0b. CLI version"
+            echo '```'
+            cat cli_version.txt
+            echo '```'
             echo ""
             echo "### 1. supabase projects list (access token check)"
             echo '```'
