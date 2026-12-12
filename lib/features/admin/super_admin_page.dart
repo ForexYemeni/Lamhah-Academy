@@ -557,13 +557,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
   Future<void> loadLogs() async {
     setState(() => loading = true);
     try {
-      final q = supabase.from('audit_logs').select('*').order('created_at', ascending: false);
-      var rows;
-      try {
-        rows = await q.limit(300);
-      } catch (_) {
-        rows = await q.limit(100);
-      }
+      final rows = await supabase.from('audit_logs').select('*').order('created_at', ascending: false).limit(200);
       final list = List<Map<String, dynamic>>.from(rows);
       final ids = list.map((l) => l['actor_id']?.toString()).where((e) => e != null).toSet().toList();
       final names = <String, String>{};
@@ -656,7 +650,10 @@ class _AuditLogTabState extends State<_AuditLogTab> {
               itemBuilder: (context, i) {
                 final l = _filtered[i];
                 final actor = actorNames[l['actor_id']?.toString()] ?? 'إدارة';
-                final details = l['details'] is Map ? (l['details'] as Map).entries.take(3).map((e) => '${e.key}: ${e.value}').join(' • ') : '';
+                final detRaw = l['details'];
+                final details = (detRaw is Map && detRaw.isNotEmpty)
+                    ? detRaw.entries.take(3).map((e) => '${e.key}: ${e.value}').join(' • ')
+                    : (detRaw is String && detRaw.isNotEmpty ? detRaw : '');
                 return Card(
                   margin: const EdgeInsets.only(bottom: 8),
                   child: ListTile(

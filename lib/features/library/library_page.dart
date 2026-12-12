@@ -616,7 +616,7 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
   Future<void> loadData() async {
     setState(() => loading = true);
     try {
-      final iRows = await supabase.from('library_items').select('*, library_categories(name)').is_('deleted_at', null).order('created_at', ascending: false);
+      final iRows = await supabase.from('library_items').select('*, library_categories(name)').order('created_at', ascending: false);
       final cRows = await supabase.from('library_categories').select('id, name').order('sort_order');
       if (!mounted) return;
       setState(() {
