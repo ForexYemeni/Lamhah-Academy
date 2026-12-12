@@ -1972,12 +1972,22 @@ class _PayoutRequestDialogState extends State<_PayoutRequestDialog> {
 
 class AdminUsersAndFinancePage extends StatefulWidget {
   final Map<String, dynamic>? permissions;
-  final String initialTab; // 'users', 'payments', 'courses', 'announcements'
-  const AdminUsersAndFinancePage({super.key, this.permissions, this.initialTab = 'users'});
+  final String initialTab; // 'users', 'payments', 'announcements'
+  const AdminUsersAndFinancePage({
+    super.key,
+    this.permissions,
+    this.initialTab = 'users',
+  });
 
   /// وضع الموظف: يمرر صلاحياته لتقييد الواجهة
-  factory AdminUsersAndFinancePage.staffMode({required Map<String, dynamic> permissions, String initialTab = 'users'}) {
-    return AdminUsersAndFinancePage(permissions: permissions, initialTab: initialTab);
+  factory AdminUsersAndFinancePage.staffMode({
+    required Map<String, dynamic> permissions,
+    String initialTab = 'users',
+  }) {
+    return AdminUsersAndFinancePage(
+      permissions: permissions,
+      initialTab: initialTab,
+    );
   }
 
   @override
@@ -1996,12 +2006,21 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   bool _has(String perm) => widget.permissions?[perm] == true;
 
   // الصلاحيات المشتقة
-  bool get _canViewUsers => _isAdmin || _has('view_users') || _has('view_enrollments') || _has('view_progress');
+  bool get _canViewUsers =>
+      _isAdmin ||
+      _has('view_users') ||
+      _has('view_enrollments') ||
+      _has('view_progress');
   bool get _canManageUsers => _isAdmin || _has('manage_users');
-  bool get _canToggleStatus => _isAdmin; // إيقاف/تفعيل الحساب للإدارة فقط
-  bool get _canViewPayments => _isAdmin || _has('view_payments') || _has('review_payments') || _has('view_payouts');
-  bool get _canManagePayments => _isAdmin || _has('review_payments') || _has('manage_payments');
+  bool get _canToggleStatus => _isAdmin; // إيقاف/تفعيل للحسابات الخاصة بالإدارة العامة
   bool get _canDeleteAnything => _isAdmin; // الحذف للإدارة العامة فقط
+  bool get _canViewPayments =>
+      _isAdmin ||
+      _has('view_payments') ||
+      _has('review_payments') ||
+      _has('view_payouts');
+  bool get _canManagePayments =>
+      _isAdmin || _has('review_payments') || _has('manage_payments');
   bool get _canManageAnnouncements => _isAdmin;
 
   @override
@@ -2014,8 +2033,15 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     final u = supabase.auth.currentUser;
     if (u != null) {
       try {
-        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
-        if (mounted) setState(() => _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin');
+        final p = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', u.id)
+            .maybeSingle();
+        if (mounted) {
+          final role = p?['role']?.toString() ?? '';
+          setState(() => _isAdmin = role == 'admin' || role == 'superadmin');
+        }
       } catch (_) {}
     }
     await loadData();
@@ -2025,22 +2051,34 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     setState(() => loading = true);
     try {
       await PlatformConfig.instance.refresh();
-      // تحميل البيانات حسب الصلاحيات
       List<dynamic> uRows = const [];
       List<dynamic> wRows = const [];
       List<dynamic> pRows = const [];
       List<dynamic> aRows = const [];
+
       if (_canViewUsers) {
-        try { uRows = await supabase.rpc('admin_list_users'); } catch (_) {}
+        try {
+          uRows = await supabase.rpc('admin_list_users');
+        } catch (_) {}
       }
       if (_canViewPayments) {
-        try { wRows = await supabase.from('instructor_wallets').select('*'); } catch (_) {}
         try {
-          pRows = await supabase.from('payout_requests').select('*').order('created_at', ascending: false);
+          wRows = await supabase.from('instructor_wallets').select('*');
+        } catch (_) {}
+        try {
+          pRows = await supabase
+              .from('payout_requests')
+              .select('*')
+              .order('created_at', ascending: false);
         } catch (_) {}
       }
       if (_canManageAnnouncements) {
-        try { aRows = await supabase.from('announcements').select('*').order('created_at', ascending: false); } catch (_) {}
+        try {
+          aRows = await supabase
+              .from('announcements')
+              .select('*')
+              .order('created_at', ascending: false);
+        } catch (_) {}
       }
 
       if (!mounted) return;
@@ -2054,13 +2092,15 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل البيانات', isError: true);
+      showMessage(context, 'تعذر تحميل بيانات المستخدمين', isError: true);
     }
   }
 
   Future<void> toggleUserStatus(Map<String, dynamic> u) async {
     if (!_canToggleStatus) {
-      showMessage(context, 'ليس لديك صلاحية تغيير حالة الحسابات.', isError: true); return;
+      showMessage(context, 'ليس لديك صلاحية تغيير حالة الحسابات.',
+          isError: true);
+      return;
     }
     final uid = supabase.auth.currentUser?.id;
     if (u['id'] == uid) {
@@ -2070,31 +2110,55 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     final active = u['account_status'] == 'active';
     final next = active ? 'suspended' : 'active';
     final reasonCtrl = TextEditingController();
-    final confirmed = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
-      title: Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
-      content: Column(mainAxisSize: MainAxisSize.min, children: [
-        Text(active ? 'سيتم إيقاف حساب المستخدم ومنعه من تسجيل الدخول.' : 'سيتمكن المستخدم من تسجيل الدخول واستخدام المنصة مجدداً.'),
-        if (active) ...[
-          const SizedBox(height: 12),
-          TextField(controller: reasonCtrl, maxLines: 2, decoration: const InputDecoration(
-            labelText: 'سبب الإيقاف (اختياري)', border: OutlineInputBorder(),
-          )),
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(active
+                ? 'سيتم إيقاف حساب المستخدم ومنعه من تسجيل الدخول.'
+                : 'سيتمكن المستخدم من تسجيل الدخول واستخدام المنصة مجدداً.'),
+            if (active) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'سبب الإيقاف (اختياري)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ],
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(c, false),
+              child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(
+                backgroundColor: active ? Colors.orange : Colors.green),
+            onPressed: () => Navigator.pop(c, true),
+            child: Text(active ? 'إيقاف' : 'تفعيل'),
+          ),
         ],
-      ]),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-        FilledButton(style: FilledButton.styleFrom(backgroundColor: active ? Colors.orange : Colors.green),
-          onPressed: () => Navigator.pop(c, true), child: Text(active ? 'إيقاف' : 'تفعيل')),
-      ],
-    ));
+      ),
+    );
     if (confirmed != true) return;
     try {
       await supabase.rpc('admin_set_user_status', params: {
         'p_user_id': u['id'].toString(),
         'p_status': next,
-        'p_reason': (active && reasonCtrl.text.trim().isNotEmpty) ? reasonCtrl.text.trim() : null,
+        'p_reason': (active && reasonCtrl.text.trim().isNotEmpty)
+            ? reasonCtrl.text.trim()
+            : null,
       });
-      if (mounted) { showMessage(context, active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب'); await loadData(); }
+      if (mounted) {
+        showMessage(context, active ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
+        await loadData();
+      }
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
     }
@@ -2102,21 +2166,29 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
 
   Future<void> _deleteUser(Map<String, dynamic> u) async {
     if (!_canDeleteAnything) {
-      showMessage(context, 'ليس لديك صلاحية الحذف.', isError: true); return;
+      showMessage(context, 'ليس لديك صلاحية الحذف.', isError: true);
+      return;
     }
     if (u['id'] == supabase.auth.currentUser?.id) {
-      showMessage(context, 'لا يمكنك حذف حسابك الشخصي', isError: true); return;
+      showMessage(context, 'لا يمكنك حذف حسابك الشخصي', isError: true);
+      return;
     }
     final name = u['full_name']?.toString() ?? 'المستخدم';
     final role = (u['role'] ?? 'student').toString();
-    final ok = await confirmDeleteDialog(context, 'حذف المستخدم: $name',
-      'سيتم حذف حساب "$role" نهائياً مع جميع بياناته. لا يمكن التراجع عن هذا الإجراء.');
+    final ok = await confirmDeleteDialog(
+      context,
+      'حذف المستخدم: $name',
+      'سيتم حذف حساب "$role" نهائياً مع جميع بياناته. لا يمكن التراجع عن هذا الإجراء.',
+    );
     if (!ok) return;
     if (!await confirmPasswordForDestructiveAction(context)) return;
     try {
-      // Hard-delete via admin RPC (deletes profile + auth.users record)
-      await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': u['id'].toString()});
-      if (mounted) { showMessage(context, '✅ تم حذف المستخدم بنجاح'); await loadData(); }
+      await supabase
+          .rpc('admin_hard_delete_user', params: {'p_user_id': u['id'].toString()});
+      if (mounted) {
+        showMessage(context, '✅ تم حذف المستخدم بنجاح');
+        await loadData();
+      }
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
     }
@@ -2124,7 +2196,8 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
 
   Future<void> releasePendingEarnings(Map<String, dynamic> w) async {
     if (!_canManagePayments) {
-      showMessage(context, 'ليس لديك صلاحية إدارة المدفوعات.', isError: true); return;
+      showMessage(context, 'ليس لديك صلاحية إدارة المدفوعات.', isError: true);
+      return;
     }
     final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
     if (pending <= 0) return;
@@ -2147,7 +2220,8 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
 
   Future<void> processPayout(Map<String, dynamic> p, String newStatus) async {
     if (!_canManagePayments) {
-      showMessage(context, 'ليس لديك صلاحية مراجعة السحوبات.', isError: true); return;
+      showMessage(context, 'ليس لديك صلاحية مراجعة السحوبات.', isError: true);
+      return;
     }
     try {
       await supabase
@@ -2173,7 +2247,8 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
 
   Future<void> addAnnouncement() async {
     if (!_canManageAnnouncements) {
-      showMessage(context, 'ليس لديك صلاحية إدارة الإعلانات.', isError: true); return;
+      showMessage(context, 'ليس لديك صلاحية إدارة الإعلانات.', isError: true);
+      return;
     }
     final res = await showDialog<Map<String, dynamic>>(
       context: context,
@@ -2189,220 +2264,201 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     } catch (_) {}
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final cfg = PlatformConfig.instance;
-    final nameById = {
-      for (final u in users)
-        u['id'].toString(): (u['full_name'] ?? 'مستخدم').toString(),
-    };
-
-    final tabs = <Tab>[];
-    final tabViews = <Widget>[];
-    if (_canViewUsers) { tabs.add(const Tab(text: 'المستخدمون')); tabViews.add(_buildUsersTab()); }
-    if (_canViewPayments) { tabs.add(const Tab(text: 'أرباح وسحوبات المدرّبين')); tabViews.add(_buildPaymentsTab(nameById, cfg)); }
-    if (_canManageAnnouncements) { tabs.add(const Tab(text: 'الإعلانات')); tabViews.add(_buildAnnouncementsTab()); }
-    if (tabs.isEmpty) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('لوحة الإدارة')),
-        body: const Center(child: Text('ليس لديك صلاحيات كافية لعرض هذه الصفحة.', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54))),
-      );
-    }
-    final initialIdx = {
-      'users': 0, 'payments': tabs.indexWhere((t) => t.text == 'أرباح وسحوبات المدرّبين'),
-      'announcements': tabs.indexWhere((t) => t.text == 'الإعلانات'),
-    }[widget.initialTab] ?? 0;
-    return DefaultTabController(
-      length: tabs.length,
-      initialIndex: initialIdx.clamp(0, tabs.length - 1),
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text('لوحة الإدارة'),
-          actions: const [CurrencySelectorAction()],
-          bottom: TabBar(tabs: tabs),
-        ),
-        body: loading
-            ? const Center(child: CircularProgressIndicator())
-            : TabBarView(children: tabViews),
-      ),
-    );
-  }
-
   Widget _buildUsersTab() {
     return ListView.builder(
       padding: const EdgeInsets.all(14),
       itemCount: users.length,
-                    itemBuilder: (context, index) {
-                      final u = users[index];
-                      final active = u['account_status'] == 'active';
-                      final role = (u['role'] ?? 'student').toString();
-                      final roleLabel = role == 'instructor'
-                          ? 'مدرّب'
-                          : role == 'student'
-                              ? 'طالب'
-                              : role;
-                      final email = (u['email'] ?? '').toString();
-                      final phone = (u['phone'] ?? '').toString();
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 10),
-                        elevation: 2,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(14),
-                          side: BorderSide(
-                            color: active ? Colors.green.shade100 : Colors.red.shade100,
-                            width: 1,
+      itemBuilder: (context, index) {
+        final u = users[index];
+        final active = u['account_status'] == 'active';
+        final role = (u['role'] ?? 'student').toString();
+        final roleLabel =
+            role == 'instructor' ? 'مدرّب' : (role == 'student' ? 'طالب' : role);
+        final email = (u['email'] ?? '').toString();
+        final phone = (u['phone'] ?? '').toString();
+        final canToggle = _canToggleStatus;
+        final canDelete = _canDeleteAnything;
+        return Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          elevation: 2,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: BorderSide(
+              color: active ? Colors.green.shade100 : Colors.red.shade100,
+              width: 1,
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: role == 'instructor'
+                    ? LamhahColors.gold.withValues(alpha: 0.2)
+                    : LamhahColors.softBlue,
+                child: Text(
+                  role.substring(0, 1).toUpperCase(),
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    color: role == 'instructor'
+                        ? const Color(0xFFB7791F)
+                        : LamhahColors.navy,
+                  ),
+                ),
+              ),
+              title: Text(
+                (u['full_name'] ?? 'مستخدم').toString(),
+                style: const TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: LamhahColors.navy,
+                ),
+              ),
+              subtitle: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 2),
+                  Row(children: [
+                    Icon(Icons.verified_user_rounded,
+                        size: 13, color: active ? Colors.green : Colors.red),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$roleLabel • ${active ? 'نشط' : 'موقوف'}',
+                      style: TextStyle(
+                        fontSize: 12,
+                        color: active
+                            ? Colors.green.shade700
+                            : Colors.red.shade700,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ]),
+                  if (email.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Row(children: [
+                        const Icon(Icons.email_rounded,
+                            size: 12, color: Colors.black54),
+                        const SizedBox(width: 4),
+                        Expanded(
+                          child: Text(
+                            email,
+                            style: const TextStyle(
+                                fontSize: 11.5, color: Colors.black54),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-                          child: ListTile(
-                            leading: CircleAvatar(
-                              backgroundColor: role == 'instructor'
-                                  ? LamhahColors.gold.withValues(alpha: 0.2)
-                                  : LamhahColors.softBlue,
-                              child: Text(
-                                role.substring(0, 1).toUpperCase(),
-                                style: TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                color: role == 'instructor'
-                                    ? const Color(0xFFB7791F)
-                                    : LamhahColors.navy,
-                                ),
-                              ),
-                            ),
-                            title: Text(
-                              (u['full_name'] ?? 'مستخدم').toString(),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                color: LamhahColors.navy,
-                              ),
-                            ),
-                            subtitle: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: 2),
-                                Row(children: [
-                                  Icon(Icons.verified_user_rounded,
-                                      size: 13,
-                                      color: active ? Colors.green : Colors.red),
-                                  const SizedBox(width: 4),
-                                  Text(
-                                    '$roleLabel • ${active ? 'نشط' : 'موقوف'}',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: active ? Colors.green.shade700 : Colors.red.shade700,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ]),
-                                if (email.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 2),
-                                    child: Row(children: [
-                                      const Icon(Icons.email_rounded, size: 12, color: Colors.black54),
-                                      const SizedBox(width: 4),
-                                      Expanded(
-                                        child: Text(
-                                          email,
-                                          style: const TextStyle(fontSize: 11.5, color: Colors.black54),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ]),
-                                  ),
-                                if (phone.isNotEmpty)
-                                  Padding(
-                                    padding: const EdgeInsets.only(top: 1),
-                                    child: Row(children: [
-                                      const Icon(Icons.phone_rounded, size: 12, color: Colors.black54),
-                                      const SizedBox(width: 4),
-                                      Text(phone,
-                                          style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
-                                    ]),
-                                  ),
-                                // Copyable User ID
-                                Padding(
-                                  padding: const EdgeInsets.only(top: 2),
-                                  child: InkWell(
-                                    borderRadius: BorderRadius.circular(6),
-                                    onTap: () {
-                                      final uid = u['id']?.toString() ?? '';
-                                      Clipboard.setData(ClipboardData(text: uid));
-                                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                        content: Text('✅ تم نسخ المعرف: ${uid.substring(0, 8)}...'),
-                                        duration: const Duration(seconds: 2),
-                                        backgroundColor: LamhahColors.emerald,
-                                      ));
-                                    },
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: LamhahColors.navy.withValues(alpha: 0.05),
-                                        borderRadius: BorderRadius.circular(6),
-                                        border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.1)),
-                                      ),
-                                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                                        Icon(Icons.fingerprint_rounded, size: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
-                                        const SizedBox(width: 4),
-                                        Flexible(
-                                          child: Text(
-                                            'ID: ${(u['id']?.toString() ?? '').substring(0, (u['id']?.toString() ?? '').length > 13 ? 13 : (u['id']?.toString() ?? '').length)}...',
-                                            style: TextStyle(
-                                              fontSize: 10,
-                                              fontFamily: 'monospace',
-                                              color: LamhahColors.navy.withValues(alpha: 0.7),
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(Icons.copy_rounded, size: 11, color: LamhahColors.navy.withValues(alpha: 0.6)),
-                                      ]),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            isThreeLine: true,
-                            trailing: (_canToggleStatus || _canDeleteAnything)
-                                ? PopupMenuButton<String>(
-                                    icon: const Icon(Icons.more_vert_rounded),
-                                    onSelected: (v) {
-                                      if (v == 'toggle' && _canToggleStatus) toggleUserStatus(u);
-                                      if (v == 'delete' && _canDeleteAnything) _deleteUser(u);
-                                    },
-                                    itemBuilder: (ctx) => [
-                                      if (_canToggleStatus)
-                                        PopupMenuItem(
-                                          value: 'toggle',
-                                          child: Row(children: [
-                                            Icon(
-                                              active ? Icons.block_rounded : Icons.check_circle_rounded,
-                                              color: active ? Colors.orange : Colors.green,
-                                              size: 18,
-                                            ),
-                                            const SizedBox(width: 8),
-                                            Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
-                                          ]),
-                                        ),
-                                      if (_canDeleteAnything)
-                                        PopupMenuItem(
-                                          value: 'delete',
-                                          child: Row(children: [
-                                            Icon(Icons.delete_forever_rounded, color: Colors.red.shade700, size: 18),
-                                            const SizedBox(width: 8),
-                                            Text('حذف نهائي', style: TextStyle(color: Colors.red.shade700)),
-                                          ]),
-                                        ),
-                                    ],
-                                  )
-                                : null,
-                          ),
+                      ]),
+                    ),
+                  if (phone.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 1),
+                      child: Row(children: [
+                        const Icon(Icons.phone_rounded,
+                            size: 12, color: Colors.black54),
+                        const SizedBox(width: 4),
+                        Text(phone,
+                            style: const TextStyle(
+                                fontSize: 11.5, color: Colors.black54)),
+                      ]),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(6),
+                      onTap: () {
+                        final uid = u['id']?.toString() ?? '';
+                        Clipboard.setData(ClipboardData(text: uid));
+                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+                          content:
+                              Text('✅ تم نسخ المعرف: ${uid.substring(0, 8)}...'),
+                          duration: const Duration(seconds: 2),
+                          backgroundColor: LamhahColors.emerald,
+                        ));
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: LamhahColors.navy.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                              color: LamhahColors.navy.withValues(alpha: 0.1)),
                         ),
-                      );
-                    },
-                  );
+                        child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.fingerprint_rounded,
+                                  size: 11,
+                                  color:
+                                      LamhahColors.navy.withValues(alpha: 0.6)),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  'ID: ${(u['id']?.toString() ?? '').substring(0, (u['id']?.toString() ?? '').length > 13 ? 13 : (u['id']?.toString() ?? '').length)}...',
+                                  style: TextStyle(
+                                    fontSize: 10,
+                                    fontFamily: 'monospace',
+                                    color: LamhahColors.navy
+                                        .withValues(alpha: 0.7),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              Icon(Icons.copy_rounded,
+                                  size: 11,
+                                  color:
+                                      LamhahColors.navy.withValues(alpha: 0.6)),
+                            ]),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              isThreeLine: true,
+              trailing: (canToggle || canDelete)
+                  ? PopupMenuButton<String>(
+                      icon: const Icon(Icons.more_vert_rounded),
+                      onSelected: (v) {
+                        if (v == 'toggle') toggleUserStatus(u);
+                        if (v == 'delete') _deleteUser(u);
+                      },
+                      itemBuilder: (ctx) => [
+                        if (canToggle)
+                          PopupMenuItem(
+                            value: 'toggle',
+                            child: Row(children: [
+                              Icon(
+                                active
+                                    ? Icons.block_rounded
+                                    : Icons.check_circle_rounded,
+                                color: active ? Colors.orange : Colors.green,
+                                size: 18,
+                              ),
+                              const SizedBox(width: 8),
+                              Text(active ? 'إيقاف الحساب' : 'تفعيل الحساب'),
+                            ]),
+                          ),
+                        if (canDelete)
+                          PopupMenuItem(
+                            value: 'delete',
+                            child: Row(children: [
+                              Icon(Icons.delete_forever_rounded,
+                                  color: Colors.red.shade700, size: 18),
+                              const SizedBox(width: 8),
+                              Text('حذف نهائي',
+                                  style:
+                                      TextStyle(color: Colors.red.shade700)),
+                            ]),
+                          ),
+                      ],
+                    )
+                  : null,
+            ),
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildPaymentsTab(Map<String, String> nameById, PlatformConfig cfg) {
@@ -2415,135 +2471,127 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
             fontWeight: FontWeight.bold,
             fontSize: 16,
             color: LamhahColors.navy,
+          ),
+        ),
+        const SizedBox(height: 8),
+        ...wallets.map((w) {
+          final id = w['instructor_id'].toString();
+          final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
+          final avail = num.tryParse(w['available_balance'].toString()) ?? 0;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              title: Text(
+                nameById[id] ?? 'مدرّب',
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(
+                'معلق: ${cfg.formatPriceUsd(pending)}  •  متاح للسحب: ${cfg.formatPriceUsd(avail)}',
+              ),
+              trailing: (pending > 0 && _canManagePayments)
+                  ? FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: LamhahColors.emerald,
+                      ),
+                      onPressed: () => releasePendingEarnings(w),
+                      child: const Text('اعتماد المعلق'),
+                    )
+                  : null,
+            ),
+          );
+        }),
+        const Divider(height: 28),
+        const Text(
+          'طلبات سحب الأرباح (مع نسخ رقم حساب المدرب):',
+          style: TextStyle(
+            fontWeight: FontWeight.bold,
+            fontSize: 16,
+            color: LamhahColors.navy,
+          ),
+        ),
+        const SizedBox(height: 10),
+        if (payouts.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(20),
+              child: Center(
+                child: Text('لا توجد طلبات سحب حالياً.'),
+              ),
+            ),
+          ),
+        ...payouts.map((p) {
+          final st = p['status'].toString();
+          final amt = num.tryParse(p['amount'].toString()) ?? 0;
+          return Card(
+            margin: const EdgeInsets.only(bottom: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${nameById[p['instructor_id'].toString()] ?? 'مدرّب'} • ${cfg.formatPriceUsd(amt)}',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: LamhahColors.navy,
+                          ),
                         ),
                       ),
-                      const SizedBox(height: 8),
-                      ...wallets.map((w) {
-                        final id = w['instructor_id'].toString();
-                        final pending =
-                            num.tryParse(w['pending_balance'].toString()) ?? 0;
-                        final avail =
-                            num.tryParse(w['available_balance'].toString()) ??
-                                0;
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          child: ListTile(
-                            title: Text(
-                              nameById[id] ?? 'مدرّب',
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(
-                              'معلق: ${cfg.formatPriceUsd(pending)}  •  متاح للسحب: ${cfg.formatPriceUsd(avail)}',
-                            ),
-                            trailing: (pending > 0 && _canManagePayments)
-                                ? FilledButton(
-                                    style: FilledButton.styleFrom(
-                                      backgroundColor: LamhahColors.emerald,
-                                    ),
-                                    onPressed: () => releasePendingEarnings(w),
-                                    child: const Text('اعتماد المعلق'),
-                                  )
-                                : null,
-                          ),
-                        );
-                      }),
-                      const Divider(height: 28),
-                      const Text(
-                        'طلبات سحب الأرباح (مع نسخ رقم حساب المدرب):',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 16,
-                          color: LamhahColors.navy,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      if (payouts.isEmpty)
-                        const Card(
-                          child: Padding(
-                            padding: EdgeInsets.all(20),
-                            child: Center(
-                              child: Text('لا توجد طلبات سحب حالياً.'),
-                            ),
-                          ),
-                        ),
-                      ...payouts.map((p) {
-                        final st = p['status'].toString();
-                        final amt = num.tryParse(p['amount'].toString()) ?? 0;
-                        return Card(
-                          margin: const EdgeInsets.only(bottom: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(20),
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsets.all(16),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        '${nameById[p['instructor_id'].toString()] ?? 'مدرّب'} • ${cfg.formatPriceUsd(amt)}',
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 16,
-                                          color: LamhahColors.navy,
-                                        ),
-                                      ),
-                                    ),
-                                    Chip(label: Text(st)),
-                                  ],
-                                ),
-                                Text(
-                                  'طريقة التحويل المطلوبة: ${p['payout_method']}',
-                                  style: const TextStyle(color: Colors.black54),
-                                ),
-                                const SizedBox(height: 10),
-                                buildCopyableAccountBox(
-                                  context,
-                                  title:
-                                      'رقم حساب المدرّب للتحويل (${p['payout_method']})',
-                                  value: p['payout_details'].toString(),
-                                  copyLabel: 'رقم حساب المدرب',
-                                ),
-                                if (st == 'pending' && _canManagePayments) ...[
-                                  const SizedBox(height: 12),
-                                  Row(
-                                    children: [
-                                      FilledButton.icon(
-                                        style: FilledButton.styleFrom(
-                                          backgroundColor:
-                                              Colors.green.shade700,
-                                        ),
-                                        onPressed: () =>
-                                            processPayout(p, 'paid'),
-                                        icon: const Icon(Icons.check_circle),
-                                        label: const Text('تأكيد التحويل والصرف'),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      TextButton.icon(
-                                        onPressed: () =>
-                                            processPayout(p, 'rejected'),
-                                        icon: const Icon(
-                                          Icons.cancel,
-                                          color: Colors.red,
-                                        ),
-                                        label: const Text(
-                                          'رفض',
-                                          style: TextStyle(color: Colors.red),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ],
-                            ),
-                          ),
-                        );
-                      }),
+                      Chip(label: Text(st)),
                     ],
-                  );
+                  ),
+                  Text(
+                    'طريقة التحويل المطلوبة: ${p['payout_method']}',
+                    style: const TextStyle(color: Colors.black54),
+                  ),
+                  const SizedBox(height: 10),
+                  buildCopyableAccountBox(
+                    context,
+                    title: 'رقم حساب المدرّب للتحويل (${p['payout_method']})',
+                    value: p['payout_details'].toString(),
+                    copyLabel: 'رقم حساب المدرب',
+                  ),
+                  if (st == 'pending' && _canManagePayments) ...[
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Colors.green.shade700,
+                          ),
+                          onPressed: () => processPayout(p, 'paid'),
+                          icon: const Icon(Icons.check_circle),
+                          label: const Text('تأكيد التحويل والصرف'),
+                        ),
+                        const SizedBox(width: 8),
+                        TextButton.icon(
+                          onPressed: () => processPayout(p, 'rejected'),
+                          icon: const Icon(
+                            Icons.cancel,
+                            color: Colors.red,
+                          ),
+                          label: const Text(
+                            'رفض',
+                            style: TextStyle(color: Colors.red),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
   }
 
   Widget _buildAnnouncementsTab() {
@@ -2561,32 +2609,103 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
         const SizedBox(height: 12),
         ...announcements.map((a) {
           return Card(
-                          child: ListTile(
-                            title: Text(
-                              a['title'].toString(),
-                              style:
-                                  const TextStyle(fontWeight: FontWeight.bold),
-                            ),
-                            subtitle: Text(a['body'].toString()),
-                            trailing: IconButton(
-                              icon: const Icon(
-                                Icons.delete_outline,
-                                color: Colors.red,
-                              ),
-                              onPressed: () async {
-                                await supabase
-                                    .from('announcements')
-                                    .delete()
-                                    .eq('id', a['id'].toString());
-                                loadData();
-                              },
-                            ),
-                          ),
-                        );
-                      }),
-                    ],
-                  );
+            child: ListTile(
+              title: Text(
+                a['title'].toString(),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              subtitle: Text(a['body'].toString()),
+              trailing: IconButton(
+                icon: const Icon(
+                  Icons.delete_outline,
+                  color: Colors.red,
+                ),
+                onPressed: () async {
+                  await supabase
+                      .from('announcements')
+                      .delete()
+                      .eq('id', a['id'].toString());
+                  loadData();
+                },
+              ),
+            ),
+          );
+        }),
+      ],
+    );
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
+    final nameById = {
+      for (final u in users)
+        u['id'].toString(): (u['full_name'] ?? 'مستخدم').toString(),
+    };
+
+    final tabList = <_AdminTab>[];
+    if (_canViewUsers) {
+      tabList.add(_AdminTab(label: 'المستخدمون', builder: () => _buildUsersTab()));
+    }
+    if (_canViewPayments) {
+      tabList.add(_AdminTab(
+          label: 'أرباح وسحوبات المدرّبين',
+          builder: () => _buildPaymentsTab(nameById, cfg)));
+    }
+    if (_canManageAnnouncements) {
+      tabList.add(
+          _AdminTab(label: 'الإعلانات', builder: () => _buildAnnouncementsTab()));
+    }
+
+    if (tabList.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('لوحة الإدارة')),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'ليس لديك صلاحيات كافية لعرض هذه الصفحة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.black54, fontSize: 15),
+            ),
+          ),
+        ),
+      );
+    }
+
+    int initialIdx = 0;
+    if (widget.initialTab == 'payments') {
+      initialIdx = tabList.indexWhere((t) => t.label == 'أرباح وسحوبات المدرّبين');
+    } else if (widget.initialTab == 'announcements') {
+      initialIdx = tabList.indexWhere((t) => t.label == 'الإعلانات');
+    }
+    if (initialIdx < 0) initialIdx = 0;
+
+    return DefaultTabController(
+      length: tabList.length,
+      initialIndex: initialIdx.clamp(0, tabList.length - 1),
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('لوحة الإدارة'),
+          actions: const [CurrencySelectorAction()],
+          bottom: TabBar(
+            tabs: [for (final t in tabList) Tab(text: t.label)],
+          ),
+        ),
+        body: loading
+            ? const Center(child: CircularProgressIndicator())
+            : TabBarView(
+                children: [for (final t in tabList) t.builder()],
+              ),
+      ),
+    );
+  }
+}
+
+class _AdminTab {
+  final String label;
+  final Widget Function() builder;
+  const _AdminTab({required this.label, required this.builder});
 }
 
 class _AnnouncementDialog extends StatefulWidget {
