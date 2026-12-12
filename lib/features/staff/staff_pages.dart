@@ -370,8 +370,20 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
           ...payload,
           'user_id': userIdCtrl.text.trim(),
         });
+        try { await supabase.rpc('write_audit', params: {
+          'p_action': 'staff_member_added',
+          'p_entity_table': 'staff_members',
+          'p_entity_id': userIdCtrl.text.trim(),
+          'p_target_user_id': userIdCtrl.text.trim(),
+        }); } catch (_) {}
       } else {
         await supabase.from('staff_members').update(payload).eq('id', widget.member!['id'].toString());
+        try { await supabase.rpc('write_audit', params: {
+          'p_action': 'staff_member_updated',
+          'p_entity_table': 'staff_members',
+          'p_entity_id': widget.member!['id'].toString(),
+          'p_target_user_id': widget.member!['user_id'],
+        }); } catch (_) {}
       }
       if (!mounted) return;
       showMessage(context, 'تم حفظ بيانات الموظف ✓');

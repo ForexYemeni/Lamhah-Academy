@@ -535,13 +535,21 @@ class _AuditLogTab extends StatefulWidget {
 class _AuditLogTabState extends State<_AuditLogTab> {
   bool loading = true;
   List<Map<String, dynamic>> logs = [];
+  List<Map<String, dynamic>> _filtered = [];
   Map<String, String> actorNames = {};
+  final _searchCtrl = TextEditingController();
+  String? _actionFilter;
+  List<String> _allActions = [];
 
   @override
   void initState() {
     super.initState();
+    _searchCtrl.addListener(_applyFilter);
     loadLogs();
   }
+
+  @override
+  void dispose() { _searchCtrl.dispose(); super.dispose(); }
 
   Future<void> loadLogs() async {
     setState(() => loading = true);
@@ -550,7 +558,7 @@ class _AuditLogTabState extends State<_AuditLogTab> {
           .from('audit_logs')
           .select('*')
           .order('created_at', ascending: false)
-          .limit(100);
+          .limit(300);
       final list = List<Map<String, dynamic>>.from(rows);
       final ids = list
           .map((l) => l['actor_id']?.toString())
@@ -568,59 +576,197 @@ class _AuditLogTabState extends State<_AuditLogTab> {
           }
         } catch (_) {}
       }
+      final actions = list.map((l) => l['action']?.toString() ?? '').where((s) => s.isNotEmpty).toSet().toList()..sort();
       if (!mounted) return;
       setState(() {
         logs = list;
         actorNames = names;
+        _allActions = actions;
         loading = false;
       });
+      _applyFilter();
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
     }
   }
 
+  void _applyFilter() {
+    final q = _searchCtrl.text.trim().toLowerCase();
+    setState(() {
+      _filtered = logs.where((l) {
+        if (_actionFilter != null && l['action']?.toString() != _actionFilter) return false;
+        if (q.isEmpty) return true;
+        final action = (l['action'] ?? '').toString().toLowerCase();
+        final entity = (l['entity'] ?? '').toString().toLowerCase();
+        final actor = (actorNames[l['actor_id']?.toString()] ?? '').toLowerCase();
+        return action.contains(q) || entity.contains(q) || actor.contains(q);
+      }).toList();
+    });
+  }
+
+  IconData _iconFor(String action) {
+    final a = action.toLowerCase();
+    if (a.contains('staff_')) return Icons.people_alt_rounded;
+    if (a.contains('user_') || a.contains('ban') || a.contains('suspend')) return Icons.person_off_rounded;
+    if (a.contains('course')) return Icons.school_rounded;
+    if (a.contains('library')) return Icons.menu_book_rounded;
+    if (a.contains('community') || a.contains('post')) return Icons.forum_rounded;
+    if (a.contains('live_') || a.contains('session')) return Icons.live_tv_rounded;
+    if (a.contains('ai_') || a.contains('subscri')) return Icons.smart_toy_rounded;
+    if (a.contains('setting') || a.contains('toggle')) return Icons.tune_rounded;
+    return Icons.fact_check_rounded;
+  }
+
+  Color _colorFor(String action) {
+    final a = action.toLowerCase();
+    if (a.contains('delete')) return Colors.red;
+    if (a.contains('deactiv') || a.contains('ban')) return Colors.orange;
+    if (a.contains('activ') || a.contains('add') || a.contains('create')) return Colors.green;
+    if (a.contains('update') || a.contains('edit')) return LamhahColors.blue;
+    return LamhahColors.navy;
+  }
+
+  void _showDetails(Map<String, dynamic> l) {
+    final actor = actorNames[l['actor_id']?.toString()] ?? 'غير معروف';
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (c) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Icon(_iconFor(l['action']?.toString() ?? ''), color: _colorFor(l['action']?.toString() ?? ''), size: 28),
+              const SizedBox(width: 12),
+              Expanded(child: Text(l['action']?.toString() ?? 'إجراء',
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy))),
+              IconButton(onPressed: () => Navigator.pop(c), icon: const Icon(Icons.close_rounded)),
+            ]),
+            const Divider(height: 24),
+            _detailRow('المستخدم المنفّذ', actor, Icons.person_rounded),
+            _detailRow('القسم', (l['entity'] ?? '—').toString(), Icons.category_rounded),
+            _detailRow('معرف العنصر', (l['entity_id'] ?? '—').toString(), Icons.tag_rounded),
+            _detailRow('التاريخ', formatDateAr(l['created_at']), Icons.schedule_rounded),
+            const SizedBox(height: 12),
+            if (l['details'] != null)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(color: LamhahColors.softBlue, borderRadius: BorderRadius.circular(12)),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Text('التفاصيل', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: LamhahColors.navy)),
+                  const SizedBox(height: 6),
+                  Text(l['details'].toString(), style: const TextStyle(fontSize: 11.5, fontFamily: 'monospace', color: Colors.black87)),
+                ]),
+              ),
+            const SizedBox(height: 16),
+          ]),
+        ),
+      ),
+    );
+  }
+
+  Widget _detailRow(String label, String val, IconData i) => Padding(
+    padding: const EdgeInsets.only(bottom: 10),
+    child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Icon(i, size: 18, color: Colors.black54),
+      const SizedBox(width: 10),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(label, style: const TextStyle(fontSize: 11, color: Colors.black45)),
+        const SizedBox(height: 2),
+        Text(val, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: LamhahColors.navy)),
+      ]),
+    ]),
+  );
+
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
-    if (logs.isEmpty) {
-      return const Center(
-        child: Padding(
-          padding: EdgeInsets.all(32),
-          child: Text('لا توجد إجراءات مسجلة في سجل التدقيق بعد.', style: TextStyle(color: Colors.black54)),
-        ),
-      );
-    }
-    return RefreshIndicator(
-      onRefresh: loadLogs,
-      child: ListView.builder(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        itemCount: logs.length,
-        itemBuilder: (context, i) {
-          final l = logs[i];
-          final actor = actorNames[l['actor_id']?.toString()] ?? 'إدارة';
-          return Card(
-            margin: const EdgeInsets.only(bottom: 9),
-            child: ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(9),
-                decoration: BoxDecoration(
-                  color: LamhahColors.softBlue,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.fact_check_rounded, color: LamhahColors.navy, size: 20),
-              ),
-              title: Text(
-                l['action'].toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
-              ),
-              subtitle: Text(
-                'بواسطة: $actor • ${formatDateAr(l['created_at'])}',
-                style: const TextStyle(fontSize: 12, color: Colors.black54),
+    return Column(children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+        child: Column(children: [
+          TextField(
+            controller: _searchCtrl,
+            decoration: appInput('بحث في السجلات...', Icons.search_rounded).copyWith(
+              filled: true, fillColor: Colors.grey.shade100,
+              suffixIcon: _searchCtrl.text.isNotEmpty ? IconButton(
+                icon: const Icon(Icons.clear_rounded, size: 18),
+                onPressed: () { _searchCtrl.clear(); _applyFilter(); },
+              ) : null,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 38,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              children: [
+                _chip('الكل', null),
+                ..._allActions.map((a) => _chip(a, a)),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6, bottom: 4),
+            child: Row(children: [
+              Text('${_filtered.length} سجل', style: const TextStyle(fontSize: 12, color: Colors.black54, fontWeight: FontWeight.w600)),
+              const Spacer(),
+              Text('🔒 السجلات غير قابلة للتعديل أو الحذف', style: TextStyle(fontSize: 10, color: Colors.grey.shade500)),
+            ]),
+          ),
+        ]),
+      ),
+      Expanded(
+        child: _filtered.isEmpty
+          ? Center(child: Text('لا توجد نتائج مطابقة.', style: TextStyle(color: Colors.grey.shade500)))
+          : RefreshIndicator(
+              onRefresh: loadLogs,
+              child: ListView.builder(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 32),
+                itemCount: _filtered.length,
+                itemBuilder: (context, i) {
+                  final l = _filtered[i];
+                  final actor = actorNames[l['actor_id']?.toString()] ?? 'إدارة';
+                  final act = l['action']?.toString() ?? '';
+                  final color = _colorFor(act);
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    child: ListTile(
+                      onTap: () => _showDetails(l),
+                      leading: Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(color: color.withValues(alpha:0.12), borderRadius: BorderRadius.circular(12)),
+                        child: Icon(_iconFor(act), color: color, size: 20),
+                      ),
+                      title: Text(act, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      subtitle: Text('${(l['entity'] ?? '').toString().isNotEmpty ? '${l['entity']} • ' : ''}بواسطة $actor • ${formatDateAr(l['created_at'])}',
+                          style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+                      trailing: const Icon(Icons.chevron_right_rounded, color: Colors.black38),
+                    ),
+                  );
+                },
               ),
             ),
-          );
-        },
+      ),
+    ]);
+  }
+
+  Widget _chip(String label, String? value) {
+    final sel = _actionFilter == value;
+    return Padding(
+      padding: const EdgeInsets.only(left: 6),
+      child: ChoiceChip(
+        label: Text(label, style: TextStyle(fontSize: 11.5, color: sel ? Colors.white : Colors.black87)),
+        selected: sel,
+        onSelected: (_) { setState(() => _actionFilter = value); _applyFilter(); },
+        selectedColor: LamhahColors.navy,
+        backgroundColor: Colors.grey.shade100,
+        checkmarkColor: Colors.white,
       ),
     );
   }
@@ -713,34 +859,191 @@ class _SystemContentHub extends StatelessWidget {
 // tools — banners, pages, menu, announcements).
 // ======================================================
 
-class _SiteManagementTab extends StatelessWidget {
+class _SiteManagementTab extends StatefulWidget {
   const _SiteManagementTab();
   @override
+  State<_SiteManagementTab> createState() => _SiteManagementTabState();
+}
+
+class _SiteManagementTabState extends State<_SiteManagementTab> {
+  bool loading = true;
+  Map<String, dynamic> settings = {};
+  List<Map<String, dynamic>> announcements = [];
+
+  @override
+  void initState() { super.initState(); loadAll(); }
+
+  Future<void> loadAll() async {
+    setState(() => loading = true);
+    try {
+      final s = await supabase.from('platform_settings').select().eq('id', 1).maybeSingle();
+      final a = await supabase.from('announcements').select().order('created_at', ascending: false).limit(50);
+      if (!mounted) return;
+      setState(() {
+        settings = s != null ? Map<String, dynamic>.from(s) : {};
+        announcements = List<Map<String, dynamic>>.from(a);
+        loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _saveSetting(String key, dynamic value) async {
+    try { await supabase.from('platform_settings').update({key: value}).eq('id', 1); settings[key] = value; } catch (_) {}
+  }
+
+  Future<void> _addAnnouncement() async {
+    final titleCtrl = TextEditingController();
+    final bodyCtrl = TextEditingController();
+    final ok = await showDialog<bool>(context: context, builder: (c) => AlertDialog(
+      title: const Text('إعلان جديد'),
+      content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, children: [
+        TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'العنوان', border: OutlineInputBorder())),
+        const SizedBox(height: 10),
+        TextField(controller: bodyCtrl, maxLines: 4, decoration: const InputDecoration(labelText: 'نص الإعلان', border: OutlineInputBorder())),
+      ])),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+        FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('نشر')),
+      ],
+    ));
+    if (ok != true || titleCtrl.text.trim().isEmpty) return;
+    try {
+      await supabase.from('announcements').insert({
+        'title': titleCtrl.text.trim(),
+        'body': bodyCtrl.text.trim(),
+        'is_published': true,
+      });
+      if (mounted) showMessage(context, 'تم نشر الإعلان ✓');
+      loadAll();
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر نشر الإعلان', isError: true);
+    }
+  }
+
+  Future<void> _toggleAnnouncement(Map<String, dynamic> a) async {
+    final newV = !(a['is_published'] == true);
+    await supabase.from('announcements').update({'is_published': newV}).eq('id', a['id']);
+    loadAll();
+  }
+
+  Future<void> _deleteAnnouncement(Map<String, dynamic> a) async {
+    final ok = await confirmDeleteDialog(context, 'حذف الإعلان', 'سيتم حذف هذا الإعلان نهائياً.');
+    if (!ok) return;
+    await supabase.from('announcements').delete().eq('id', a['id']);
+    loadAll();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: const [
-        Card(
-          child: Padding(
-            padding: EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: loadAll,
+      child: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Hero Section
+          _sectionCard(Icons.web_rounded, 'الواجهة الرئيسية', [
+            _textSetting('academy_name', 'اسم الأكاديمية', Icons.badge_rounded),
+            _textSetting('academy_tagline', 'الشعار/الوصف المختصر', Icons.format_quote_rounded, lines: 2),
+            _textSetting('about_text', 'نبذة عن الأكاديمية', Icons.info_outline_rounded, lines: 4),
+          ]),
+          const SizedBox(height: 12),
+          // Contact Section
+          _sectionCard(Icons.contact_phone_rounded, 'معلومات التواصل', [
+            _textSetting('contact_email', 'البريد الإلكتروني', Icons.email_outlined),
+            _textSetting('contact_phone', 'رقم الهاتف', Icons.call_rounded),
+            _textSetting('support_whatsapp', 'رقم الواتساب', Icons.chat_rounded),
+          ]),
+          const SizedBox(height: 12),
+          // Legal
+          _sectionCard(Icons.policy_rounded, 'الصفحات الثابتة', [
+            _textSetting('agreement_title', 'عنوان اتفاقية الاستخدام', Icons.title_rounded),
+            _textSetting('agreement_terms', 'شروط الاستخدام', Icons.description_rounded, lines: 6),
+          ]),
+          const SizedBox(height: 12),
+          // Announcements
+          Card(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
-                  Icon(Icons.web_rounded, color: LamhahColors.navy),
-                  SizedBox(width: 10),
-                  Text('إدارة الموقع', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                  Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: LamhahColors.gold.withValues(alpha:0.15), borderRadius: BorderRadius.circular(12)),
+                      child: const Icon(Icons.campaign_rounded, color: LamhahColors.goldDeep, size: 22)),
+                  const SizedBox(width: 12),
+                  const Expanded(child: Text('الإشعارات العامة', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: LamhahColors.navy))),
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(backgroundColor: LamhahColors.goldDeep, visualDensity: VisualDensity.compact),
+                    onPressed: _addAnnouncement, icon: const Icon(Icons.add, size: 16), label: const Text('إعلان جديد')),
                 ]),
-                SizedBox(height: 10),
-                Text(
-                  'من هذه الصفحة يمكنك التحكم في محتوى الواجهة الرئيسية، الإعلانات، الصفحات الثابتة، والإشعارات العامة. هذه الأدوات ستُضاف في التحديثات القادمة.',
-                  style: TextStyle(fontSize: 13, color: Colors.black54, height: 1.6),
-                ),
-              ],
+                const SizedBox(height: 12),
+                if (announcements.isEmpty)
+                  const Padding(padding: EdgeInsets.all(16), child: Center(child: Text('لا توجد إعلانات.', style: TextStyle(color: Colors.black54))))
+                else
+                  ...announcements.map((a) => Card(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    color: a['is_published'] == true ? LamhahColors.softBlue : Colors.grey.shade100,
+                    child: ListTile(
+                      leading: Icon(a['is_published'] == true ? Icons.notifications_active_rounded : Icons.notifications_off_rounded,
+                          color: a['is_published'] == true ? LamhahColors.navy : Colors.grey, size: 22),
+                      title: Text(a['title']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                      subtitle: Text((a['body']?.toString() ?? '').length > 80 ? '${a['body'].toString().substring(0, 80)}...' : (a['body']?.toString() ?? ''),
+                          style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                      trailing: PopupMenuButton<String>(
+                        onSelected: (v) {
+                          if (v == 'toggle') _toggleAnnouncement(a);
+                          if (v == 'delete') _deleteAnnouncement(a);
+                        },
+                        itemBuilder: (_) => [
+                          PopupMenuItem(value: 'toggle', child: Text(a['is_published'] == true ? 'إخفاء' : 'نشر')),
+                          const PopupMenuItem(value: 'delete', child: Text('حذف', style: TextStyle(color: Colors.red))),
+                        ],
+                      ),
+                    ),
+                  )),
+              ]),
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  Widget _sectionCard(IconData i, String title, List<Widget> children) => Card(
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: LamhahColors.softBlue, borderRadius: BorderRadius.circular(12)),
+              child: Icon(i, color: LamhahColors.navy, size: 22)),
+          const SizedBox(width: 12),
+          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+        ]),
+        const SizedBox(height: 12),
+        ...children,
+      ]),
+    ),
+  );
+
+  Widget _textSetting(String key, String label, IconData i, {int lines = 1}) {
+    final ctrl = TextEditingController(text: settings[key]?.toString() ?? '');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: ctrl,
+        maxLines: lines,
+        decoration: appInput(label, i).copyWith(
+          filled: true, fillColor: Colors.grey.shade50,
+          suffixIcon: IconButton(
+            icon: const Icon(Icons.save_rounded, color: LamhahColors.emerald, size: 18),
+            onPressed: () async { await _saveSetting(key, ctrl.text); if (mounted) showMessage(context, 'تم الحفظ ✓'); },
+          ),
         ),
-      ],
+        onSubmitted: (v) async { await _saveSetting(key, v); if (mounted) showMessage(context, 'تم الحفظ ✓'); },
+      ),
     );
   }
 }
