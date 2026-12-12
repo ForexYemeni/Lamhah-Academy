@@ -184,13 +184,15 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
     } catch (_) {}
     // Load new columns one at a time so missing columns don't break the page
     try {
-      final r2 = await supabase.from('platform_settings').select('support_whatsapp,support_email,banned_message').limit(1);
+      final r2 = await supabase.from('platform_settings').select('support_whatsapp,support_email,banned_message,contact_phone,academy_name').limit(1);
       if (r2 is List && r2.isNotEmpty && mounted) {
         final m = Map<String, dynamic>.from(r2.first as Map);
         setState(() {
           settings['support_whatsapp'] = m['support_whatsapp'];
           settings['support_email'] = m['support_email'];
           settings['banned_message'] = m['banned_message'];
+          settings['contact_phone'] = m['contact_phone'];
+          settings['academy_name'] = m['academy_name'];
         });
       }
     } catch (_) {}
@@ -264,6 +266,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
   Widget build(BuildContext context) {
     final whatsapp = settings['support_whatsapp']?.toString() ?? '';
     final email = settings['support_email']?.toString() ?? '';
+    final phone = settings['contact_phone']?.toString() ?? '';
     return Scaffold(
       backgroundColor: const Color(0xFF0B1120),
       body: Container(
@@ -279,6 +282,19 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                Container(
+                  width: 72, height: 72,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFD4AF37), Color(0xFFB8941F)]),
+                    boxShadow: [BoxShadow(color: const Color(0xFFD4AF37).withValues(alpha:0.3), blurRadius: 30, spreadRadius: 2)],
+                  ),
+                  child: const Icon(Icons.local_hospital_rounded, color: Colors.white, size: 36),
+                ),
+                const SizedBox(height: 10),
+                Text(settings['academy_name']?.toString() ?? 'أكاديمية لمحة',
+                    style: TextStyle(color: Colors.white.withValues(alpha:0.85), fontSize: 14, fontWeight: FontWeight.w600, letterSpacing: 0.4)),
+                const SizedBox(height: 28),
                 Container(
                   width: 90, height: 90,
                   decoration: BoxDecoration(
@@ -305,7 +321,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
                   ),
                 ],
                 const SizedBox(height: 28),
-                if (whatsapp.isNotEmpty || email.isNotEmpty)
+                if (whatsapp.isNotEmpty || email.isNotEmpty || phone.isNotEmpty)
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -320,12 +336,24 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
                         Padding(
                           padding: const EdgeInsets.symmetric(vertical: 4),
                           child: Row(children: [
-                            const Icon(Icons.phone_rounded, color: Color(0xFF2DD4BF), size: 18),
+                            const Icon(Icons.chat_rounded, color: Color(0xFF25D366), size: 18),
                             const SizedBox(width: 10),
-                            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               const Text('واتساب', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                               Text(whatsapp, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
-                            ]),
+                            ])),
+                          ]),
+                        ),
+                      if (phone.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(children: [
+                            const Icon(Icons.call_rounded, color: Color(0xFF2DD4BF), size: 18),
+                            const SizedBox(width: 10),
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              const Text('الهاتف', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                              Text(phone, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
+                            ])),
                           ]),
                         ),
                       if (email.isNotEmpty)
@@ -334,10 +362,10 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
                           child: Row(children: [
                             const Icon(Icons.email_outlined, color: Color(0xFF2DD4BF), size: 18),
                             const SizedBox(width: 10),
-                            Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                               const Text('البريد الإلكتروني', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
                               Text(email, style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 12)),
-                            ]),
+                            ])),
                           ]),
                         ),
                     ]),

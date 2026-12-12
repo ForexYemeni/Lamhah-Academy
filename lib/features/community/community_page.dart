@@ -182,9 +182,14 @@ class _CommunityPageState extends State<CommunityPage> {
   }
 
   Future<void> openComments(Map<String, dynamic> post) async {
+    final locked = post['comments_enabled'] == false;
+    if (locked && !isAdmin) {
+      showMessage(context, 'التعليقات مغلقة على هذا المنشور من قبل الإدارة.');
+      return;
+    }
     await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => _PostCommentsPage(post: post, isAdmin: isAdmin)),
+      MaterialPageRoute(builder: (_) => _PostCommentsPage(post: post, isAdmin: isAdmin, locked: locked)),
     );
     loadCommunity();
   }
@@ -238,6 +243,12 @@ class _CommunityPageState extends State<CommunityPage> {
                 leading: const Icon(Icons.push_pin_outlined),
                 title: Text(post['is_pinned'] == true ? 'إلغاء التثبيت' : 'تثبيت المنشور'),
                 onTap: () => Navigator.pop(ctx, 'pin'),
+              ),
+            if (isAdmin)
+              ListTile(
+                leading: Icon(post['comments_enabled'] == false ? Icons.comment_rounded : Icons.comments_disabled_rounded),
+                title: Text(post['comments_enabled'] == false ? 'فتح التعليقات' : 'إغلاق التعليقات'),
+                onTap: () => Navigator.pop(ctx, 'lock'),
               ),
           ],
         ),
@@ -294,6 +305,11 @@ class _CommunityPageState extends State<CommunityPage> {
         case 'pin':
           await supabase.from('community_posts').update({'is_pinned': post['is_pinned'] != true}).eq('id', pid);
           if (mounted) showMessage(context, 'تم تحديث تثبيت المنشور');
+          loadCommunity();
+          break;
+        case 'lock':
+          await supabase.from('community_posts').update({'comments_enabled': post['comments_enabled'] == false}).eq('id', pid);
+          if (mounted) showMessage(context, post['comments_enabled'] == false ? 'تم فتح التعليقات' : 'تم إغلاق التعليقات');
           loadCommunity();
           break;
       }
@@ -690,7 +706,8 @@ class _CreatePostPageState extends State<_CreatePostPage> {
 class _PostCommentsPage extends StatefulWidget {
   final Map<String, dynamic> post;
   final bool isAdmin;
-  const _PostCommentsPage({required this.post, required this.isAdmin});
+  final bool locked;
+  const _PostCommentsPage({required this.post, required this.isAdmin, this.locked = false});
 
   @override
   State<_PostCommentsPage> createState() => _PostCommentsPageState();

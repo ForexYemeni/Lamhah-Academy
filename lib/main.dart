@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
 import 'core/app_download_page.dart';
+import 'core/splash_screen.dart';
 import 'features/auth/auth_pages.dart';
 
 Future<void> main() async {
@@ -20,7 +21,6 @@ Future<void> main() async {
       anonKey: supabaseKey,
       debug: false,
     );
-    await PlatformConfig.instance.refresh();
     runApp(const LamhahApp());
   } catch (e) {
     print('Supabase init error: $e');
@@ -68,7 +68,31 @@ class LamhahApp extends StatelessWidget {
         }
         return null;
       },
-      home: configError ? const ErrorPage() : const AuthGate(),
+      home: configError ? const ErrorPage() : const _SplashGate(),
+    );
+  }
+}
+
+class _SplashGate extends StatefulWidget {
+  const _SplashGate();
+  @override
+  State<_SplashGate> createState() => _SplashGateState();
+}
+
+class _SplashGateState extends State<_SplashGate> {
+  bool _done = false;
+
+  @override
+  Widget build(BuildContext context) {
+    if (_done) return const AuthGate();
+    return LamhahSplashScreen(
+      initializer: () async {
+        try {
+          await PlatformConfig.instance.refresh().timeout(const Duration(seconds: 6));
+        } catch (_) {}
+        await Future.delayed(const Duration(milliseconds: 1800));
+      },
+      onFinished: () { if (mounted) setState(() => _done = true); },
     );
   }
 }
@@ -90,27 +114,13 @@ class ErrorPage extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(
-                      Icons.cloud_off_rounded,
-                      size: 54,
-                      color: Colors.redAccent,
-                    ),
+                    Icon(Icons.cloud_off_rounded, size: 54, color: Colors.redAccent),
                     SizedBox(height: 14),
-                    Text(
-                      'تعذر تهيئة الاتصال بقاعدة البيانات',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 19,
-                        fontWeight: FontWeight.bold,
-                        color: LamhahColors.navy,
-                      ),
-                    ),
+                    Text('تعذر تهيئة الاتصال بقاعدة البيانات', textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
                     SizedBox(height: 8),
-                    Text(
-                      'يرجى التأكد من تمرير متغيرات SUPABASE_URL و SUPABASE_PUBLISHABLE_KEY عبر --dart-define في إعدادات البناء (GitHub Actions).',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54),
-                    ),
+                    Text('يرجى التأكد من تمرير متغيرات SUPABASE_URL و SUPABASE_PUBLISHABLE_KEY عبر --dart-define في إعدادات البناء (GitHub Actions).',
+                        textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
                   ],
                 ),
               ),

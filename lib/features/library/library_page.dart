@@ -646,6 +646,26 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
     loadData();
   }
 
+  Future<void> _deleteItem(Map<String, dynamic> item) async {
+    final ok = await confirmDeleteDialog(context, 'حذف المادة',
+        'سيتم حذف المادة "${item['title']}" من المكتبة. سجلات الشراء ستبقى محفوظة.');
+    if (!ok) return;
+    try {
+      await supabase.from('library_items').update({'deleted_at': DateTime.now().toIso8601String(), 'status': 'deleted'}).eq('id', item['id'].toString());
+      try { await supabase.rpc('write_audit', params: {
+        'p_action': 'library_item_deleted',
+        'p_entity_table': 'library_items',
+        'p_entity_id': item['id'].toString(),
+        'p_details': {'title': item['title']},
+      }); } catch (_) {}
+      if (!mounted) return;
+      showMessage(context, 'تم حذف المادة');
+      loadData();
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر حذف المادة', isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
@@ -704,6 +724,11 @@ class _LibraryItemsAdminTabState extends State<_LibraryItemsAdminTab> {
                       tooltip: 'تعديل',
                       onPressed: () => openEditor(item: item),
                       icon: const Icon(Icons.edit_outlined, color: LamhahColors.blue),
+                    ),
+                    IconButton(
+                      tooltip: 'حذف',
+                      onPressed: () => _deleteItem(item),
+                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
                     ),
                   ],
                 ),

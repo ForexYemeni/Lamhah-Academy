@@ -1097,21 +1097,34 @@ class _AdminMedicalCaseEditPage extends StatefulWidget {
 
 class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   final _titleCtrl = TextEditingController();
+  final _subtitleCtrl = TextEditingController();
+  final _introCtrl = TextEditingController();
   final _complaintCtrl = TextEditingController();
   final _historyCtrl = TextEditingController();
+  final _symptomsCtrl = TextEditingController();
+  final _signsCtrl = TextEditingController();
   final _examCtrl = TextEditingController();
   final _labsCtrl = TextEditingController();
   final _diagnosisCtrl = TextEditingController();
   final _diffCtrl = TextEditingController();
   final _planCtrl = TextEditingController();
+  final _explanationCtrl = TextEditingController();
   final _learningPointsCtrl = TextEditingController();
+  final _patientAgeCtrl = TextEditingController();
+  final _patientGenderCtrl = TextEditingController(text: 'ذكر');
+  final _patientInfoCtrl = TextEditingController();
+  final _vitalTempCtrl = TextEditingController();
+  final _vitalHrCtrl = TextEditingController();
+  final _vitalBpCtrl = TextEditingController();
+  final _vitalRrCtrl = TextEditingController();
+  final _vitalSpo2Ctrl = TextEditingController();
   String _specialty = 'باطنة';
   String _difficulty = 'intermediate';
   String _status = 'draft';
   bool _saving = false;
   int _step = 0;
   final _specialties = const ['باطنة', 'جراحة', 'أطفال', 'نساء وتوليد', 'طوارئ', 'قلب', 'أعصاب', 'جلدية', 'عظام', 'أنف وأذن', 'عام'];
-  final List<String> _steps = ['البيانات الأساسية', 'الشكوى والتاريخ', 'الفحص والتحاليل', 'التشخيص والخطة', 'نقاط تعليمية', 'مراجعة'];
+  final List<String> _steps = ['البيانات الأساسية', 'المريض والشكوى', 'التاريخ المرضي', 'الأعراض والعل��مات', 'العلامات الحيوية', 'الفحص والتحاليل', 'التشخيصات', 'الخطة والتفسير', 'نقاط تعليمية', 'المراجعة والنشر'];
 
   @override
   void initState() {
@@ -1119,14 +1132,28 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
     final e = widget.existing;
     if (e != null) {
       _titleCtrl.text = (e['title'] ?? '').toString();
+      _subtitleCtrl.text = (e['subtitle'] ?? '').toString();
+      _introCtrl.text = (e['introduction'] ?? '').toString();
       _complaintCtrl.text = (e['chief_complaint'] ?? '').toString();
       _historyCtrl.text = (e['history'] ?? '').toString();
+      _symptomsCtrl.text = (e['symptoms'] ?? '').toString();
+      _signsCtrl.text = (e['clinical_signs'] ?? '').toString();
       _examCtrl.text = (e['examination'] ?? '').toString();
       _labsCtrl.text = (e['lab_results'] ?? '').toString();
       _diagnosisCtrl.text = (e['final_diagnosis'] ?? '').toString();
       _diffCtrl.text = (e['differential_diagnoses'] ?? '').toString();
       _planCtrl.text = (e['management_plan'] ?? '').toString();
-      _learningPointsCtrl.text = (e['explanation'] ?? '').toString();
+      _explanationCtrl.text = (e['explanation'] ?? '').toString();
+      _learningPointsCtrl.text = (e['learning_points'] is List ? (e['learning_points'] as List).join('\n• ') : (e['learning_points'] ?? '').toString());
+      _patientAgeCtrl.text = (e['patient_age'] ?? '').toString();
+      _patientGenderCtrl.text = (e['patient_gender'] ?? 'ذكر').toString();
+      _patientInfoCtrl.text = (e['patient_info'] ?? '').toString();
+      _vitalTempCtrl.text = (e['vital_temp'] ?? '').toString();
+      _vitalHrCtrl.text = (e['vital_hr'] ?? '').toString();
+      final bps = e['vital_bp_sys'], bpd = e['vital_bp_dia'];
+      _vitalBpCtrl.text = (bps != null && bpd != null) ? '$bps/$bpd' : '';
+      _vitalRrCtrl.text = (e['vital_rr'] ?? '').toString();
+      _vitalSpo2Ctrl.text = (e['vital_spo2'] ?? '').toString();
       _specialty = (e['specialty'] ?? 'باطنة').toString();
       _difficulty = (e['difficulty'] ?? 'intermediate').toString();
       _status = (e['status'] ?? 'draft').toString();
@@ -1143,19 +1170,39 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
       final tSlug = _titleCtrl.text.trim();
       final slug = 'case-$ts-${tSlug.substring(0, tSlug.length > 20 ? 20 : tSlug.length)}'
           .toLowerCase().replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
+      // Parse BP "120/80" format
+      int? bpSys, bpDia;
+      final bpMatch = RegExp(r'(\d{2,3})\s*/\s*(\d{2,3})').firstMatch(_vitalBpCtrl.text.trim());
+      if (bpMatch != null) { bpSys = int.tryParse(bpMatch.group(1)!); bpDia = int.tryParse(bpMatch.group(2)!); }
+      final lp = _learningPointsCtrl.text.trim();
+      final lpList = lp.isEmpty ? <String>[] : lp.split('\n').where((s) => s.trim().isNotEmpty).map((s) => s.replaceAll(RegExp(r'^[•\-\*\s]+'), '').trim()).toList();
       final payload = <String, dynamic>{
         'title': _titleCtrl.text.trim(),
+        'subtitle': _subtitleCtrl.text.trim(),
+        'introduction': _introCtrl.text.trim(),
         'slug': slug,
         'specialty': _specialty,
         'difficulty': _difficulty,
+        'patient_age': int.tryParse(_patientAgeCtrl.text.trim()),
+        'patient_gender': _patientGenderCtrl.text.trim(),
+        'patient_info': _patientInfoCtrl.text.trim(),
         'chief_complaint': _complaintCtrl.text.trim(),
         'history': _historyCtrl.text.trim(),
+        'symptoms': _symptomsCtrl.text.trim(),
+        'clinical_signs': _signsCtrl.text.trim(),
         'examination': _examCtrl.text.trim(),
         'lab_results': _labsCtrl.text.trim(),
+        'vital_temp': num.tryParse(_vitalTempCtrl.text.trim()),
+        'vital_hr': int.tryParse(_vitalHrCtrl.text.trim()),
+        'vital_bp_sys': bpSys,
+        'vital_bp_dia': bpDia,
+        'vital_rr': int.tryParse(_vitalRrCtrl.text.trim()),
+        'vital_spo2': int.tryParse(_vitalSpo2Ctrl.text.trim()),
         'final_diagnosis': _diagnosisCtrl.text.trim(),
         'differential_diagnoses': _diffCtrl.text.trim(),
         'management_plan': _planCtrl.text.trim(),
-        'explanation': _learningPointsCtrl.text.trim(),
+        'explanation': _explanationCtrl.text.trim(),
+        'learning_points': lpList,
         'status': publish ? 'published' : _status,
       };
       if (publish) payload['published_at'] = DateTime.now().toUtc().toIso8601String();
@@ -1229,10 +1276,14 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   Widget _buildStep() {
     switch (_step) {
       case 0: return _step1Basic();
-      case 1: return _stepComplaint();
-      case 2: return _stepExamLabs();
-      case 3: return _stepDiagnosis();
-      case 4: return _stepLearning();
+      case 1: return _stepPatient();
+      case 2: return _stepComplaint();
+      case 3: return _stepSymptoms();
+      case 4: return _stepVitals();
+      case 5: return _stepExamLabs();
+      case 6: return _stepDiagnosis();
+      case 7: return _stepPlanExplanation();
+      case 8: return _stepLearning();
       default: return _stepReview();
     }
   }
@@ -1249,6 +1300,10 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
   Widget _step1Basic() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.title_rounded, 'عنوان الحالة', 'اختر عنواناً سريرياً واضحاً'),
     _luxuryField(_titleCtrl, 'عنوان الحالة', Icons.title, hint: 'مثال: ألم بطني حاد في الربع السفلي الأيمن'),
+    const SizedBox(height: 8),
+    _luxuryField(_subtitleCtrl, 'عنوان مختصر جذاب', Icons.short_text_rounded, hint: 'جملة تلخص الحالة في بضع كلمات'),
+    const SizedBox(height: 8),
+    _luxuryField(_introCtrl, 'مقدمة الحالة', Icons.subject_rounded, lines: 3, hint: 'نظرة عامة تمهيدية عن الحالة وأهميتها السريرية'),
     const SizedBox(height: 8),
     _sectionHeader(Icons.category_rounded, 'التصنيف', 'التخصص ومستوى الصعوبة'),
     Row(children: [
@@ -1268,36 +1323,91 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
     ]),
   ]);
 
-  Widget _stepComplaint() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _sectionHeader(Icons.sick_outlined, 'الشكوى الرئيسية', 'ما الذي جاء المريض لأجله؟'),
-    _luxuryField(_complaintCtrl, 'Chief Complaint (CC)', Icons.sick, lines: 2),
+  Widget _stepPatient() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.person_outline_rounded, 'بيانات المريض الافتراضية', 'بيانات تعليمية وهمية'),
+    Row(children: [
+      Expanded(child: _luxuryField(_patientAgeCtrl, 'العمر', Icons.cake_rounded)),
+      const SizedBox(width: 10),
+      Expanded(child: DropdownButtonFormField<String>(value: _patientGenderCtrl.text.isEmpty ? 'ذكر' : _patientGenderCtrl.text,
+        decoration: appInput('الجنس', Icons.person_outline),
+        items: const [
+          DropdownMenuItem(value: 'ذكر', child: Text('ذكر')),
+          DropdownMenuItem(value: 'أنثى', child: Text('أنثى')),
+        ],
+        onChanged: (v) => setState(() => _patientGenderCtrl.text = v ?? 'ذكر'))),
+    ]),
+    _luxuryField(_patientInfoCtrl, 'معلومات المريض الافتراضية', Icons.info_outline_rounded, lines: 3,
+        hint: 'مثل: مريض افتراضي يعمل كـ، لا يعاني من أمراض مزمنة...'),
     const SizedBox(height: 8),
-    _sectionHeader(Icons.history_edu_rounded, 'التاريخ المرضي', 'History of Present Illness (HPI) + Past Medical History'),
-    _luxuryField(_historyCtrl, 'التاريخ المرضي الكامل', Icons.medical_information_outlined, lines: 6,
-        hint: 'بداية الأعراض، المدة، العوامل المحفزة/المخففة، التاريخ المرضي السابق، الأدوية، الحساسية...'),
+    _sectionHeader(Icons.sick_outlined, 'الشكوى الرئيسية', 'Chief Complaint (CC)'),
+    _luxuryField(_complaintCtrl, 'الشكوى الرئيسية', Icons.sick, lines: 2,
+        hint: 'الشكوى الأساسية التي جاء المريض من أجلها والمدة'),
+  ]);
+
+  Widget _stepComplaint() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.history_edu_rounded, 'التاريخ المرضي', 'History of Present Illness (HPI)'),
+    _luxuryField(_historyCtrl, 'التاريخ المرضي الكامل', Icons.medical_information_outlined, lines: 8,
+        hint: 'بداية الأعراض، المدة، تطور الحالة، العوامل المحفزة/المخففة، التاريخ المرضي السابق، الأدوية، الحساسية...'),
+  ]);
+
+  Widget _stepSymptoms() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.sick_rounded, 'الأعراض', 'Symptoms - ما يشكو منه المريض'),
+    _luxuryField(_symptomsCtrl, 'قائمة الأعراض', Icons.sentiment_neutral_rounded, lines: 6,
+        hint: 'اذكر كل عرض مع وصفه ومدته وشدته: مثال:\n• ألم حاد في البطن (منذ 6 ساعات)\n• غثيان وقيء مرتين'),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.visibility_outlined, 'العلامات السريرية', 'Clinical Signs - ما يكتشفه الفاحص'),
+    _luxuryField(_signsCtrl, 'العلامات السريرية', Icons.fact_check_outlined, lines: 6,
+        hint: 'العلامات الظاهرة للفاحص: تعرق، شحوب، حمى، إيلام عند الجس، أصوات غير طبيعية...'),
+  ]);
+
+  Widget _stepVitals() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    _sectionHeader(Icons.monitor_heart_rounded, 'العلامات الحيوية', 'Vital Signs - اترك الحقل فارغاً إذا غير متوفر'),
+    Row(children: [
+      Expanded(child: _luxuryField(_vitalTempCtrl, 'الحرارة (مئوية)', Icons.thermostat_rounded)),
+      const SizedBox(width: 10),
+      Expanded(child: _luxuryField(_vitalHrCtrl, 'معدل النبض (bpm)', Icons.favorite_rounded)),
+    ]),
+    Row(children: [
+      Expanded(child: _luxuryField(_vitalBpCtrl, 'ضغط الدم (مثل 120/80)', Icons.bloodtype_rounded)),
+      const SizedBox(width: 10),
+      Expanded(child: _luxuryField(_vitalRrCtrl, 'معدل التنفس', Icons.air_rounded)),
+    ]),
+    Row(children: [
+      Expanded(child: _luxuryField(_vitalSpo2Ctrl, 'تشبع الأكسجين SpO₂ (%)', Icons.water_drop_rounded)),
+      const SizedBox(width: 10),
+      const Expanded(child: SizedBox()),
+    ]),
+    const SizedBox(height: 10),
+    _infoBox(Icons.info_outline_rounded, 'اترك أي قيمة غير متوفرة فارغة. لا تضف قيماً افتراضية.'),
   ]);
 
   Widget _stepExamLabs() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-    _sectionHeader(Icons.fact_check_outlined, 'الفحص السريري', 'Physical Examination - Vital signs + Systemic exam'),
-    _luxuryField(_examCtrl, 'نتائج الفحص السريري', Icons.favorite_outline_rounded, lines: 6,
-        hint: 'العلامات الحيوية، فحص عام، فحص موجه للجهاز المصاب...'),
+    _sectionHeader(Icons.fact_check_outlined, 'الفحص السريري', 'Physical Examination'),
+    _luxuryField(_examCtrl, 'نتائج الفحص السريري المفصّل', Icons.stethoscope_rounded, lines: 7,
+        hint: 'فحص عام + فحص موجه للجهاز المصاب + النتائج الطبيعية وغير الطبيعية'),
     const SizedBox(height: 8),
     _sectionHeader(Icons.science_outlined, 'التحاليل والصور', 'Investigations & Imaging'),
-    _luxuryField(_labsCtrl, 'نتائج المختبر والصور الطبية', Icons.biotech_rounded, lines: 5,
+    _luxuryField(_labsCtrl, 'نتائج المختبر والصور الطبية', Icons.biotech_rounded, lines: 6,
         hint: 'CBC, electrolytes, imaging (X-ray/CT/US), ECG... مع النتائج الرئيسية.'),
   ]);
 
   Widget _stepDiagnosis() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.lightbulb_outline_rounded, 'التشخيص النهائي', 'Final Diagnosis'),
-    _luxuryField(_diagnosisCtrl, 'التشخيص النهائي', Icons.medical_services_rounded, lines: 2),
+    _luxuryField(_diagnosisCtrl, 'التشخيص النهائي', Icons.medical_services_rounded, lines: 3),
     const SizedBox(height: 8),
     _sectionHeader(Icons.help_outline_rounded, 'التشخيصات التفريقية', 'Differential Diagnoses'),
-    _luxuryField(_diffCtrl, 'قائمة التشخيصات التفريقية', Icons.list_alt_rounded, lines: 4,
-        hint: 'اذكر التشخيصات البديلة وكيف استثنيتها بالفحص والتحاليل.'),
-    const SizedBox(height: 8),
+    _luxuryField(_diffCtrl, 'قائمة التشخيصات التفريقية', Icons.list_alt_rounded, lines: 5,
+        hint: 'اذكر كل تشخيص بديل مع الأدلة المؤيدة والمعارضة له.'),
+  ]);
+
+  Widget _stepPlanExplanation() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
     _sectionHeader(Icons.medication_outlined, 'الخطة العلاجية', 'Management Plan'),
     _luxuryField(_planCtrl, 'الخطة العلاجية والإرشادات', Icons.healing_rounded, lines: 5,
-        hint: 'العلاج الدوائي، التدخلات، المتابعة، إرشادات للمريض.'),
+        hint: 'المبادئ العامة، الفحوصات الإضافية، العلاج، المتابعة، المضاعفات المحتملة، علامات الخطر.'),
+    const SizedBox(height: 8),
+    _sectionHeader(Icons.menu_book_rounded, 'التفسير العلمي', 'Scientific Explanation'),
+    _luxuryField(_explanationCtrl, 'شرح علمي للحالة', Icons.auto_stories_rounded, lines: 5,
+        hint: 'ربط الأعراض والعلامات والفحوصات بالتشخيص النهائي، تفسير الآليات الفسيولوجية...'),
   ]);
 
   Widget _stepLearning() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -1313,19 +1423,25 @@ class _AdminMedicalCaseEditPageState extends State<_AdminMedicalCaseEditPage> {
     _sectionHeader(Icons.preview_outlined, 'مراجعة قبل النشر', 'راجع جميع الحقول قبل النشر'),
     const SizedBox(height: 8),
     _previewTile('العنوان', _titleCtrl.text, Icons.title),
+    if (_subtitleCtrl.text.isNotEmpty) _previewTile('العنوان المختصر', _subtitleCtrl.text, Icons.short_text),
     _previewTile('التخصص', _specialty, Icons.category),
     _previewTile('المستوى', levelLabelAr(_difficulty), Icons.bar_chart),
+    _previewTile('المريض', '${_patientAgeCtrl.text} سنة / ${_patientGenderCtrl.text}', Icons.person),
     _previewTile('الشكوى الرئيسية', _complaintCtrl.text, Icons.sick),
     _previewTile('التاريخ المرضي', _historyCtrl.text, Icons.history),
+    _previewTile('الأعراض', _symptomsCtrl.text, Icons.sick),
+    _previewTile('العلامات السريرية', _signsCtrl.text, Icons.visibility),
+    _previewTile('العلامات الحيوية', 'T: ${_vitalTempCtrl.text} | HR: ${_vitalHrCtrl.text} | BP: ${_vitalBpCtrl.text} | RR: ${_vitalRrCtrl.text} | SpO2: ${_vitalSpo2Ctrl.text}%', Icons.monitor_heart),
     _previewTile('الفحص السريري', _examCtrl.text, Icons.fact_check),
     _previewTile('التحاليل', _labsCtrl.text, Icons.science),
     _previewTile('التشخيص', _diagnosisCtrl.text, Icons.lightbulb),
     _previewTile('التشخيصات التفريقية', _diffCtrl.text, Icons.help),
     _previewTile('الخطة العلاجية', _planCtrl.text, Icons.medication),
+    _previewTile('التفسير العلمي', _explanationCtrl.text, Icons.menu_book),
     _previewTile('النقاط التعليمية', _learningPointsCtrl.text, Icons.school),
     const SizedBox(height: 20),
     _infoBox(Icons.check_circle_outline,
-        'يمكنك حفظ الحالة كمسودة بالضغط على زر "مسودة" أو نشرها فوراً بالضغط على "نشر الحالة". يمكنك إضافة الأسئلة التفاعلية (الكويز) لاحقاً من صفحة إدارة الحالة.'),
+        'يمكنك حفظ الحالة كمسودة بالضغط على زر "مسودة" أو نشرها فوراً بالضغط على "نشر الحالة". يمكنك إضافة الصور الطبية والأسئلة التفاعلية لاحقاً.'),
   ]);
 
   Widget _sectionHeader(IconData i, String t, String sub) => Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [
