@@ -46,6 +46,10 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
   bool loadingEntitlement = true;
   bool _firstLoad = true;
 
+  List<Map<String, dynamic>> _conversations = [];
+  String? _currentConvId;
+  bool _loadingConvs = false;
+
   StreamSubscription<dynamic>? _authSub;
 
   @override
@@ -62,18 +66,20 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         planName = null;
         loadingEntitlement = true;
         _firstLoad = true;
+        _conversations = [];
+        _currentConvId = null;
       });
       if (session != null) {
         loadStatus();
-        loadHistory();
         loadPlans();
+        _loadConversations();
       } else {
         setState(() => loadingEntitlement = false);
       }
     });
     loadStatus();
-    loadHistory();
     loadPlans();
+    _loadConversations();
   }
 
   @override
@@ -136,19 +142,122 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     }
   }
 
-  Future<void> loadHistory() async {
+  Future<void> _loadConversations() async {
     try {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null) return;
-      final rows = await supabase.from('ai_chat_messages')
-          .select('role, content')
+      setState(() { _loadingConvs = true; });
+      final convRows = await supabase.from('ai_conversations')
+          .select('id, title, created_at, updated_at')
           .eq('user_id', uid)
-          .order('created_at', ascending: false)
-          .limit(50);
-      final list = List<Map<String, dynamic>>.from(rows).reversed.toList();
+          .eq('is_deleted', false)
+          .order('updated_at', ascending: false);
+      List<Map<String, dynamic>> convs = List<Map<String, dynamic>>.from(convRows);
+      String? convId;
+      if (convs.isNotEmpty) {
+        convId = convs.first['id'].toString();
+      } else {
+        try {
+          final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
+          convId = newId.toString();
+          convs.insert(0, <String, dynamic>{
+            'id': convId, 'title': 'محادثة جديدة',
+            'created_at': DateTime.now().toIso8601String(),
+            'updated_at': DateTime.now().toIso8601String(),
+          });
+        } catch (_) {}
+      }
+      List<Map<String, dynamic>> msgs = [];
+      if (convId != null) {
+        try {
+          final mRows = await supabase.from('ai_chat_messages')
+              .select('role, content, created_at')
+              .eq('user_id', uid)
+              .eq('conversation_id', convId)
+              .order('created_at', ascending: true)
+              .limit(200);
+          msgs = List<Map<String, dynamic>>.from(mRows);
+        } catch (_) {}
+      }
       if (!mounted) return;
-      setState(() => messages = list);
+      setState(() {
+        _conversations = convs;
+        _currentConvId = convId;
+        messages = msgs;
+        _loadingConvs = false;
+      });
       _scrollToBottom();
+    } catch (_) {
+      if (mounted) setState(() { _loadingConvs = false; });
+    }
+  }
+
+  Future<void> _switchConversation(String convId) async {
+    try {
+      final uid = supabase.auth.currentUser?.id;
+      if (uid == null) return;
+      final mRows = await supabase.from('ai_chat_messages')
+          .select('role, content, created_at')
+          .eq('user_id', uid)
+          .eq('conversation_id', convId)
+          .order('created_at', ascending: true)
+          .limit(200);
+      final list = List<Map<String, dynamic>>.from(mRows);
+      if (!mounted) return;
+      setState(() { _currentConvId = convId; messages = list; });
+      _scrollToBottom();
+    } catch (_) {}
+  }
+
+  Future<void> _newConversation() async {
+    try {
+      final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
+      final convId = newId.toString();
+      if (!mounted) return;
+      setState(() {
+        _conversations.insert(0, <String, dynamic>{
+          'id': convId, 'title': 'محادثة جديدة',
+          'created_at': DateTime.now().toIso8601String(),
+          'updated_at': DateTime.now().toIso8601String(),
+        });
+        _currentConvId = convId;
+        messages = [];
+        controller.clear();
+      });
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر إنشاء محادثة جديدة', isError: true);
+    }
+  }
+
+  Future<void> _deleteConversation(String convId) async {
+    final ok = await confirmDeleteDialog(context, 'حذف المحادثة', 'سيتم حذف هذه المحادثة وسجل رسائلها نهائياً.');
+    if (!ok) return;
+    try {
+      await supabase.from('ai_conversations').update({'is_deleted': true}).eq('id', convId);
+      try { await supabase.from('ai_chat_messages').delete().eq('conversation_id', convId); } catch (_) {}
+      if (!mounted) return;
+      setState(() { _conversations.removeWhere((c) => c['id'].toString() == convId); });
+      if (_currentConvId == convId) {
+        if (_conversations.isNotEmpty) {
+          _switchConversation(_conversations.first['id'].toString());
+        } else {
+          _newConversation();
+        }
+      }
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر حذف المحادثة', isError: true);
+    }
+  }
+
+  Future<void> _refreshConvs() async {
+    try {
+      final uid = supabase.auth.currentUser?.id;
+      if (uid == null) return;
+      final rows = await supabase.from('ai_conversations')
+          .select('id, title, created_at, updated_at')
+          .eq('user_id', uid).eq('is_deleted', false)
+          .order('updated_at', ascending: false).limit(50);
+      if (mounted) setState(() { _conversations = List<Map<String, dynamic>>.from(rows); });
     } catch (_) {}
   }
 
@@ -251,14 +360,23 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       _scrollToBottom();
       // Save messages and increment usage counter
       if (reply != null && reply.isNotEmpty) {
-        try {
-          // Save both messages to DB
-          await supabase.from('ai_chat_messages').insert([
-            {'user_id': uid, 'role': 'user', 'content': text},
-            {'user_id': uid, 'role': 'assistant', 'content': reply, 'model': (data['model'] ?? '').toString()},
-          ]);
-        } catch (_) {}
-        // Increment usage (SECURITY DEFINER RPC - now works with user JWT)
+        String? cid = _currentConvId;
+        if (cid == null) {
+          try {
+            final newId = await supabase.rpc('ai_get_or_create_conversation', params: {'p_title': 'محادثة جديدة'});
+            cid = newId.toString();
+            if (mounted) setState(() { _currentConvId = cid; });
+          } catch (_) {}
+        }
+        if (cid != null) {
+          try {
+            await supabase.from('ai_chat_messages').insert([
+              {'user_id': uid, 'role': 'user', 'content': text, 'conversation_id': cid},
+              {'user_id': uid, 'role': 'assistant', 'content': reply, 'model': (data['model'] ?? '').toString(), 'conversation_id': cid},
+            ]);
+            _refreshConvs();
+          } catch (_) {}
+        }
         try {
           await supabase.rpc('increment_ai_usage', params: {
             'p_uid': uid,
@@ -267,7 +385,6 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           });
         } catch(_) {}
       }
-      // Refresh status from server (will read the updated counter)
       loadStatus();
     } catch (e) {
       if (!mounted) return;
@@ -654,36 +771,23 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
         title: const Text('مساعد لمحة الذكي'),
         actions: [
           IconButton(
+            icon: const Icon(Icons.add),
+            tooltip: 'محادثة جديدة',
+            onPressed: _newConversation,
+          ),
+          IconButton(
             icon: const Icon(Icons.subscriptions_rounded),
             tooltip: 'اشتراكي وطلباتي',
             onPressed: _showMySubscriptions,
           ),
-          IconButton(
-            icon: const Icon(Icons.delete_sweep_outlined),
-            tooltip: 'مسح المحادثة',
-            onPressed: () async {
-              final ok = await showDialog<bool>(
-                context: context,
-                builder: (c) => AlertDialog(
-                  title: const Text('مسح المحادثة'),
-                  content: const Text('هل تريد مسح جميع الرسائل السابقة؟ لا يمكن التراجع عن هذا.'),
-                  actions: [
-                    TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-                    TextButton(onPressed: () => Navigator.pop(c, true), style: TextButton.styleFrom(foregroundColor: Colors.red), child: const Text('مسح')),
-                  ],
-                ),
-              );
-              if (ok == true) {
-                try {
-                  final uid = supabase.auth.currentUser?.id;
-                  if (uid != null) await supabase.from('ai_chat_messages').delete().eq('user_id', uid);
-                } catch(_) {}
-                setState(() => messages.clear());
-              }
-            },
-          ),
+          Builder(builder: (ctx) => IconButton(
+            icon: const Icon(Icons.menu),
+            tooltip: 'سجل المحادثات',
+            onPressed: () => Scaffold.of(ctx).openEndDrawer(),
+          )),
         ],
       ),
+      endDrawer: _buildDrawer(),
       body: Column(
         children: [
           if (disabled)
@@ -833,6 +937,65 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildDrawer() {
+    return Drawer(
+      child: SafeArea(child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            color: LamhahColors.navy,
+            width: double.infinity,
+            child: const Text('سجل المحادثات', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: LamhahColors.emerald),
+                icon: const Icon(Icons.add),
+                label: const Text('محادثة جديدة'),
+                onPressed: () { Navigator.pop(context); _newConversation(); },
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(child: _loadingConvs
+            ? const Center(child: CircularProgressIndicator())
+            : _conversations.isEmpty
+              ? const Center(child: Text('لا توجد محادثات', style: TextStyle(color: Colors.black54)))
+              : ListView.separated(
+                  itemCount: _conversations.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1),
+                  itemBuilder: (ctx2, i) {
+                    final c = _conversations[i];
+                    final cid = c['id'].toString();
+                    final isCur = cid == _currentConvId;
+                    final title = (c['title']?.toString() ?? 'محادثة').trim();
+                    final date = c['updated_at']?.toString() ?? '';
+                    String dateStr = '';
+                    if (date.length > 9) dateStr = date.substring(0, 10).replaceAll('-', '/');
+                    return ListTile(
+                      leading: Icon(isCur ? Icons.forum_rounded : Icons.mode_comment_outlined,
+                                   color: isCur ? LamhahColors.emerald : Colors.black45),
+                      title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(fontWeight: isCur ? FontWeight.bold : FontWeight.normal)),
+                      subtitle: dateStr.isNotEmpty ? Text(dateStr, style: const TextStyle(fontSize: 11)) : null,
+                      selected: isCur,
+                      trailing: IconButton(
+                        icon: const Icon(Icons.delete_outline, color: Colors.red, size: 20),
+                        onPressed: () { Navigator.pop(context); _deleteConversation(cid); },
+                      ),
+                      onTap: () { Navigator.pop(context); _switchConversation(cid); },
+                    );
+                  },
+                ),
+          ),
+        ],
+      )),
     );
   }
 }
