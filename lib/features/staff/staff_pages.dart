@@ -3,6 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../community/community_page.dart' show CommunityAdminPage;
+import '../library/library_page.dart' show LibraryAdminPage;
+import '../live/live_sessions_page.dart' show LiveAdminPage;
+import '../medical/medical_cases_page.dart' show MedicalCasesAdminPage;
+import '../payments/payments_and_wallet_page.dart' show PaymentsWalletPage;
+import '../admin/super_admin_page.dart' show SuperAdminPage;
 
 // ======================================================
 // LAMHAH STAFF — Supervisors & Employees RBAC System
@@ -1149,23 +1155,38 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     );
   }
 
+  void _navTo(Widget page) {
+    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+  }
+
   Widget _actionGrid() {
     final actions = <_StaffAction>[];
     final p = permissions;
-    void hasAny(bool Function(String key) check, String title, IconData icon, Color color) {
+    void hasAny(bool Function(String key) check, String title, IconData icon, Color color, VoidCallback onTap) {
       final keys = p.keys.where((k) => check(k)).toList();
-      if (keys.any((k) => p[k] == true)) actions.add(_StaffAction(title, icon, color, () {}));
+      if (keys.any((k) => p[k] == true)) actions.add(_StaffAction(title, icon, color, onTap));
     }
-    hasAny((k) => k.contains('course') || k.contains('lesson'), 'الدورات', Icons.video_library_rounded, LamhahColors.blue);
-    hasAny((k) => k.contains('medical'), 'الحالات الطبية', Icons.medical_services_rounded, Colors.teal);
-    hasAny((k) => k.contains('library'), 'المكتبة', Icons.menu_book_rounded, Colors.brown);
-    hasAny((k) => k.contains('atlas'), 'الأطلس الطبي', Icons.public_rounded, Colors.indigo);
-    hasAny((k) => k.contains('live') || k.contains('attendance'), 'الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent);
-    hasAny((k) => k.contains('community') || k.contains('report') || k.contains('post') || k.contains('comment') || k.contains('warn') || k.contains('restrict'), 'المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple);
-    hasAny((k) => k.contains('user') || k.contains('enrollment') || k.contains('progress') || k.contains('instructor') || k.contains('application'), 'المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F));
-    hasAny((k) => k.contains('payment') || k.contains('payout'), 'المدفوعات', Icons.payments_rounded, Colors.green);
-    hasAny((k) => k.contains('staff'), 'فريق العمل', Icons.badge_rounded, Colors.deepOrange);
-    if (p['view_reports'] == true) actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey, () {}));
+    final isAdm = p.isNotEmpty && p.values.any((v) => v == true);
+    hasAny((k) => k.contains('course') || k.contains('lesson'), 'الدورات', Icons.video_library_rounded, LamhahColors.blue,
+      () => _navTo(const SuperAdminPage()));
+    hasAny((k) => k.contains('medical'), 'الحالات الطبية', Icons.medical_services_rounded, Colors.teal,
+      () => _navTo(const MedicalCasesAdminPage()));
+    hasAny((k) => k.contains('library'), 'المكتبة', Icons.menu_book_rounded, Colors.brown,
+      () => _navTo(const LibraryAdminPage()));
+    hasAny((k) => k.contains('atlas'), 'الأطلس الطبي', Icons.public_rounded, Colors.indigo,
+      () => _navTo(const SuperAdminPage()));
+    hasAny((k) => k.contains('live') || k.contains('attendance'), 'الجلسات المباشرة', Icons.live_tv_rounded, Colors.redAccent,
+      () => _navTo(const LiveAdminPage()));
+    hasAny((k) => k.contains('community') || k.contains('report') || k.contains('post') || k.contains('comment') || k.contains('warn') || k.contains('restrict'), 'المجتمع والبلاغات', Icons.forum_rounded, Colors.deepPurple,
+      () => _navTo(const CommunityAdminPage()));
+    hasAny((k) => k.contains('user') || k.contains('enrollment') || k.contains('progress') || k.contains('instructor') || k.contains('application'), 'المستخدمون', Icons.people_alt_rounded, const Color(0xFFB7791F),
+      () => _navTo(const PaymentsWalletPage()));
+    hasAny((k) => k.contains('payment') || k.contains('payout'), 'المدفوعات', Icons.payments_rounded, Colors.green,
+      () => _navTo(const PaymentsWalletPage()));
+    hasAny((k) => k.contains('staff'), 'فريق العمل', Icons.badge_rounded, Colors.deepOrange,
+      () => _navTo(const SuperAdminPage()));
+    if (p['view_reports'] == true) actions.add(_StaffAction('التقارير', Icons.insights_rounded, Colors.blueGrey,
+      () => _navTo(const SuperAdminPage())));
     if (actions.isEmpty) {
       return Card(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -1189,9 +1210,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         borderRadius: BorderRadius.circular(14),
-        onTap: () {
-          showMessage(context, 'قسم "${a.title}" قيد التفعيل', isError: false);
-        },
+        onTap: a.onTap,
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 6),
           child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
