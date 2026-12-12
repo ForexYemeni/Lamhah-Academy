@@ -1,3 +1,7 @@
+// ai-test-connection v2 - security hardening
+// v2 changes: ADMIN-ONLY gate. The function now requires a valid authenticated
+// JWT belonging to an active admin/superadmin profile. Previously anyone with
+// the public anon key could use this endpoint as a free "API key validator".
 import { serve } from "https://deno.land/std@0.177.0/http/server.ts";
 
 const CORS = {
@@ -11,6 +15,16 @@ function respond(obj: any, status = 200) {
     status,
     headers: { ...CORS, "Content-Type": "application/json" },
   });
+}
+
+function decodeJwt(t: string): any | null {
+  try {
+    const p = t.replace(/^Bearer\s+/i, "").split(".");
+    if (p.length < 2) return null;
+    return JSON.parse(atob(p[1].replace(/-/g, "+").replace(/_/g, "/")));
+  } catch {
+    return null;
+  }
 }
 
 // Test one OpenAI-compatible model
@@ -155,6 +169,33 @@ serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 204, headers: CORS });
   }
+
+  // ---- v2 ADMIN GATE -------------------------------------------------
+  const surl = Deno.env.get("SUPABASE_URL") ?? "";
+  const skey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  if (!surl || !skey) return respond({ success: false, error: "server_not_configured", v: 2 }, 500);
+
+  const authHeader = req.headers.get("Authorization") ?? "";
+  const jwt = decodeJwt(authHeader);
+  const uid = jwt?.sub ?? "";
+  if (!uid) return respond({ success: false, error: "auth_required", v: 2 }, 401);
+
+  try {
+    const r = await fetch(`${surl}/rest/v1/profiles?id=eq.${uid}&select=role,account_status`, {
+      headers: { apikey: skey, Authorization: "Bearer " + skey },
+    });
+    if (!r.ok) return respond({ success: false, error: "auth_check_failed", v: 2 }, 403);
+    const rows = await r.json();
+    const prof = Array.isArray(rows) ? rows[0] : null;
+    const role = String(prof?.role ?? "");
+    const status = String(prof?.account_status ?? "");
+    if (!["admin", "superadmin"].includes(role) || status !== "active") {
+      return respond({ success: false, error: "forbidden_admin_only", v: 2 }, 403);
+    }
+  } catch {
+    return respond({ success: false, error: "auth_check_failed", v: 2 }, 403);
+  }
+  // ---------------------------------------------------------------------
 
   try {
     const body = await req.json().catch(() => ({}));
