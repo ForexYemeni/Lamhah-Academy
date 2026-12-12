@@ -120,11 +120,11 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
       appBar: AppBar(
         title: const Text('الحالة الطبية اليومية'),
         actions: [
-          if (isAdmin)
+          if (isAdmin || isInstructor)
             IconButton(
-              tooltip: 'إدارة الحالات',
+              tooltip: isAdmin ? 'إدارة الحالات' : 'حالاتي',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicalCasesAdminPage())),
-              icon: const Icon(Icons.admin_panel_settings_rounded),
+              icon: Icon(isAdmin ? Icons.admin_panel_settings_rounded : Icons.folder_rounded),
             ),
         ],
       ),
@@ -260,9 +260,9 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
             ),
       floatingActionButton: canCreate
           ? FloatingActionButton.extended(
-              onPressed: _showCreateCaseDialog,
+              onPressed: _openCreate,
               icon: const Icon(Icons.add_circle_outline_rounded),
-              label: const Text('حالة جديدة'),
+              label: Text(isAdmin ? 'إضافة حالة' : 'إرسال حالة جديدة'),
               backgroundColor: LamhahColors.navy,
               foregroundColor: Colors.white,
             )
@@ -873,17 +873,32 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   List<Map<String, dynamic>> cases = [];
   String? loadError;
   String _filter = 'all';
+  bool _isAdmin = false;
+  String? _myId;
 
   @override
   void initState() {
     super.initState();
-    load();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final u = supabase.auth.currentUser;
+    _myId = u?.id;
+    if (u != null) {
+      try {
+        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
+        if (mounted) setState(() { _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin'; });
+      } catch (_) {}
+    }
+    await load();
   }
 
   Future<void> load() async {
     setState(() { loading = true; loadError = null; });
     try {
       var q = supabase.from('medical_cases').select('*');
+      if (!_isAdmin && _myId != null) q = q.eq('author_id', _myId!);
       if (_filter == 'draft') q = q.eq('status', 'draft');
       else if (_filter == 'pending_review') q = q.eq('status', 'pending_review');
       else if (_filter == 'published') q = q.eq('status', 'published');
@@ -970,15 +985,15 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
     if (loading) return pageLoading(label: 'جاري التحميل...');
     return Scaffold(
       appBar: AppBar(
-        title: const Text('إدارة الحالات الطبية'),
+        title: Text(_isAdmin ? 'إدارة الحالات الطبية' : 'حالاتي الطبية'),
         actions: [
-          IconButton(tooltip: 'إضافة حالة', onPressed: _openCreate,
+          IconButton(tooltip: _isAdmin ? 'إضافة حالة' : 'إرسال حالة جديدة', onPressed: _openCreate,
             icon: const Icon(Icons.add_circle_outline)),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _openCreate, icon: const Icon(Icons.add),
-        label: const Text('حالة جديدة'),
+        label: Text(_isAdmin ? 'حالة جديدة' : 'إرسال حالة جديدة'),
         backgroundColor: LamhahColors.navy, foregroundColor: LamhahColors.gold,
       ),
       body: RefreshIndicator(onRefresh: load, child: loadError != null
@@ -1078,11 +1093,11 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
           const Divider(height: 1),
           const SizedBox(height: 6),
           Wrap(spacing: 6, runSpacing: 6, children: [
-            if (status != 'published') FilledButton.tonalIcon(
+            if (_isAdmin && status != 'published') FilledButton.tonalIcon(
               style: FilledButton.styleFrom(backgroundColor: Colors.green.shade50, foregroundColor: Colors.green.shade800, visualDensity: VisualDensity.compact),
               onPressed: () => setStatus(c, 'published'),
               icon: const Icon(Icons.publish_rounded, size: 15), label: const Text('نشر')),
-            if (c['is_case_of_day'] != true) OutlinedButton.icon(
+            if (_isAdmin && c['is_case_of_day'] != true) OutlinedButton.icon(
               style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, foregroundColor: Colors.teal),
               onPressed: () => setStatus(c, status, caseOfDay: true),
               icon: const Icon(Icons.wb_twilight_rounded, size: 14), label: const Text('حالة اليوم')),
