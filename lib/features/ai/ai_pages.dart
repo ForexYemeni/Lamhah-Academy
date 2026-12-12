@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_markdown/flutter_markdown.dart';
@@ -307,13 +308,19 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
     });
     _scrollToBottom();
 
-    // Persist user message immediately so nothing is lost
+    // Persist user message immediately via SECURITY DEFINER RPC (atomic, with auto-title + touch)
     if (cid != null) {
       try {
-        await supabase.from('ai_chat_messages').insert({
-          'user_id': uid, 'role': 'user', 'content': text, 'conversation_id': cid,
+        await supabase.rpc('ai_save_message', params: {
+          'p_conversation_id': cid,
+          'p_role': 'user',
+          'p_content': text,
+          'p_model': '',
+          'p_auto_title': true,
         });
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('ai save user msg failed: $e');
+      }
     }
     try {
       final history = messages.length > 1
@@ -385,21 +392,17 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       _scrollToBottom();
       if (replyOk && cid != null) {
         try {
-          await supabase.from('ai_chat_messages').insert({
-            'user_id': uid, 'role': 'assistant', 'content': reply!,
-            'model': (data['model'] ?? '').toString(), 'conversation_id': cid,
+          await supabase.rpc('ai_save_message', params: {
+            'p_conversation_id': cid,
+            'p_role': 'assistant',
+            'p_content': reply!,
+            'p_model': (data['model'] ?? '').toString(),
+            'p_auto_title': false,
           });
-          // Auto-title new conversations
-          try {
-            final curConv = _conversations.firstWhere((c) => c['id'].toString() == cid, orElse: () => {});
-            final curTitle = (curConv['title'] ?? '').toString();
-            if (curTitle.isEmpty || curTitle == 'محادثة جديدة') {
-              final newTitle = text.length > 40 ? '${text.substring(0, 40)}…' : text;
-              await supabase.from('ai_conversations').update({'title': newTitle}).eq('id', cid);
-            }
-          } catch (_) {}
           _refreshConvs();
-        } catch (_) {}
+        } catch (e) {
+          debugPrint('ai save assistant msg failed: $e');
+        }
         try {
           await supabase.rpc('increment_ai_usage', params: {
             'p_uid': uid,

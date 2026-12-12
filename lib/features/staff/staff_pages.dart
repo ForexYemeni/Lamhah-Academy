@@ -975,6 +975,8 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     setState(() => loading = true);
     try {
       final uid = supabase.auth.currentUser!.id;
+      // Ensure admin users get a staff record auto-provisioned
+      try { await supabase.rpc('staff_get_my_record'); } catch (_) {}
       final m = await supabase
           .from('staff_members')
           .select('*, staff_roles(name, permissions)')
