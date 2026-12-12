@@ -176,10 +176,22 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
 
   Future<void> _loadSettings() async {
     try {
-      final rows = await supabase.from('platform_settings').select('support_whatsapp,support_email,banned_message').limit(1);
+      final rows = await supabase.from('platform_settings').select('id').limit(1);
       if (!mounted) return;
       if (rows is List && rows.isNotEmpty) {
         setState(() => settings = Map<String, dynamic>.from(rows.first as Map));
+      }
+    } catch (_) {}
+    // Load new columns one at a time so missing columns don't break the page
+    try {
+      final r2 = await supabase.from('platform_settings').select('support_whatsapp,support_email,banned_message').limit(1);
+      if (r2 is List && r2.isNotEmpty && mounted) {
+        final m = Map<String, dynamic>.from(r2.first as Map);
+        setState(() {
+          settings['support_whatsapp'] = m['support_whatsapp'];
+          settings['support_email'] = m['support_email'];
+          settings['banned_message'] = m['banned_message'];
+        });
       }
     } catch (_) {}
   }
