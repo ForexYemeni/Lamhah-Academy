@@ -40,10 +40,23 @@ jobs:
         with:
           version: latest
 
+      - name: Verify access token
+        run: |
+          supabase projects list 2>&1 | tee token_check.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::SUPABASE_ACCESS_TOKEN is invalid, expired, or missing"
+            exit 1
+          fi
+
       - name: Link to Supabase project
         env:
           SUPABASE_PROJECT_REF: ${{ secrets.SUPABASE_PROJECT_REF }}
-        run: supabase link --project-ref "$SUPABASE_PROJECT_REF"
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" 2>&1 | tee link_output.txt
+          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
+            echo "::error::supabase link failed"
+            exit 1
+          fi
 
       - name: Dry run (list pending migrations, nothing applied)
         run: |
@@ -59,9 +72,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [ ! -f dry_run.txt ]; then
-            echo "(no dry-run output — an earlier step failed)" > dry_run.txt
-          fi
+          [ -f token_check.txt ] || echo "(token check did not run — an earlier step failed)" > token_check.txt
+          [ -f link_output.txt ] || echo "(link did not run — an earlier step failed)" > link_output.txt
+          [ -f dry_run.txt ] || echo "(dry-run did not run — an earlier step failed)" > dry_run.txt
           {
             echo "## Supabase Deploy Report"
             echo ""
@@ -69,9 +82,19 @@ jobs:
             echo "- Commit: \`${{ github.sha }}\`"
             echo "- Run: [${{ github.run_id }}](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }})"
             echo ""
-            echo "### supabase db push --dry-run output"
+            echo "### 1. supabase projects list (access token check)"
             echo '```'
-            cat dry_run.txt
+            tail -n 8 token_check.txt
+            echo '```'
+            echo ""
+            echo "### 2. supabase link"
+            echo '```'
+            tail -n 15 link_output.txt
+            echo '```'
+            echo ""
+            echo "### 3. supabase db push --dry-run"
+            echo '```'
+            tail -n 40 dry_run.txt
             echo '```'
           } > report.md
           TITLE="Supabase Deploy Report"
