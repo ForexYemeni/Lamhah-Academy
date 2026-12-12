@@ -41,10 +41,15 @@ Future<Map<String, dynamic>> invokeEdgeFunction(
 class LamhahColors {
   static const royalDark = Color(0xFF0A1F3D);
   static const navy = Color(0xFF123B70);
+  static const navyLight = Color(0xFF283593);
+  static const navyLighter = Color(0xFF3949AB);
   static const blue = Color(0xFF2475B9);
   static const gold = Color(0xFFE7C77A);
   static const goldDeep = Color(0xFFC9972C);
   static const emerald = Color(0xFF0D9488);
+  static const successGreen = Color(0xFF2E7D32);
+  static const successGreenBg = Color(0x1FE8F5E9);
+  static const goldBrown = Color(0xFFB7791F);
   static const crimson = Color(0xFFE11D48);
   static const scaffoldBg = Color(0xFFF3F6FB);
   static const inputFill = Color(0xFFF7F9FC);
@@ -88,6 +93,33 @@ class CurrencyOption {
     );
   }
 }
+
+/// Cache مركزي لتسريع التنقل — يتفادى الاستعلامات المتكررة
+class _AppPermissionCache {
+  bool? _isAdmin;
+  String? _userId;
+  DateTime? _checkedAt;
+  static const _ttl = Duration(minutes: 15);
+
+  void invalidate() { _isAdmin = null; _userId = null; _checkedAt = null; }
+
+  Future<bool> isAdmin() async {
+    final u = supabase.auth.currentUser;
+    if (u == null) return false;
+    if (_isAdmin != null && _userId == u.id && _checkedAt != null && DateTime.now().difference(_checkedAt!) < _ttl) {
+      return _isAdmin!;
+    }
+    _userId = u.id;
+    try {
+      final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
+      final role = p?['role']?.toString() ?? '';
+      _isAdmin = role == 'admin' || role == 'superadmin';
+    } catch (_) { _isAdmin = false; }
+    _checkedAt = DateTime.now();
+    return _isAdmin!;
+  }
+}
+final appPermCache = _AppPermissionCache();
 
 class PlatformConfig extends ChangeNotifier {
   PlatformConfig._();

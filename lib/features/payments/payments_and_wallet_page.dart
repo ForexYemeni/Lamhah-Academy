@@ -2030,55 +2030,28 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 
   Future<void> _init() async {
-    final u = supabase.auth.currentUser;
-    if (u != null) {
-      try {
-        final p = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', u.id)
-            .maybeSingle();
-        if (mounted) {
-          final role = p?['role']?.toString() ?? '';
-          setState(() => _isAdmin = role == 'admin' || role == 'superadmin');
-        }
-      } catch (_) {}
-    }
+    _isAdmin = await appPermCache.isAdmin();
+    if (mounted) setState(() {});
     await loadData();
   }
 
   Future<void> loadData() async {
     setState(() => loading = true);
     try {
-      await PlatformConfig.instance.refresh();
-      List<dynamic> uRows = const [];
-      List<dynamic> wRows = const [];
-      List<dynamic> pRows = const [];
-      List<dynamic> aRows = const [];
-
-      if (_canViewUsers) {
-        try {
-          uRows = await supabase.rpc('admin_list_users');
-        } catch (_) {}
-      }
+      final List<Future> futures = [PlatformConfig.instance.refresh()];
+      Future<List<dynamic>>? uFuture, wFuture, pFuture, aFuture;
+      if (_canViewUsers) uFuture = supabase.rpc('admin_list_users').catchError((_) => const []);
       if (_canViewPayments) {
-        try {
-          wRows = await supabase.from('instructor_wallets').select('*');
-        } catch (_) {}
-        try {
-          pRows = await supabase
-              .from('payout_requests')
-              .select('*')
-              .order('created_at', ascending: false);
-        } catch (_) {}
+        wFuture = supabase.from('instructor_wallets').select('*').then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
+        pFuture = supabase.from('payout_requests').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
       }
-      if (_canManageAnnouncements) {
-        try {
-          aRows = await supabase
-              .from('announcements')
-              .select('*')
-              .order('created_at', ascending: false);
-        } catch (_) {}
+      if (_canManageAnnouncements) aFuture = supabase.from('announcements').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
+
+      await Future.wait(futures);
+      List<dynamic> uRows = uFuture != null ? await uFuture : const [];
+      List<dynamic> wRows = wFuture != null ? await wFuture : const [];
+      List<dynamic> pRows = pFuture != null ? await pFuture : const [];
+      List<dynamic> aRows = aFuture != null ? await aFuture : const [];
       }
 
       if (!mounted) return;

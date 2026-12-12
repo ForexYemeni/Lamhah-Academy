@@ -752,24 +752,23 @@ class _LiveAdminPageState extends State<LiveAdminPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabController;
   bool _isAdmin = false;
-  bool get _canCancel => _isAdmin || (widget.permissions?['cancel_live'] == true);
-  bool get _canApprove => _isAdmin || (widget.permissions?['approve_live'] == true);
+  bool _canCancel = false;
+  bool _canApprove = false;
+  bool _loaded = false;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: _isAdmin ? 3 : 1, vsync: this);
     _init();
   }
 
   Future<void> _init() async {
-    final u = supabase.auth.currentUser;
-    if (u != null) {
-      try {
-        final p = await supabase.from('profiles').select('role').eq('id', u.id).maybeSingle();
-        if (mounted) setState(() => _isAdmin = (p?['role']?.toString() ?? '') == 'admin' || (p?['role']?.toString() ?? '') == 'superadmin');
-      } catch (_) {}
-    }
+    _isAdmin = await appPermCache.isAdmin();
+    _canCancel = _isAdmin || (widget.permissions?['cancel_live'] == true);
+    _canApprove = _isAdmin || (widget.permissions?['approve_live'] == true);
+    _loaded = true;
+    if (mounted) setState(() {});
   }
 
   @override
@@ -780,32 +779,35 @@ class _LiveAdminPageState extends State<LiveAdminPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('إدارة الجلسات المباشرة'),
-        bottom: TabBar(
-          controller: _tabController,
-          tabs: const [
-            Tab(icon: Icon(Icons.hourglass_top_rounded), text: 'المراجعة'),
-            Tab(icon: Icon(Icons.badge_rounded), text: 'صلاحيات المدربين'),
-            Tab(icon: Icon(Icons.settings_rounded), text: 'مزود البث'),
-          ],
+    final tabs = <Tab>[const Tab(icon: Icon(Icons.hourglass_top_rounded), text: 'المراجعة')];
+    final views = <Widget>[_LiveReviewTab(canApprove: _canApprove, canCancel: _canCancel, isAdmin: _isAdmin)];
+    if (_isAdmin) {
+      tabs.add(const Tab(icon: Icon(Icons.badge_rounded), text: 'صلاحيات المدربين'));
+      tabs.add(const Tab(icon: Icon(Icons.settings_rounded), text: 'مزود البث'));
+      views.add(const _LivePermissionsTab());
+      views.add(const _LiveProviderTab());
+    }
+    if (!_loaded) {
+      return Scaffold(appBar: AppBar(title: const Text('إدارة الجلسات المباشرة')), body: const Center(child: CircularProgressIndicator()));
+    }
+    return DefaultTabController(
+      length: tabs.length,
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('إدارة الجلسات المباشرة'),
+          bottom: TabBar(tabs: tabs),
         ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: const [
-          _LiveReviewTab(),
-          _LivePermissionsTab(),
-          _LiveProviderTab(),
-        ],
+        body: TabBarView(children: views),
       ),
     );
   }
 }
 
 class _LiveReviewTab extends StatefulWidget {
-  const _LiveReviewTab();
+  final bool canApprove;
+  final bool canCancel;
+  final bool isAdmin;
+  const _LiveReviewTab({required this.canApprove, required this.canCancel, required this.isAdmin});
 
   @override
   State<_LiveReviewTab> createState() => _LiveReviewTabState();
@@ -896,18 +898,18 @@ class _LiveReviewTabState extends State<_LiveReviewTab> {
                   Wrap(
                     spacing: 8,
                     children: [
-                      if (approval != 'approved')
+                      if ((widget.isAdmin || widget.canApprove) && approval != 'approved')
                         FilledButton(
                           style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
                           onPressed: () => updateSession(s, {'approval_status': 'approved'}),
                           child: const Text('اعتماد'),
                         ),
-                      if (approval != 'rejected')
+                      if ((widget.isAdmin || widget.canApprove) && approval != 'rejected')
                         OutlinedButton(
                           onPressed: () => updateSession(s, {'approval_status': 'rejected'}),
                           child: const Text('رفض'),
                         ),
-                      if (s['status'] != 'cancelled')
+                      if ((widget.isAdmin || widget.canCancel) && s['status'] != 'cancelled')
                         TextButton(
                           onPressed: () => updateSession(s, {'status': 'cancelled'}),
                           child: const Text('إلغاء الجلسة', style: TextStyle(color: Colors.red)),
