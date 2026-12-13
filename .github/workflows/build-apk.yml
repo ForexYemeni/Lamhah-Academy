@@ -114,8 +114,10 @@ jobs:
           echo "---COMMENT BODY---"
           cat /tmp/comment_body.md
           echo "---END---"
+          BODY_JSON=$(python3 -c "import json; print(json.dumps(open('/tmp/comment_body.md').read()))")
+          echo "{\"body\": $BODY_JSON}" > /tmp/comment_payload.json
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments \
-            -f body=@/tmp/comment_body.md 2>&1 || echo "(comment post failed)"
+            --input /tmp/comment_payload.json 2>&1 || echo "(comment post failed)"
 
       - name: Verify signature
         if: success()
