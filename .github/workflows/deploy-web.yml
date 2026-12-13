@@ -476,7 +476,7 @@ jobs:
       #   - Uses window.location.replace() so the old URL doesn't stay in history
       # SKIPPED in preview mode (would update production GitHub Pages)
       - name: Build GitHub Pages backward-compat bundle
-        if: false()
+        if: false
         run: |
           PAGES_DIR="build/pages-redirect"
           mkdir -p "$PAGES_DIR"
@@ -578,20 +578,20 @@ jobs:
       # ============================================================
       # SKIPPED in preview mode
       - name: Setup GitHub Pages
-        if: false()
+        if: false
         id: pages
         uses: actions/configure-pages@v5
 
       # SKIPPED in preview mode
       - name: Upload Pages backward-compat artifact
-        if: false()
+        if: false
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/pages-redirect
 
       # SKIPPED in preview mode
       - name: Deploy to GitHub Pages (backward compat)
-        if: false()
+        if: false
         id: pages-deployment
         uses: actions/deploy-pages@v4
 
@@ -603,7 +603,7 @@ jobs:
       # live at this point and Pages is just the backward-compat layer.
       # SKIPPED in preview mode
       - name: Verify GitHub Pages backward-compat deployment
-        if: false()
+        if: false
         run: |
           echo "=========================================="
           echo " Verifying GitHub Pages backward-compat..."
@@ -676,7 +676,7 @@ jobs:
           echo "After preview is validated:"
           echo "  1. Change 'firebase hosting:channel:deploy migration-test' back to"
           echo "     'firebase deploy --only hosting:lamhah'"
-          echo "  2. Remove 'if: false()' from GitHub Pages steps"
+          echo "  2. Remove 'if: false' from GitHub Pages steps"
           echo "  3. Update verification URLs back to lamhaacademy.web.app"
           echo "  4. Add Supabase Auth Redirect URLs"
           echo "  5. Merge to main for production deployment"
