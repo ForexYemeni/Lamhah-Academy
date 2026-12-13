@@ -370,7 +370,7 @@ jobs:
             echo "INFO Firebase GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present in this Flutter version; that's OK)"
           fi
           # SPA rewrite: a non-root path must return index.html (not 404)
-          local dl_code
+          dl_code=
           dl_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "https://lamhaacademy.web.app/download" || echo "000")
           if [ "$dl_code" != "200" ]; then
             echo "::error::FAIL Firebase GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
@@ -379,7 +379,7 @@ jobs:
             echo "PASS Firebase GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
           # version.json content must point to Firebase
-          local wurl
+          wurl=
           wurl=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).web_url||'')" 2>/dev/null)
           if [ "$wurl" != "https://lamhaacademy.web.app/" ]; then
             echo "::error::FAIL version.json web_url is '$wurl' (expected https://lamhaacademy.web.app/)"
