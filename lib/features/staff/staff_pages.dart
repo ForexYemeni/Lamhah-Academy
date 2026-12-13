@@ -1534,7 +1534,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     );
   }
 
-  Color _statusColor(String s) {
+  Color _statusColor(String? s) {
     switch (s) {
       case 'paid': return Colors.green;
       case 'approved': return Colors.blue;
@@ -1544,32 +1544,34 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
   }
 
-  String _statusLabel(String s) {
+  String _statusLabel(String? s) {
     switch (s) {
       case 'paid': return 'مدفوع';
       case 'approved': return 'معتمد';
       case 'pending': return 'قيد المراجعة';
       case 'rejected': return 'مرفوض';
-      default: return s;
+      case 'cancelled': return 'ملغي';
+      default: return s ?? '—';
     }
   }
 
-  String _typeLabel(String t) {
+  String _typeLabel(String? t) {
     switch (t) {
       case 'salary': return 'راتب';
       case 'bonus': return 'مكافأة';
       case 'commission': return 'عمولة';
-      default: return t;
+      case 'allowance': return 'بدل';
+      default: return t ?? 'راتب';
     }
   }
 
-  String _methodLabel(String m) {
+  String _methodLabel(String? m) {
     switch (m) {
       case 'bank_transfer': return 'حوالة بنكية';
       case 'usdt': return 'USDT';
       case 'western_union': return 'ويسترن يونيون';
       case 'cash': return 'نقداً';
-      default: return m;
+      default: return m ?? '—';
     }
   }
 
