@@ -83,7 +83,7 @@ jobs:
             "apk_url": "$APK",
             "web_url": "https://forexyemeni.github.io/Lamhah-Academy/",
             "download_page": "https://forexyemeni.github.io/Lamhah-Academy/#/download",
-            "changelog": "• إصلاح مشكلة تحميل الاختبارات (RLS)\n• إضافة أنواع الأسئلة: صح/خطأ وإجابة قصيرة\n• نظام رواتب الموظفين الشهري\n• إصلاح نشر الحالات الطبية لجميع الصلاحيات",
+            "changelog": "• إصلاح قاعدة البيانات لأنواع الأسئلة (صح/خطأ + إجابة قصيرة)\n• إصلاح RLS لظهور الاختبارات للطلاب المسجلين\n• تحسين عرض الأخطاء وتحميل الاختبارات",
             "min_build": 1,
             "force_update": false
           }

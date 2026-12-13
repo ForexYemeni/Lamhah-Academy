@@ -759,53 +759,63 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
     setState(() => loading = true);
     try {
       final uid = supabase.auth.currentUser!.id;
-      final enrollments = await supabase
-          .from('enrollments')
-          .select('course_id')
-          .eq('student_id', uid)
-          .inFilter('status', ['active', 'completed']);
-
-      final courseIds =
-          (enrollments as List).map((e) => e['course_id'].toString()).toList();
-
-      if (courseIds.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          quizzes = [];
-          loading = false;
-        });
-        return;
+      // Load enrollments (use a try-catch because RLS/structure may vary)
+      List<String> courseIds = [];
+      try {
+        final enrollments = await supabase
+            .from('enrollments')
+            .select('course_id')
+            .eq('student_id', uid)
+            .inFilter('status', ['active', 'completed']);
+        courseIds = (enrollments as List)
+            .map((e) => e['course_id']?.toString() ?? '')
+            .where((s) => s.isNotEmpty)
+            .toList();
+      } catch (e) {
+        debugPrint('enrollments fetch err: $e');
       }
 
-      final qRows = await supabase
-          .from('quizzes')
-          .select('*, courses(title)')
-          .inFilter('course_id', courseIds)
-          .eq('is_published', true)
-          .order('created_at', ascending: false);
+      List<Map<String, dynamic>> qRows = [];
+      if (courseIds.isNotEmpty) {
+        qRows = List<Map<String, dynamic>>.from(await supabase
+            .from('quizzes')
+            .select('*, courses(title)')
+            .inFilter('course_id', courseIds)
+            .eq('is_published', true)
+            .order('created_at', ascending: false));
+      }
 
-      final attempts = await supabase
-          .from('quiz_attempts')
-          .select('*')
-          .eq('student_id', uid)
-          .order('score', ascending: false);
+      // Also fetch attempts
+      List attemptsList = [];
+      try {
+        attemptsList = await supabase
+            .from('quiz_attempts')
+            .select('*')
+            .eq('student_id', uid)
+            .order('score', ascending: false);
+      } catch (e) {
+        debugPrint('quiz_attempts fetch err: $e');
+      }
 
       final map = <String, Map<String, dynamic>>{};
-      for (final a in (attempts as List)) {
-        final qid = a['quiz_id'].toString();
-        map.putIfAbsent(qid, () => Map<String, dynamic>.from(a));
+      for (final a in attemptsList) {
+        final qid = a['quiz_id']?.toString() ?? '';
+        if (qid.isNotEmpty) {
+          map.putIfAbsent(qid, () => Map<String, dynamic>.from(a));
+        }
       }
 
       if (!mounted) return;
       setState(() {
-        quizzes = List<Map<String, dynamic>>.from(qRows);
+        quizzes = qRows;
         bestAttempts = map;
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('quizzes load err: $e');
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل الاختبارات', isError: true);
+      showMessage(context, 'تعذر تحميل الاختبارات: $e', isError: true);
     }
   }
 
