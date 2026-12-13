@@ -1182,7 +1182,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     }
     // المستخدمون (كامل الصلاحيات) — منفصل عن المدربين
     if (_hasAny(usersPerms)) {
-      actions.add(_StaffAction('المستخدمون', Icons.people_alt_rounded, const LamhahColors.goldBrown,
+      actions.add(_StaffAction('المستخدمون', Icons.people_alt_rounded, LamhahColors.goldBrown,
         () => _navTo(AdminUsersAndFinancePage.staffMode(permissions: p, initialTab: 'users'))));
     }
     // المدربون وطلبات التقديم — صلاحية محدودة لا تفتح لوحة المالية

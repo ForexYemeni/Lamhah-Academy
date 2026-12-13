@@ -2039,34 +2039,34 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     setState(() => loading = true);
     try {
       final List<Future> futures = [PlatformConfig.instance.refresh()];
-      Future<List<dynamic>>? uFuture, wFuture, pFuture, aFuture;
+      Future<List<Map<String, dynamic>>>? uFuture, wFuture, pFuture, aFuture;
       if (_canViewUsers) {
-        uFuture = supabase.rpc('admin_list_users').catchError((_) => const []);
-        futures.add(uFuture!);
+        uFuture = supabase.rpc('admin_list_users').then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r ?? [])).catchError((_) => <Map<String, dynamic>>[]);
+        futures.add(uFuture);
       }
       if (_canViewPayments) {
-        wFuture = supabase.from('instructor_wallets').select('*').then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
-        pFuture = supabase.from('payout_requests').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
-        futures.add(wFuture!);
-        futures.add(pFuture!);
+        wFuture = supabase.from('instructor_wallets').select('*').then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r)).catchError((_) => <Map<String, dynamic>>[]);
+        pFuture = supabase.from('payout_requests').select('*').order('created_at', ascending: false).then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r)).catchError((_) => <Map<String, dynamic>>[]);
+        futures.add(wFuture);
+        futures.add(pFuture);
       }
       if (_canManageAnnouncements) {
-        aFuture = supabase.from('announcements').select('*').order('created_at', ascending: false).then((r) => List<Map<String,dynamic>>.from(r)).catchError((_) => const <Map<String,dynamic>>[]);
-        futures.add(aFuture!);
+        aFuture = supabase.from('announcements').select('*').order('created_at', ascending: false).then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r)).catchError((_) => <Map<String, dynamic>>[]);
+        futures.add(aFuture);
       }
 
       await Future.wait(futures);
-      List<dynamic> uRows = uFuture != null ? await uFuture : const [];
-      List<dynamic> wRows = wFuture != null ? await wFuture : const [];
-      List<dynamic> pRows = pFuture != null ? await pFuture : const [];
-      List<dynamic> aRows = aFuture != null ? await aFuture : const [];
+      List<Map<String, dynamic>> uRows = uFuture != null ? await uFuture : <Map<String, dynamic>>[];
+      List<Map<String, dynamic>> wRows = wFuture != null ? await wFuture : <Map<String, dynamic>>[];
+      List<Map<String, dynamic>> pRows = pFuture != null ? await pFuture : <Map<String, dynamic>>[];
+      List<Map<String, dynamic>> aRows = aFuture != null ? await aFuture : <Map<String, dynamic>>[];
 
       if (!mounted) return;
       setState(() {
-        users = List<Map<String, dynamic>>.from(uRows);
-        wallets = List<Map<String, dynamic>>.from(wRows);
-        payouts = List<Map<String, dynamic>>.from(pRows);
-        announcements = List<Map<String, dynamic>>.from(aRows);
+        users = uRows;
+        wallets = wRows;
+        payouts = pRows;
+        announcements = aRows;
         loading = false;
       });
     } catch (_) {
