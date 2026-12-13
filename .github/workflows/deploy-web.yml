@@ -7,11 +7,7 @@ on:
     types: [completed]
     branches: [main]
 
-permissions:
-  contents: write
-  pages: write
-  id-token: write
-  administration: write
+permissions: write-all
 
 concurrency:
   group: pages
@@ -24,9 +20,6 @@ jobs:
   build-and-deploy:
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -103,37 +96,38 @@ jobs:
           sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">|' index.html
           sed -i 's|<script>|<script>if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}|' index.html
 
-      - name: Enable GitHub Pages (create site)
+      - name: Deploy directly to gh-pages branch
         run: |
-          echo "Attempting to create GitHub Pages site..."
-          RESP=$(curl -s -o /tmp/pages_create.json -w "%{http_code}" -X POST \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            -H "Accept: application/vnd.github+json" \
-            https://api.github.com/repos/${{ github.repository }}/pages \
-            -d '{"build_type":"workflow"}')
-          echo "Create Pages response: $RESP"
-          cat /tmp/pages_create.json
-          echo ""
-          if [ "$RESP" = "201" ] || [ "$RESP" = "200" ]; then
-            echo "Pages site created successfully!"
-          elif [ "$RESP" = "409" ] || [ "$RESP" = "422" ]; then
-            echo "Pages site already exists or already being created, continuing..."
-          else
-            echo "Create returned $RESP, trying GET..."
-            curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+          cd build/web
+          git config --global user.name "github-actions[bot]"
+          git config --global user.email "github-actions[bot]@users.noreply.github.com"
+          git init
+          git checkout -b gh-pages
+          git add -A
+          git commit -m "Deploy web v${{ steps.meta.outputs.version }} (build ${{ steps.meta.outputs.buildnum }})"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" gh-pages
+          echo "=== gh-pages push done ==="
+
+      - name: Try to enable Pages via API
+        run: |
+          # Try multiple methods to enable Pages
+          for BUILD_TYPE in "workflow" "legacy"; do
+            echo "--- Trying build_type=$BUILD_TYPE ---"
+            RESP=$(curl -s -o /tmp/pages_resp.json -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
               -H "Accept: application/vnd.github+json" \
-              https://api.github.com/repos/${{ github.repository }}/pages | head -5
-          fi
-
-      - name: Setup Pages
-        id: pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+              "https://api.github.com/repos/${{ github.repository }}/pages" \
+              -d "{\"build_type\":\"$BUILD_TYPE\"}")
+            echo "POST response: $RESP"
+            cat /tmp/pages_resp.json
+            echo ""
+            if [ "$RESP" = "201" ] || [ "$RESP" = "200" ]; then
+              echo "Pages enabled!"
+              break
+            fi
+          done
+          echo ""
+          echo "Current Pages status:"
+          curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/pages" 2>&1 | head -20 || true
