@@ -126,10 +126,17 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _checked = false;
   bool _isRecovery = false;
+  bool _dismissedRecovery = false;
 
   @override
   void initState() {
     super.initState();
+    // Detect recovery mode at startup (before StreamBuilder subscribes) to
+    // avoid missing the passwordRecovery event due to race conditions.
+    // If the URL hash contains type=recovery, we are in recovery flow.
+    if (isRecoveryUrl()) {
+      _isRecovery = true;
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
   }
 
@@ -148,29 +155,65 @@ class _AuthGateState extends State<AuthGate> {
       builder: (context, snapshot) {
         final authState = snapshot.data;
         final session = supabase.auth.currentSession;
+        final event = authState?.event;
 
-        // Detect password recovery flow (user clicked reset link in email)
-        final isRecoveryEvent = authState?.event == AuthChangeEvent.passwordRecovery;
-        if (isRecoveryEvent && session != null && !_isRecovery) {
+        // Detect password recovery flow (user clicked reset link in email).
+        // Supabase Flutter automatically reads #access_token=...&type=recovery
+        // from the URL hash, establishes a recovery session, and fires the
+        // passwordRecovery event exactly ONCE per link click.
+        final isRecoveryEvent = event == AuthChangeEvent.passwordRecovery;
+
+        // Lock in recovery mode when the event fires — once dismissed (after
+        // successful password change) we never return to recovery UI even if
+        // the stream fires a stale event. The flag is set synchronously via
+        // setState so there is NO flash of UserDashboard.
+        if (isRecoveryEvent && session != null && !_isRecovery && !_dismissedRecovery) {
+          // Schedule setState after this frame completes (we cannot call
+          // setState during build). The local `showRecovery` below already
+          // returns the recovery page on THIS frame, so the UI is correct
+          // immediately; setState just persists the flag for future builds.
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (mounted) setState(() => _isRecovery = true);
           });
         }
 
+        // Compute what to show RIGHT NOW, without waiting for setState:
+        // - If recovery was previously locked in (_isRecovery) → recovery page
+        // - If the recovery event just fired and session exists → recovery page
+        //   (avoids flash of UserDashboard before _isRecovery is persisted)
+        // - If user explicitly dismissed recovery (_dismissedRecovery) → normal flow
+        final showRecovery = session != null &&
+            !_dismissedRecovery &&
+            (_isRecovery || isRecoveryEvent);
+
+        if (showRecovery) {
+          return _PasswordRecoveryPage(
+            onDone: () {
+              // Password changed successfully (or user cancelled).
+              // Dismiss recovery and return to normal auth flow.
+              if (mounted) {
+                setState(() {
+                  _isRecovery = false;
+                  _dismissedRecovery = true;
+                });
+              }
+            },
+          );
+        }
+
         if (session != null) {
-          if (_isRecovery) {
-            return _PasswordRecoveryPage(
-              onDone: () {
-                if (mounted) setState(() => _isRecovery = false);
-              },
-            );
-          }
           return UserDashboard(key: ValueKey(session.user.id));
         }
 
-        if (_isRecovery) {
+        // Logged out — reset dismissed flag for next login cycle
+        if (_isRecovery || _dismissedRecovery) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted) setState(() => _isRecovery = false);
+            if (mounted) {
+              setState(() {
+                _isRecovery = false;
+                _dismissedRecovery = false;
+              });
+            }
           });
         }
         return const LoginPage();
@@ -310,10 +353,15 @@ class _PasswordRecoveryPageState extends State<_PasswordRecoveryPage> {
                           ),
                           const SizedBox(height: 12),
                           TextButton(
-                            onPressed: _saving ? null : () async {
-                              await supabase.auth.signOut();
-                              widget.onDone();
-                            },
+                            onPressed: _saving
+                                ? null
+                                : () {
+                                    // Dismiss recovery UI first (prevents Dashboard flash)
+                                    // then sign out — stream will fire signedOut and
+                                    // AuthGate will reset to LoginPage.
+                                    widget.onDone();
+                                    supabase.auth.signOut();
+                                  },
                             child: const Text('إلغاء والعودة لتسجيل الدخول'),
                           ),
                         ],

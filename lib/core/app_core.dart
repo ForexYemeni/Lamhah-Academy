@@ -18,6 +18,28 @@ SupabaseClient get supabase => Supabase.instance.client;
 /// and kept ready for production Firebase Hosting deployment.
 const kProductionWebUrl = 'https://lamhaacademy.web.app/';
 
+/// Lazily-computed base URL (cached after first call).
+/// On Web this is the browser origin at first access; on native it's the
+/// production constant. The value never changes during a session.
+String? _cachedBaseUrl;
+
+/// Initial URL string captured BEFORE Supabase.initialize() processes it.
+/// This is set by [captureInitialAuthUrl()] from main() and used to detect
+/// recovery/auth callbacks that Supabase might consume before the widget
+/// tree subscribes to onAuthStateChange.
+String? _initialUrl;
+
+/// Captures the browser's current URL before Supabase.initialize() processes
+/// auth callbacks. Must be called BEFORE Supabase.initialize() in main().
+/// On native platforms this is a no-op.
+void captureInitialAuthUrl() {
+  try {
+    _initialUrl = Uri.base.toString();
+  } catch (_) {
+    _initialUrl = null;
+  }
+}
+
 /// Returns the web app's base URL (origin + '/') dynamically.
 ///
 /// On Flutter Web, this detects the CURRENT browser origin at runtime, so it
@@ -27,19 +49,71 @@ const kProductionWebUrl = 'https://lamhaacademy.web.app/';
 ///   - GitHub Pages (https://forexyemeni.github.io/Lamhah-Academy/)
 ///   - Any other hosting/preview URL
 ///
+/// The result is cached after first call (the origin doesn't change mid-session).
+///
 /// On native platforms (Android/iOS/desktop), returns the production URL since
 /// native apps open the web page in an external browser.
+///
+/// NOTE: The recovery/auth tokens are passed in the URL HASH (#access_token=...),
+/// not as query params, so returning just the origin + '/' is correct — Supabase
+/// appends the hash automatically during redirect. This function does NOT read
+/// or modify the hash, so session data is never lost.
 String appWebBaseUrl() {
-  // Uri.base.origin works on Flutter Web and returns the current page's origin
-  // (scheme + host + port). On native platforms it returns "null" (file:// URIs
-  // have no HTTP origin), so we fall back to the production URL.
+  if (_cachedBaseUrl != null) return _cachedBaseUrl!;
+  // On Flutter Web, Uri.base is the browser's current location.
+  // Uri.base.origin returns scheme://host:port (no path, no hash, no query).
+  // The Flutter build uses --base-href /, so the app root is always at '/'.
   try {
-    final origin = Uri.base.origin;
+    final uri = Uri.base;
+    final origin = uri.origin;
     if (origin.isNotEmpty && origin.startsWith('http')) {
-      return origin.endsWith('/') ? origin : '$origin/';
+      _cachedBaseUrl = origin.endsWith('/') ? origin : '$origin/';
+      return _cachedBaseUrl!;
     }
-  } catch (_) {}
-  return kProductionWebUrl;
+  } catch (_) {
+    // Uri.base throws on native platforms in some Dart versions.
+  }
+  _cachedBaseUrl = kProductionWebUrl;
+  return _cachedBaseUrl!;
+}
+
+/// Returns true if the browser's URL (initial or current) indicates a
+/// password-recovery flow (user arrived by clicking a reset-password link).
+///
+/// IMPORTANT CONTEXT FOR THIS APP:
+///   - mailer_autoconfirm is ENABLED in Supabase → new signups do NOT get
+///     confirmation emails (no ?code= redirect for signup).
+///   - Magic-link sign-in is NOT used by this app.
+///   - Therefore ANY auth callback arriving at app start with a ?code= param
+///     or #type=recovery hash IS a password-reset flow.
+///
+/// Checks both:
+///   1. The INITIAL URL captured before Supabase.initialize() ran (preferred —
+///      Supabase cleans the URL after processing PKCE codes via replaceState).
+///   2. The current URL (fallback for same-page navigation).
+///
+/// Detects both:
+///   - Implicit flow: #access_token=...&type=recovery
+///   - PKCE flow (default on web v2.x): ?code=... in the URL
+///
+/// On native platforms always returns false.
+bool isRecoveryUrl() {
+  bool check(String urlStr) {
+    if (urlStr.isEmpty) return false;
+    // Implicit flow
+    if (urlStr.contains('type=recovery')) return true;
+    // PKCE flow: code= query parameter present (see note above — in this app
+    // this only happens for password recovery since autoconfirm is on)
+    if (urlStr.contains('?code=') || urlStr.contains('&code=')) return true;
+    return false;
+  }
+
+  try {
+    if (_initialUrl != null && check(_initialUrl!)) return true;
+    return check(Uri.base.toString());
+  } catch (_) {
+    return false;
+  }
 }
 
 /// Invoke a Supabase Edge Function. Tries the supabase client's native invoke
