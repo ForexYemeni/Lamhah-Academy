@@ -1,0 +1,6 @@
+# Live-mode flag for .github/workflows/deploy-supabase.yml.
+# Presence of this file enables LIVE deploys (migrations + edge functions).
+# Created 2026-12-12: the security-hardening migration is already applied to
+# the live database, but the matching edge functions (ai-chat v25,
+# ai-test-connection v2) had never been deployed because this workflow was
+# broken. Deploying them restores the AI service.
