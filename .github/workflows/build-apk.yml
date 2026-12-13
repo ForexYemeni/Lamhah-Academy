@@ -61,7 +61,9 @@ jobs:
           fi
 
       - name: Analyze Dart code
-        run: flutter analyze 2>&1 | tail -200 ; true
+        run: |
+          flutter analyze 2>&1 | tee /tmp/analyze_output.log
+          echo "=== ANALYZE COMPLETED (non-blocking) ==="
 
       - name: Build release APK (signed with consistent keystore)
         run: |
@@ -70,12 +72,23 @@ jobs:
           echo ""
           echo "=== BUILD EXIT CODE: $EXIT_CODE ==="
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "=== LAST 200 LINES OF BUILD OUTPUT ==="
-            tail -200 /tmp/build_output.log
+            echo "=== LAST 300 LINES OF BUILD OUTPUT ==="
+            tail -300 /tmp/build_output.log
           fi
           exit $EXIT_CODE
 
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs-${{ github.run_id }}
+          path: |
+            /tmp/build_output.log
+            /tmp/analyze_output.log
+          if-no-files-found: ignore
+
       - name: Verify signature
+        if: success()
         run: |
           echo "=== APK output ==="
           ls -la build/app/outputs/flutter-apk/
@@ -84,6 +97,7 @@ jobs:
           keytool -printcert -jarfile build/app/outputs/flutter-apk/app-release.apk 2>&1 | grep -E "Alias|SHA-256|Owner|SHA1|MD5" | head -8 || true
 
       - name: Measure APK size
+        if: success()
         id: size
         run: |
           BYTES=$(stat -c%s build/app/outputs/flutter-apk/app-release.apk)
@@ -91,9 +105,11 @@ jobs:
           echo "mb=$MB" >> $GITHUB_OUTPUT
 
       - name: Rename APK
+        if: success()
         run: cp build/app/outputs/flutter-apk/app-release.apk lamhah-academy-v${{ steps.meta.outputs.version }}.apk
 
       - name: Upload artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: lamhah-academy-v${{ steps.meta.outputs.version }}
@@ -101,6 +117,7 @@ jobs:
           if-no-files-found: error
 
       - name: Create/update GitHub Release
+        if: success()
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ steps.meta.outputs.version }}
