@@ -1,0 +1,10 @@
+{
+  "version": "1.5.9",
+  "build_number": 51,
+  "apk_url": "https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v1.5.9/lamhah-academy-v1.5.9.apk",
+  "web_url": "https://forexyemeni.github.io/Lamhah-Academy/",
+  "download_page": "https://forexyemeni.github.io/Lamhah-Academy/#/download",
+  "changelog": "• إصلاح شامل لنظام صلاحيات الموظفين (RLS)\n• حل مشكلة نشر الحالات الطبية للموظفين المخولين\n• تسريع التنقل وتحميل الصفحات\n• إصلاح البلاطات الميتة والألوان الصلبة",
+  "min_build": 1,
+  "force_update": false
+}
