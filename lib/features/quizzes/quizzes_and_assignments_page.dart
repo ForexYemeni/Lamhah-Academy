@@ -941,6 +941,10 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
   bool loading = true;
   bool submitting = false;
   bool timedOut = false;
+  bool started = false;      // user accepted disclaimer and started
+  bool lockCheckLoading = true;
+  bool lockedByLessons = false;
+  int totalLessons = 0, completedLessons = 0;
   List<Map<String, dynamic>> questions = [];
   final Map<String, dynamic> answers = {};
   final Map<String, TextEditingController> _shortCtrls = {};
@@ -949,14 +953,17 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
   int _tabSwitches = 0;
   Duration _remaining = Duration.zero;
   Timer? _timer;
+  Timer? _tick;
   int? _maxAttempts;
   int _attemptNumber = 0;
-  bool _attemptsExhausted = false;
+  bool _attemptsLocked = false;
+  DateTime? _startedAt;
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
+    _tick?.cancel();
     for (final c in _shortCtrls.values) { c.dispose(); }
     super.dispose();
   }
@@ -964,8 +971,9 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
-      if (result == null && !submitting && !timedOut) {
+      if (started && result == null && !submitting && !timedOut) {
         _tabSwitches++;
+        // Auto-submit if they leave the app (anti-cheat)
         if (mounted) setState(() {});
       }
     }
@@ -975,7 +983,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    loadQuestions();
+    _checkLockAndLoadAttempts();
   }
 
   List<Map<String,dynamic>> _shuffleList(List<Map<String,dynamic>> list) {
@@ -988,18 +996,46 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     return copy;
   }
 
-  Future<void> loadQuestions() async {
+  Future<void> _checkLockAndLoadAttempts() async {
+    try {
+      final quizId = widget.quiz['id'].toString();
+      final courseId = widget.quiz['course_id']?.toString();
+      final uid = supabase.auth.currentUser!.id;
+
+      // Check existing attempts
+      final attemptRows = await supabase.from('quiz_attempts').select('id,score,passed').eq('quiz_id', quizId).order('submitted_at', ascending: false);
+      _attemptNumber = (attemptRows as List).length;
+      _maxAttempts = ((await supabase.from('quizzes').select('max_attempts').eq('id', quizId).maybeSingle()) as Map?)?['max_attempts'] as int? ?? 1;
+      _attemptsLocked = _attemptNumber >= _maxAttempts!;
+
+      // Check lesson completion for students
+      if (courseId != null) {
+        final course = await supabase.from('courses').select('instructor_id').eq('id', courseId).maybeSingle();
+        final isInstructor = course?['instructor_id'] == uid;
+        if (!isInstructor) {
+          try {
+            final totals = await supabase.rpc('check_course_ready_for_quiz', params: {'p_course_id': courseId});
+            if (totals is Map) {
+              totalLessons = (totals['total_lessons'] as num?)?.toInt() ?? 0;
+              completedLessons = (totals['done_lessons'] as num?)?.toInt() ?? 0;
+              lockedByLessons = completedLessons < totalLessons;
+            }
+          } catch (e) {
+            debugPrint('course ready check err: $e');
+          }
+        }
+      }
+    } catch (e) {
+      debugPrint('lock check err: $e');
+    }
+    if (mounted) setState(() => lockCheckLoading = false);
+  }
+
+  Future<void> _startQuiz() async {
+    setState(() => loading = true);
     try {
       final quizId = widget.quiz['id'].toString();
       final quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page').eq('id', quizId).maybeSingle();
-
-      final attemptRows = await supabase.from('quiz_attempts').select('id,score,passed').eq('quiz_id', quizId).order('submitted_at', ascending: false);
-      final attemptList = List<Map<String,dynamic>>.from(attemptRows);
-      _attemptNumber = attemptList.length;
-      _maxAttempts = (quizMeta?['max_attempts'] as num?)?.toInt() ?? 1;
-      if (_attemptNumber >= _maxAttempts!) {
-        _attemptsExhausted = true;
-      }
 
       final rows = await supabase
           .from('quiz_questions')
@@ -1019,6 +1055,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       }
 
       final timeLimit = (quizMeta?['time_limit_minutes'] as num?)?.toInt() ?? 0;
+      _startedAt = DateTime.now();
       if (timeLimit > 0) {
         _remaining = Duration(minutes: timeLimit);
         _timer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -1038,6 +1075,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       setState(() {
         questions = qList;
         loading = false;
+        started = true;
       });
     } catch (e) {
       debugPrint('quiz load err: $e');
@@ -1045,6 +1083,36 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       setState(() => loading = false);
       showMessage(context, 'تعذر تحميل أسئلة الاختبار: $e', isError: true);
     }
+  }
+
+  bool _isQuestionAnswered(Map<String,dynamic> q) {
+    final qid = q['id'].toString();
+    final qt = q['question_type']?.toString() ?? 'single_choice';
+    if (qt == 'short_answer') {
+      return (_shortCtrls[qid]?.text.trim().isNotEmpty ?? false);
+    }
+    return answers.containsKey(qid) && answers[qid] != null;
+  }
+
+  Future<bool> _handleBack() async {
+    if (result != null || !started) {
+      Navigator.pop(context, result);
+      return true;
+    }
+    // If mid-quiz: auto-submit with what's answered
+    final ok = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+      title: const Text('إنهاء الاختبار؟'),
+      content: const Text('سيتم تسليم إجاباتك الحالية وإنهاء الاختبار. هل أنت متأكد؟'),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('متابعة الاختبار')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(ctx, true), child: const Text('تسليم وخروج')),
+      ],
+    ));
+    if (ok == true) {
+      await submitQuiz(autoSubmit: true);
+      return false;
+    }
+    return false;
   }
 
   Future<void> submitQuiz({bool autoSubmit = false}) async {
@@ -1075,7 +1143,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     try {
       final payload = jsonDecode(jsonEncode(answers));
       final timeLimit = (widget.quiz['time_limit_minutes'] as num?)?.toInt() ?? 0;
-      final timeTaken = timeLimit > 0 ? (timeLimit*60 - _remaining.inSeconds) : null;
+      final timeTaken = _startedAt != null ? DateTime.now().difference(_startedAt!).inSeconds : (timeLimit > 0 ? timeLimit*60 - _remaining.inSeconds : null);
       final res = await supabase.rpc(
         'submit_quiz_attempt',
         params: {
@@ -1087,12 +1155,12 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       );
 
       if (!mounted) return;
-      setState(() { result = Map<String, dynamic>.from(res as Map); });
+      setState(() { result = Map<String, dynamic>.from(res as Map); _attemptsLocked = true; });
     } on PostgrestException catch (e) {
       if (mounted) {
         final msg = e.message;
         if (msg.contains('استنفدت') || msg.contains('attempt') || msg.contains('محاولات')) {
-          _attemptsExhausted = true;
+          _attemptsLocked = true;
           showMessage(context, 'انتهت محاولاتك المتاحة لهذا الاختبار', isError: true);
         } else {
           showMessage(context, 'تعذر تسليم الاختبار: $msg', isError: true);
@@ -1153,122 +1221,149 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     return '$m:$s';
   }
 
+  // Disclaimer/start card before starting the quiz
+  Widget _buildDisclaimer() {
+    return Center(child: Padding(padding: const EdgeInsets.all(20), child: SingleChildScrollView(child: Card(shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)), elevation: 8, child: Container(
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(24), gradient: const LinearGradient(colors: [Color(0xFF1E3A8A), Color(0xFF4F46E5)], begin: Alignment.topRight, end: Alignment.bottomLeft)),
+      padding: const EdgeInsets.all(24),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Center(child: Icon(Icons.quiz_rounded, color: LamhahColors.gold, size: 72)),
+        const SizedBox(height: 12),
+        Text(widget.quiz['title']?.toString() ?? 'اختبار', textAlign: TextAlign.center, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.white)),
+        const SizedBox(height: 18),
+        Container(padding: const EdgeInsets.all(16), decoration: BoxDecoration(color: Colors.white.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: const [
+          Text('📜 تعليمات الاختبار:', style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.bold, fontSize: 14)),
+          SizedBox(height: 10),
+          Text('• عدد المحاولات المسموح بها: محاولة واحدة فقط', style: TextStyle(color: Colors.white, fontSize: 13, height: 1.7)),
+          Text('• في حالة الخروج من الاختبار لأي سبب سيتم تسليم ما تمت إجابته تلقائياً', style: TextStyle(color: Colors.white, fontSize: 13, height: 1.7)),
+          Text('• لا يمكنك فتح تطبيقات أخرى أو تبديل الصفحة أثناء الاختبار', style: TextStyle(color: Colors.white, fontSize: 13, height: 1.7)),
+          Text('• تأكد من مراجعة جميع الدروس قبل البدء', style: TextStyle(color: Colors.white, fontSize: 13, height: 1.7)),
+          Text('• بعد إرسال الإجابات لا يمكن إعادة الاختبار', style: TextStyle(color: Colors.white, fontSize: 13, height: 1.7)),
+        ])),
+        const SizedBox(height: 18),
+        FilledButton(
+          style: FilledButton.styleFrom(backgroundColor: LamhahColors.gold, foregroundColor: LamhahColors.navy, padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))),
+          onPressed: _startQuiz,
+          child: const Text('ابدأ الاختبار الآن', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        ),
+        const SizedBox(height: 10),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('العودة للخلف', style: TextStyle(color: Colors.white70))),
+      ]),
+    )))));
+  }
+
   @override
   Widget build(BuildContext context) {
     final onePage = widget.quiz['one_question_per_page'] == true;
     final timeLimit = (widget.quiz['time_limit_minutes'] as num?)?.toInt() ?? 0;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(widget.quiz['title'].toString()),
-        bottom: (timeLimit > 0 && result == null && !timedOut)
-          ? PreferredSize(preferredSize: const Size.fromHeight(4), child: LinearProgressIndicator(
-              value: (timeLimit*60) > 0 ? (_remaining.inSeconds / (timeLimit*60)).clamp(0.0,1.0) : 0,
-              minHeight: 4,
-              backgroundColor: Colors.grey.shade300,
-              valueColor: AlwaysStoppedAnimation<Color>(_remaining.inMinutes < 1 ? Colors.red : LamhahColors.gold),
-            ))
-          : null,
-      ),
-      body: loading
+
+    return WillPopScope(
+      onWillPop: _handleBack,
+      child: Scaffold(
+        appBar: started && result == null && !timedOut
+          ? AppBar(
+              title: Text(widget.quiz['title'].toString()),
+              automaticallyImplyLeading: false,
+              leading: IconButton(icon: const Icon(Icons.close), onPressed: _handleBack),
+              bottom: (timeLimit > 0) ? PreferredSize(preferredSize: const Size.fromHeight(4), child: LinearProgressIndicator(
+                value: _remaining.inSeconds / (timeLimit*60),
+                minHeight: 4,
+                backgroundColor: Colors.grey.shade300,
+                valueColor: AlwaysStoppedAnimation<Color>(_remaining.inMinutes < 1 ? Colors.red : LamhahColors.gold),
+              )) : null,
+            )
+          : AppBar(title: Text(widget.quiz['title'].toString())),
+        body: lockCheckLoading
           ? const Center(child: CircularProgressIndicator())
-          : _attemptsExhausted && result == null
+          : lockedByLessons && result == null
             ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Card(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
-                const Icon(Icons.no_accounts_rounded, size: 64, color: Colors.redAccent),
+                const Icon(Icons.menu_book_rounded, size: 64, color: Colors.orange),
                 const SizedBox(height: 14),
-                const Text('انتهت المحاولات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                const Text('أكمل الدروس أولاً', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
                 const SizedBox(height: 10),
-                Text('لقد استخدمت جميع محاولاتك ($_maxAttempts) لهذا الاختبار.', textAlign: TextAlign.center),
+                Text('يجب إكمال جميع دروس الدورة قبل فتح الاختبار.\nالمكتمل: $completedLessons من $totalLessons درس', textAlign: TextAlign.center),
                 const SizedBox(height: 20),
                 FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => Navigator.pop(context), child: const Text('العودة')),
               ])))))
-          : result != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Card(
-                      child: Padding(
-                        padding: const EdgeInsets.all(28),
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              result!['passed'] == true
-                                  ? Icons.emoji_events_rounded
-                                  : Icons.sentiment_dissatisfied_rounded,
-                              size: 64,
-                              color: result!['passed'] == true
-                                  ? Colors.green
-                                  : Colors.orange,
-                            ),
-                            const SizedBox(height: 14),
-                            Text(
-                              result!['passed'] == true
-                                  ? 'تهانينا! لقد اجتزت الاختبار بنجاح'
-                                  : (timedOut ? 'انتهى الوقت!' : 'لم تحقق نسبة النجاح المطلوبة بعد'),
-                              style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                            const SizedBox(height: 12),
-                            Text(
-                              'نتيجتك: ${result!['score']}% (المطلوب: ${result!['pass_percentage']}%)',
-                              style: const TextStyle(fontSize: 17),
-                            ),
-                            if (result!['attempt_number'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('المحاولة ${result!['attempt_number']} من ${result!['max_attempts'] ?? _maxAttempts}', style: const TextStyle(fontSize: 13, color: Colors.black54))),
-                            const SizedBox(height: 20),
-                            FilledButton(
-                              style: FilledButton.styleFrom(
-                                backgroundColor: LamhahColors.navy,
-                              ),
-                              onPressed: () => Navigator.pop(context),
-                              child: const Text('العودة'),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : Column(children: [
-                  Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), color: LamhahColors.softBlue, child: Row(children: [
-                    if (timeLimit > 0) ...[
-                      Icon(Icons.timer_outlined, color: _remaining.inMinutes < 1 ? Colors.red : LamhahColors.navy, size: 20),
-                      const SizedBox(width: 6),
-                      Text(_fmtDuration(_remaining), style: TextStyle(fontWeight: FontWeight.bold, color: _remaining.inMinutes < 1 ? Colors.red : LamhahColors.navy, fontSize: 16)),
-                    ],
-                    const Spacer(),
-                    Text('المحاولة ${_attemptNumber + 1} من $_maxAttempts', style: const TextStyle(fontSize: 12, color: Colors.black87)),
-                  ])),
-                  if (_tabSwitches > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), color: Colors.orange.shade100, child: const Row(children: [
-                    Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
-                    SizedBox(width: 8),
-                    Expanded(child: Text('تنبيه: تم تسجيل مغادرة للاختبار. يتم حفظ ذلك في سجل المحاولة.', style: TextStyle(fontSize: 12, color: Colors.black87))),
-                  ])),
-                  Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
-                    if (questions.isEmpty)
-                      const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد أسئلة مضافة في هذا الاختبار.')))),
-                    if (onePage && questions.isNotEmpty) ...[
-                      _buildQuestionCard(questions[_currentQIndex], _currentQIndex),
-                      Row(children: [
-                        if (_currentQIndex > 0) Expanded(child: OutlinedButton(onPressed: () => setState(() => _currentQIndex--), child: const Text('السؤال السابق'))),
-                        const SizedBox(width: 10),
-                        if (_currentQIndex < questions.length - 1)
-                          Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => setState(() => _currentQIndex++), child: const Text('السؤال التالي')))
-                        else
-                          Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.gold, foregroundColor: LamhahColors.navy),
-                            onPressed: submitting ? null : () => submitQuiz(),
-                            child: Text(submitting ? 'جاري التسليم...' : 'إرسال الإجابات'))),
-                      ]),
-                    ] else ...[
-                      ...questions.asMap().entries.map((entry) => _buildQuestionCard(entry.value, entry.key)),
-                      if (questions.isNotEmpty) SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
-                        onPressed: submitting ? null : () => submitQuiz(),
-                        child: Text(submitting ? 'جاري التصحيح وحفظ النتيجة...' : (timedOut ? 'انتهى الوقت - جاري التسليم تلقائياً' : 'إرسال الإجابات وعرض النتيجة')))),
-                    ],
-                  ])),
-                ]),
+          : _attemptsLocked && result == null
+            ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Card(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.lock_clock_rounded, size: 64, color: Colors.redAccent),
+                const SizedBox(height: 14),
+                const Text('انتهت المحاولات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                const SizedBox(height: 10),
+                Text('لقد استخدمت جميع محاولاتك ($_maxAttempts) لهذا الاختبار. لا يمكن إعادة المحاولة.', textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => Navigator.pop(context), child: const Text('العودة')),
+              ])))))
+          : !started
+            ? _buildDisclaimer()
+            : loading
+              ? const Center(child: CircularProgressIndicator())
+              : result != null
+                ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Card(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(result!['passed']==true ? Icons.emoji_events_rounded : Icons.sentiment_dissatisfied_rounded, size: 64, color: result!['passed']==true ? Colors.green : Colors.orange),
+                    const SizedBox(height: 14),
+                    Text(result!['passed']==true ? 'تهانينا! لقد اجتزت الاختبار بنجاح' : (timedOut ? 'انتهى الوقت!' : 'لم تحقق نسبة النجاح المطلوبة'),
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    Text('نتيجتك: ${result!['score']}% (المطلوب: ${result!['pass_percentage']}%)', style: const TextStyle(fontSize: 17)),
+                    if (result!['attempt_number'] != null) Padding(padding: const EdgeInsets.only(top:6), child: Text('المحاولة ${result!['attempt_number']} من ${result!['max_attempts'] ?? _maxAttempts}', style: const TextStyle(fontSize: 13, color: Colors.black54))),
+                    if (_tabSwitches > 0) Padding(padding: const EdgeInsets.only(top:6), child: Text('عدد مرات مغادرة الاختبار: $_tabSwitches', style: const TextStyle(fontSize: 12, color: Colors.orange))),
+                    const SizedBox(height: 20),
+                    FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => Navigator.pop(context, result), child: const Text('العودة')),
+                  ])))))
+                : Column(children: [
+                    Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), color: LamhahColors.softBlue, child: Row(children: [
+                      if (timeLimit > 0) ...[
+                        Icon(Icons.timer_outlined, color: _remaining.inMinutes < 1 ? Colors.red : LamhahColors.navy, size: 20),
+                        const SizedBox(width: 6),
+                        Text(_fmtDuration(_remaining), style: TextStyle(fontWeight: FontWeight.bold, color: _remaining.inMinutes < 1 ? Colors.red : LamhahColors.navy, fontSize: 16)),
+                      ],
+                      const Spacer(),
+                      Text('المحاولة ${_attemptNumber + 1} من $_maxAttempts', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                    ])),
+                    if (_tabSwitches > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), color: Colors.orange.shade100, child: Row(children: [
+                      const Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text('تنبيه: تم تسجيل $_tabSwitches مغادرة للاختبار. يتم حفظ ذلك في سجل المحاولة.', style: const TextStyle(fontSize: 12, color: Colors.black87))),
+                    ])),
+                    Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
+                      if (questions.isEmpty) const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد أسئلة مضافة في هذا الاختبار.')))),
+                      if (onePage && questions.isNotEmpty) ...[
+                        _buildQuestionCard(questions[_currentQIndex], _currentQIndex),
+                        Row(children: [
+                          if (_currentQIndex > 0) Expanded(child: OutlinedButton(onPressed: () => setState(() => _currentQIndex--), child: const Text('السؤال السابق'))),
+                          const SizedBox(width: 10),
+                          if (_currentQIndex < questions.length - 1)
+                            Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+                              onPressed: () {
+                                if (!_isQuestionAnswered(questions[_currentQIndex])) {
+                                  showMessage(context, 'يرجى الإجابة على السؤال أولاً', isError: true);
+                                  return;
+                                }
+                                setState(() => _currentQIndex++);
+                              },
+                              child: const Text('السؤال التالي')))
+                          else
+                            Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.gold, foregroundColor: LamhahColors.navy),
+                              onPressed: submitting ? null : () {
+                                if (!_isQuestionAnswered(questions[_currentQIndex])) {
+                                  showMessage(context, 'يرجى الإجابة على السؤال أولاً', isError: true);
+                                  return;
+                                }
+                                submitQuiz();
+                              },
+                              child: Text(submitting ? 'جاري التسليم...' : 'إرسال الإجابات'))),
+                        ]),
+                      ] else ...[
+                        ...questions.asMap().entries.map((entry) => _buildQuestionCard(entry.value, entry.key)),
+                        if (questions.isNotEmpty) SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+                          onPressed: submitting ? null : () => submitQuiz(),
+                          child: Text(submitting ? 'جاري التصحيح وحفظ النتيجة...' : (timedOut ? 'انتهى الوقت - جاري التسليم تلقائياً' : 'إرسال الإجابات وعرض النتيجة')))),
+                      ],
+                    ])),
+                  ]),
+      ),
     );
   }
 }

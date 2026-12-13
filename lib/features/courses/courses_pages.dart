@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -2877,11 +2878,16 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               '</head><body><div id="player"></div>'
               '<script src="https://www.youtube.com/iframe_api"></script>'
               '<script>'
-              'var p;function onYouTubeIframeAPIReady(){'
+              'var p;var ytDur=0;function onYouTubeIframeAPIReady(){'
               'p=new YT.Player("player",{videoId:"$vid",'
               'playerVars:{autoplay:0,rel:0,modestbranding:1,controls:0,fs:0,iv_load_policy:3,cc_load_policy:0,playsinline:1,showinfo:0,disablekb:1,color:"white",enablejsapi:1,origin:"https://www.youtube-nocookie.com",widget_referrer:"https://www.youtube-nocookie.com"},'
-              'events:{onReady:function(e){setTimeout(hideChrome,200);setTimeout(hideChrome,800);setTimeout(hideChrome,2000);setTimeout(hideChrome,4000);startObserver();try{e.target.setPlaybackQuality&&e.target.setPlaybackQuality("default");}catch(x){}}}});'
+              'events:{onReady:function(e){setTimeout(hideChrome,200);setTimeout(hideChrome,800);setTimeout(hideChrome,2000);setTimeout(hideChrome,4000);startObserver();try{e.target.setPlaybackQuality&&e.target.setPlaybackQuality("default");}catch(x){}setInterval(postState,1000);},onStateChange:function(e){postState();}}});'
               '}'
+              'function postState(){'
+              'try{if(!p||!p.getCurrentTime)return;var t=Math.floor(p.getCurrentTime()||0);var d=Math.floor(p.getDuration()||0);if(d>0)ytDur=d;var s=p.getPlayerState?p.getPlayerState():0;var msg=JSON.stringify({t:t,d:Math.max(ytDur,d),s:s});if(window.FlutterChannel&&window.FlutterChannel.postMessage)window.FlutterChannel.postMessage(msg);}catch(e){}'
+              '}'
+              'function ytSeekTo(sec){try{if(p&&p.seekTo){p.seekTo(sec,true);}}catch(e){}}'
+              'function ytPlay(){try{if(p&&p.playVideo)p.playVideo();}catch(e){}}'
               'function forceHide(){'
               'try{'
               'var sel=".ytp-chrome-top,.ytp-chrome-top-buttons,.ytp-title,.ytp-show-cards-title,.ytp-share-button,.ytp-watch-later-button,.ytp-button[data-tooltip-target-id*=share],.ytp-button[data-tooltip-text*=share],.ytp-more-button,.ytp-size-button,.ytp-miniplayer-button,.ytp-endscreen-content,.ytp-endscreen-preferred,.ytp-ce-element,.ytp-pause-overlay,.ytp-cards-teaser,.ytp-watermark,.ytp-title-channel,.ytp-title-channel-logo,.ytp-spinner-message,a.ytp-title-link,.ytp-youtube-button,.ytp-logo,.ytp-branding,button[aria-label*=Share],button[aria-label*=share],button.ytp-share-button,.ytp-small-redirect,.html5-endscreen,.ytp-paid-content-overlay,.ytp-title-text a,.ytp-title-link,.ytp-large-play-button,.ytp-youtube-button-footer,.ytp-gradient-top,.ytp-gradient-bottom,.ytp-cued-thumbnail-overlay,.ytp-chrome-controls .ytp-right-controls button:nth-child(2),.ytp-chrome-controls .ytp-right-controls button:nth-child(3)";'
@@ -2910,14 +2916,47 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             ..setJavaScriptMode(JavaScriptMode.unrestricted)
             ..setBackgroundColor(Colors.black)
             ..enableZoom(false)
+            ..addJavaScriptChannel('FlutterChannel', onMessageReceived: (msg) {
+              if (!mounted) return;
+              try {
+                final data = jsonDecode(msg.message);
+                final pos = (data['t'] as num?)?.toInt() ?? 0;
+                final dur = (data['d'] as num?)?.toInt() ?? 0;
+                final state = (data['s'] as num?)?.toInt() ?? -1;
+                // YT states: -1=unstarted, 0=ended, 1=playing, 2=paused, 3=buffering
+                if (dur > 0) {
+                  _currentDuration = dur;
+                  _currentPosition = pos;
+                  _currentWatchPercent = dur > 0 ? (pos / dur) * 100 : 0;
+                  if (state == 0 || pos >= dur - 3) {
+                    _currentWatchPercent = 100;
+                    if (!_progressMarkedComplete) {
+                      _progressMarkedComplete = true;
+                      _saveWatchProgress(force: true);
+                    }
+                  } else {
+                    _saveWatchProgress();
+                  }
+                  if (mounted) setState(() {});
+                }
+              } catch (_) {}
+            })
             ..setUserAgent(
               'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 '
               '(KHTML, like Gecko) Chrome/121.0.0.0 Safari/537.36',
             )
             ..setNavigationDelegate(NavigationDelegate(
               onPageStarted: (_) {},
-              onPageFinished: (_) {
+              onPageFinished: (_) async {
                 if (mounted) setState(() => _videoReady = true);
+                // Seek to resume position for YouTube after player is ready
+                final lid = lesson['id']?.toString();
+                final prog = lid != null ? widget.progressMap[lid] : null;
+                final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
+                if (resumePos > 5) {
+                  await Future.delayed(const Duration(milliseconds: 2000));
+                  try { _ytController?.runJavaScript('ytSeekTo($resumePos)'); } catch (_) {}
+                }
               },
               onNavigationRequest: (req) {
                 final u = req.url.toLowerCase();
@@ -2935,8 +2974,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 return NavigationDecision.prevent;
               },
             ));
-          ctrl.loadHtmlString(html, baseUrl: 'https://www.youtube-nocookie.com/');
           _ytController = ctrl;
+          ctrl.loadHtmlString(html, baseUrl: 'https://www.youtube-nocookie.com/');
           if (mounted) setState(() {});
         } else {
           if (mounted) {
