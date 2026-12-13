@@ -11,6 +11,7 @@ permissions:
   contents: write
   pages: write
   id-token: write
+  administration: write
 
 concurrency:
   group: pages
@@ -102,11 +103,31 @@ jobs:
           sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">|' index.html
           sed -i 's|<script>|<script>if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}|' index.html
 
+      - name: Enable GitHub Pages (create site)
+        run: |
+          echo "Attempting to create GitHub Pages site..."
+          RESP=$(curl -s -o /tmp/pages_create.json -w "%{http_code}" -X POST \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            https://api.github.com/repos/${{ github.repository }}/pages \
+            -d '{"build_type":"workflow"}')
+          echo "Create Pages response: $RESP"
+          cat /tmp/pages_create.json
+          echo ""
+          if [ "$RESP" = "201" ] || [ "$RESP" = "200" ]; then
+            echo "Pages site created successfully!"
+          elif [ "$RESP" = "409" ] || [ "$RESP" = "422" ]; then
+            echo "Pages site already exists or already being created, continuing..."
+          else
+            echo "Create returned $RESP, trying GET..."
+            curl -s -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+              -H "Accept: application/vnd.github+json" \
+              https://api.github.com/repos/${{ github.repository }}/pages | head -5
+          fi
+
       - name: Setup Pages
         id: pages
         uses: actions/configure-pages@v5
-        with:
-          enablement: true
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
