@@ -125,6 +125,7 @@ class AuthGate extends StatefulWidget {
 
 class _AuthGateState extends State<AuthGate> {
   bool _checked = false;
+  bool _isRecovery = false;
 
   @override
   void initState() {
@@ -142,15 +143,189 @@ class _AuthGateState extends State<AuthGate> {
     if (!_checked) {
       return pageLoading();
     }
-    return StreamBuilder(
+    return StreamBuilder<AuthState>(
       stream: supabase.auth.onAuthStateChange,
       builder: (context, snapshot) {
+        final authState = snapshot.data;
         final session = supabase.auth.currentSession;
+
+        // Detect password recovery flow (user clicked reset link in email)
+        final isRecoveryEvent = authState?.event == AuthChangeEvent.passwordRecovery;
+        if (isRecoveryEvent && session != null && !_isRecovery) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _isRecovery = true);
+          });
+        }
+
         if (session != null) {
+          if (_isRecovery) {
+            return _PasswordRecoveryPage(
+              onDone: () {
+                if (mounted) setState(() => _isRecovery = false);
+              },
+            );
+          }
           return UserDashboard(key: ValueKey(session.user.id));
+        }
+
+        if (_isRecovery) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) setState(() => _isRecovery = false);
+          });
         }
         return const LoginPage();
       },
+    );
+  }
+}
+
+/// Page shown when user clicks a password-reset link from their email.
+/// Supabase establishes a recovery session automatically from the URL hash;
+/// this page lets them set a new password.
+class _PasswordRecoveryPage extends StatefulWidget {
+  final VoidCallback onDone;
+  const _PasswordRecoveryPage({required this.onDone});
+
+  @override
+  State<_PasswordRecoveryPage> createState() => _PasswordRecoveryPageState();
+}
+
+class _PasswordRecoveryPageState extends State<_PasswordRecoveryPage> {
+  final _newPassCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _saving = false;
+  bool _obscure = true;
+
+  @override
+  void dispose() {
+    _newPassCtrl.dispose();
+    _confirmCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _setNewPassword() async {
+    final newPass = _newPassCtrl.text;
+    final confirm = _confirmCtrl.text;
+    if (newPass.length < 6) {
+      showMessage(context, 'كلمة المرور الجديدة يجب ألا تقل عن 6 أحرف', isError: true);
+      return;
+    }
+    if (newPass != confirm) {
+      showMessage(context, 'كلمتا المرور غير متطابقتين', isError: true);
+      return;
+    }
+    setState(() => _saving = true);
+    try {
+      await supabase.auth.updateUser(UserAttributes(password: newPass));
+      if (!mounted) return;
+      showMessage(context, 'تم تغيير كلمة المرور بنجاح! يمكنك الآن استخدام كلمة المرور الجديدة.');
+      widget.onDone();
+    } on AuthException catch (e) {
+      if (mounted) showMessage(context, localizeAuthError(e.message), isError: true);
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر تغيير كلمة المرور: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter, end: Alignment.bottomCenter,
+              colors: [_kBgTop, _kBgMid, _kBgBot],
+            ),
+          ),
+          child: SafeArea(
+            child: Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 420),
+                  child: Card(
+                    elevation: 8,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.lock_reset_rounded, size: 64, color: _kTeal),
+                          const SizedBox(height: 16),
+                          const Text(
+                            'تعيين كلمة مرور جديدة',
+                            style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: _kBgTop),
+                          ),
+                          const SizedBox(height: 8),
+                          const Text(
+                            'أدخل كلمة المرور الجديدة ثم اضغط حفظ.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.black54, fontSize: 14),
+                          ),
+                          const SizedBox(height: 24),
+                          TextField(
+                            controller: _newPassCtrl,
+                            obscureText: _obscure,
+                            decoration: InputDecoration(
+                              labelText: 'كلمة المرور الجديدة',
+                              prefixIcon: const Icon(Icons.lock_outline),
+                              suffixIcon: IconButton(
+                                icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                                onPressed: () => setState(() => _obscure = !_obscure),
+                              ),
+                              border: const OutlineInputBorder(),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextField(
+                            controller: _confirmCtrl,
+                            obscureText: _obscure,
+                            decoration: const InputDecoration(
+                              labelText: 'تأكيد كلمة المرور',
+                              prefixIcon: Icon(Icons.lock_outline),
+                              border: OutlineInputBorder(),
+                            ),
+                            onSubmitted: (_) => _setNewPassword(),
+                          ),
+                          const SizedBox(height: 24),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _kTeal,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                              ),
+                              onPressed: _saving ? null : _setNewPassword,
+                              icon: _saving
+                                  ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                                  : const Icon(Icons.check_circle_outline),
+                              label: Text(_saving ? 'جاري الحفظ...' : 'حفظ كلمة المرور الجديدة',
+                                  style: const TextStyle(fontSize: 16)),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          TextButton(
+                            onPressed: _saving ? null : () async {
+                              await supabase.auth.signOut();
+                              widget.onDone();
+                            },
+                            child: const Text('إلغاء والعودة لتسجيل الدخول'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -565,7 +740,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     }
     setState(() => sending = true);
     try {
-      await supabase.auth.resetPasswordForEmail(email, redirectTo: 'https://lamhaacademy.web.app/');
+      await supabase.auth.resetPasswordForEmail(email, redirectTo: appWebBaseUrl());
       if (!mounted) return;
       Navigator.pop(context);
       showMessage(context, 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.');
@@ -642,7 +817,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
     setState(() => loading = true);
     try {
       final result = await supabase.auth.signUp(email: email, password: password,
-        emailRedirectTo: 'https://lamhaacademy.web.app/',
+        emailRedirectTo: appWebBaseUrl(),
         data: {'full_name': name, 'phone': phone});
       if (!mounted) return;
       final identities = result.user?.identities;

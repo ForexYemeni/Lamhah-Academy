@@ -14,6 +14,34 @@ const supabaseKey = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
 /// Safe getter so Supabase.instance.client is never evaluated before Supabase.initialize()
 SupabaseClient get supabase => Supabase.instance.client;
 
+/// Production web app URL — used as fallback on native platforms (mobile/desktop)
+/// and kept ready for production Firebase Hosting deployment.
+const kProductionWebUrl = 'https://lamhaacademy.web.app/';
+
+/// Returns the web app's base URL (origin + '/') dynamically.
+///
+/// On Flutter Web, this detects the CURRENT browser origin at runtime, so it
+/// works automatically for:
+///   - Firebase Preview Channels (e.g. https://lamhah--migration-test-xxxx.web.app/)
+///   - Production Firebase Hosting (https://lamhaacademy.web.app/)
+///   - GitHub Pages (https://forexyemeni.github.io/Lamhah-Academy/)
+///   - Any other hosting/preview URL
+///
+/// On native platforms (Android/iOS/desktop), returns the production URL since
+/// native apps open the web page in an external browser.
+String appWebBaseUrl() {
+  // Uri.base.origin works on Flutter Web and returns the current page's origin
+  // (scheme + host + port). On native platforms it returns "null" (file:// URIs
+  // have no HTTP origin), so we fall back to the production URL.
+  try {
+    final origin = Uri.base.origin;
+    if (origin.isNotEmpty && origin.startsWith('http')) {
+      return origin.endsWith('/') ? origin : '$origin/';
+    }
+  } catch (_) {}
+  return kProductionWebUrl;
+}
+
 /// Invoke a Supabase Edge Function. Tries the supabase client's native invoke
 /// first (which handles auth+CORS properly on Flutter Web); falls back to raw
 /// HTTP for native platforms.
