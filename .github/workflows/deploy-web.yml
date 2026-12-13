@@ -84,8 +84,8 @@ jobs:
             "web_url": "https://forexyemeni.github.io/Lamhah-Academy/",
             "download_page": "https://forexyemeni.github.io/Lamhah-Academy/#/download",
             "changelog": "• 🛡️ ترقية أمنية وزاريّة: مكافحة الغش في الاختبارات\n• محاولة واحدة فقط افتراضياً، مؤقت زمني، خلط الأسئلة، كشف تبديل التبويب\n• 📺 تتبع حقيقي لتقدّم الدروس (فيديو/صوت) — لا إكمال إلا بعد 95% مشاهدة\n• استئناف تلقائي من آخر موضع، حماية سيرفر تمنع إنقاص النسبة\n• زر إكمال الدرس للفيديو/الصوت معطّل حتى المشاهدة الفعلية\n• شريط نسبة المشاهدة + شريط المؤقت + تنبيهات مغادرة الاختبار\n• المعلم يستطيع تحديد: عدد المحاولات، الوقت، خلط الأسئلة، سؤال لكل صفحة",
-            "min_build": 1,
-            "force_update": false
+            "min_build": 59,
+            "force_update": true
           }
           EOF
           # Compute APK size from release
@@ -93,7 +93,7 @@ jobs:
           if [ -n "$SIZE" ] && [ "$SIZE" -gt 1000 ]; then
             MB=$(awk "BEGIN {printf \"%.1f\", $SIZE/1048576}")
             # Inject apk_size_mb into version.json
-            sed -i "s/\"force_update\": false/\"force_update\": false,\n    \"apk_size_mb\": $MB/" version.json
+            sed -i "s/\"force_update\": true/\"force_update\": true,\n    \"apk_size_mb\": $MB/" version.json
           fi
 
       - name: .nojekyll
