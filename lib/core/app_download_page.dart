@@ -48,8 +48,9 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
   }
 
   Future<void> _load() async {
-    // Always hit the network with cache-busting to get the latest release
-    const base = 'https://lamhaacademy.web.app/version.json';
+    // Always hit the network with cache-busting to get the latest release.
+    // Use same-origin URL on web (works for preview channels and production).
+    final base = versionJsonUrl();
     final url = '$base?_cb=${DateTime.now().millisecondsSinceEpoch}&r=${Random().nextInt(999999)}';
     try {
       final res = await http.get(
@@ -474,15 +475,15 @@ class _VersionMeta {
     version: (j['version'] ?? '').toString().isEmpty ? '—' : (j['version'] ?? '').toString(),
     buildNumber: (j['build_number'] as num?)?.toInt() ?? 0,
     apkUrl: (j['apk_url'] ?? 'https://github.com/ForexYemeni/Lamhah-Academy/releases/latest').toString(),
-    webUrl: (j['web_url'] ?? 'https://lamhaacademy.web.app/').toString(),
+    webUrl: (j['web_url'] ?? appWebBaseUrl()).toString(),
     size: (j['apk_size_mb'] != null) ? '${j['apk_size_mb']} MB' : '—',
   );
   /// Fallback when version.json is unreachable: point user directly to GitHub Releases
-  factory _VersionMeta.releasesFallback() => const _VersionMeta(
+  factory _VersionMeta.releasesFallback() => _VersionMeta(
     version: 'الأحدث',
     buildNumber: 0,
     apkUrl: 'https://github.com/ForexYemeni/Lamhah-Academy/releases/latest',
-    webUrl: 'https://lamhaacademy.web.app/',
+    webUrl: appWebBaseUrl(),
     size: '—',
   );
 }

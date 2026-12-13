@@ -131,12 +131,11 @@ class _AuthGateState extends State<AuthGate> {
   @override
   void initState() {
     super.initState();
-    // Detect recovery mode at startup (before StreamBuilder subscribes) to
-    // avoid missing the passwordRecovery event due to race conditions.
-    // If the URL hash contains type=recovery, we are in recovery flow.
-    if (isRecoveryUrl()) {
-      _isRecovery = true;
-    }
+    // NOTE: We do NOT call isRecoveryUrl() or access Uri.base here.
+    // Recovery detection relies SOLELY on the onAuthStateChange stream event
+    // (AuthChangeEvent.passwordRecovery), which Supabase fires after processing
+    // recovery tokens. This avoids any risk of false positives or navigation
+    // side effects from early URL access.
     WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
   }
 

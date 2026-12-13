@@ -201,7 +201,7 @@ jobs:
       # ============================================================
       # Generated once then copied to both Firebase and Pages bundles so
       # they stay in sync. JSON is validated after ALL modifications.
-      - name: Generate version.json
+      - name: Generate version.json (initial)
         id: vjson
         run: |
           VER=${{ steps.meta.outputs.version }}
@@ -211,37 +211,33 @@ jobs:
           # Update policy (unchanged from current production):
           #   force_update: true  — users must update to continue using the app
           #   min_build: 61       — builds older than 61 are blocked
+          # NOTE: web_url and download_page use PLACEHOLDERS that are patched
+          # after Firebase deploy (step 'Patch version.json with preview URL')
+          # because we need the preview channel URL which is only known after
+          # firebase hosting:channel:deploy returns.
           cat > /tmp/version.json <<EOF
           {
             "version": "$VER",
             "build_number": $BUILD,
             "apk_url": "$APK",
-            "web_url": "https://lamhaacademy.web.app/",
-            "download_page": "https://lamhaacademy.web.app/#/download",
+            "web_url": "__WEB_URL__",
+            "download_page": "__DOWNLOAD_PAGE__",
             "changelog": "• \uD83D\uDEE1\uFE0F ترقية أمنية وزاريّة: مكافحة الغش في الاختبارات\n• محاولة واحدة فقط افتراضياً، مؤقت زمني، خلط الأسئلة، كشف تبديل التبويب\n• \uD83D\uDCFA تتبع حقيقي لتقدّم الدروس (فيديو/صوت) — لا إكمال إلا بعد 95% مشاهدة\n• استئناف تلقائي من آخر موضع، حماية سيرفر تمنع إنقاص النسبة\n• زر إكمال الدرس للفيديو/الصوت معطّل حتى المشاهدة الفعلية\n• شريط نسبة المشاهدة + شريط المؤقت + تنبيهات مغادرة الاختبار\n• المعلم يستطيع تحديد: عدد المحاولات، الوقت، خلط الأسئلة، سؤال لكل صفحة",
             "min_build": 61,
             "force_update": true,
             "apk_size_mb": $MB
           }
           EOF
-          # Validate AFTER initial generation
-          node -e "
-            const j = JSON.parse(require('fs').readFileSync('/tmp/version.json','utf8'));
-            if(!j.version) throw new Error('version missing');
-            if(!j.build_number) throw new Error('build_number missing');
-            if(!j.apk_url) throw new Error('apk_url missing');
-            if(j.web_url !== 'https://lamhaacademy.web.app/') throw new Error('web_url incorrect: '+j.web_url);
-            if(j.download_page !== 'https://lamhaacademy.web.app/#/download') throw new Error('download_page incorrect');
-            if(typeof j.apk_size_mb !== 'number' || j.apk_size_mb <= 0) throw new Error('apk_size_mb invalid: '+j.apk_size_mb);
-            if(j.force_update !== true) throw new Error('force_update should be true');
-            if(j.min_build !== 61) throw new Error('min_build should be 61');
-            console.log('version.json validated:', JSON.stringify({v:j.version,b:j.build_number,mb:j.apk_size_mb,force:j.force_update,min:j.min_build}));
-          "
-          # Copy to Firebase build output
-          cp /tmp/version.json build/web/version.json
-          echo "version.json written to build/web/"
+          echo "Initial version.json written to /tmp/version.json (placeholders pending preview URL)"
 
       # ============================================================
+      # Copy version.json to build output BEFORE deploy (placeholders will be
+      # patched with the real preview URL after deploy extracts it)
+      - name: Copy version.json to build
+        run: |
+          cp /tmp/version.json build/web/version.json
+          echo "Copied initial version.json (with placeholders) to build/web/"
+
       # CACHE-BUSTING PATCH
       # ============================================================
       - name: Bust cache + patch index.html
@@ -359,6 +355,40 @@ jobs:
           echo "Preview URL: $PREVIEW_URL"
           echo "preview_url=$PREVIEW_URL" >> $GITHUB_OUTPUT
           # (trap EXIT will clean up credentials automatically)
+
+      # ============================================================
+      # PATCH version.json WITH PREVIEW URL
+      # ============================================================
+      # Now that we have the preview URL from firebase deploy, patch the
+      # version.json placeholders and re-upload the file to the already-deployed
+      # preview channel so that the web_url field is self-consistent.
+      - name: Patch version.json with preview URL
+        run: |
+          BASE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
+          # Patch local /tmp/version.json
+          node -e "
+            const fs = require('fs');
+            const p = '/tmp/version.json';
+            let j = JSON.parse(fs.readFileSync(p, 'utf8'));
+            j.web_url = '${BASE_URL}';
+            j.download_page = '${BASE_URL}#/download';
+            fs.writeFileSync(p, JSON.stringify(j, null, 2));
+            console.log('Patched version.json:');
+            console.log('  web_url:', j.web_url);
+            console.log('  download_page:', j.download_page);
+          "
+          # Copy to build/web for good measure
+          cp /tmp/version.json build/web/version.json
+          # Re-deploy ONLY the updated version.json file to the preview channel.
+          # This is fast — firebase hosting:channel:deploy only uploads changed files.
+          # We need to do this because the initial deploy had placeholder web_url.
+          GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcloud-service-key.json \
+            firebase hosting:channel:deploy migration-test \
+              --only lamhah \
+              --project lamhaacademy-c6c78 \
+              --expires 7d \
+              --non-interactive
+          echo "Redeployed with patched version.json"
 
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase Preview Channel)

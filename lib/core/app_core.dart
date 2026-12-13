@@ -19,101 +19,74 @@ SupabaseClient get supabase => Supabase.instance.client;
 const kProductionWebUrl = 'https://lamhaacademy.web.app/';
 
 /// Lazily-computed base URL (cached after first call).
-/// On Web this is the browser origin at first access; on native it's the
-/// production constant. The value never changes during a session.
 String? _cachedBaseUrl;
-
-/// Initial URL string captured BEFORE Supabase.initialize() processes it.
-/// This is set by [captureInitialAuthUrl()] from main() and used to detect
-/// recovery/auth callbacks that Supabase might consume before the widget
-/// tree subscribes to onAuthStateChange.
-String? _initialUrl;
-
-/// Captures the browser's current URL before Supabase.initialize() processes
-/// auth callbacks. Must be called BEFORE Supabase.initialize() in main().
-/// On native platforms this is a no-op.
-void captureInitialAuthUrl() {
-  try {
-    _initialUrl = Uri.base.toString();
-  } catch (_) {
-    _initialUrl = null;
-  }
-}
 
 /// Returns the web app's base URL (origin + '/') dynamically.
 ///
-/// On Flutter Web, this detects the CURRENT browser origin at runtime, so it
-/// works automatically for:
-///   - Firebase Preview Channels (e.g. https://lamhah--migration-test-xxxx.web.app/)
-///   - Production Firebase Hosting (https://lamhaacademy.web.app/)
-///   - GitHub Pages (https://forexyemeni.github.io/Lamhah-Academy/)
-///   - Any other hosting/preview URL
+/// On Flutter Web, returns the CURRENT browser origin at runtime, so it works
+/// for preview channels, production, and any hosting URL.
 ///
-/// The result is cached after first call (the origin doesn't change mid-session).
+/// On native platforms, returns [kProductionWebUrl].
 ///
-/// On native platforms (Android/iOS/desktop), returns the production URL since
-/// native apps open the web page in an external browser.
-///
-/// NOTE: The recovery/auth tokens are passed in the URL HASH (#access_token=...),
-/// not as query params, so returning just the origin + '/' is correct — Supabase
-/// appends the hash automatically during redirect. This function does NOT read
-/// or modify the hash, so session data is never lost.
+/// IMPORTANT: Do NOT call this before Supabase.initialize() completes.
+/// The first call should happen after the Flutter app is mounted (in response
+/// to user actions like button presses, not during app startup).
 String appWebBaseUrl() {
   if (_cachedBaseUrl != null) return _cachedBaseUrl!;
-  // On Flutter Web, Uri.base is the browser's current location.
-  // Uri.base.origin returns scheme://host:port (no path, no hash, no query).
-  // The Flutter build uses --base-href /, so the app root is always at '/'.
   try {
-    final uri = Uri.base;
-    final origin = uri.origin;
+    final origin = Uri.base.origin;
     if (origin.isNotEmpty && origin.startsWith('http')) {
       _cachedBaseUrl = origin.endsWith('/') ? origin : '$origin/';
       return _cachedBaseUrl!;
     }
-  } catch (_) {
-    // Uri.base throws on native platforms in some Dart versions.
-  }
+  } catch (_) {}
   _cachedBaseUrl = kProductionWebUrl;
   return _cachedBaseUrl!;
 }
 
-/// Returns true if the browser's URL (initial or current) indicates a
-/// password-recovery flow (user arrived by clicking a reset-password link).
+/// Returns true if the CURRENT browser URL indicates a password-recovery
+/// callback (type=recovery in the hash fragment).
 ///
-/// IMPORTANT CONTEXT FOR THIS APP:
-///   - mailer_autoconfirm is ENABLED in Supabase → new signups do NOT get
-///     confirmation emails (no ?code= redirect for signup).
-///   - Magic-link sign-in is NOT used by this app.
-///   - Therefore ANY auth callback arriving at app start with a ?code= param
-///     or #type=recovery hash IS a password-reset flow.
-///
-/// Checks both:
-///   1. The INITIAL URL captured before Supabase.initialize() ran (preferred —
-///      Supabase cleans the URL after processing PKCE codes via replaceState).
-///   2. The current URL (fallback for same-page navigation).
-///
-/// Detects both:
-///   - Implicit flow: #access_token=...&type=recovery
-///   - PKCE flow (default on web v2.x): ?code=... in the URL
+/// We rely on the Supabase onAuthStateChange stream for PRIMARY recovery
+/// detection (AuthChangeEvent.passwordRecovery). This function is a fallback
+/// that checks the URL directly, but it ONLY triggers for explicit recovery
+/// links (type=recovery) — never for generic ?code= params which could be
+/// signup confirmation or other auth flows.
 ///
 /// On native platforms always returns false.
 bool isRecoveryUrl() {
-  bool check(String urlStr) {
-    if (urlStr.isEmpty) return false;
-    // Implicit flow
-    if (urlStr.contains('type=recovery')) return true;
-    // PKCE flow: code= query parameter present (see note above — in this app
-    // this only happens for password recovery since autoconfirm is on)
-    if (urlStr.contains('?code=') || urlStr.contains('&code=')) return true;
-    return false;
-  }
-
   try {
-    if (_initialUrl != null && check(_initialUrl!)) return true;
-    return check(Uri.base.toString());
+    // Only check for explicit type=recovery in the hash fragment.
+    // This avoids false positives from other code params.
+    return Uri.base.fragment.contains('type=recovery');
   } catch (_) {
     return false;
   }
+}
+
+/// Returns the URL to fetch version.json from.
+/// On web, fetches from the SAME origin (works for preview channels and
+/// production alike). On native, uses production URL.
+String versionJsonUrl() {
+  try {
+    final origin = Uri.base.origin;
+    if (origin.isNotEmpty && origin.startsWith('http')) {
+      return '${origin.endsWith('/') ? origin : '$origin/'}version.json';
+    }
+  } catch (_) {}
+  return '${kProductionWebUrl}version.json';
+}
+
+/// Returns the web app download page URL.
+/// On web, uses the current origin; on native, uses production.
+String downloadPageUrl() {
+  try {
+    final origin = Uri.base.origin;
+    if (origin.isNotEmpty && origin.startsWith('http')) {
+      return '${origin.endsWith('/') ? origin : '$origin/'}#/download';
+    }
+  } catch (_) {}
+  return '${kProductionWebUrl}#/download';
 }
 
 /// Invoke a Supabase Edge Function. Tries the supabase client's native invoke

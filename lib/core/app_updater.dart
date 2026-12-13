@@ -37,10 +37,14 @@ class AppVersionInfo {
 }
 
 class AppUpdater {
-  static const String versionUrl =
-      'https://lamhaacademy.web.app/version.json';
-  static const String downloadPage =
-      'https://lamhaacademy.web.app/#/download';
+  /// URL to fetch version.json from. Uses versionJsonUrl() which returns
+  /// the same-origin URL on web (works for preview channels and production)
+  /// and falls back to the production URL on native platforms.
+  static String get versionUrl => versionJsonUrl();
+
+  /// Web download page URL. Uses downloadPageUrl() for same-origin on web.
+  static String get downloadPage => downloadPageUrl();
+
   static const String apkFallback =
       'https://github.com/ForexYemeni/Lamhah-Academy/releases/latest';
 

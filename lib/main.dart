@@ -16,12 +16,6 @@ Future<void> main() async {
   }
 
   try {
-    // Capture the browser URL BEFORE Supabase.initialize() processes auth
-    // callback codes (PKCE flow) and cleans the URL via history.replaceState.
-    // This lets us detect password-recovery links reliably even if the
-    // passwordRecovery event fires before the widget tree subscribes.
-    captureInitialAuthUrl();
-
     await Supabase.initialize(
       url: supabaseUrl,
       anonKey: supabaseKey,
