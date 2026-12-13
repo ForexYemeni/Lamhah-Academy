@@ -36,9 +36,10 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
   String? selectedCategory;
   String searchQuery = '';
   String difficultyFilter = 'all';
-  bool canCreate = false;     // instructors + admins can add cases
+  bool canCreate = false;     // instructors + admins + staff can add cases
   bool isAdmin = false;      // only admins see admin panel / management actions
   bool isInstructor = false;
+  bool isStaff = false;
   String myRole = 'student';
 
   @override
@@ -58,7 +59,16 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
       myRole = role;
       isAdmin = role == 'admin' || role == 'superadmin';
       isInstructor = role == 'instructor';
-      canCreate = isAdmin || isInstructor;
+      // Staff: check active staff_members record
+      bool staffCheck = false;
+      if (uid != null) {
+        try {
+          final sm = await supabase.from('staff_members').select('id').eq('user_id', uid).eq('is_active', true).maybeSingle();
+          staffCheck = sm != null;
+        } catch (_) { staffCheck = false; }
+      }
+      isStaff = staffCheck || role == 'staff';
+      canCreate = isAdmin || isInstructor || isStaff;
 
       final catRows = await supabase.from('medical_case_categories').select('id, name').eq('is_active', true).order('sort_order');
       var q = supabase.from('medical_cases').select('*').eq('status', 'published');
@@ -127,7 +137,7 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
       appBar: AppBar(
         title: const Text('الحالة الطبية اليومية'),
         actions: [
-          if (isAdmin || isInstructor)
+          if (isAdmin || isInstructor || isStaff)
             IconButton(
               tooltip: isAdmin ? 'إدارة الحالات' : 'حالاتي',
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MedicalCasesAdminPage())),
@@ -371,6 +381,7 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
                       .replaceAll(RegExp(r'[^\w\u0600-\u06ff]+'), '-');
                   final uid = supabase.auth.currentUser?.id;
                   final pname = (await supabase.from('profiles').select('full_name,role').eq('id', uid!).maybeSingle());
+                  final draftRole = isAdmin ? 'admin' : (isStaff ? 'staff' : 'instructor');
                   await supabase.from('medical_cases').insert({
                     'title': titleCtrl.text.trim(),
                     'slug': slug,
@@ -379,10 +390,12 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
                     'chief_complaint': complaintCtrl.text.trim(),
                     'history': historyCtrl.text.trim(),
                     'examination': examCtrl.text.trim(),
+                    'differential_diagnoses': [],
                     'status': isAdmin ? 'draft' : 'pending_review',
                     'author_id': uid,
+                    'created_by': uid,
                     'author_name': pname?['full_name'] ?? '',
-                    'author_role': isAdmin ? 'admin' : 'instructor',
+                    'author_role': draftRole,
                   });
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 } catch (e) {
@@ -901,13 +914,27 @@ class _MedicalCasesAdminPageState extends State<MedicalCasesAdminPage> {
   Future<void> _init() async {
     final u = supabase.auth.currentUser;
     _myId = u?.id;
-    final perms = widget.permissions;
+    var perms = widget.permissions;
     if (u != null) {
       _isAdmin = await appPermCache.isAdmin();
+    }
+    // Auto-load staff permissions if not passed explicitly and user is not admin
+    if (perms == null && u != null && !_isAdmin) {
+      try {
+        final sm = await supabase.from('staff_members')
+            .select('staff_roles(permissions)')
+            .eq('user_id', u.id).eq('is_active', true).maybeSingle();
+        final roleData = sm?['staff_roles'] as Map?;
+        if (roleData != null && roleData['permissions'] is Map) {
+          perms = (roleData['permissions'] as Map).cast<String, dynamic>();
+        }
+      } catch (_) {}
     }
     _canReview = perms?['review_medical_cases'] == true;
     _canPublish = perms?['publish_medical_cases'] == true;
     _canManage = perms?['manage_medical_cases'] == true;
+    // If admin, grant all
+    if (_isAdmin) { _canReview = true; _canPublish = true; _canManage = true; }
     if (mounted) setState(() {});
     await load();
   }
