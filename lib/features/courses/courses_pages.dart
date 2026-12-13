@@ -1449,7 +1449,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           lessons: unlockedList,
           initialIndex: unlockedIndex,
           isEnrolled: isEnrolled,
-          completedIds: doneSet,
+          completedIds: completedLessonIds,
           progressMap: lessonProgressMap,
         ),
       ),
