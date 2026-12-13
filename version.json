@@ -1,10 +1,11 @@
 {
-  "version": "1.5.9",
-  "build_number": 51,
-  "apk_url": "https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v1.5.9/lamhah-academy-v1.5.9.apk",
+  "version": "1.7.0",
+  "build_number": 59,
+  "apk_url": "https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v1.7.0/lamhah-academy-v1.7.0.apk",
   "web_url": "https://forexyemeni.github.io/Lamhah-Academy/",
   "download_page": "https://forexyemeni.github.io/Lamhah-Academy/#/download",
-  "changelog": "• إصلاح شامل لنظام صلاحيات الموظفين (RLS)\n• حل مشكلة نشر الحالات الطبية للموظفين المخولين\n• تسريع التنقل وتحميل الصفحات\n• إصلاح البلاطات الميتة والألوان الصلبة",
-  "min_build": 1,
-  "force_update": false
+  "changelog": "• 🛡️ ترقية أمنية وزاريّة: مكافحة الغش في الاختبارات\n• محاولة واحدة افتراضياً، مؤقت زمني، خلط الأسئلة، كشف تبديل التبويب\n• 📺 تتبّع حقيقي لتقدّم الدروس (فيديو/صوت) — لا إكمال إلا بعد 95% مشاهدة\n• استئناف تلقائي من آخر موضع، حماية سيرفر تمنع إنقاص النسبة\n• زر إكمال الدرس للفيديو/الصوت معطّل حتى المشاهدة الفعلية\n• شريط نسبة المشاهدة + شريط المؤقت + تنبيهات مغادرة الاختبار\n• المعلم يحدد: عدد المحاولات، الوقت، خلط الأسئلة، سؤال لكل صفحة",
+  "min_build": 59,
+  "force_update": true,
+  "apk_size_mb": 69.0
 }
