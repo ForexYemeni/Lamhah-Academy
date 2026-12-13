@@ -55,6 +55,10 @@ const _permissionLabels = <String, String>{
   'review_payments': 'مراجعة المدفوعات',
   'view_payouts': 'عرض السحوبات',
   'view_staff': 'عرض الموظفين',
+  'manage_staff': 'إدارة الموظفين',
+  'manage_salaries': 'إدارة الرواتب',
+  'manage_finance': 'الإدارة المالية',
+  'manage_payments': 'إدارة المدفوعات',
 };
 
 // ======================================================
@@ -700,7 +704,7 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
   }
 }
 
-// ---------------- Payments Tab ----------------
+// ---------------- Payments Tab (Requests + Payments) ----------------
 
 class _StaffPaymentsTab extends StatefulWidget {
   const _StaffPaymentsTab();
@@ -709,29 +713,44 @@ class _StaffPaymentsTab extends StatefulWidget {
   State<_StaffPaymentsTab> createState() => _StaffPaymentsTabState();
 }
 
-class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
+class _StaffPaymentsTabState extends State<_StaffPaymentsTab>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tab;
   bool loading = true;
   List<Map<String, dynamic>> payments = [];
+  List<Map<String, dynamic>> requests = [];
   List<Map<String, dynamic>> members = [];
   Map<String, String> memberNames = {};
+  Map<String, Map<String, dynamic>> memberById = {};
 
   @override
   void initState() {
     super.initState();
+    _tab = TabController(length: 2, vsync: this);
     loadData();
   }
+
+  @override
+  void dispose() { _tab.dispose(); super.dispose(); }
 
   Future<void> loadData() async {
     setState(() => loading = true);
     try {
-      final pRows = await supabase.from('staff_payments').select('*').order('created_at', ascending: false).limit(100);
-      final mRows = await supabase.from('staff_members').select('id, user_id');
+      final results = await Future.wait([
+        supabase.from('staff_payments').select('*').order('created_at', ascending: false).limit(200),
+        supabase.from('staff_payout_requests').select('*').order('created_at', ascending: false).limit(200),
+        supabase.from('staff_members').select('id, user_id, monthly_salary, job_title'),
+      ]);
+      final pRows = results[0] as List;
+      final rRows = results[1] as List;
+      final mRows = results[2] as List;
       final mList = List<Map<String, dynamic>>.from(mRows);
-      final ids = mList.map((m) => m['user_id'].toString()).toSet().toList();
       final names = <String, String>{};
-      if (ids.isNotEmpty) {
+      final byId = <String, Map<String, dynamic>>{};
+      final uids = mList.map((m) => m['user_id'].toString()).toSet().toList();
+      if (uids.isNotEmpty) {
         try {
-          final pr = await supabase.rpc('get_public_profiles', params: {'p_ids': ids});
+          final pr = await supabase.rpc('get_public_profiles', params: {'p_ids': uids});
           if (pr is List) {
             for (final p in pr) {
               names[p['id'].toString()] = (p['full_name'] ?? 'موظف').toString();
@@ -739,14 +758,21 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
           }
         } catch (_) {}
       }
+      for (final m in mList) {
+        byId[m['id'].toString()] = m;
+        names.putIfAbsent(m['user_id'].toString(), () => 'موظف');
+      }
       if (!mounted) return;
       setState(() {
         payments = List<Map<String, dynamic>>.from(pRows);
+        requests = List<Map<String, dynamic>>.from(rRows);
         members = mList;
         memberNames = names;
+        memberById = byId;
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('payments tab load err: $e');
       if (!mounted) return;
       setState(() => loading = false);
     }
@@ -760,6 +786,7 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
     String? staffId = members.first['id'].toString();
     final amountCtrl = TextEditingController();
     String type = 'salary';
+    String forMonth = DateTime.now().toIso8601String().substring(0, 7);
     final result = await showDialog<Map<String, dynamic>>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -792,7 +819,13 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
                 onChanged: (v) => type = v ?? 'salary',
               ),
               const SizedBox(height: 10),
-              TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: appInput('المبلغ بالدولار', Icons.attach_money)),
+              TextField(
+                controller: TextEditingController(text: forMonth),
+                decoration: appInput('الشهر (YYYY-MM)', Icons.calendar_month_rounded),
+                onChanged: (v) => forMonth = v.trim(),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: amountCtrl, keyboardType: TextInputType.number, decoration: appInput('المبلغ', Icons.attach_money)),
             ],
           ),
         ),
@@ -803,7 +836,7 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
             onPressed: () {
               final amt = num.tryParse(amountCtrl.text.trim()) ?? 0;
               if (amt <= 0) return;
-              Navigator.pop(ctx, {'staff_id': staffId, 'amount': amt, 'payment_type': type});
+              Navigator.pop(ctx, {'staff_id': staffId, 'amount': amt, 'payment_type': type, 'for_month': forMonth, 'currency': 'YER'});
             },
             child: const Text('تسجيل'),
           ),
@@ -814,11 +847,72 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
     try {
       await supabase.from('staff_payments').insert({
         ...result,
-        'status': 'pending',
+        'status': 'paid',
         'due_date': DateTime.now().toUtc().toIso8601String().substring(0, 10),
+        'paid_at': DateTime.now().toUtc().toIso8601String(),
+        'approved_by': supabase.auth.currentUser?.id,
+        'approved_at': DateTime.now().toUtc().toIso8601String(),
       });
       if (!mounted) return;
-      showMessage(context, 'تم تسجيل المستحق (بانتظار الاعتماد) ✓');
+      showMessage(context, 'تم تسجيل الدفعة كمدفوعة ✓');
+      loadData();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    }
+  }
+
+  Future<void> _approveRequest(Map<String, dynamic> r) async {
+    try {
+      // Mark request as approved
+      await supabase.from('staff_payout_requests').update({
+        'status': 'approved',
+        'reviewed_by': supabase.auth.currentUser?.id,
+        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', r['id'].toString());
+      // Create payment record
+      await supabase.from('staff_payments').insert({
+        'staff_id': r['staff_id'],
+        'amount': r['amount'],
+        'payment_type': r['request_type'] ?? 'salary',
+        'status': 'approved',
+        'for_month': r['for_month'],
+        'currency': r['currency'] ?? 'YER',
+        'due_date': DateTime.now().toUtc().toIso8601String().substring(0, 10),
+        'approved_by': supabase.auth.currentUser?.id,
+        'approved_at': DateTime.now().toUtc().toIso8601String(),
+        'notes': r['notes']?.toString() ?? '',
+      });
+      if (!mounted) return;
+      showMessage(context, '✅ تم اعتماد الطلب. يمكنك توثيق الدفع عند التحويل الفعلي.');
+      loadData();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    }
+  }
+
+  Future<void> _rejectRequest(Map<String, dynamic> r) async {
+    final reasonCtrl = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('رفض الطلب'),
+        content: TextField(controller: reasonCtrl, decoration: appInput('سبب الرفض', Icons.block_outlined), maxLines: 2),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(style: FilledButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(ctx, true), child: const Text('رفض')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await supabase.from('staff_payout_requests').update({
+        'status': 'rejected',
+        'reviewed_by': supabase.auth.currentUser?.id,
+        'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+        'admin_note': reasonCtrl.text.trim(),
+      }).eq('id', r['id'].toString());
+      if (!mounted) return;
+      showMessage(context, 'تم رفض الطلب');
       loadData();
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message, isError: true);
@@ -826,13 +920,17 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
   }
 
   Future<void> markPaid(Map<String, dynamic> p) async {
-    await supabase.from('staff_payments').update({
-      'status': 'paid',
-      'paid_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', p['id'].toString());
-    if (!mounted) return;
-    showMessage(context, 'تم توثيق دفع المستحق ✓');
-    loadData();
+    try {
+      await supabase.from('staff_payments').update({
+        'status': 'paid',
+        'paid_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', p['id'].toString());
+      if (!mounted) return;
+      showMessage(context, 'تم توثيق دفع المستحق ✓');
+      loadData();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    }
   }
 
   String _typeLabel(String? t) => switch (t) {
@@ -842,74 +940,172 @@ class _StaffPaymentsTabState extends State<_StaffPaymentsTab> {
         _ => 'راتب',
       };
 
+  String _statusLabel(String s) => switch (s) {
+        'paid' => 'مدفوع',
+        'approved' => 'معتمد',
+        'pending' => 'قيد المراجعة',
+        'rejected' => 'مرفوض',
+        _ => s,
+      };
+
+  Color _statusColor(String s) => switch (s) {
+        'paid' => Colors.green,
+        'approved' => Colors.blue,
+        'pending' => Colors.orange,
+        'rejected' => Colors.red,
+        _ => Colors.black54,
+      };
+
+  Widget _requestsTab() {
+    final pendingRequests = requests.where((r) => r['status'].toString() == 'pending').toList();
+    final otherRequests = requests.where((r) => r['status'].toString() != 'pending').toList();
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      children: [
+        if (pendingRequests.isNotEmpty) ...[
+          const Text('طلبات بانتظار الاعتماد', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: LamhahColors.navy)),
+          const SizedBox(height: 8),
+          ...pendingRequests.map((r) => _requestCard(r, actionable: true)),
+          const SizedBox(height: 16),
+        ],
+        if (otherRequests.isNotEmpty) ...[
+          const Text('سجل الطلبات', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15, color: LamhahColors.navy)),
+          const SizedBox(height: 8),
+          ...otherRequests.map((r) => _requestCard(r, actionable: false)),
+        ],
+        if (requests.isEmpty)
+          const Card(child: Padding(padding: EdgeInsets.all(28), child: Center(child: Text('لا توجد طلبات سحب.')))),
+      ],
+    );
+  }
+
+  Widget _requestCard(Map<String, dynamic> r, {required bool actionable}) {
+    final m = memberById[r['staff_id'].toString()];
+    final name = m != null ? (memberNames[m['user_id'].toString()] ?? 'موظف') : 'موظف';
+    final st = r['status'].toString();
+    final month = (r['for_month'] ?? '').toString();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            CircleAvatar(backgroundColor: _statusColor(st).withValues(alpha:0.15), child: Icon(Icons.payment_rounded, color: _statusColor(st), size: 18)),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text('$name • ${_typeLabel(r['request_type']?.toString())}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+              if (month.isNotEmpty) Text('الشهر: $month', style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+              Text('المبلغ: ${r['amount']} • ${r['payment_method'] ?? 'حوالة'} • ${formatDateAr(r['created_at'])}', style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+            ])),
+            Container(padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3), decoration: BoxDecoration(color: _statusColor(st).withValues(alpha:0.15), borderRadius: BorderRadius.circular(8)), child: Text(_statusLabel(st), style: TextStyle(color: _statusColor(st), fontSize: 11, fontWeight: FontWeight.bold))),
+          ]),
+          if ((r['notes'] ?? '').toString().isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 8), child: Text('ملاحظة: ${r['notes']}', style: const TextStyle(fontSize: 12))),
+          if ((r['admin_note'] ?? '').toString().isNotEmpty)
+            Padding(padding: const EdgeInsets.only(top: 4), child: Text('رد الإدارة: ${r['admin_note']}', style: TextStyle(fontSize: 12, color: Colors.red.shade700))),
+          if (actionable) Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Row(children: [
+              Expanded(child: OutlinedButton.icon(
+                onPressed: () => _rejectRequest(r),
+                icon: const Icon(Icons.close_rounded, size: 16),
+                label: const Text('رفض'),
+                style: OutlinedButton.styleFrom(foregroundColor: Colors.red, side: BorderSide(color: Colors.red.shade200)),
+              )),
+              const SizedBox(width: 10),
+              Expanded(child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
+                onPressed: () => _approveRequest(r),
+                icon: const Icon(Icons.check_rounded, size: 16),
+                label: const Text('اعتماد'),
+              )),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+
+  Widget _paymentsTab() {
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
+      children: [
+        SizedBox(
+          height: 48,
+          child: FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+            onPressed: addPayment,
+            icon: const Icon(Icons.add),
+            label: const Text('تسجيل دفعة جديدة (مدفوعة مباشرة)'),
+          ),
+        ),
+        const SizedBox(height: 6),
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text(
+            'نظام رواتب حقيقي: كل شهر، يطلب الموظف راتبه، تعتمده الإدارة، ثم توثّق الدفع الفعلي بعد التحويل.',
+            style: TextStyle(fontSize: 12, color: Colors.black54),
+          ),
+        ),
+        if (payments.isEmpty)
+          const Card(child: Padding(padding: EdgeInsets.all(28), child: Center(child: Text('لا توجد دفعات مسجلة بعد.')))),
+        ...payments.map((p) {
+          final m = memberById[p['staff_id'].toString()];
+          final name = m != null ? (memberNames[m['user_id'].toString()] ?? 'موظف') : 'موظف';
+          final status = p['status'].toString();
+          final month = (p['for_month'] ?? '').toString();
+          return Card(
+            margin: const EdgeInsets.only(bottom: 10),
+            child: ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: _statusColor(status).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  status == 'paid' ? Icons.check_circle_rounded : (status == 'approved' ? Icons.verified_rounded : Icons.hourglass_top_rounded),
+                  color: _statusColor(status),
+                ),
+              ),
+              title: Text('$name • ${_typeLabel(p['payment_type']?.toString())}${month.isNotEmpty ? ' • $month' : ''}'),
+              subtitle: Text(
+                'المبلغ: ${p['amount']} • ${_statusLabel(status)} • ${formatDateAr(p['paid_at'] ?? p['created_at'])}',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              trailing: status != 'paid'
+                  ? FilledButton(
+                      style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
+                      onPressed: () => markPaid(p),
+                      child: Text(status == 'approved' ? 'توثيق الدفع' : 'اعتماد ودفع'),
+                    )
+                  : null,
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return const Center(child: CircularProgressIndicator());
-    return RefreshIndicator(
-      onRefresh: loadData,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 90),
-        children: [
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
-              onPressed: addPayment,
-              icon: const Icon(Icons.add),
-              label: const Text('تسجيل مستحق جديد'),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Text(
-              'نظام محاسبي: لا يتم تحويل أموال تلقائياً، ويُوثّق الدفع فقط بعد إثباته فعلياً.',
-              style: TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-          ),
-          if (payments.isEmpty)
-            const Card(
-              child: Padding(
-                padding: EdgeInsets.all(28),
-                child: Center(child: Text('لا توجد مستحقات مسجلة بعد.')),
-              ),
-            ),
-          ...payments.map((p) {
-            final staff = members.where((m) => m['id'].toString() == p['staff_id'].toString()).toList();
-            final name = staff.isNotEmpty ? (memberNames[staff.first['user_id'].toString()] ?? 'موظف') : 'موظف';
-            final status = p['status'].toString();
-            return Card(
-              margin: const EdgeInsets.only(bottom: 10),
-              child: ListTile(
-                leading: Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(
-                    color: status == 'paid' ? Colors.green.withValues(alpha: 0.12) : Colors.orange.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(
-                    status == 'paid' ? Icons.check_circle_rounded : Icons.hourglass_top_rounded,
-                    color: status == 'paid' ? Colors.green : Colors.orange,
-                  ),
-                ),
-                title: Text('$name • ${_typeLabel(p['payment_type']?.toString())}'),
-                subtitle: Text(
-                  'المبلغ: ${p['amount']} \$ • الحالة: ${status == 'paid' ? 'مدفوع' : status == 'cancelled' ? 'ملغي' : 'معلق'} • ${formatDateAr(p['created_at'])}',
-                  style: const TextStyle(fontSize: 12.5),
-                ),
-                trailing: status == 'pending'
-                    ? FilledButton(
-                        style: FilledButton.styleFrom(backgroundColor: Colors.green.shade700),
-                        onPressed: () => markPaid(p),
-                        child: const Text('توثيق الدفع'),
-                      )
-                    : null,
-              ),
-            );
-          }),
-        ],
+    return Column(children: [
+      Material(
+        color: Theme.of(context).appBarTheme.backgroundColor ?? LamhahColors.navy,
+        child: TabBar(
+          controller: _tab,
+          tabs: const [
+            Tab(icon: Icon(Icons.rule_folder_rounded), text: 'طلبات الرواتب'),
+            Tab(icon: Icon(Icons.payments_rounded), text: 'سجل الدفعات'),
+          ],
+        ),
       ),
-    );
+      Expanded(child: RefreshIndicator(
+        onRefresh: loadData,
+        child: TabBarView(controller: _tab, children: [_requestsTab(), _paymentsTab()]),
+      )),
+    ]);
   }
 }
 
@@ -937,6 +1133,29 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
   final notesCtrl = TextEditingController();
   String selectedType = 'salary';
   String selectedMethod = 'bank_transfer';
+  String selectedMonth = DateTime.now().toIso8601String().substring(0, 7);
+
+  bool get _alreadyRequestedThisMonth {
+    for (final r in myPayouts) {
+      if (r['request_type']?.toString() == 'salary' &&
+          r['for_month']?.toString() == selectedMonth &&
+          ['pending','approved','paid'].contains(r['status']?.toString())) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  bool get _alreadyPaidThisMonth {
+    for (final p in myPayments) {
+      if (p['payment_type']?.toString() == 'salary' &&
+          p['for_month']?.toString() == selectedMonth &&
+          ['approved','paid'].contains(p['status']?.toString())) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   @override
   void initState() {
@@ -1039,99 +1258,153 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
         'request_type': selectedType,
         'payment_method': selectedMethod,
         'notes': notesCtrl.text.trim(),
+        'for_month': selectedMonth,
+        'currency': 'YER',
       });
       if (!mounted) return;
       Navigator.pop(context);
       amountCtrl.clear();
       notesCtrl.clear();
-      showMessage(context, '✅ تم تقديم طلب السحب بنجاح. سيتم مراجعته من الإدارة قريباً.');
+      showMessage(context, '✅ تم تقديم الطلب بنجاح. سيتم مراجعته من الإدارة قريباً.');
       await loadData();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, 'خطأ: ${e.message}', isError: true);
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
     }
   }
 
   void _showPayoutDialog() {
+    // Quick fill for monthly salary
+    selectedMonth = DateTime.now().toIso8601String().substring(0, 7);
+    if (selectedType == 'salary') {
+      final salary = num.tryParse(member?['monthly_salary']?.toString() ?? '') ?? 0;
+      amountCtrl.text = salary.toString();
+    }
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: const BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-          ),
-          child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)))),
-            const Text('طلب سحب مستحقات', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
-            const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.all(10),
-              margin: const EdgeInsets.symmetric(vertical: 6),
-              decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(10)),
-              child: Row(children: [
-                Icon(Icons.account_balance_wallet_rounded, color: Colors.green.shade700, size: 18),
-                const SizedBox(width: 8),
-                Text('المستحق القابل للسحب حالياً: ${(_totalDue - _totalPaid - _pendingRequests).toStringAsFixed(2)} \$',
-                    style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade800, fontSize: 13)),
-              ]),
+      builder: (ctx) => StatefulBuilder(builder: (ctx, setSheetState) {
+        final isPaid = _alreadyPaidThisMonth;
+        final isRequested = _alreadyRequestedThisMonth;
+        return Padding(
+          padding: EdgeInsets.only(bottom: MediaQuery.of(ctx).viewInsets.bottom),
+          child: Container(
+            padding: const EdgeInsets.all(20),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
             ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<String>(
-              value: selectedType,
-              decoration: appInput('نوع المستحقات', Icons.category_rounded),
-              items: const [
-                DropdownMenuItem(value: 'salary', child: Text('راتب شهري')),
-                DropdownMenuItem(value: 'bonus', child: Text('مكافأة')),
-                DropdownMenuItem(value: 'commission', child: Text('عمولة')),
-              ],
-              onChanged: (v) => setSheetState(() => selectedType = v ?? 'salary'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: amountCtrl,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: appInput('المبلغ بالدولار الأمريكي', Icons.attach_money_rounded),
-            ),
-            const SizedBox(height: 10),
-            DropdownButtonFormField<String>(
-              value: selectedMethod,
-              decoration: appInput('طريقة الاستلام', Icons.payment_rounded),
-              items: const [
-                DropdownMenuItem(value: 'bank_transfer', child: Text('حوالة بنكية')),
-                DropdownMenuItem(value: 'usdt', child: Text('USDT (عملة رقمية)')),
-                DropdownMenuItem(value: 'western_union', child: Text('ويسترن يونيون')),
-                DropdownMenuItem(value: 'cash', child: Text('نقداً')),
-              ],
-              onChanged: (v) => setSheetState(() => selectedMethod = v ?? 'bank_transfer'),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: notesCtrl,
-              maxLines: 3,
-              decoration: appInput('بيانات الاستلام (رقم الحساب/المحفظة/الاسم)', Icons.note_alt_outlined),
-            ),
-            const SizedBox(height: 18),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: LamhahColors.emerald,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                onPressed: _submitPayoutRequest,
-                icon: const Icon(Icons.send_rounded),
-                label: const Text('تقديم الطلب', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+            child: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Center(child: Container(width: 40, height: 4, margin: const EdgeInsets.only(bottom: 12), decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(4)))),
+              const Text('طلب مستحقات مالية', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.all(10),
+                margin: const EdgeInsets.symmetric(vertical: 6),
+                decoration: BoxDecoration(color: Colors.green.shade50, borderRadius: BorderRadius.circular(10)),
+                child: Row(children: [
+                  Icon(Icons.account_balance_wallet_rounded, color: Colors.green.shade700, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text('الراتب الشهري: ${member?['monthly_salary']} • المستحق الكلي: ${(_totalDue - _totalPaid - _pendingRequests).toStringAsFixed(0)}',
+                      style: TextStyle(fontWeight: FontWeight.bold, color: Colors.green.shade800, fontSize: 12))),
+                ]),
               ),
-            ),
-            const SizedBox(height: 8),
-          ])),
-        ),
-      )),
+              if (isPaid)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(color: Colors.blue.shade50, borderRadius: BorderRadius.circular(10)),
+                  child: Row(children: [
+                    Icon(Icons.check_circle_rounded, color: Colors.blue.shade700, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('تم دفع راتب شهر $selectedMonth بالفعل ✓', style: TextStyle(color: Colors.blue.shade800, fontSize: 12, fontWeight: FontWeight.bold))),
+                  ]),
+                ),
+              if (isRequested && !isPaid)
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: 6),
+                  decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(10)),
+                  child: Row(children: [
+                    Icon(Icons.hourglass_top_rounded, color: Colors.orange.shade700, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(child: Text('يوجد طلب قيد المراجعة لشهر $selectedMonth بالفعل', style: TextStyle(color: Colors.orange.shade800, fontSize: 12))),
+                  ]),
+                ),
+              const SizedBox(height: 12),
+              DropdownButtonFormField<String>(
+                value: selectedType,
+                decoration: appInput('نوع المستحقات', Icons.category_rounded),
+                items: const [
+                  DropdownMenuItem(value: 'salary', child: Text('راتب شهري')),
+                  DropdownMenuItem(value: 'bonus', child: Text('مكافأة')),
+                  DropdownMenuItem(value: 'commission', child: Text('عمولة')),
+                ],
+                onChanged: (v) {
+                  setSheetState(() {
+                    selectedType = v ?? 'salary';
+                    if (selectedType == 'salary') {
+                      final salary = num.tryParse(member?['monthly_salary']?.toString() ?? '') ?? 0;
+                      amountCtrl.text = salary.toString();
+                    } else {
+                      amountCtrl.clear();
+                    }
+                  });
+                },
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: TextEditingController(text: selectedMonth),
+                decoration: appInput('الشهر (YYYY-MM)', Icons.calendar_month_rounded),
+                onChanged: (v) => setSheetState(() => selectedMonth = v.trim()),
+              ),
+              const SizedBox(height: 6),
+              const Text('💡 يمكنك تقديم طلب راتب كل شهر، وسيظهر في لوحة الإدارة للاعتماد والدفع.', style: TextStyle(fontSize: 11, color: Colors.black54)),
+              const SizedBox(height: 10),
+              TextField(
+                controller: amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                decoration: appInput('المبلغ', Icons.attach_money_rounded),
+              ),
+              const SizedBox(height: 10),
+              DropdownButtonFormField<String>(
+                value: selectedMethod,
+                decoration: appInput('طريقة الاستلام', Icons.payment_rounded),
+                items: const [
+                  DropdownMenuItem(value: 'bank_transfer', child: Text('حوالة بنكية')),
+                  DropdownMenuItem(value: 'usdt', child: Text('USDT (عملة رقمية)')),
+                  DropdownMenuItem(value: 'western_union', child: Text('ويسترن يونيون')),
+                  DropdownMenuItem(value: 'cash', child: Text('نقداً')),
+                ],
+                onChanged: (v) => setSheetState(() => selectedMethod = v ?? 'bank_transfer'),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: notesCtrl,
+                maxLines: 3,
+                decoration: appInput('بيانات الاستلام (رقم الحساب/المحفظة/الاسم)', Icons.note_alt_outlined),
+              ),
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: isRequested && selectedType == 'salary' ? Colors.grey : LamhahColors.emerald,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  onPressed: (isRequested && selectedType == 'salary') ? null : _submitPayoutRequest,
+                  icon: const Icon(Icons.send_rounded),
+                  label: Text(isRequested && selectedType == 'salary' ? 'تم الطلب مسبقاً' : 'تقديم الطلب', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ])),
+          ),
+        );
+      }),
     );
   }
 
@@ -1153,8 +1426,8 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
     const communityPerms = {'view_community','moderate_community','delete_posts','hide_comments','review_reports','warn_users','restrict_posting'};
     const usersPerms = {'view_users','view_enrollments','view_progress'};
     const instructorPerms = {'view_instructors','view_applications','view_instructor_courses'};
-    const paymentsPerms = {'view_payments','review_payments','view_payouts'};
-    const staffPerms = {'view_staff','manage_staff'};
+    const paymentsPerms = {'view_payments','review_payments','view_payouts','manage_salaries','manage_payments','manage_finance'};
+    const staffPerms = {'view_staff','manage_staff','manage_salaries'};
 
     if (_hasAny(coursePerms)) {
       actions.add(_StaffAction('الدورات', Icons.video_library_rounded, LamhahColors.blue,
@@ -1405,7 +1678,7 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: ListTile(
                 leading: CircleAvatar(backgroundColor: _statusColor(r['status'].toString()).withValues(alpha: 0.15), child: Icon(Icons.send_rounded, color: _statusColor(r['status'].toString()), size: 18)),
-                title: Text('\$${r['amount']} • ${_typeLabel(r['request_type']?.toString() ?? 'salary')}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                title: Text('\$${r['amount']} • ${_typeLabel(r['request_type']?.toString() ?? 'salary')}${r['for_month'] != null ? ' • ${r['for_month']}' : ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
                 subtitle: Text('${_statusLabel(r['status'].toString())} • ${_methodLabel(r['payment_method']?.toString() ?? '')} • ${formatDateAr(r['created_at'])}', style: TextStyle(color: _statusColor(r['status'].toString()), fontSize: 11)),
                 trailing: Icon(Icons.circle, size: 10, color: _statusColor(r['status'].toString())),
               ),
@@ -1420,9 +1693,9 @@ class _StaffDashboardPageState extends State<StaffDashboardPage> {
               margin: const EdgeInsets.only(bottom: 8),
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
               child: ListTile(
-                leading: const CircleAvatar(backgroundColor: LamhahColors.successGreenBg, child: Icon(Icons.check_circle_rounded, color: LamhahColors.successGreen, size: 20)),
-                title: Text('\$${p['amount']} • ${p['payment_type'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
-                subtitle: Text('${_statusLabel(p['status'].toString())} • ${formatDateAr(p['created_at'])}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
+                leading: CircleAvatar(backgroundColor: _statusColor(p['status'].toString()).withValues(alpha:0.15), child: Icon(Icons.check_circle_rounded, color: _statusColor(p['status'].toString()), size: 20)),
+                title: Text('\$${p['amount']} • ${_typeLabel(p['payment_type']?.toString())}${p['for_month'] != null ? ' • ${p['for_month']}' : ''}', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13.5)),
+                subtitle: Text('${_statusLabel(p['status'].toString())} • ${formatDateAr(p['paid_at'] ?? p['created_at'])}', style: const TextStyle(color: Colors.black54, fontSize: 11)),
               ),
             )),
             const SizedBox(height: 20),
