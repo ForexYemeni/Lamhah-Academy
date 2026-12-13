@@ -97,19 +97,25 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ERRORS=$(grep -E "Error:|error:|FAILED|FAILURE:|lib/.*\.dart:[0-9]+|Unhandled|exception|Exception" /tmp/build_output.log | tail -40 || true)
-          TAIL=$(tail -60 /tmp/build_output.log || true)
-          BODY="## Build failed (run ${{ github.run_id }})
-### Error lines
-\`\`\`
-$ERRORS
-\`\`\`
-### Last 60 lines
-\`\`\`
-$TAIL
-\`\`\`"
+          set +e
+          {
+            echo "## Build failed (run ${{ github.run_id }})"
+            echo ""
+            echo "### Error lines"
+            echo '```'
+            grep -E "Error:|error:|FAILED|FAILURE:|lib/.*\.dart:[0-9]+|Unhandled" /tmp/build_output.log | tail -40 || true
+            echo '```'
+            echo ""
+            echo "### Last 80 lines"
+            echo '```'
+            tail -80 /tmp/build_output.log || true
+            echo '```'
+          } > /tmp/comment_body.md
+          echo "---COMMENT BODY---"
+          cat /tmp/comment_body.md
+          echo "---END---"
           gh api repos/${{ github.repository }}/commits/${{ github.sha }}/comments \
-            -f body="$BODY" 2>&1 || echo "(comment post failed)"
+            -f body=@/tmp/comment_body.md 2>&1 || echo "(comment post failed)"
 
       - name: Verify signature
         if: success()
