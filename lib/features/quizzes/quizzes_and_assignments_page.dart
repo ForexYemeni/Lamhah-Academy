@@ -993,7 +993,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       final quizId = widget.quiz['id'].toString();
       final quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page').eq('id', quizId).maybeSingle();
 
-      final attemptRows = await supabase.from('quiz_attempts').select('id,score,passed').eq('quiz_id', quizId).order('created_at', ascending: false);
+      final attemptRows = await supabase.from('quiz_attempts').select('id,score,passed').eq('quiz_id', quizId).order('submitted_at', ascending: false);
       final attemptList = List<Map<String,dynamic>>.from(attemptRows);
       _attemptNumber = attemptList.length;
       _maxAttempts = (quizMeta?['max_attempts'] as num?)?.toInt() ?? 1;
