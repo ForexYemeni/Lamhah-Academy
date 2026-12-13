@@ -66,14 +66,19 @@ jobs:
           echo "=== ANALYZE COMPLETED (non-blocking) ==="
 
       - name: Build release APK (signed with consistent keystore)
+        id: build
         run: |
           flutter build apk --release --dart-define=SUPABASE_URL='${{ env.SUPABASE_URL }}' --dart-define=SUPABASE_PUBLISHABLE_KEY='${{ env.SUPABASE_PUBLISHABLE_KEY }}' 2>&1 | tee /tmp/build_output.log
           EXIT_CODE=${PIPESTATUS[0]}
+          echo "exit_code=$EXIT_CODE" >> $GITHUB_OUTPUT
           echo ""
           echo "=== BUILD EXIT CODE: $EXIT_CODE ==="
           if [ $EXIT_CODE -ne 0 ]; then
-            echo "=== LAST 300 LINES OF BUILD OUTPUT ==="
-            tail -300 /tmp/build_output.log
+            echo "### Build failed ($EXIT_CODE)" >> $GITHUB_STEP_SUMMARY
+            echo "" >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
+            tail -120 /tmp/build_output.log >> $GITHUB_STEP_SUMMARY
+            echo '```' >> $GITHUB_STEP_SUMMARY
           fi
           exit $EXIT_CODE
 
