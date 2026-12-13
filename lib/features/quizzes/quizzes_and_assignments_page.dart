@@ -1,5 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
@@ -197,24 +200,30 @@ class _QuizFormDialog extends StatefulWidget {
 class _QuizFormDialogState extends State<_QuizFormDialog> {
   late final TextEditingController titleCtrl;
   late final TextEditingController passCtrl;
+  late final TextEditingController attemptsCtrl;
+  late final TextEditingController timeCtrl;
   late bool isPublished;
+  late bool shuffleQs;
+  late bool onePage;
 
   @override
   void initState() {
     super.initState();
-    titleCtrl = TextEditingController(
-      text: widget.quiz?['title']?.toString() ?? '',
-    );
-    passCtrl = TextEditingController(
-      text: (widget.quiz?['pass_percentage'] ?? 70).toString(),
-    );
+    titleCtrl = TextEditingController(text: widget.quiz?['title']?.toString() ?? '');
+    passCtrl = TextEditingController(text: (widget.quiz?['pass_percentage'] ?? 70).toString());
+    attemptsCtrl = TextEditingController(text: (widget.quiz?['max_attempts'] ?? 1).toString());
+    timeCtrl = TextEditingController(text: (widget.quiz?['time_limit_minutes'] ?? 0).toString());
     isPublished = widget.quiz?['is_published'] == true;
+    shuffleQs = widget.quiz?['shuffle_questions'] == true;
+    onePage = widget.quiz?['one_question_per_page'] == true;
   }
 
   @override
   void dispose() {
     titleCtrl.dispose();
     passCtrl.dispose();
+    attemptsCtrl.dispose();
+    timeCtrl.dispose();
     super.dispose();
   }
 
@@ -222,42 +231,50 @@ class _QuizFormDialogState extends State<_QuizFormDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       title: Text(widget.quiz == null ? 'إنشاء اختبار جديد' : 'تعديل الاختبار'),
-      content: Column(
+      content: SingleChildScrollView(child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            controller: titleCtrl,
-            decoration: appInput('عنوان الاختبار', Icons.quiz_outlined),
-          ),
+          TextField(controller: titleCtrl, decoration: appInput('عنوان الاختبار', Icons.quiz_outlined)),
           const SizedBox(height: 12),
-          TextField(
-            controller: passCtrl,
-            keyboardType: TextInputType.number,
-            decoration: appInput('نسبة النجاح المطلوبة (%)', Icons.percent),
-          ),
-          const SizedBox(height: 10),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
+          TextField(controller: passCtrl, keyboardType: TextInputType.number, decoration: appInput('نسبة النجاح (%)', Icons.percent)),
+          const SizedBox(height: 12),
+          Row(children: [
+            Expanded(child: TextField(controller: attemptsCtrl, keyboardType: TextInputType.number, decoration: appInput('عدد المحاولات', Icons.repeat_rounded))),
+            const SizedBox(width: 10),
+            Expanded(child: TextField(controller: timeCtrl, keyboardType: TextInputType.number, decoration: appInput('الوقت (دقيقة)', Icons.timer_outlined))),
+          ]),
+          const SizedBox(height: 6),
+          const Text('0 = بدون وقت محدد • عدد المحاولات 1-10', style: TextStyle(fontSize: 11, color: Colors.black54)),
+          const SizedBox(height: 8),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true,
+            title: const Text('خلط الأسئلة عشوائياً'),
+            subtitle: const Text('ترتيب مختلف لكل طالب', style: TextStyle(fontSize: 11)),
+            value: shuffleQs, onChanged: (v) => setState(() => shuffleQs = v)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true,
+            title: const Text('سؤال واحد في كل صفحة'),
+            value: onePage, onChanged: (v) => setState(() => onePage = v)),
+          SwitchListTile(contentPadding: EdgeInsets.zero, dense: true,
             title: const Text('نشر الاختبار للطلاب'),
-            value: isPublished,
-            onChanged: (v) => setState(() => isPublished = v),
-          ),
+            value: isPublished, onChanged: (v) => setState(() => isPublished = v)),
         ],
-      ),
+      )),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
           onPressed: () {
             final title = titleCtrl.text.trim();
             final pass = num.tryParse(passCtrl.text.trim()) ?? 70;
+            final attempts = int.tryParse(attemptsCtrl.text.trim()) ?? 1;
+            final time = int.tryParse(timeCtrl.text.trim()) ?? 0;
             if (title.isEmpty || pass < 0 || pass > 100) return;
             Navigator.pop(context, {
               'title': title,
               'pass_percentage': pass,
+              'max_attempts': attempts.clamp(1, 10),
+              'time_limit_minutes': time,
+              'shuffle_questions': shuffleQs,
+              'one_question_per_page': onePage,
               'is_published': isPublished,
             });
           },
@@ -748,6 +765,7 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
   bool loading = true;
   List<Map<String, dynamic>> quizzes = [];
   Map<String, Map<String, dynamic>> bestAttempts = {};
+  Map<String, int> attemptCounts = {};
 
   @override
   void initState() {
@@ -798,10 +816,12 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
       }
 
       final map = <String, Map<String, dynamic>>{};
+      final counts = <String, int>{};
       for (final a in attemptsList) {
         final qid = a['quiz_id']?.toString() ?? '';
         if (qid.isNotEmpty) {
           map.putIfAbsent(qid, () => Map<String, dynamic>.from(a));
+          counts[qid] = (counts[qid] ?? 0) + 1;
         }
       }
 
@@ -809,6 +829,7 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
       setState(() {
         quizzes = qRows;
         bestAttempts = map;
+        attemptCounts = counts;
         loading = false;
       });
     } catch (e) {
@@ -853,8 +874,12 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
                     final qid = q['id'].toString();
                     final best = bestAttempts[qid];
                     final passed = best?['passed'] == true;
+                    final maxAtt = (q['max_attempts'] as num?)?.toInt() ?? 1;
+                    final usedAtt = attemptCounts[qid] ?? 0;
+                    final locked = passed || usedAtt >= maxAtt;
                     final courseTitle =
                         ((q['courses'] as Map?)?['title'] ?? '').toString();
+                    final timeLimit = (q['time_limit_minutes'] as num?)?.toInt() ?? 0;
 
                     return Card(
                       margin: const EdgeInsets.only(bottom: 12),
@@ -862,10 +887,10 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
                         leading: CircleAvatar(
                           backgroundColor: passed
                               ? Colors.green.shade50
-                              : LamhahColors.softBlue,
+                              : locked ? Colors.red.shade50 : LamhahColors.softBlue,
                           child: Icon(
-                            passed ? Icons.check_circle : Icons.quiz,
-                            color: passed ? Colors.green : LamhahColors.navy,
+                            passed ? Icons.check_circle : (locked ? Icons.lock : Icons.quiz),
+                            color: passed ? Colors.green : (locked ? Colors.red : LamhahColors.navy),
                           ),
                         ),
                         title: Text(
@@ -873,15 +898,16 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
                           style: const TextStyle(fontWeight: FontWeight.bold),
                         ),
                         subtitle: Text(
-                          '$courseTitle\nنسبة النجاح: ${q['pass_percentage']}%'
-                          '${best != null ? '  •  أعلى درجة: ${best['score']}%' : ''}',
+                          '$courseTitle\nنسبة النجاح: ${q['pass_percentage']}%  •  محاولة $usedAtt/$maxAtt'
+                          '${best != null ? '  •  أعلى درجة: ${best['score']}%' : ''}'
+                          '${timeLimit > 0 ? '  •  ⏱$timeLimit د' : ''}',
                         ),
                         isThreeLine: true,
                         trailing: FilledButton(
                           style: FilledButton.styleFrom(
-                            backgroundColor: LamhahColors.navy,
+                            backgroundColor: locked ? Colors.grey : LamhahColors.navy,
                           ),
-                          onPressed: () async {
+                          onPressed: locked ? null : () async {
                             await Navigator.push(
                               context,
                               MaterialPageRoute(
@@ -890,7 +916,7 @@ class _StudentQuizzesHubPageState extends State<StudentQuizzesHubPage> {
                             );
                             loadData();
                           },
-                          child: Text(best == null ? 'ابدأ' : 'إعادة'),
+                          child: Text(passed ? 'ناجح ✓' : (locked ? 'مقفل' : (best == null ? 'ابدأ' : 'إعادة'))),
                         ),
                       ),
                     );
@@ -911,36 +937,80 @@ class TakeQuizPage extends StatefulWidget {
   State<TakeQuizPage> createState() => _TakeQuizPageState();
 }
 
-class _TakeQuizPageState extends State<TakeQuizPage> {
+class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver {
   bool loading = true;
   bool submitting = false;
+  bool timedOut = false;
   List<Map<String, dynamic>> questions = [];
   final Map<String, dynamic> answers = {};
   final Map<String, TextEditingController> _shortCtrls = {};
   Map<String, dynamic>? result;
+  int _currentQIndex = 0;
+  int _tabSwitches = 0;
+  Duration _remaining = Duration.zero;
+  Timer? _timer;
+  int? _maxAttempts;
+  int _attemptNumber = 0;
+  bool _attemptsExhausted = false;
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _timer?.cancel();
     for (final c in _shortCtrls.values) { c.dispose(); }
     super.dispose();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+      if (result == null && !submitting && !timedOut) {
+        _tabSwitches++;
+        if (mounted) setState(() {});
+      }
+    }
+  }
+
+  @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     loadQuestions();
+  }
+
+  List<Map<String,dynamic>> _shuffleList(List<Map<String,dynamic>> list) {
+    final copy = List<Map<String,dynamic>>.from(list);
+    final rand = Random();
+    for (var i = copy.length - 1; i > 0; i--) {
+      final j = rand.nextInt(i + 1);
+      final tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
+    }
+    return copy;
   }
 
   Future<void> loadQuestions() async {
     try {
+      final quizId = widget.quiz['id'].toString();
+      final quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page').eq('id', quizId).maybeSingle();
+
+      final attemptRows = await supabase.from('quiz_attempts').select('id,score,passed').eq('quiz_id', quizId).order('created_at', ascending: false);
+      final attemptList = List<Map<String,dynamic>>.from(attemptRows);
+      _attemptNumber = attemptList.length;
+      _maxAttempts = (quizMeta?['max_attempts'] as num?)?.toInt() ?? 1;
+      if (_attemptNumber >= _maxAttempts!) {
+        _attemptsExhausted = true;
+      }
+
       final rows = await supabase
           .from('quiz_questions')
           .select('id, question, question_type, options, points, sort_order')
-          .eq('quiz_id', widget.quiz['id'].toString())
+          .eq('quiz_id', quizId)
           .order('sort_order');
 
-      final qList = List<Map<String, dynamic>>.from(rows);
-      // Initialize short-answer controllers
+      var qList = List<Map<String, dynamic>>.from(rows);
+      if (quizMeta?['shuffle_questions'] == true) {
+        qList = _shuffleList(qList);
+      }
       for (final q in qList) {
         if (q['question_type']?.toString() == 'short_answer') {
           final qid = q['id'].toString();
@@ -948,66 +1018,169 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
         }
       }
 
+      final timeLimit = (quizMeta?['time_limit_minutes'] as num?)?.toInt() ?? 0;
+      if (timeLimit > 0) {
+        _remaining = Duration(minutes: timeLimit);
+        _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+          if (!mounted) { t.cancel(); return; }
+          setState(() {
+            _remaining = _remaining - const Duration(seconds: 1);
+            if (_remaining.inSeconds <= 0) {
+              t.cancel();
+              timedOut = true;
+              submitQuiz(autoSubmit: true);
+            }
+          });
+        });
+      }
+
       if (!mounted) return;
       setState(() {
         questions = qList;
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('quiz load err: $e');
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل أسئلة الاختبار', isError: true);
+      showMessage(context, 'تعذر تحميل أسئلة الاختبار: $e', isError: true);
     }
   }
 
-  Future<void> submitQuiz() async {
-    // Validate all answered
-    for (final q in questions) {
-      final qid = q['id'].toString();
-      final qt = q['question_type']?.toString() ?? 'single_choice';
-      if (qt == 'short_answer') {
-        final txt = _shortCtrls[qid]?.text.trim() ?? '';
-        if (txt.isEmpty) {
-          showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true);
-          return;
+  Future<void> submitQuiz({bool autoSubmit = false}) async {
+    _timer?.cancel();
+    if (!autoSubmit) {
+      for (final q in questions) {
+        final qid = q['id'].toString();
+        final qt = q['question_type']?.toString() ?? 'single_choice';
+        if (qt == 'short_answer') {
+          final txt = _shortCtrls[qid]?.text.trim() ?? '';
+          if (txt.isEmpty) { showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return; }
+          answers[qid] = txt;
+        } else if (!answers.containsKey(qid)) {
+          showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return;
         }
-        answers[qid] = txt;
-      } else if (!answers.containsKey(qid)) {
-        showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true);
-        return;
+      }
+    } else {
+      for (final q in questions) {
+        final qid = q['id'].toString();
+        final qt = q['question_type']?.toString() ?? 'single_choice';
+        if (qt == 'short_answer') {
+          answers[qid] = _shortCtrls[qid]?.text.trim() ?? '';
+        }
       }
     }
 
     setState(() => submitting = true);
     try {
       final payload = jsonDecode(jsonEncode(answers));
+      final timeLimit = (widget.quiz['time_limit_minutes'] as num?)?.toInt() ?? 0;
+      final timeTaken = timeLimit > 0 ? (timeLimit*60 - _remaining.inSeconds) : null;
       final res = await supabase.rpc(
         'submit_quiz_attempt',
         params: {
           'p_quiz_id': widget.quiz['id'].toString(),
           'p_answers': payload,
+          'p_tab_switches': _tabSwitches,
+          'p_time_taken_seconds': timeTaken,
         },
       );
 
       if (!mounted) return;
-      setState(() {
-        result = Map<String, dynamic>.from(res as Map);
-      });
+      setState(() { result = Map<String, dynamic>.from(res as Map); });
     } on PostgrestException catch (e) {
       if (mounted) {
-        showMessage(context, 'تعذر تسليم الاختبار: ${e.message}', isError: true);
+        final msg = e.message;
+        if (msg.contains('استنفدت') || msg.contains('attempt') || msg.contains('محاولات')) {
+          _attemptsExhausted = true;
+          showMessage(context, 'انتهت محاولاتك المتاحة لهذا الاختبار', isError: true);
+        } else {
+          showMessage(context, 'تعذر تسليم الاختبار: $msg', isError: true);
+        }
       }
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر تسليم الاختبار: $e', isError: true);
     } finally {
       if (mounted) setState(() => submitting = false);
     }
   }
 
+  Widget _buildAnswerWidget(Map<String,dynamic> q) {
+    final qid = q['id'].toString();
+    final qt = q['question_type']?.toString() ?? 'single_choice';
+    final opts = (q['options'] as List?) ?? [];
+    final key = 'shuf_$qid';
+    List<int> order;
+    if (!answers.containsKey(key) && qt == 'single_choice' && opts.length > 1) {
+      order = List<int>.generate(opts.length, (i) => i)..shuffle(Random(q['id'].hashCode));
+      answers[key] = order;
+    } else {
+      order = (answers[key] as List<int>?) ?? List<int>.generate(opts.length, (i) => i);
+    }
+    if (qt == 'true_false') {
+      return Row(children: [
+        Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: true, groupValue: answers[qid] is bool ? answers[qid] : null, title: const Text('صح'), activeColor: Colors.green, onChanged: (val) => setState(() => answers[qid] = true))),
+        Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: false, groupValue: answers[qid] is bool ? answers[qid] : null, title: const Text('خطأ'), activeColor: Colors.red, onChanged: (val) => setState(() => answers[qid] = false))),
+      ]);
+    } else if (qt == 'short_answer') {
+      final ctrl = _shortCtrls.putIfAbsent(qid, () => TextEditingController());
+      return Padding(padding: const EdgeInsets.only(top: 4), child: TextField(controller: ctrl, maxLines: 2, decoration: appInput('اكتب إجابتك هنا...', Icons.edit_rounded)));
+    } else {
+      return Column(children: order.map((origIdx) => RadioListTile<int>(
+        contentPadding: EdgeInsets.zero,
+        value: origIdx,
+        groupValue: answers[qid] is int ? answers[qid] : null,
+        title: Text(opts[origIdx].toString()),
+        onChanged: (val) { if (val != null) setState(() => answers[qid] = val); },
+      )).toList());
+    }
+  }
+
+  Widget _buildQuestionCard(Map<String,dynamic> q, int idx) {
+    final qt = q['question_type']?.toString() ?? 'single_choice';
+    final typeLabel = switch(qt) { 'true_false' => ' (صح/خطأ)', 'short_answer' => ' (إجابة قصيرة)', _ => ' (اختيار من متعدد)' };
+    return Card(margin: const EdgeInsets.only(bottom: 14), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text('س${idx + 1}: ${q['question']}$typeLabel • ${q['points']} درجة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
+      const SizedBox(height: 8),
+      _buildAnswerWidget(q),
+    ])));
+  }
+
+  String _fmtDuration(Duration d) {
+    final m = d.inMinutes.remainder(60).toString().padLeft(2,'0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2,'0');
+    if (d.inHours > 0) return '${d.inHours}:$m:$s';
+    return '$m:$s';
+  }
+
   @override
   Widget build(BuildContext context) {
+    final onePage = widget.quiz['one_question_per_page'] == true;
+    final timeLimit = (widget.quiz['time_limit_minutes'] as num?)?.toInt() ?? 0;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.quiz['title'].toString())),
+      appBar: AppBar(
+        title: Text(widget.quiz['title'].toString()),
+        bottom: (timeLimit > 0 && result == null && !timedOut)
+          ? PreferredSize(preferredSize: const Size.fromHeight(4), child: LinearProgressIndicator(
+              value: (timeLimit*60) > 0 ? (_remaining.inSeconds / (timeLimit*60)).clamp(0.0,1.0) : 0,
+              minHeight: 4,
+              backgroundColor: Colors.grey.shade300,
+              valueColor: AlwaysStoppedAnimation<Color>(_remaining.inMinutes < 1 ? Colors.red : LamhahColors.gold),
+            ))
+          : null,
+      ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
+          : _attemptsExhausted && result == null
+            ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Card(child: Padding(padding: const EdgeInsets.all(28), child: Column(mainAxisSize: MainAxisSize.min, children: [
+                const Icon(Icons.no_accounts_rounded, size: 64, color: Colors.redAccent),
+                const SizedBox(height: 14),
+                const Text('انتهت المحاولات', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold), textAlign: TextAlign.center),
+                const SizedBox(height: 10),
+                Text('لقد استخدمت جميع محاولاتك ($_maxAttempts) لهذا الاختبار.', textAlign: TextAlign.center),
+                const SizedBox(height: 20),
+                FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => Navigator.pop(context), child: const Text('العودة')),
+              ])))))
           : result != null
               ? Center(
                   child: Padding(
@@ -1031,7 +1204,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
                             Text(
                               result!['passed'] == true
                                   ? 'تهانينا! لقد اجتزت الاختبار بنجاح'
-                                  : 'لم تحقق نسبة النجاح المطلوبة بعد',
+                                  : (timedOut ? 'انتهى الوقت!' : 'لم تحقق نسبة النجاح المطلوبة بعد'),
                               style: const TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.bold,
@@ -1043,6 +1216,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
                               'نتيجتك: ${result!['score']}% (المطلوب: ${result!['pass_percentage']}%)',
                               style: const TextStyle(fontSize: 17),
                             ),
+                            if (result!['attempt_number'] != null) Padding(padding: const EdgeInsets.only(top: 6), child: Text('المحاولة ${result!['attempt_number']} من ${result!['max_attempts'] ?? _maxAttempts}', style: const TextStyle(fontSize: 13, color: Colors.black54))),
                             const SizedBox(height: 20),
                             FilledButton(
                               style: FilledButton.styleFrom(
@@ -1057,120 +1231,47 @@ class _TakeQuizPageState extends State<TakeQuizPage> {
                     ),
                   ),
                 )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
+              : Column(children: [
+                  Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10), color: LamhahColors.softBlue, child: Row(children: [
+                    if (timeLimit > 0) ...[
+                      Icon(Icons.timer_outlined, color: _remaining.inMinutes < 1 ? Colors.red : LamhahColors.navy, size: 20),
+                      const SizedBox(width: 6),
+                      Text(_fmtDuration(_remaining), style: TextStyle(fontWeight: FontWeight.bold, color: _remaining.inMinutes < 1 ? Colors.red : LamhahColors.navy, fontSize: 16)),
+                    ],
+                    const Spacer(),
+                    Text('المحاولة ${_attemptNumber + 1} من $_maxAttempts', style: const TextStyle(fontSize: 12, color: Colors.black87)),
+                  ])),
+                  if (_tabSwitches > 0) Container(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8), color: Colors.orange.shade100, child: const Row(children: [
+                    Icon(Icons.warning_amber_rounded, color: Colors.orange, size: 18),
+                    SizedBox(width: 8),
+                    Expanded(child: Text('تنبيه: تم تسجيل مغادرة للاختبار. يتم حفظ ذلك في سجل المحاولة.', style: TextStyle(fontSize: 12, color: Colors.black87))),
+                  ])),
+                  Expanded(child: ListView(padding: const EdgeInsets.all(16), children: [
                     if (questions.isEmpty)
-                      const Card(
-                        child: Padding(
-                          padding: EdgeInsets.all(24),
-                          child: Center(
-                            child: Text('لا توجد أسئلة مضافة في هذا الاختبار.'),
-                          ),
-                        ),
-                      ),
-                    ...questions.asMap().entries.map((entry) {
-                      final idx = entry.key;
-                      final q = entry.value;
-                      final qid = q['id'].toString();
-                      final qt = q['question_type']?.toString() ?? 'single_choice';
-                      final opts = (q['options'] as List?) ?? [];
-                      final typeLabel = switch(qt) {
-                        'true_false' => ' (صح/خطأ)',
-                        'short_answer' => ' (إجابة قصيرة)',
-                        _ => ' (اختيار من متعدد)',
-                      };
-
-                      Widget answerWidget;
-                      if (qt == 'true_false') {
-                        answerWidget = Row(children: [
-                          Expanded(child: RadioListTile<bool>(
-                            contentPadding: EdgeInsets.zero,
-                            value: true,
-                            groupValue: answers[qid] is bool ? answers[qid] : null,
-                            title: const Text('صح'),
-                            activeColor: Colors.green,
-                            onChanged: (val) => setState(() => answers[qid] = true),
-                          )),
-                          Expanded(child: RadioListTile<bool>(
-                            contentPadding: EdgeInsets.zero,
-                            value: false,
-                            groupValue: answers[qid] is bool ? answers[qid] : null,
-                            title: const Text('خطأ'),
-                            activeColor: Colors.red,
-                            onChanged: (val) => setState(() => answers[qid] = false),
-                          )),
-                        ]);
-                      } else if (qt == 'short_answer') {
-                        final ctrl = _shortCtrls.putIfAbsent(qid, () => TextEditingController());
-                        answerWidget = Padding(
-                          padding: const EdgeInsets.only(top: 4),
-                          child: TextField(
-                            controller: ctrl,
-                            maxLines: 2,
-                            decoration: appInput('اكتب إجابتك هنا...', Icons.edit_rounded),
-                          ),
-                        );
-                      } else {
-                        // single_choice (default)
-                        answerWidget = Column(children: opts.asMap().entries.map((opt) {
-                          return RadioListTile<int>(
-                            contentPadding: EdgeInsets.zero,
-                            value: opt.key,
-                            groupValue: answers[qid] is int ? answers[qid] : null,
-                            title: Text(opt.value.toString()),
-                            onChanged: (val) {
-                              if (val != null) setState(() => answers[qid] = val);
-                            },
-                          );
-                        }).toList());
-                      }
-
-                      return Card(
-                        margin: const EdgeInsets.only(bottom: 14),
-                        child: Padding(
-                          padding: const EdgeInsets.all(16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'س${idx + 1}: ${q['question']}$typeLabel • ${q['points']} درجة',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 15,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              answerWidget,
-                            ],
-                          ),
-                        ),
-                      );
-                    }),
-                    if (questions.isNotEmpty)
-                      SizedBox(
-                        height: 52,
-                        child: FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: LamhahColors.navy,
-                          ),
-                          onPressed: submitting ? null : submitQuiz,
-                          child: Text(
-                            submitting
-                                ? 'جاري التصحيح وحفظ النتيجة...'
-                                : 'إرسال الإجابات وعرض النتيجة',
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
+                      const Card(child: Padding(padding: EdgeInsets.all(24), child: Center(child: Text('لا توجد أسئلة مضافة في هذا الاختبار.')))),
+                    if (onePage && questions.isNotEmpty) ...[
+                      _buildQuestionCard(questions[_currentQIndex], _currentQIndex),
+                      Row(children: [
+                        if (_currentQIndex > 0) Expanded(child: OutlinedButton(onPressed: () => setState(() => _currentQIndex--), child: const Text('السؤال السابق'))),
+                        const SizedBox(width: 10),
+                        if (_currentQIndex < questions.length - 1)
+                          Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () => setState(() => _currentQIndex++), child: const Text('السؤال التالي')))
+                        else
+                          Expanded(child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.gold, foregroundColor: LamhahColors.navy),
+                            onPressed: submitting ? null : () => submitQuiz(),
+                            child: Text(submitting ? 'جاري التسليم...' : 'إرسال الإجابات'))),
+                      ]),
+                    ] else ...[
+                      ...questions.asMap().entries.map((entry) => _buildQuestionCard(entry.value, entry.key)),
+                      if (questions.isNotEmpty) SizedBox(height: 52, child: FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+                        onPressed: submitting ? null : () => submitQuiz(),
+                        child: Text(submitting ? 'جاري التصحيح وحفظ النتيجة...' : (timedOut ? 'انتهى الوقت - جاري التسليم تلقائياً' : 'إرسال الإجابات وعرض النتيجة')))),
+                    ],
+                  ])),
+                ]),
     );
   }
 }
-
-// ======================================================
-// COURSE ASSIGNMENTS & SUBMISSIONS
-// ======================================================
 
 class CourseAssignmentsPage extends StatefulWidget {
   final String courseId;

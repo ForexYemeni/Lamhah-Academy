@@ -1242,6 +1242,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   Map<String, List<Map<String, dynamic>>> lessonsBySection = {};
   List<Map<String, dynamic>> flatLessons = [];
   Set<String> completedLessonIds = {};
+  Map<String, Map<String, dynamic>> lessonProgressMap = {};
   List<Map<String, dynamic>> reviews = [];
 
   @override
@@ -1320,18 +1321,21 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       }
 
       final doneSet = <String>{};
+      final progressMap = <String, Map<String, dynamic>>{};
       if (enrolled && uid != null && orderedLessons.isNotEmpty) {
         final progRows = await supabase
             .from('lesson_progress')
-            .select('lesson_id')
+            .select('lesson_id, completed, watch_percent, last_position_seconds, total_duration_seconds')
             .eq('student_id', uid)
-            .eq('completed', true)
             .inFilter(
               'lesson_id',
               orderedLessons.map((l) => l['id'].toString()).toList(),
             );
         for (final p in (progRows as List)) {
-          doneSet.add(p['lesson_id'].toString());
+          final pm = Map<String, dynamic>.from(p);
+          final lid = p['lesson_id'].toString();
+          progressMap[lid] = pm;
+          if (p['completed'] == true) doneSet.add(lid);
         }
       }
 
@@ -1350,6 +1354,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         lessonsBySection = lMap;
         flatLessons = orderedLessons;
         completedLessonIds = doneSet;
+        lessonProgressMap = progressMap;
         reviews = List<Map<String, dynamic>>.from(revRows);
         loading = false;
       });
@@ -1444,7 +1449,8 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           lessons: unlockedList,
           initialIndex: unlockedIndex,
           isEnrolled: isEnrolled,
-          completedIds: Set<String>.from(completedLessonIds),
+          completedIds: doneSet,
+          progressMap: lessonProgressMap,
         ),
       ),
     );
@@ -2619,6 +2625,7 @@ class LessonViewerPage extends StatefulWidget {
   final int initialIndex;
   final bool isEnrolled;
   final Set<String> completedIds;
+  final Map<String, Map<String, dynamic>> progressMap;
 
   const LessonViewerPage({
     super.key,
@@ -2626,6 +2633,7 @@ class LessonViewerPage extends StatefulWidget {
     required this.initialIndex,
     required this.isEnrolled,
     required this.completedIds,
+    this.progressMap = const {},
   });
 
   @override
@@ -2644,6 +2652,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   String? _videoError;
   String? _ytVideoId;
   WebViewController? _ytController;
+  bool _videoInitialized = false;
+  DateTime? _lastProgressSave;
+  double _currentWatchPercent = 0;
+  int _currentPosition = 0;
+  int _currentDuration = 0;
+  bool _progressMarkedComplete = false;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
@@ -2651,6 +2665,76 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   Duration _audioDuration = Duration.zero;
 
   Map<String, dynamic> get lesson => widget.lessons[currentIndex];
+
+  /// Send progress to server (throttled to every 10 seconds)
+  Future<void> _saveWatchProgress({bool force = false}) async {
+    if (!widget.isEnrolled) return;
+    final lid = lesson['id']?.toString();
+    if (lid == null || lid.isEmpty) return;
+    final now = DateTime.now();
+    if (!force && _lastProgressSave != null && now.difference(_lastProgressSave!).inSeconds < 10) return;
+    _lastProgressSave = now;
+
+    final cType = (lesson['content_type'] ?? 'text').toString();
+    double pct = _currentWatchPercent;
+    int pos = _currentPosition;
+    int dur = _currentDuration;
+
+    // For text lessons without media, progress is based on scroll (set separately)
+    // For PDF, we also track via scroll (handled separately)
+    if (cType == 'video' && _videoController != null && _videoController!.value.isInitialized) {
+      final v = _videoController!.value;
+      dur = v.duration.inSeconds;
+      pos = v.position.inSeconds;
+      if (dur > 0) pct = (pos / dur) * 100;
+      _currentPosition = pos;
+      _currentDuration = dur;
+      _currentWatchPercent = pct;
+    } else if (cType == 'audio') {
+      dur = _audioDuration.inSeconds;
+      pos = _audioPosition.inSeconds;
+      if (dur > 0) pct = (pos / dur) * 100;
+      _currentPosition = pos;
+      _currentDuration = dur;
+      _currentWatchPercent = pct;
+    }
+
+    if (force || dur > 0) {
+      try {
+        final res = await supabase.rpc('update_lesson_progress', params: {
+          'p_lesson_id': lid,
+          'p_watch_percent': pct,
+          'p_position_seconds': pos,
+          'p_total_duration_seconds': dur > 0 ? dur : null,
+        });
+        final m = Map<String, dynamic>.from(res as Map);
+        if (m['completed'] == true && !doneIds.contains(lid)) {
+          if (mounted) setState(() => doneIds.add(lid));
+          if (force || m['auto_completed_now'] == true) {
+            if (mounted) showMessage(context, '✅ تم تسجيل إكمال الدرس تلقائياً بعد المشاهدة', isError: false);
+          }
+        }
+      } catch (e) {
+        debugPrint('progress save err: $e');
+      }
+    }
+  }
+
+  /// Restore resume position for current lesson
+  void _restoreResumePosition() {
+    final lid = lesson['id']?.toString();
+    if (lid == null) return;
+    final prog = widget.progressMap[lid];
+    if (prog == null) return;
+    final resumePos = (prog['last_position_seconds'] as num?)?.toInt() ?? 0;
+    final pct = (prog['watch_percent'] as num?)?.toDouble() ?? 0;
+    _currentPosition = resumePos;
+    _currentWatchPercent = pct;
+    _progressMarkedComplete = prog['completed'] == true;
+    if (_progressMarkedComplete && !doneIds.contains(lid)) {
+      doneIds.add(lid);
+    }
+  }
 
   @override
   void initState() {
@@ -2667,7 +2751,27 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       if (mounted) setState(() => _audioDuration = d);
     });
     _audioPlayer.onPositionChanged.listen((p) {
-      if (mounted) setState(() => _audioPosition = p);
+      if (mounted) {
+        setState(() => _audioPosition = p);
+        _currentPosition = p.inSeconds;
+        if (_audioDuration.inSeconds > 0) {
+          _currentWatchPercent = (_currentPosition / _audioDuration.inSeconds) * 100;
+        }
+        if (_audioDuration.inSeconds > 0 && !_progressMarkedComplete && p >= _audioDuration - const Duration(seconds: 3)) {
+          _currentWatchPercent = 100;
+          _progressMarkedComplete = true;
+          _saveWatchProgress(force: true);
+        } else {
+          _saveWatchProgress();
+        }
+      }
+    });
+    _audioPlayer.onPlayerComplete.listen((_) {
+      _currentWatchPercent = 100;
+      if (!_progressMarkedComplete) {
+        _progressMarkedComplete = true;
+        _saveWatchProgress(force: true);
+      }
     });
 
     _prepareLessonMedia();
@@ -2675,6 +2779,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
   @override
   void dispose() {
+    _saveWatchProgress(force: true);
     _disposeVideo();
     _audioPlayer.dispose();
     super.dispose();
@@ -2710,6 +2815,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   Future<void> _prepareLessonMedia() async {
+    _saveWatchProgress(force: true);
     _disposeVideo();
     await _audioPlayer.stop();
     setState(() {
@@ -2717,6 +2823,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       resolvedMediaUrl = null;
       _audioPosition = Duration.zero;
       _audioDuration = Duration.zero;
+      _audioPlaying = false;
+      _currentPosition = 0;
+      _currentDuration = 0;
+      _currentWatchPercent = 0;
+      _progressMarkedComplete = false;
+      _videoInitialized = false;
     });
 
     final storagePath = (lesson['storage_path'] ?? '').toString();
@@ -2837,9 +2949,35 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           _videoController = ctrl;
           await ctrl.initialize();
           ctrl.addListener(() {
-            if (mounted) setState(() {});
+            if (!mounted) return;
+            final v = ctrl.value;
+            if (v.isInitialized) {
+              _currentPosition = v.position.inSeconds;
+              _currentDuration = v.duration.inSeconds;
+              if (_currentDuration > 0) {
+                _currentWatchPercent = (_currentPosition / _currentDuration) * 100;
+              }
+              // Auto-complete when watched >= 95% and near end
+              if (_currentDuration > 0 && !_progressMarkedComplete && _currentPosition >= _currentDuration - 3 && v.position >= v.duration - const Duration(seconds: 3)) {
+                _currentWatchPercent = 100;
+                _progressMarkedComplete = true;
+                _saveWatchProgress(force: true);
+              } else {
+                _saveWatchProgress();
+              }
+            }
+            setState(() {});
           });
+          _videoInitialized = true;
           if (mounted) {
+            // Restore resume position after first frame
+            final lid = lesson['id']?.toString();
+            final prog = widget.progressMap[lid];
+            final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
+            final dur = ctrl.value.duration.inSeconds;
+            if (resumePos > 0 && dur > 0 && resumePos < dur - 5) {
+              ctrl.seekTo(Duration(seconds: resumePos));
+            }
             setState(() => _videoReady = true);
           }
         } catch (_) {
@@ -2851,6 +2989,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         }
       }
     }
+    _restoreResumePosition();
   }
 
   Future<void> _switchToIndex(int newIdx) async {
@@ -2859,34 +2998,61 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     await _prepareLessonMedia();
   }
 
+  /// Whether the complete button should be enabled for this lesson type
+  bool get _canManuallyComplete {
+    final cType = (lesson['content_type'] ?? 'text').toString();
+    // For video/audio, must watch ≥ 95% first (auto-complete will fire)
+    // For text/pdf/image/link, allow manual completion after user has seen content
+    return cType != 'video' && cType != 'audio';
+  }
+
+  /// The watch progress percentage (0-100) to show in UI
+  double get _watchProgressPct {
+    final cType = (lesson['content_type'] ?? 'text').toString();
+    final lid = lesson['id']?.toString();
+    final prog = lid != null ? widget.progressMap[lid] : null;
+    final savedPct = (prog?['watch_percent'] as num?)?.toDouble() ?? 0;
+    return _currentWatchPercent > 0 ? _currentWatchPercent : savedPct;
+  }
+
   Future<void> toggleComplete() async {
     if (!widget.isEnrolled) return;
     final lid = lesson['id'].toString();
+    final cType = (lesson['content_type'] ?? 'text').toString();
     final completed = doneIds.contains(lid);
+
+    // For media lessons (video/audio), enforce watch requirement
+    if (!completed && !_canManuallyComplete) {
+      final pct = _watchProgressPct;
+      if (pct < 95) {
+        showMessage(context, 'يجب مشاهدة ${cType == 'video' ? 'الفيديو' : 'المقطع الصوتي'} بنسبة 95% على الأقل قبل إكمال الدرس (أنت الآن عند ${pct.toStringAsFixed(0)}%)', isError: true);
+        return;
+      }
+    }
+
     setState(() => savingProgress = true);
     try {
       final next = !completed;
-      await supabase.from('lesson_progress').upsert(
-        {
-          'student_id': supabase.auth.currentUser!.id,
-          'lesson_id': lid,
-          'completed': next,
-          'updated_at': DateTime.now().toUtc().toIso8601String(),
-        },
-        onConflict: 'student_id,lesson_id',
-      );
+      final pct = next ? 100.0 : 0.0;
+      final Map<String, dynamic> params = {
+        'p_lesson_id': lid,
+        'p_watch_percent': pct,
+        'p_position_seconds': next ? _currentPosition : 0,
+        'p_total_duration_seconds': _currentDuration > 0 ? _currentDuration : null,
+      };
+      if (!next || _canManuallyComplete) {
+        params['p_mark_completed'] = next;
+      }
+      await supabase.rpc('update_lesson_progress', params: params);
       if (!mounted) return;
       setState(() {
-        if (next) {
-          doneIds.add(lid);
-        } else {
-          doneIds.remove(lid);
-        }
+        if (next) { doneIds.add(lid); _progressMarkedComplete = true; _currentWatchPercent = 100; }
+        else { doneIds.remove(lid); _progressMarkedComplete = false; _currentWatchPercent = 0; _currentPosition = 0; }
       });
       showMessage(context, next ? 'تم تسجيل إكمال الدرس ✓' : 'تم إلغاء الإكمال');
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        showMessage(context, 'تعذر تحديث حالة الدرس', isError: true);
+        showMessage(context, 'تعذر تحديث حالة الدرس: $e', isError: true);
       }
     } finally {
       if (mounted) setState(() => savingProgress = false);
@@ -3045,6 +3211,38 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
           const SizedBox(height: 16),
 
+          // Progress indicator for media lessons
+          if (widget.isEnrolled && (cType == 'video' || cType == 'audio')) ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: LamhahColors.softBlue, borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Icon(cType=='video'?Icons.play_circle_outline:Icons.headphones_rounded, size: 18, color: LamhahColors.navy),
+                  const SizedBox(width: 8),
+                  Text(cType=='video'?'نسبة مشاهدة الفيديو:':'نسبة الاستماع:', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                  const Spacer(),
+                  Text('${_watchProgressPct.toStringAsFixed(0)}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _watchProgressPct>=95 ? Colors.green : LamhahColors.navy)),
+                ]),
+                const SizedBox(height: 8),
+                ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
+                  value: (_watchProgressPct/100).clamp(0.0, 1.0),
+                  minHeight: 8,
+                  backgroundColor: Colors.white,
+                  valueColor: AlwaysStoppedAnimation<Color>(_watchProgressPct>=95 ? Colors.green : LamhahColors.gold),
+                )),
+                if (!isDone && _watchProgressPct < 95)
+                  Padding(padding: const EdgeInsets.only(top: 6), child: Text(
+                    cType=='video'
+                      ? 'سيتم تمييز الدرس كمكتمل تلقائياً عند مشاهدة 95% من الفيديو'
+                      : 'سيتم تمييز الدرس كمكتمل تلقائياً عند الاستماع لـ 95% من المقطع',
+                    style: const TextStyle(fontSize: 11, color: Colors.black54),
+                  )),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
           // Mark Complete Button
           if (widget.isEnrolled)
             SizedBox(
@@ -3052,12 +3250,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
                   backgroundColor:
-                      isDone ? Colors.green.shade700 : LamhahColors.navy,
+                      isDone ? Colors.green.shade700 : (!_canManuallyComplete && !isDone && _watchProgressPct < 95) ? Colors.grey : LamhahColors.navy,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(16),
                   ),
                 ),
-                onPressed: savingProgress ? null : toggleComplete,
+                onPressed: (savingProgress || (!_canManuallyComplete && !isDone && _watchProgressPct < 95)) ? null : toggleComplete,
                 icon: Icon(
                   isDone
                       ? Icons.check_circle_rounded
@@ -3066,7 +3264,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 label: Text(
                   isDone
                       ? 'تم إكمال هذا الدرس بنجاح ✓'
-                      : 'تحديد هذا الدرس كمكتمل',
+                      : (!_canManuallyComplete
+                          ? (cType == 'video' ? 'شاهد الفيديو للاكتمال تلقائياً' : 'استمع للمقطع للاكتمال تلقائياً')
+                          : 'تحديد هذا الدرس كمكتمل'),
                   style: const TextStyle(
                     fontWeight: FontWeight.bold,
                     fontSize: 15.5,
@@ -3456,9 +3656,18 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 iconSize: 32,
                 onPressed: () async {
                   if (_audioPlaying) {
+                    _saveWatchProgress(force: true);
                     await _audioPlayer.pause();
                   } else {
                     await _audioPlayer.play(UrlSource(url));
+                    // Resume from last position
+                    final lid = lesson['id']?.toString();
+                    final prog = widget.progressMap[lid];
+                    final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
+                    if (resumePos > 0 && _audioDuration.inSeconds > 0 && resumePos < _audioDuration.inSeconds - 3) {
+                      await Future.delayed(const Duration(milliseconds: 500));
+                      await _audioPlayer.seek(Duration(seconds: resumePos));
+                    }
                   }
                 },
                 icon: Icon(
