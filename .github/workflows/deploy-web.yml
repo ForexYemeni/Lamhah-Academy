@@ -364,11 +364,10 @@ jobs:
             CHANNEL="$CHANNEL_ID"
             echo "=== Deploying to PREVIEW channel: $CHANNEL ==="
             DEPLOY_JSON=$(mktemp)
-            # IMPORTANT: when using --only <target>, firebase deploys to the Hosting
-            # SITE bound to that target (per .firebaserc: target "lamhah" → site "lamhaacademy").
-            # Channel URL format: https://<SITE>--<CHANNEL>.web.app/
-            # (NOT the project ID; channels are per SITE.)
-            # We capture the authoritative URL from firebase CLI JSON output.
+            # IMPORTANT: preview channel URLs for Hosting TARGET 'lamhah' are on the SITE
+            # 'lamhaacademy' (see .firebaserc target mapping), format:
+            #   https://lamhaacademy--<channel>.web.app/
+            # NOT https://<project-id>--<channel>.web.app/
             firebase hosting:channel:deploy "$CHANNEL" \
               --only lamhah \
               --project lamhaacademy-c6c78 \
@@ -376,29 +375,28 @@ jobs:
               --json \
               --non-interactive > "$DEPLOY_JSON"
             DEPLOY_EXIT=$?
-            echo "=== Firebase CLI response ==="
+            echo "=== Firebase CLI JSON response ==="
             cat "$DEPLOY_JSON"
             echo ""
+            # Authoritative URL from CLI response (parse result.channels[ch].url).
+            # Fallback to known-correct site-based URL if parsing fails.
             SITE_URL=$(node -e "
               const fs = require('fs');
-              const out = JSON.parse(fs.readFileSync('$DEPLOY_JSON','utf8'));
-              let url = null, site = null;
-              // firebase JSON: result.channels is keyed by channel ID, each entry has url + site
+              let out;
+              try { out = JSON.parse(fs.readFileSync('$DEPLOY_JSON','utf8')); } catch(e) { out = {}; }
+              let url = null;
               if (out.result && out.result.channels) {
-                const chKey = '$CHANNEL' in out.result.channels ? '$CHANNEL' : Object.keys(out.result.channels)[0];
-                const ch = out.result.channels[chKey];
-                if (ch) { url = ch.url; site = ch.site || chKey; }
+                const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
+                if (ch && ch.url) url = ch.url;
               }
-              if (!url) {
-                // Fallback: site is 'lamhaacademy' (from target mapping in .firebaserc)
-                url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
-              }
+              if (!url) url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
               if (!url.endsWith('/')) url += '/';
-              process.stdout.write(url);
-              process.stderr.write('(site=' + (site||'lamhaacademy') + ')');
+              console.log(url);
             ")
-            echo "Resolved preview URL: $SITE_URL"
+            echo "=== Resolved preview URL: $SITE_URL ==="
             echo "canonical_preview_url=${SITE_URL}" >> $GITHUB_OUTPUT
+            # Wait a few seconds for Firebase CDN to propagate before verification
+            sleep 5
           fi
 
           if [ $DEPLOY_EXIT -ne 0 ]; then
