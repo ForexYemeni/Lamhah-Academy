@@ -403,13 +403,12 @@ jobs:
           echo "Deployed to: $SITE_URL"
           echo "preview_url=$SITE_URL" >> $GITHUB_OUTPUT
           echo "canonical_preview_url=$SITE_URL" >> $GITHUB_OUTPUT
-          # Write to job summary for API visibility
-          {
-            echo "### Deployment URL"
-            echo "- Mode: $DEPLOY_MODE"
-            echo "- URL: \`$SITE_URL\`"
-            echo "- Channel: $CHANNEL_ID"
-          } >> $GITHUB_STEP_SUMMARY
+          # Set GitHub commit status with the deployed URL (for API retrieval)
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="success" \
+            -f context="deployed-preview-url" \
+            -f description="$SITE_URL" \
+            -f target_url="$SITE_URL" || true
 
       # ============================================================
       # ============================================================
