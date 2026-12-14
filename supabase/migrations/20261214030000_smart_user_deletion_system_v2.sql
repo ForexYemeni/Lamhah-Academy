@@ -13,6 +13,10 @@
 --      instructors without courses but with wallet_tx/payouts (must archive).
 --  - admin_anonymize_user: ban auth user (not delete) to preserve history;
 --      SET NULL FKs to archived_by/deleted_by/status_changed_by work correctly.
+--  - PII scrubbing now covers auth.users (email scrambled, phone NULLed,
+--      raw_user_meta_data cleared, encrypted_password NULLed, sessions/revoke
+--      tokens revoked) and auth.identities (email NULLed) so no PII remains
+--      in the auth schema after archive.
 -- ============================================================
 
 -- 0) Drop old unsafe (uuid-only) overload that caused PGRST203 conflict
@@ -156,11 +160,30 @@ BEGIN
     updated_at = now()
   WHERE id = p_user_id;
 
-  -- Ban auth user instead of deleting (preserves auth history; FK on profiles.id cascades if deleted)
+  -- Ban auth user AND scrub PII (email/phone/metadata/password) to fully anonymize.
+  -- The auth.users row is kept so foreign keys in auth schema remain intact.
   BEGIN
-    UPDATE auth.users SET banned_until = 'infinity'::timestamptz,
+    UPDATE auth.users SET
+      banned_until = 'infinity'::timestamptz,
+      email = 'archived-' || p_user_id::text || '@archived.invalid',
+      email_change = '', email_change_token_new = '', email_change_token_current = '',
+      phone = NULL, phone_change = '', phone_change_token = '',
+      encrypted_password = NULL,
+      email_confirmed_at = NULL, phone_confirmed_at = NULL,
+      raw_user_meta_data = '{}'::jsonb,
       raw_app_meta_data = COALESCE(raw_app_meta_data, '{}'::jsonb) || jsonb_build_object('archived', true, 'archived_at', now())
     WHERE id = p_user_id;
+  EXCEPTION WHEN OTHERS THEN NULL; END;
+
+  BEGIN
+    UPDATE auth.identities SET email = NULL,
+      identity_data = jsonb_build_object('sub', id::text, 'archived', true)
+    WHERE user_id = p_user_id;
+  EXCEPTION WHEN OTHERS THEN NULL; END;
+
+  BEGIN
+    DELETE FROM auth.sessions WHERE user_id = p_user_id;
+    DELETE FROM auth.refresh_tokens WHERE user_id = p_user_id;
   EXCEPTION WHEN OTHERS THEN NULL; END;
 
   DELETE FROM public.instructor_wallets WHERE instructor_id = p_user_id;

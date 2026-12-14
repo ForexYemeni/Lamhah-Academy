@@ -1801,7 +1801,7 @@ class _StaffInstructorSupervisorPageState extends State<StaffInstructorSuperviso
       final futures = <Future>[];
       if (_canViewInstructors) futures.add(supabase.rpc('staff_list_instructors').then((r) => instructors = List<Map<String,dynamic>>.from(r)).catchError((_) => instructors = []));
       if (_canViewApplications) futures.add(supabase.from('instructor_applications').select('*').order('created_at', ascending: false).then((r) => applications = List<Map<String,dynamic>>.from(r)).catchError((_) => applications = []));
-      if (_canViewCourses) futures.add(supabase.from('courses').select('*, instructor:profiles!courses_instructor_id_fkey(full_name)').order('created_at', ascending: false).limit(100).then((r) => courses = List<Map<String,dynamic>>.from(r)).catchError((_) => courses = []));
+      if (_canViewCourses) futures.add(supabase.from('courses').select('*, instructor:profiles(full_name)').order('created_at', ascending: false).limit(100).then((r) => courses = List<Map<String,dynamic>>.from(r)).catchError((_) => courses = []));
       await Future.wait(futures);
       if (mounted) setState(() => loading = false);
     } catch (e) {
