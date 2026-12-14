@@ -9,3 +9,11 @@ build/
 *.iml
 android/local.properties
 .env
+.backups/
+.github/supabase-live.flag
+LAMHAH_ACADEMY_ULTIMATE_DELIVERY/
+ci/upload-keystore.p12
+ci/key.properties
+android/key.properties
+android/app/upload-keystore.p12
+node_modules/
