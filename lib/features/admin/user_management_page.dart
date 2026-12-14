@@ -393,7 +393,6 @@ class _UserActionSheetState extends State<_UserActionSheet> {
   bool get _canHardDelete => true;
   int get _cascadeDeleteTotal => _courses + _certificates + _payments + _payouts + _walletTx + _library
       + _enrollmentsInTaught + _walletBalance.toInt() + _pendingPayouts + _liveSessions + (_isStaff ? 1 : 0);
-  int get _enrollmentsInTaught => _asInt(_blockingCritical?['enrollments_in_taught_courses']);
 
   Future<void> _run(String actionName, Future<Object?> Function() fn) async {
     if (_busy) return;
