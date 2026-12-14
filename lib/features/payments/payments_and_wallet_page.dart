@@ -2044,8 +2044,10 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
       await Future.wait(futures);
 
       if (!mounted) return;
+      final usersList = uFuture != null ? await uFuture! : <Map<String, dynamic>>[];
+      if (!mounted) return;
       setState(() {
-        users = uFuture != null ? await uFuture! : <Map<String, dynamic>>[];
+        users = usersList;
         loading = false;
       });
     } catch (_) {
