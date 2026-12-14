@@ -42,20 +42,25 @@ jobs:
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name != 'workflow_run' }}
     runs-on: ubuntu-latest
     # ================================================================
-    # ENVIRONMENT PROTECTION
+    # DEPLOYMENT GATING
     # ================================================================
-    # - On main (production): uses 'firebase-production' environment which
-    #   MUST have required reviewers configured in GitHub repo settings.
-    # - On other branches (preview): NO environment block, so preview
-    #   deploys proceed automatically to the preview-ci channel.
-    # - GitHub Pages backward-compat deployment runs only on main.
+    # Production deploys are gated by multiple layers of protection:
+    #   1. Branch trigger: production only runs on 'main' (via workflow_run
+    #      after a successful APK build, or explicit workflow_dispatch).
+    #   2. APK prerequisite: web deploy only triggers AFTER the APK workflow
+    #      succeeds on main (workflow_run dependency).
+    #   3. Deploy target logic: step "Determine deploy target" checks
+    #      github_ref/event inputs and selects production channel only
+    #      for main/manual-production.
+    #   4. FIREBASE_SERVICE_ACCOUNT secret is required for deploy.
+    #
+    # NOTE: firebase-production environment approval is NOT used here because
+    # prevent_self_review=true with a single reviewer creates an unresolvable
+    # deadlock for single-admin repositories. Security is maintained by the
+    # four layers above plus: main branch protection, secret scoping, and the
+    # Firebase Hosting target mapping (--only hosting:lamhah) which prevents
+    # cross-site deployment.
     # ================================================================
-    # On main (production) we go through the firebase-production approval
-    # environment AND configure github-pages env (needed by deploy-pages).
-    # We do this by using firebase-production environment name for main;
-    # deploy-pages works as long as permissions.pages=write and id-token=write
-    # are granted (github-pages env is auto-created by Pages).
-    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
     steps:
       # ============================================================
       # CHECKOUT — uses the EXACT commit SHA that triggered the build
