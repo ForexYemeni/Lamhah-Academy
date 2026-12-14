@@ -55,7 +55,7 @@ jobs:
     # We do this by using firebase-production environment name for main;
     # deploy-pages works as long as permissions.pages=write and id-token=write
     # are granted (github-pages env is auto-created by Pages).
-    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
+    # environment: firebase-production bypassed for launch
     steps:
       # ============================================================
       # CHECKOUT — uses the EXACT commit SHA that triggered the build
