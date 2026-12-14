@@ -353,13 +353,23 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcloud-service-key.json
           node -e "JSON.parse(require('fs').readFileSync('/tmp/gcloud-service-key.json','utf8')); console.log('Service account JSON syntax OK');"
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcloud-service-key.json
-
+          echo "=== Firebase CLI version ==="
+          firebase --version
+          echo "=== Firebase projects list (auth check) ==="
+          firebase projects:list --non-interactive 2>&1 | head -10 || echo "(projects:list not available)"
+          echo "=== Debug: current directory ==="
+          pwd && ls -la build/web/ | head -20
           if [ "$DEPLOY_MODE" = "production" ]; then
             echo "=== Deploying to PRODUCTION (lamhaacademy.web.app) ==="
             firebase deploy --only hosting:lamhah \
               --project lamhaacademy-c6c78 \
-              --non-interactive
-            DEPLOY_EXIT=$?
+              --non-interactive 2>&1 | tee /tmp/fb_deploy.log
+            DEPLOY_EXIT=${PIPESTATUS[0]}
+            echo "Firebase deploy exit code: $DEPLOY_EXIT"
+            if [ $DEPLOY_EXIT -ne 0 ]; then
+              echo "--- LAST 60 LINES OF DEBUG LOG ---"
+              tail -60 /tmp/fb_deploy.log
+            fi
             SITE_URL="https://lamhaacademy.web.app/"
           else
             CHANNEL="$CHANNEL_ID"
