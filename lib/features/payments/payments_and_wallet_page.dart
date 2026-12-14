@@ -2164,7 +2164,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     if (!await confirmPasswordForDestructiveAction(context)) return;
     try {
       await supabase
-          .rpc('admin_hard_delete_user', params: {'p_user_id': u['id'].toString(), 'p_confirm': true});
+          .rpc('admin_hard_delete_user', params: {'p_user_id': u['id'].toString(), 'p_confirm': true, 'p_cascade': true});
       if (mounted) {
         showMessage(context, '✅ تم حذف المستخدم بنجاح');
         await loadData();

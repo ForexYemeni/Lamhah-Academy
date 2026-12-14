@@ -10,7 +10,7 @@
 //   - admin_reactivate_user            undo suspend/ban/archive
 //   - admin_transfer_instructor_courses move courses to another instructor
 //   - admin_unassign_instructor_content  set instructor_id=NULL (no replacement)
-//   - admin_hard_delete_user           delete when safe (p_confirm=true required)
+//   - admin_hard_delete_user           hard-delete user + cascade all related test data (p_confirm=true, p_cascade=true required)
 // ======================================================
 
 import 'package:flutter/material.dart';
@@ -364,9 +364,10 @@ class _UserActionSheetState extends State<_UserActionSheet> {
   int _asInt(Object? v) => (v is num) ? v.toInt() : 0;
 
   Map<String, dynamic>? get _blockingCritical => _get<Map<String, dynamic>>(_deps, 'blocking_critical');
+  Map<String, dynamic>? get _counts => _get<Map<String, dynamic>>(_deps, 'counts');
   String get _recommendedAction => _get<String>(_deps, 'recommended_action') ?? 'pending';
 
-  bool get _isStaff => _deps?['staff_member'] == true;
+  bool get _isStaff => _counts?['staff_member'] == true;
 
   int get _courses => _asInt(_blockingCritical?['courses']);
   int get _liveSessions => _asInt(_blockingCritical?['live_sessions_as_instructor']);
@@ -378,11 +379,21 @@ class _UserActionSheetState extends State<_UserActionSheet> {
   bool get _hasWallet => _blockingCritical?['has_instructor_wallet'] == true;
   num get _walletBalance => (_blockingCritical?['wallet_balance'] is num) ? (_blockingCritical!['wallet_balance'] as num) : 0;
   int get _pendingPayouts => _asInt(_blockingCritical?['pending_payouts']);
+  int get _enrollmentsInTaught => _asInt(_counts?['enrollments_in_taught_courses']);
+  int get _studentEnrollments => _asInt(_counts?['enrollments']);
+  int get _studentLessonProgress => _asInt(_counts?['lesson_progress']);
+  int get _studentQuizAttempts => _asInt(_counts?['quiz_attempts']);
+  int get _studentNotifications => _asInt(_counts?['notifications']);
+  int get _studentCommunityPosts => _asInt(_counts?['community_posts']);
 
   bool get _hasFinancialRecords => _payments > 0 || _payouts > 0 || _walletTx > 0 || _library > 0 || _walletBalance > 0 || _pendingPayouts > 0;
   bool get _hasCertificateRecords => _certificates > 0;
   bool get _hasCourseRecords => _courses > 0 || _liveSessions > 0;
-  bool get _canHardDelete => _recommendedAction == 'hard_delete';
+  // Hard delete with CASCADE is always available to admin (double-confirm + impact summary shown).
+  bool get _canHardDelete => true;
+  int get _cascadeDeleteTotal => _courses + _certificates + _payments + _payouts + _walletTx + _library
+      + _enrollmentsInTaught + _walletBalance.toInt() + _pendingPayouts + _liveSessions + (_isStaff ? 1 : 0);
+  int get _enrollmentsInTaught => _asInt(_blockingCritical?['enrollments_in_taught_courses']);
 
   Future<void> _run(String actionName, Future<Object?> Function() fn) async {
     if (_busy) return;
@@ -407,12 +418,13 @@ class _UserActionSheetState extends State<_UserActionSheet> {
       final idx = s.indexOf('blocked_by_relations:');
       final tail = s.substring(idx + 'blocked_by_relations:'.length).trim();
       final cleaned = tail.replaceAll(RegExp(r'\(Code:.*|message:|details:|hint:'), '').trim();
-      return 'لا يمكن إتمام الحذف النهائي بسبب:\n\n$cleaned\n\nاستخدم خيار الأرشفة أو نقل/إلغاء إسناد الدورات أولاً.';
+      return 'يوجد بيانات مرتبطة بالحساب:\n\n$cleaned\n\nاستخدم زر "حذف نهائي (Cascade)" لحذفها معاً، أو الأرشفة/النقل للإبقاء عليها.';
     }
     if (s.contains('wallet_has_balance:')) return s.split('wallet_has_balance:').last.trim();
     if (s.contains('pending_payouts:')) return s.split('pending_payouts:').last.trim();
     if (s.contains('insufficient_permissions')) return 'ليست لديك الصلاحيات اللازمة.';
     if (s.contains('cannot_delete_self')) return 'لا يمكنك حذف حسابك الخاص.';
+    if (s.contains('cannot_delete_last_admin')) return 'لا يمكن حذف آخر حساب مدير في النظام.';
     if (s.contains('cannot_modify_self')) return 'لا يمكنك تعديل حسابك الخاص.';
     if (s.contains('admin_only')) return 'هذه العملية تتطلب صلاحيات مدير.';
     if (s.contains('user_not_found')) return 'المستخدم غير موجود.';
@@ -558,22 +570,47 @@ class _UserActionSheetState extends State<_UserActionSheet> {
 
               const Divider(height: 24),
 
-              // Hard delete: available only when safe
+              // Hard delete (cascade) — always available to admin, with strong double-confirmation
               _actionButton(
                 icon: Icons.delete_forever_rounded,
-                label: _canHardDelete ? 'حذف نهائي' : 'حذف نهائي (غير متاح حالياً)',
-                sublabel: _canHardDelete
-                    ? 'حذف الحساب وجميع بياناته الشخصية (لا يمكن التراجع)'
-                    : '⚠️ استخدم الأرشفة أو نقل/إلغاء إسناد الدورات أولاً',
-                onPressed: _canHardDelete ? () => _run('hard_delete', () async {
-                    final ok = await confirmDeleteDialog(context, 'تحذير — حذف نهائي',
-                      'أنت على وشك حذف الحساب "$name" نهائياً.\n\nسيتم حذف الرسائل والإشعارات والتقدم والمفضلات وسجل الدردشة الذكي.\n\nالسجلات المالية والشهادات والدورات غير موجودة لهذا الحساب (تم التحقق).\n\nلا يمكن التراجع عن هذه العملية.');
+                label: 'حذف نهائي (مع حذف جميع البيانات المرتبطة)',
+                sublabel: '⚠️ يحذف الحساب وجميع بياناته بما في ذلك الدورات والمدفوعات والمحفظة — لا يمكن التراجع',
+                onPressed: () => _run('hard_delete', () async {
+                    // Build impact summary in Arabic
+                    final impact = <String>[];
+                    if (_courses > 0) impact.add('• $_courses دورة/دورات وكل محتواها (دروس، اختبارات، واجبات)');
+                    if (_enrollmentsInTaught > 0) impact.add('• تسجيلات $_enrollmentsInTaught طالب في هذه الدورات');
+                    if (_liveSessions > 0) impact.add('• $_liveSessions جلسة مباشرة');
+                    if (_certificates > 0) impact.add('• $_certificates شهادة إتمام');
+                    if (_payments > 0) impact.add('• $_payments أمر دفع/اشتراك');
+                    if (_payouts > 0) impact.add('• $_payouts طلب سحب أرباح');
+                    if (_walletTx > 0) impact.add('• $_walletTx معاملة في محفظة المدرب');
+                    if (_library > 0) impact.add('• $_library شراء مكتبة');
+                    if (_walletBalance > 0) impact.add('• رصيد محفظة مقداره $_walletBalance');
+                    if (_pendingPayouts > 0) impact.add('• $_pendingPayouts سحب قيد المعالجة');
+                    if (_studentEnrollments > 0) impact.add('• $_studentEnrollments تسجيل في دورات');
+                    if (_studentLessonProgress > 0) impact.add('• $_studentLessonProgress سجل تقدم دروس');
+                    if (_studentQuizAttempts > 0) impact.add('• $_studentQuizAttempts محاولة اختبار');
+                    if (_isStaff) impact.add('• إزالة من فريق العمل');
+                    impact.add('• جميع الإشعارات والرسائل والمجتمع والمحادثات الذكية');
+
+                    final impactText = impact.join('\n');
+                    final ok = await confirmDeleteDialog(context, '⚠️ تحذير — حذف نهائي CASCADE',
+                      'أنت على وشك حذف الحساب "$name" نهائياً مع كافة بياناته المرتبطة.\n\nسيتم حذف ما يلي بشكل دائم ولا يمكن التراجع:\n\n$impactText\n\n'
+                      '✅ يُنصح باستخدام الأرشفة أو النقل إن كنت تريد الإبقاء على السجلات الحقيقية.\n\n'
+                      '❓ هل أنت متأكد من حذف بيانات الاختبار هذه نهائياً؟');
                     if (!ok) return null;
-                    final confirm2 = await confirmDeleteDialog(context, 'تأكيد نهائي', 'اكتب تأكيداً نهائياً بأنك تريد حذف هذا الحساب بشكل دائم.');
+                    final confirm2 = await confirmDeleteDialog(context, '🛑 تأكيد نهائي لا رجعة فيه',
+                      'اكتب تأكيداً نهائياً بأنك تريد حذف هذا الحساب وكافة بياناته بشكل دائم. هذه عملية نهائية لا يمكن التراجع عنها.');
                     if (!confirm2) return null;
-                    await _supabase.rpc('admin_hard_delete_user', params: {'p_user_id': user['id'], 'p_confirm': true});
+                    await _supabase.rpc('admin_hard_delete_user', params: {
+                      'p_user_id': user['id'],
+                      'p_confirm': true,
+                      'p_cascade': true,
+                    });
+                    if (mounted) showMessage(context, 'تم حذف الحساب وجميع بياناته المرتبطة نهائياً (Cascade).');
                     return null;
-                  }) : null,
+                  }),
                 color: Colors.red,
                 isDanger: true,
               ),
@@ -610,14 +647,15 @@ class _UserActionSheetState extends State<_UserActionSheet> {
       ));
     }
 
-    if (_courses > 0) addBlocker('دورة/دورات بحاجة نقل أو إلغاء إسناد', _courses, Icons.menu_book_rounded);
+    if (_courses > 0) addBlocker('دورة/دورات (سيتم حذفها مع كل محتواها)', _courses, Icons.menu_book_rounded);
+    if (_enrollmentsInTaught > 0) addBlocker('تسجيل طلاب في الدورات', _enrollmentsInTaught, Icons.group_rounded);
     if (_liveSessions > 0) addBlocker('جلسة مباشرة', _liveSessions, Icons.live_tv_rounded);
-    if (_certificates > 0) addBlocker('شهادة إتمام — ستُحفظ', _certificates, Icons.workspace_premium_rounded);
-    if (_payments > 0) addBlocker('أمر دفع/اشتراك — سيُحفظ', _payments, Icons.payment_rounded);
-    if (_library > 0) addBlocker('شراء محتوى — سيُحفظ', _library, Icons.library_books_rounded);
-    if (_payouts > 0) addBlocker('طلب سحب أرباح — سيُحفظ', _payouts, Icons.account_balance_wallet_rounded);
+    if (_certificates > 0) addBlocker('شهادة إتمام', _certificates, Icons.workspace_premium_rounded);
+    if (_payments > 0) addBlocker('أمر دفع/اشتراك', _payments, Icons.payment_rounded);
+    if (_library > 0) addBlocker('شراء محتوى مكتبة', _library, Icons.library_books_rounded);
+    if (_payouts > 0) addBlocker('طلب سحب أرباح', _payouts, Icons.account_balance_wallet_rounded);
     if (_walletTx > 0) addBlocker('معاملة مالية في المحفظة', _walletTx, Icons.receipt_long_rounded);
-    if (_pendingPayouts > 0) addBlocker('طلب سحب قيد المعالجة — يجب تسويته', _pendingPayouts, Icons.hourglass_empty_rounded);
+    if (_pendingPayouts > 0) addBlocker('طلب سحب قيد المعالجة', _pendingPayouts, Icons.hourglass_empty_rounded);
     if (_walletBalance > 0) blockers.add(Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(children: [
@@ -625,26 +663,13 @@ class _UserActionSheetState extends State<_UserActionSheet> {
         const SizedBox(width: 8),
         Icon(Icons.account_balance_wallet_rounded, size: 14, color: Colors.red.shade800),
         const SizedBox(width: 6),
-        Expanded(child: Text('رصيد محفظة $_walletBalance — يجب تسويته أولاً', style: TextStyle(fontSize: 12.5, color: Colors.red.shade900, fontWeight: FontWeight.bold))),
+        Expanded(child: Text('رصيد محفظة مقداره $_walletBalance', style: TextStyle(fontSize: 12.5, color: Colors.red.shade900, fontWeight: FontWeight.bold))),
       ]),
     ));
-    if (_isStaff) addBlocker('عضو في فريق العمل — أزل صلاحياته أولاً', 1, Icons.admin_panel_settings_rounded);
-
-    // Personal data (CASCADE — safe to delete)
-    final cascade = _deps?['personal_data_cascade'];
-    if (cascade is Map) {
-      final personalTotal = [
-        'enrollments','quiz_attempts','lesson_progress','assignment_submissions',
-        'live_attendance','course_reviews','course_favorites','community_posts',
-        'community_comments','notifications','ai_chat_messages',
-      ].fold<int>(0, (sum, k) => sum + _asInt(cascade[k]));
-      if (personalTotal > 0 && role == 'student' && !_canHardDelete) {
-        warnings.add(Text(
-          'سيتم حذف $personalTotal سجل شخصي (تقدم، دردشة، إشعارات) تلقائياً عند الأرشفة.',
-          style: TextStyle(fontSize: 11.5, color: Colors.blueGrey.shade700, fontStyle: FontStyle.italic),
-        ));
-      }
-    }
+    if (_studentEnrollments > 0) addBlocker('تسجيل في دورات', _studentEnrollments, Icons.school_rounded);
+    if (_studentQuizAttempts > 0) addBlocker('محاولة اختبار', _studentQuizAttempts, Icons.quiz_rounded);
+    if (_studentLessonProgress > 0) addBlocker('سجل تقدم دروس', _studentLessonProgress, Icons.timeline_rounded);
+    if (_isStaff) addBlocker('عضو في فريق العمل', 1, Icons.admin_panel_settings_rounded);
 
     if (blockers.isNotEmpty) {
       return Container(
@@ -654,16 +679,12 @@ class _UserActionSheetState extends State<_UserActionSheet> {
           Row(children: [
             Icon(Icons.warning_amber_rounded, color: Colors.orange.shade800, size: 20),
             const SizedBox(width: 8),
-            Text('بيانات مرتبطة بهذا الحساب', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange.shade900)),
+            Expanded(child: Text('بيانات مرتبطة بهذا الحساب — سيتم حذفها جميعاً عند الحذف النهائي (Cascade)', style: TextStyle(fontWeight: FontWeight.bold, color: Colors.orange.shade900))),
           ]),
           const SizedBox(height: 8),
           ...blockers,
-          if (warnings.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            ...warnings,
-          ],
           const SizedBox(height: 6),
-          Text('لن يتم حذف أي سجلات مالية أو شهادات أو دورات.', style: TextStyle(fontSize: 11, color: Colors.orange.shade800, fontStyle: FontStyle.italic)),
+          Text('✅ الأرقام أعلاه ستُحذف مع الحساب. يُنصح بالأرشفة/النقل للإبقاء على سجلات حقيقية.', style: TextStyle(fontSize: 11, color: Colors.orange.shade800, fontStyle: FontStyle.italic)),
         ]),
       );
     } else {
@@ -674,9 +695,7 @@ class _UserActionSheetState extends State<_UserActionSheet> {
           Icon(Icons.check_circle_rounded, color: Colors.green.shade700, size: 18),
           const SizedBox(width: 8),
           Expanded(child: Text(
-            role == 'instructor'
-                ? 'لا توجد بيانات حرجة — يمكن الحذف النهائي بأمان.'
-                : 'لا توجد بيانات حرجة — يمكن الحذف النهائي بأمان.',
+            'لا توجد بيانات مرتبطة — يمكن الحذف النهائي بأمان.',
             style: TextStyle(fontSize: 12, color: Colors.green.shade800),
           )),
         ]),
