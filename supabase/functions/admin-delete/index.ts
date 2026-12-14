@@ -1,4 +1,13 @@
-// admin-delete v6 - same pattern as working library-access
+// admin-delete v7 - SAFE: routes user deletion through admin_hard_delete_user RPC
+// All other entity deletes still go through direct table.delete() with service role
+// but STUDENT/INSTRUCTOR deletions MUST use the secure RPC that enforces blocker checks,
+// permissions, audit logging, and self-delete prevention.
+//
+// SECURITY: Never bypass admin_hard_delete_user() for user deletions — it:
+//   - Verifies is_admin() or staff_has_permission('manage_users')
+//   - Blocks deletion when courses/certificates/payments/wallets exist
+//   - Prevents self-deletion
+//   - Writes audit log via write_audit()
 import "https://esm.sh/@supabase/supabase-js@2";
 
 const corsHeaders = {
@@ -13,6 +22,10 @@ function json(body: unknown, status = 200) {
     headers: { ...corsHeaders, "Content-Type": "application/json" },
   });
 }
+
+// NOTE: Supabase Edge Runtime provides createClient as a global; same pattern
+// used by the original v6 of this function. We just route student/instructor
+// deletions through the safe RPC instead of direct table/auth deletes.
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -47,17 +60,34 @@ Deno.serve(async (req) => {
   const id = body.id;
   if (!entity || !id) return json({ ok: false, error: "entity_and_id_required" }, 400);
 
+  // Use service-role client for all operations, but user deletions go through
+  // the SECURITY DEFINER RPC (admin_hard_delete_user) which re-validates admin
+  // privileges and checks for blocking relations server-side.
   const admin = createClient(supabaseUrl, serviceKey, { auth: { persistSession: false } });
   let deleteError: unknown = null;
 
   if (entity === "student" || entity === "instructor") {
-    const r1 = await admin.from("profiles").delete().eq("id", id);
-    deleteError = r1.error;
-    if (!deleteError) {
-      const r2 = await admin.auth.admin.deleteUser(id);
-      deleteError = r2.error;
+    // SAFE PATH: call the admin_hard_delete_user RPC.
+    // The RPC: checks permissions, prevents self-delete, blocks when relations
+    // (courses, certificates, payments, wallets, etc.) exist, cleans up
+    // staff_members / instructor_wallets, writes audit, then deletes auth.users.
+    // Pass p_confirm=true as required signature; RPC will still raise
+    // 'blocked_by_relations:' when data prevents deletion.
+    // Use the userClient (authenticated as the requesting admin) so auth.uid()
+    // inside the RPC returns the actual caller (for self-delete check and
+    // audit actor). The RPC is SECURITY DEFINER but it checks private.is_admin()
+    // on the calling user so service_role isn't required for the RPC itself.
+    const { error: rpcErr, data: rpcData } = await userClient.rpc(
+      "admin_hard_delete_user",
+      { p_user_id: id, p_confirm: true },
+    );
+    if (rpcErr) {
+      deleteError = rpcErr;
+    } else if (rpcData && rpcData.success === false) {
+      deleteError = { message: rpcData.message ?? "rpc_returned_failure" };
     }
   } else if (entity === "course") {
+    // NOTE: direct delete may cascade or fail FK; consider dedicated RPC later
     const r = await admin.from("courses").delete().eq("id", id);
     deleteError = r.error;
   } else if (entity === "medical_case") {
@@ -71,6 +101,9 @@ Deno.serve(async (req) => {
     deleteError = r.error;
   } else if (entity === "community_post") {
     const r = await admin.from("community_posts").delete().eq("id", id);
+    deleteError = r.error;
+  } else if (entity === "announcement") {
+    const r = await admin.from("announcements").delete().eq("id", id);
     deleteError = r.error;
   } else {
     return json({ ok: false, error: "unknown_entity: " + entity }, 400);
