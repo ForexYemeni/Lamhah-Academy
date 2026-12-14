@@ -39,9 +39,9 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
       // 1. Overall enrollment counts
       final enrollmentsRaw = await _supabase
           .from('enrollments')
-          .select('id, status, course_id, created_at, completed_at, courses(title)')
+          .select('id, status, course_id, enrolled_at, completed_at, courses(title)')
           .eq('student_id', uid)
-          .order('created_at', ascending: false);
+          .order('enrolled_at', ascending: false);
       final enrollments = List<Map<String, dynamic>>.from(enrollmentsRaw as List);
 
       final active = enrollments.where((e) => e['status'] == 'active').length;

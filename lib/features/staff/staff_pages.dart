@@ -362,13 +362,41 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
     super.dispose();
   }
 
+  static final _uuidReg = RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$', caseSensitive: false);
+
   Future<void> save() async {
     if (widget.member == null && userIdCtrl.text.trim().isEmpty) {
       showMessage(context, 'أدخل معرف المستخدم (User ID) للتعيين', isError: true);
       return;
     }
+    if (widget.member == null && !_uuidReg.hasMatch(userIdCtrl.text.trim())) {
+      showMessage(context, 'صيغة معرف المستخدم غير صالحة — يجب أن يكون بصيغة UUID حقيقية (مثال: 7b3f9b9e-....)', isError: true);
+      return;
+    }
     setState(() => saving = true);
     try {
+      if (widget.member == null) {
+        // الهوية تستند حصراً إلى معرف المستخدم (User ID) — تحقق من وجوده ثم منع التكرار
+        final uid = userIdCtrl.text.trim();
+        try {
+          final prof = await supabase.from('profiles').select('id, full_name').eq('id', uid).maybeSingle();
+          if (prof == null) {
+            if (mounted) showMessage(context, 'هذا المعرف لا يشير إلى مستخدم موجود. تحقق من المعرف أولاً.', isError: true);
+            if (mounted) setState(() => saving = false);
+            return;
+          }
+        } catch (_) {
+          if (mounted) showMessage(context, 'تعذر التحقق من المستخدم، أعد المحاولة لاحقاً', isError: true);
+          if (mounted) setState(() => saving = false);
+          return;
+        }
+        final dup = await supabase.from('staff_members').select('id').eq('user_id', uid).eq('is_active', true).maybeSingle();
+        if (dup != null) {
+          if (mounted) showMessage(context, 'هذا المستخدم مسجّل بالفعل في فريق العمل. لا يمكن إضافته مرتين.', isError: true);
+          if (mounted) setState(() => saving = false);
+          return;
+        }
+      }
       final payload = {
         'role_id': roleId,
         'job_title': jobTitleCtrl.text.trim(),
@@ -435,12 +463,16 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
                                 onPressed: () async {
                                   final d = await Clipboard.getData(Clipboard.kTextPlain);
                                   final t = (d?.text ?? '').trim();
-                                  if (t.isNotEmpty) {
-                                    userIdCtrl.text = t;
-                                    if (mounted) showMessage(context, '✅ تم اللصق بنجاح');
-                                  } else {
+                                  if (t.isEmpty) {
                                     if (mounted) showMessage(context, 'الحافظة فارغة', isError: true);
+                                    return;
                                   }
+                                  if (!_uuidReg.hasMatch(t)) {
+                                    if (mounted) showMessage(context, 'النص الملصق ليس معرف مستخدم صحيح — يجب أن يكون بصيغة UUID', isError: true);
+                                    return;
+                                  }
+                                  userIdCtrl.text = t;
+                                  if (mounted) showMessage(context, '✅ تم اللصق بنجاح');
                                 },
                               ),
                               IconButton(

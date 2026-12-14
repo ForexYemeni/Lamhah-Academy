@@ -14,8 +14,19 @@
 // ======================================================
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
+
+/// Copy a user's User ID (kept as the canonical identifier, never email/name).
+Future<void> copyUserId(BuildContext context, String id) async {
+  final trimmed = id.trim();
+  if (trimmed.isEmpty) return;
+  await Clipboard.setData(ClipboardData(text: trimmed));
+  if (context.mounted) {
+    showMessage(context, 'تم نسخ معرف المستخدم إلى الحافظة بنجاح ✓');
+  }
+}
 
 class _ReactivateInfo {
   final String password;
@@ -270,6 +281,7 @@ class _UserCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = (user['full_name'] ?? 'بدون اسم').toString();
     final email = (user['email'] ?? '').toString();
+    final id = (user['id'] ?? '').toString();
     final role = (user['role'] ?? 'student').toString();
     final status = (user['account_status'] ?? 'active').toString();
     final courses = _asInt(user['courses_count']);
@@ -308,6 +320,29 @@ class _UserCard extends StatelessWidget {
               ]),
               const SizedBox(height: 3),
               Text(email.isEmpty ? '(بدون بريد)' : email, style: const TextStyle(fontSize: 12, color: Colors.black54), maxLines: 1, overflow: TextOverflow.ellipsis),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  border: Border.all(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(children: [
+                  Icon(Icons.fingerprint_rounded, size: 14, color: LamhahColors.navy),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text(
+                    id,
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 10.5, color: Colors.black54, letterSpacing: 0.1),
+                    maxLines: 1, overflow: TextOverflow.ellipsis,
+                  )),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => copyUserId(context, id),
+                    child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.copy_rounded, size: 16, color: LamhahColors.navy)),
+                  ),
+                ]),
+              ),
               const SizedBox(height: 6),
               Wrap(spacing: 10, runSpacing: 4, children: [
                 _metaChip(_roleLabel(role), _roleIcon(role), LamhahColors.navy),
@@ -451,6 +486,66 @@ class _UserActionSheetState extends State<_UserActionSheet> {
     return 'حدث خطأ: ${s.length > 300 ? s.substring(0, 300) + '...' : s}';
   }
 
+  Future<void> _editUserFlow(BuildContext context, Map<String, dynamic> user) async {
+    final uid = '${user['id'] ?? ''}';
+    if (uid.isEmpty) return;
+    final nameCtrl = TextEditingController(text: '${user['full_name'] ?? ''}');
+    final phoneCtrl = TextEditingController(text: '${user['phone'] ?? ''}');
+    final formKey = GlobalKey<FormState>();
+    var saving = false;
+
+    final result = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          title: const Text('تعديل بيانات المستخدم'),
+          content: Form(key: formKey, child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextFormField(
+              controller: nameCtrl,
+              decoration: const InputDecoration(labelText: 'الاسم الكامل', border: OutlineInputBorder()),
+              validator: (v) => v == null || v.trim().isEmpty ? 'الاسم مطلوب' : null,
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(labelText: 'رقم الهاتف (اختياري)', border: OutlineInputBorder()),
+            ),
+          ])),
+          actions: [
+            TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('إلغاء')),
+            FilledButton(
+              onPressed: saving ? null : () async {
+                if (!(formKey.currentState?.validate() ?? false)) return;
+                setS(() => saving = true);
+                try {
+                  await _supabase.from('profiles').update({
+                    'full_name': nameCtrl.text.trim(),
+                    'phone': phoneCtrl.text.trim().isEmpty ? null : phoneCtrl.text.trim(),
+                    'updated_at': DateTime.now().toUtc().toIso8601String(),
+                  }).eq('id', uid);
+                  if (ctx.mounted) Navigator.of(ctx).pop(true);
+                } catch (e) {
+                  if (ctx.mounted) showMessage(ctx, 'تعذر حفظ التعديلات: $e', isError: true);
+                  setS(() => saving = false);
+                }
+              },
+              child: Text(saving ? 'جاري الحفظ...' : 'حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    nameCtrl.dispose();
+    phoneCtrl.dispose();
+    if (result == true) {
+      showMessage(context, 'تم حفظ التعديلات ✓');
+      await _loadDeps();
+      await widget.onUsersChanged();
+      if (context.mounted && Navigator.of(context).canPop()) Navigator.of(context).pop();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = widget.user;
@@ -471,6 +566,17 @@ class _UserActionSheetState extends State<_UserActionSheet> {
                 Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(name, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
                   Text('${user['email'] ?? ''} • ${role == 'instructor' ? 'مدرب' : 'طالب'}', style: const TextStyle(fontSize: 12, color: Colors.black54)),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Icon(Icons.fingerprint_rounded, size: 15, color: LamhahColors.navy),
+                    const SizedBox(width: 6),
+                    Expanded(child: Text('${user['id'] ?? ''}', style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5, color: Colors.black54), maxLines: 1, overflow: TextOverflow.ellipsis)),
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () => copyUserId(context, '${user['id'] ?? ''}'),
+                      child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.copy_rounded, size: 17, color: LamhahColors.navy)),
+                    ),
+                  ]),
                 ])),
               ]),
               const SizedBox(height: 16),
@@ -486,9 +592,10 @@ class _UserActionSheetState extends State<_UserActionSheet> {
               ],
 
               _actionButton(
-                icon: Icons.refresh_rounded,
-                label: 'تحديث البيانات',
-                onPressed: () async { await _loadDeps(); if (mounted) showMessage(context, 'تم تحديث البيانات'); },
+                icon: Icons.edit_rounded,
+                label: 'تعديل البيانات',
+                sublabel: 'تعديل الاسم / رقم الهاتف لنسخة الحساب',
+                onPressed: () => _editUserFlow(context, user),
                 textColor: Colors.blue,
               ),
               if (status != 'active')

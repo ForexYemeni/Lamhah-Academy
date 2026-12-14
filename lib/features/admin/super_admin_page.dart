@@ -224,9 +224,12 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
         Future<void> doSearch() async {
           if (search.trim().length < 2) { setS(() => results = []); return; }
           try {
+            // حصر الاسم على محارف آمنة داخل صيغة PostgREST .or(...)
+            final safe = search.trim().toLowerCase().replaceAll(RegExp(r'[%,()\\"]'), '');
+            if (safe.isEmpty) { setS(() => results = []); return; }
             final r = await supabase.from('profiles')
               .select('id, full_name, email, phone, role, account_status')
-              .or('full_name.ilike.%$search%,email.ilike.%$search%,phone.ilike.%$search%')
+              .or('full_name.ilike.%$safe%,email.ilike.%$safe%,phone.ilike.%$safe%')
               .limit(20);
             setS(() => results = List<Map<String,dynamic>>.from(r));
           } catch (_) { setS(() => results = []); }
@@ -252,6 +255,27 @@ class _AdminOverviewTabState extends State<AdminOverviewTab> {
             if (picked != null) ...[
               const Divider(),
               Text('المستخدم: ${picked!['full_name']} (${picked!['account_status']})'),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  border: Border.all(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(children: [
+                  Icon(Icons.fingerprint_rounded, size: 15, color: LamhahColors.navy),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('${picked!['id'] ?? ''}',
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.black54),
+                    maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => copyTextWithFeedback(ctx, '${picked!['id'] ?? ''}', label: 'معرف المستخدم'),
+                    child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.copy_rounded, size: 17, color: LamhahColors.navy)),
+                  ),
+                ]),
+              ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(value: status, decoration: const InputDecoration(labelText: 'الحالة الجديدة', border: OutlineInputBorder()),
                 items: const [
