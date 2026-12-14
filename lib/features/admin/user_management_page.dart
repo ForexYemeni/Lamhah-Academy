@@ -399,7 +399,8 @@ class _UserActionSheetState extends State<_UserActionSheet> {
 
     final blocking = _deps?['blocking_critical'] as Map<String, dynamic>?;
     final personal = _deps?['personal_data'] as Map<String, dynamic>?;
-    final hasBlockers = blocking != null && blocking.values.any((v) => v is num && v.toInt() > 0);
+    final hasBlockers = blocking != null && blocking.values.any((v) =>
+      (v is num && v.toInt() > 0) || v == true);
     final blockingList = <String>[];
     if (blocking != null) {
       const labels = {
@@ -554,7 +555,7 @@ class _UserActionSheetState extends State<_UserActionSheet> {
                   }),
                   color: Colors.blueGrey,
                 ),
-              if (role == 'instructor' && (blocking?['courses'] ?? 0) > 0)
+              if (role == 'instructor' && ((blocking?['courses'] as num?)?.toInt() ?? 0) > 0)
                 _actionButton(
                   icon: Icons.swap_horiz_rounded,
                   label: 'نقل الدورات إلى مدرب آخر',
@@ -590,9 +591,18 @@ class _UserActionSheetState extends State<_UserActionSheet> {
 
   Future<Map<String, dynamic>?> _transferCoursesFlow(Map<String, dynamic> user) async {
     // Pick target instructor
-    final instructors = await _supabase.rpc('admin_list_users').then((rows) =>
-      (rows as List).where((r) => r['role'] == 'instructor' && r['account_status'] == 'active' && r['id'] != user['id']).toList()
-    ).catchError((_) => []);
+    List<Map<String, dynamic>> instructors = [];
+    try {
+      final rows = await _supabase.rpc('admin_list_users');
+      instructors = List<Map<String, dynamic>>.from(
+        (rows as List).where((r) {
+          final m = Map<String, dynamic>.from(r as Map);
+          return m['role'] == 'instructor' && m['account_status'] == 'active' && m['id'] != user['id'];
+        }).map((r) => Map<String, dynamic>.from(r as Map)),
+      );
+    } catch (_) {
+      instructors = [];
+    }
 
     if (!mounted) return null;
     if (instructors.isEmpty) {
@@ -606,13 +616,13 @@ class _UserActionSheetState extends State<_UserActionSheet> {
         title: const Text('اختر المدرب المستلم'),
         children: instructors.map<Widget>((i) => SimpleDialogOption(
           onPressed: () => Navigator.pop(ctx, Map<String, dynamic>.from(i)),
-          child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('${i['full_name']} (${i['email'] ?? ''}')),
+          child: Padding(padding: const EdgeInsets.symmetric(vertical: 8), child: Text('${i['full_name']} (${i['email'] ?? ''})')),
         )).toList(),
       ),
     );
     if (target == null) return null;
 
-    final count = ((_deps?['blocking_critical'] as Map?)?['courses'] ?? 0);
+    final count = (((_deps?['blocking_critical'] as Map<String, dynamic>?)?['courses']) as num?)?.toInt() ?? 0;
     final ok = await confirmDeleteDialog(context, 'تأكيد نقل الدورات',
       'سيتم نقل $count دورة/دورات من "${user['full_name']}" إلى "${target['full_name']}".\n\nبعد النقل يمكنك أرشفة أو حذف حساب المدرب الأصلي.');
     if (!ok) return null;
