@@ -408,36 +408,6 @@ jobs:
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
-      - name: Diagnose preview URL
-        env:
-          PREVIEW_URL: ${{ steps.firebase-deploy.outputs.preview_url }}
-          CANONICAL_URL: ${{ steps.firebase-deploy.outputs.canonical_preview_url }}
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          GH_REPO: ${{ github.repository }}
-          GH_SHA: ${{ github.sha }}
-        run: |
-          echo "preview_url=$PREVIEW_URL"
-          echo "canonical_preview_url=$CANONICAL_URL"
-          echo "=== Testing candidate URLs ==="
-          for u in \
-            "https://lamhaacademy--preview-ci.web.app/" \
-            "https://lamhaacademy-c6c78--preview-ci.web.app/"; do
-            code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "$u" || echo "000")
-            echo "URL_TEST $u HTTP $code"
-          done
-          # Write URL to commit status
-          node -e "
-            const https = require('https');
-            const url = process.env.PREVIEW_URL;
-            const body = JSON.stringify({state:'success', context:'preview-url', description:url, target_url:url});
-            const req = https.request({
-              hostname:'api.github.com', path:'/repos/'+process.env.GH_REPO+'/statuses/'+process.env.GH_SHA,
-              method:'POST', headers:{'Authorization':'token '+process.env.GH_TOKEN,'Accept':'application/vnd.github+json','User-Agent':'ci','Content-Type':'application/json','Content-Length':Buffer.byteLength(body)}
-            }, res => { console.log('status response',res.statusCode); res.resume(); });
-            req.on('error', e => console.error('err',e.message)); req.write(body); req.end();
-          "
-
-      # ============================================================
       - name: Verify Firebase deployment
         run: |
           BASE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
