@@ -234,7 +234,7 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
                   child: Padding(
                     padding: const EdgeInsets.all(24),
                     child: Text(
-                      'تعذر تحميل الإحصائيات: $_error',
+                      _error!,
                       textAlign: TextAlign.center,
                     ),
                   ),
