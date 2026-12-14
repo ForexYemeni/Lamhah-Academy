@@ -1395,13 +1395,13 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
               child: Text(opts[origIdx].toString(), style: const TextStyle(fontWeight: FontWeight.bold)))),
             childWhenDragging: Opacity(opacity: 0.3, child: _orderTile('', pos, Colors.grey.shade300)),
             child: DragTarget<int>(
-              onWillAcceptWithDetails: (d) => d.data != origIdx,
-              onAcceptWithDetails: (d) {
+              onWillAccept: (data) => data != null && data != origIdx,
+              onAccept: (data) {
                 setState(() {
-                  final from = order.indexOf(d.data);
+                  final from = order.indexOf(data);
                   if (from == -1) return;
                   order.removeAt(from);
-                  order.insert(pos, d.data);
+                  order.insert(pos, data);
                   answers[ordKey] = List<int>.from(order);
                   answers[qid] = List<int>.from(order);
                 });

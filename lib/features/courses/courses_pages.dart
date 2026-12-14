@@ -2907,6 +2907,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   Future<void> _showPeriodicQuizDialog() async {
+    final ctrl = TextEditingController();
     try {
       final qRow = await supabase
           .from('quiz_questions')
@@ -2918,7 +2919,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       final qt = qRow['question_type']?.toString() ?? 'single_choice';
       int? chosenInt;
       bool? chosenBool;
-      final ctrl = TextEditingController();
       final result = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
@@ -2945,7 +2945,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           ])),
           actions: [
             FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () {
-              if (qt == 'single_choice' && chosenInt == null) return;
+              if ((qt == 'single_choice' || qt == 'multi_select' || qt == 'matching' || qt == 'ordering') && chosenInt == null) return;
               if (qt == 'true_false' && chosenBool == null) return;
               if ((qt == 'short_answer' || qt == 'fill_blank') && ctrl.text.trim().isEmpty) return;
               Navigator.pop(ctx, true);
@@ -2953,10 +2953,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           ],
         )),
       );
-      ctrl.dispose();
       if (result == true && mounted) {
-        // Resume playback (don't reveal correctness to avoid distraction — this is
-        // a reinforcement checkpoint; real assessment happens in formal quizzes)
         _videoController?.play();
         if (_ytController != null) {
           _ytController!.runJavaScript('if(player)player.playVideo();');
@@ -2965,6 +2962,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       }
     } catch (_) {
       _periodicQuizShown = false;
+    } finally {
+      ctrl.dispose();
     }
   }
 
