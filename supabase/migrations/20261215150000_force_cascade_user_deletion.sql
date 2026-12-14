@@ -269,7 +269,7 @@ BEGIN
     'staff_member', EXISTS(SELECT 1 FROM staff_members WHERE user_id = p_user_id AND is_active = true)::int
   );
 
-  SELECT INTO v_has_blockers EXISTS(SELECT 1 FROM jsonb_each(v_blockers) WHERE (value::text)::bigint > 0);
+  SELECT INTO v_has_blockers EXISTS(SELECT 1 FROM jsonb_each(v_blockers) WHERE (value::text)::numeric > 0);
   IF v_has_blockers THEN v_action := 'cascade_required'; ELSE v_action := 'hard_delete'; END IF;
 
   RETURN jsonb_build_object(

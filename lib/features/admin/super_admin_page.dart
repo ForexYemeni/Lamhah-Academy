@@ -2,53 +2,47 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
-import '../ai/ai_pages.dart';
 import '../community/community_page.dart';
 import '../library/library_page.dart';
 import '../live/live_sessions_page.dart';
 import '../medical/medical_atlas_page.dart';
 import '../medical/medical_cases_page.dart';
-import '../staff/staff_pages.dart' show StaffAdminPage;
-import 'user_management_page.dart';
 
 // ======================================================
-// LAMHAH SUPER ADMIN — CENTRAL CONTROL CENTER
-// Overview stats (real data) + system toggles + general
-// settings + audit log. Additive only; never touches the
-// existing academy systems.
+// SHARED ADMIN SECTIONS (reused by the main admin surface — user_dashboard_page)
+// ── Overview stats + quick actions
+// ── System toggles, general settings, audit log, content
+//    hub and site management.
+// Additive only; never touches the existing academy systems.
 // ======================================================
 
-class SuperAdminPage extends StatefulWidget {
-  const SuperAdminPage({super.key});
+class AdminOverviewTab extends StatefulWidget {
+  /// Set true while this section is on screen; triggers a fresh loadStats.
+  final bool isActive;
+  const AdminOverviewTab({super.key, this.isActive = true});
 
   @override
-  State<SuperAdminPage> createState() => _SuperAdminPageState();
+  State<AdminOverviewTab> createState() => _AdminOverviewTabState();
 }
 
-class _SuperAdminPageState extends State<SuperAdminPage>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
+class _AdminOverviewTabState extends State<AdminOverviewTab> {
   Map<String, dynamic> stats = {};
   bool loadingStats = true;
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 9, vsync: this);
-    _tabController.addListener(() {
-      // Refresh stats when returning to overview
-      if (_tabController.index == 0 && !_tabController.indexIsChanging) loadStats();
-    });
     loadStats();
   }
 
   @override
-  void dispose() {
-    _tabController.dispose();
-    super.dispose();
+  void didUpdateWidget(covariant AdminOverviewTab old) {
+    super.didUpdateWidget(old);
+    if (widget.isActive && !old.isActive) loadStats();
   }
 
   Future<void> loadStats() async {
+    if (!mounted) return;
     setState(() => loadingStats = true);
     try {
       final res = await supabase.rpc('get_dashboard_stats');
@@ -67,42 +61,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('لوحة الإدارة'),
-        actions: const [CurrencySelectorAction()],
-        bottom: TabBar(
-          controller: _tabController,
-          isScrollable: true,
-          tabAlignment: TabAlignment.start,
-          tabs: const [
-            Tab(icon: Icon(Icons.dashboard_rounded), text: 'نظرة عامة'),
-            Tab(icon: Icon(Icons.groups_rounded), text: 'المستخدمون'),
-            Tab(icon: Icon(Icons.people_alt_rounded), text: 'الموظفون'),
-            Tab(icon: Icon(Icons.smart_toy_rounded), text: 'الذكاء الاصطناعي'),
-            Tab(icon: Icon(Icons.app_registration_rounded), text: 'الأنظمة'),
-            Tab(icon: Icon(Icons.tune_rounded), text: 'مفاتيح التشغيل'),
-            Tab(icon: Icon(Icons.settings_rounded), text: 'الإعدادات العامة'),
-            Tab(icon: Icon(Icons.fact_check_rounded), text: 'سجل التدقيق'),
-            Tab(icon: Icon(Icons.web_rounded), text: 'إدارة الموقع'),
-          ],
-        ),
-      ),
-      body: TabBarView(
-        controller: _tabController,
-        children: [
-          _buildOverview(),
-          const UserManagementPage(),
-          const _EmbeddedStaffAdmin(),
-          const _EmbeddedAiAdmin(),
-          const _SystemContentHub(),
-          const _SystemTogglesTab(),
-          const _GeneralSettingsTab(),
-          const _AuditLogTab(),
-          const _SiteManagementTab(),
-        ],
-      ),
-    );
+    return _buildOverview();
   }
 
   Widget _buildOverview() {
@@ -265,9 +224,12 @@ class _SuperAdminPageState extends State<SuperAdminPage>
         Future<void> doSearch() async {
           if (search.trim().length < 2) { setS(() => results = []); return; }
           try {
+            // حصر الاسم على محارف آمنة داخل صيغة PostgREST .or(...)
+            final safe = search.trim().toLowerCase().replaceAll(RegExp(r'[%,()\\"]'), '');
+            if (safe.isEmpty) { setS(() => results = []); return; }
             final r = await supabase.from('profiles')
               .select('id, full_name, email, phone, role, account_status')
-              .or('full_name.ilike.%$search%,email.ilike.%$search%,phone.ilike.%$search%')
+              .or('full_name.ilike.%$safe%,email.ilike.%$safe%,phone.ilike.%$safe%')
               .limit(20);
             setS(() => results = List<Map<String,dynamic>>.from(r));
           } catch (_) { setS(() => results = []); }
@@ -293,6 +255,27 @@ class _SuperAdminPageState extends State<SuperAdminPage>
             if (picked != null) ...[
               const Divider(),
               Text('المستخدم: ${picked!['full_name']} (${picked!['account_status']})'),
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade50,
+                  border: Border.all(color: Colors.grey.shade200),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(children: [
+                  Icon(Icons.fingerprint_rounded, size: 15, color: LamhahColors.navy),
+                  const SizedBox(width: 6),
+                  Expanded(child: Text('${picked!['id'] ?? ''}',
+                    style: const TextStyle(fontFamily: 'monospace', fontSize: 11, color: Colors.black54),
+                    maxLines: 1, overflow: TextOverflow.ellipsis)),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => copyTextWithFeedback(ctx, '${picked!['id'] ?? ''}', label: 'معرف المستخدم'),
+                    child: const Padding(padding: EdgeInsets.all(6), child: Icon(Icons.copy_rounded, size: 17, color: LamhahColors.navy)),
+                  ),
+                ]),
+              ),
               const SizedBox(height: 8),
               DropdownButtonFormField<String>(value: status, decoration: const InputDecoration(labelText: 'الحالة الجديدة', border: OutlineInputBorder()),
                 items: const [
@@ -349,17 +332,17 @@ class _StatItem {
 }
 
 // ======================================================
-// FULL ACADEMY CONTROL — SYSTEM TOGGLES
+// SYSTEM TOGGLES — التحكم الكامل بالأكاديمية
 // ======================================================
 
-class _SystemTogglesTab extends StatefulWidget {
-  const _SystemTogglesTab();
+class SystemTogglesTab extends StatefulWidget {
+  const SystemTogglesTab();
 
   @override
-  State<_SystemTogglesTab> createState() => _SystemTogglesTabState();
+  State<SystemTogglesTab> createState() => _SystemTogglesTabState();
 }
 
-class _SystemTogglesTabState extends State<_SystemTogglesTab> {
+class _SystemTogglesTabState extends State<SystemTogglesTab> {
   bool loading = true;
   List<Map<String, dynamic>> toggles = [];
 
@@ -483,14 +466,14 @@ class _SystemTogglesTabState extends State<_SystemTogglesTab> {
 // GENERAL SETTINGS
 // ======================================================
 
-class _GeneralSettingsTab extends StatefulWidget {
-  const _GeneralSettingsTab();
+class GeneralSettingsTab extends StatefulWidget {
+  const GeneralSettingsTab();
 
   @override
-  State<_GeneralSettingsTab> createState() => _GeneralSettingsTabState();
+  State<GeneralSettingsTab> createState() => _GeneralSettingsTabState();
 }
 
-class _GeneralSettingsTabState extends State<_GeneralSettingsTab> {
+class _GeneralSettingsTabState extends State<GeneralSettingsTab> {
   bool loading = true;
   bool saving = false;
   final nameCtrl = TextEditingController();
@@ -617,14 +600,14 @@ class _GeneralSettingsTabState extends State<_GeneralSettingsTab> {
 // AUDIT LOG (reuses existing audit_logs table)
 // ======================================================
 
-class _AuditLogTab extends StatefulWidget {
-  const _AuditLogTab();
+class AuditLogTab extends StatefulWidget {
+  const AuditLogTab();
 
   @override
-  State<_AuditLogTab> createState() => _AuditLogTabState();
+  State<AuditLogTab> createState() => _AuditLogTabState();
 }
 
-class _AuditLogTabState extends State<_AuditLogTab> {
+class _AuditLogTabState extends State<AuditLogTab> {
   bool loading = true;
   List<Map<String, dynamic>> logs = [];
   List<Map<String, dynamic>> _filtered = [];
@@ -868,29 +851,13 @@ class _AuditLogTabState extends State<_AuditLogTab> {
 // Embedded Staff Admin (no outer Scaffold so it fits in tab)
 // ======================================================
 
-class _EmbeddedStaffAdmin extends StatelessWidget {
-  const _EmbeddedStaffAdmin();
-  @override
-  Widget build(BuildContext context) {
-    return const StaffAdminPage(embedded: true);
-  }
-}
-
-class _EmbeddedAiAdmin extends StatelessWidget {
-  const _EmbeddedAiAdmin();
-  @override
-  Widget build(BuildContext context) {
-    return const AiAdminPage(embedded: true);
-  }
-}
-
 // ======================================================
 // Content systems hub — quick links to each system's
 // dedicated admin/moderation page.
 // ======================================================
 
-class _SystemContentHub extends StatelessWidget {
-  const _SystemContentHub();
+class SystemContentHub extends StatelessWidget {
+  const SystemContentHub();
 
   @override
   Widget build(BuildContext context) {
@@ -951,13 +918,16 @@ class _SystemContentHub extends StatelessWidget {
 // tools — banners, pages, menu, announcements).
 // ======================================================
 
-class _SiteManagementTab extends StatefulWidget {
-  const _SiteManagementTab();
+class SiteManagementTab extends StatefulWidget {
+  /// When false, the announcements card is hidden — the unified panel hosts
+  /// announcements in its members section instead (no duplicated feature).
+  final bool includeAnnouncements;
+  const SiteManagementTab({super.key, this.includeAnnouncements = true});
   @override
-  State<_SiteManagementTab> createState() => _SiteManagementTabState();
+  State<SiteManagementTab> createState() => _SiteManagementTabState();
 }
 
-class _SiteManagementTabState extends State<_SiteManagementTab> {
+class _SiteManagementTabState extends State<SiteManagementTab> {
   bool loading = true;
   Map<String, dynamic> settings = {};
   List<Map<String, dynamic>> announcements = [];
@@ -969,7 +939,9 @@ class _SiteManagementTabState extends State<_SiteManagementTab> {
     setState(() => loading = true);
     try {
       final s = await supabase.from('platform_settings').select().eq('id', 1).maybeSingle();
-      final a = await supabase.from('announcements').select().order('created_at', ascending: false).limit(50);
+      final a = widget.includeAnnouncements
+          ? await supabase.from('announcements').select().order('created_at', ascending: false).limit(50)
+          : <Map<String, dynamic>>[];
       if (!mounted) return;
       setState(() {
         settings = s != null ? Map<String, dynamic>.from(s) : {};
@@ -1055,7 +1027,8 @@ class _SiteManagementTabState extends State<_SiteManagementTab> {
             _textSetting('agreement_terms', 'شروط الاستخدام', Icons.description_rounded, lines: 6),
           ]),
           const SizedBox(height: 12),
-          // Announcements
+          // Announcements (moved to Members section in the unified panel — hidden here when embedded)
+          if (widget.includeAnnouncements)
           Card(
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: Padding(

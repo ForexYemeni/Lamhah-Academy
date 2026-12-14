@@ -1998,9 +1998,6 @@ class AdminUsersAndFinancePage extends StatefulWidget {
 class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   bool loading = true;
   List<Map<String, dynamic>> users = [];
-  List<Map<String, dynamic>> wallets = [];
-  List<Map<String, dynamic>> payouts = [];
-  List<Map<String, dynamic>> announcements = [];
   bool _isAdmin = false;
 
   bool _has(String perm) => widget.permissions?[perm] == true;
@@ -2019,8 +2016,6 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
       _has('view_payments') ||
       _has('review_payments') ||
       _has('view_payouts');
-  bool get _canManagePayments =>
-      _isAdmin || _has('review_payments') || _has('manage_payments');
   bool get _canManageAnnouncements => _isAdmin;
 
   @override
@@ -2038,35 +2033,21 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   Future<void> loadData() async {
     setState(() => loading = true);
     try {
+      // Wallets, payouts and announcements are loaded by their shared
+      // section widgets themselves — only the members list here.
       final List<Future> futures = [PlatformConfig.instance.refresh()];
-      Future<List<Map<String, dynamic>>>? uFuture, wFuture, pFuture, aFuture;
+      Future<List<Map<String, dynamic>>>? uFuture;
       if (_canViewUsers) {
         uFuture = supabase.rpc('admin_list_users').then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r ?? [])).catchError((_) => <Map<String, dynamic>>[]);
         futures.add(uFuture);
       }
-      if (_canViewPayments) {
-        wFuture = supabase.from('instructor_wallets').select('*').then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r)).catchError((_) => <Map<String, dynamic>>[]);
-        pFuture = supabase.from('payout_requests').select('*').order('created_at', ascending: false).then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r)).catchError((_) => <Map<String, dynamic>>[]);
-        futures.add(wFuture);
-        futures.add(pFuture);
-      }
-      if (_canManageAnnouncements) {
-        aFuture = supabase.from('announcements').select('*').order('created_at', ascending: false).then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r)).catchError((_) => <Map<String, dynamic>>[]);
-        futures.add(aFuture);
-      }
-
       await Future.wait(futures);
-      List<Map<String, dynamic>> uRows = uFuture != null ? await uFuture : <Map<String, dynamic>>[];
-      List<Map<String, dynamic>> wRows = wFuture != null ? await wFuture : <Map<String, dynamic>>[];
-      List<Map<String, dynamic>> pRows = pFuture != null ? await pFuture : <Map<String, dynamic>>[];
-      List<Map<String, dynamic>> aRows = aFuture != null ? await aFuture : <Map<String, dynamic>>[];
 
       if (!mounted) return;
+      final usersList = uFuture != null ? await uFuture! : <Map<String, dynamic>>[];
+      if (!mounted) return;
       setState(() {
-        users = uRows;
-        wallets = wRows;
-        payouts = pRows;
-        announcements = aRows;
+        users = usersList;
         loading = false;
       });
     } catch (_) {
@@ -2172,76 +2153,6 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     } catch (e) {
       if (mounted) showMessage(context, 'خطأ: $e', isError: true);
     }
-  }
-
-  Future<void> releasePendingEarnings(Map<String, dynamic> w) async {
-    if (!_canManagePayments) {
-      showMessage(context, 'ليس لديك صلاحية إدارة المدفوعات.', isError: true);
-      return;
-    }
-    final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
-    if (pending <= 0) return;
-
-    try {
-      await supabase.rpc(
-        'admin_release_instructor_earnings',
-        params: {
-          'p_instructor_id': w['instructor_id']?.toString() ?? '',
-          'p_amount': pending,
-        },
-      );
-      if (!mounted) return;
-      showMessage(context, 'تم تحرير الأرباح المعلقة إلى الرصيد المتاح ✓');
-      await loadData();
-    } on PostgrestException catch (e) {
-      if (mounted) showMessage(context, e.message, isError: true);
-    }
-  }
-
-  Future<void> processPayout(Map<String, dynamic> p, String newStatus) async {
-    if (!_canManagePayments) {
-      showMessage(context, 'ليس لديك صلاحية مراجعة السحوبات.', isError: true);
-      return;
-    }
-    try {
-      await supabase
-          .from('payout_requests')
-          .update({
-            'status': newStatus,
-            'reviewed_by': supabase.auth.currentUser!.id,
-            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', p['id'].toString());
-      if (!mounted) return;
-      showMessage(
-        context,
-        newStatus == 'paid'
-            ? 'تم تأكيد صرف وتحويل مستحقات المدرّب ✓'
-            : 'تم رفض طلب السحب',
-      );
-      await loadData();
-    } on PostgrestException catch (e) {
-      if (mounted) showMessage(context, e.message, isError: true);
-    }
-  }
-
-  Future<void> addAnnouncement() async {
-    if (!_canManageAnnouncements) {
-      showMessage(context, 'ليس لديك صلاحية إدارة الإعلانات.', isError: true);
-      return;
-    }
-    final res = await showDialog<Map<String, dynamic>>(
-      context: context,
-      builder: (_) => const _AnnouncementDialog(),
-    );
-    if (res == null || !mounted) return;
-    try {
-      await supabase.from('announcements').insert({
-        ...res,
-        'created_by': supabase.auth.currentUser!.id,
-      });
-      await loadData();
-    } catch (_) {}
   }
 
   Widget _buildUsersTab() {
@@ -2441,188 +2352,12 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     );
   }
 
-  Widget _buildPaymentsTab(Map<String, String> nameById, PlatformConfig cfg) {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        const Text(
-          'محافظ المدرّبين (تحرير الأرباح المعلقة):',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: LamhahColors.navy,
-          ),
-        ),
-        const SizedBox(height: 8),
-        ...wallets.map((w) {
-          final id = w['instructor_id']?.toString() ?? '';
-          final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
-          final avail = num.tryParse(w['available_balance'].toString()) ?? 0;
-          return Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              title: Text(
-                nameById[id] ?? 'مدرّب',
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(
-                'معلق: ${cfg.formatPriceUsd(pending)}  •  متاح للسحب: ${cfg.formatPriceUsd(avail)}',
-              ),
-              trailing: (pending > 0 && _canManagePayments)
-                  ? FilledButton(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: LamhahColors.emerald,
-                      ),
-                      onPressed: () => releasePendingEarnings(w),
-                      child: const Text('اعتماد المعلق'),
-                    )
-                  : null,
-            ),
-          );
-        }),
-        const Divider(height: 28),
-        const Text(
-          'طلبات سحب الأرباح (مع نسخ رقم حساب المدرب):',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 16,
-            color: LamhahColors.navy,
-          ),
-        ),
-        const SizedBox(height: 10),
-        if (payouts.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Center(
-                child: Text('لا توجد طلبات سحب حالياً.'),
-              ),
-            ),
-          ),
-        ...payouts.map((p) {
-          final st = p['status'].toString();
-          final amt = num.tryParse(p['amount'].toString()) ?? 0;
-          return Card(
-            margin: const EdgeInsets.only(bottom: 14),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          '${nameById[p['instructor_id'].toString()] ?? 'مدرّب'} • ${cfg.formatPriceUsd(amt)}',
-                          style: const TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: LamhahColors.navy,
-                          ),
-                        ),
-                      ),
-                      Chip(label: Text(st)),
-                    ],
-                  ),
-                  Text(
-                    'طريقة التحويل المطلوبة: ${p['payout_method']}',
-                    style: const TextStyle(color: Colors.black54),
-                  ),
-                  const SizedBox(height: 10),
-                  buildCopyableAccountBox(
-                    context,
-                    title: 'رقم حساب المدرّب للتحويل (${p['payout_method']})',
-                    value: p['payout_details'].toString(),
-                    copyLabel: 'رقم حساب المدرب',
-                  ),
-                  if (st == 'pending' && _canManagePayments) ...[
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: Colors.green.shade700,
-                          ),
-                          onPressed: () => processPayout(p, 'paid'),
-                          icon: const Icon(Icons.check_circle),
-                          label: const Text('تأكيد التحويل والصرف'),
-                        ),
-                        const SizedBox(width: 8),
-                        TextButton.icon(
-                          onPressed: () => processPayout(p, 'rejected'),
-                          icon: const Icon(
-                            Icons.cancel,
-                            color: Colors.red,
-                          ),
-                          label: const Text(
-                            'رفض',
-                            style: TextStyle(color: Colors.red),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
+  Widget _buildPaymentsTab() => AdminWalletsSection(permissions: widget.permissions);
 
-  Widget _buildAnnouncementsTab() {
-    return ListView(
-      padding: const EdgeInsets.all(14),
-      children: [
-        FilledButton.icon(
-          style: FilledButton.styleFrom(
-            backgroundColor: LamhahColors.navy,
-          ),
-          onPressed: addAnnouncement,
-          icon: const Icon(Icons.campaign),
-          label: const Text('نشر إعلان جديد للطلاب والمدرّبين'),
-        ),
-        const SizedBox(height: 12),
-        ...announcements.map((a) {
-          return Card(
-            child: ListTile(
-              title: Text(
-                a['title'].toString(),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              subtitle: Text(a['body'].toString()),
-              trailing: IconButton(
-                icon: const Icon(
-                  Icons.delete_outline,
-                  color: Colors.red,
-                ),
-                onPressed: () async {
-                  await supabase
-                      .from('announcements')
-                      .delete()
-                      .eq('id', a['id'].toString());
-                  loadData();
-                },
-              ),
-            ),
-          );
-        }),
-      ],
-    );
-  }
+  Widget _buildAnnouncementsTab() => AdminAnnouncementsSection(permissions: widget.permissions);
 
   @override
   Widget build(BuildContext context) {
-    final cfg = PlatformConfig.instance;
-    final nameById = {
-      for (final u in users)
-        u['id'].toString(): (u['full_name'] ?? 'مستخدم').toString(),
-    };
-
     final tabList = <_AdminTab>[];
     if (_canViewUsers) {
       tabList.add(_AdminTab(label: 'المستخدمون', builder: () => _buildUsersTab()));
@@ -2630,7 +2365,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
     if (_canViewPayments) {
       tabList.add(_AdminTab(
           label: 'أرباح وسحوبات المدرّبين',
-          builder: () => _buildPaymentsTab(nameById, cfg)));
+          builder: () => _buildPaymentsTab()));
     }
     if (_canManageAnnouncements) {
       tabList.add(
@@ -2683,20 +2418,447 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
   }
 }
 
+
+// ======================================================
+// SHARED ADMIN WIDGETS — reused by the main admin surface (user_dashboard_page).
+// ======================================================
+
+class AdminWalletsSection extends StatefulWidget {
+  final Map<String, dynamic>? permissions;
+  const AdminWalletsSection({super.key, this.permissions});
+
+  @override
+  State<AdminWalletsSection> createState() => _AdminWalletsSectionState();
+}
+
+class _AdminWalletsSectionState extends State<AdminWalletsSection> {
+  List<Map<String, dynamic>> wallets = [];
+  List<Map<String, dynamic>> payouts = [];
+  Map<String, String> nameById = {};
+  bool loading = true;
+  bool updating = false;
+  bool _isAdmin = false;
+
+  bool _has(String perm) => widget.permissions?[perm] == true;
+  bool get _canViewUsers =>
+      _isAdmin || _has('view_users') || _has('view_enrollments') || _has('view_progress');
+  bool get _canManagePayments =>
+      _isAdmin || _has('review_payments') || _has('manage_payments');
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    _isAdmin = await appPermCache.isAdmin();
+    if (mounted) setState(() {});
+    await _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => loading = true);
+    // Follows the same permission-gated loading the staff view used:
+    // wallets/payouts are always loaded for reviewers; user names only when
+    // the viewer can view users.
+    final wFuture = supabase
+        .from('instructor_wallets')
+        .select('*')
+        .then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r))
+        .catchError((_) => <Map<String, dynamic>>[]);
+    final pFuture = supabase
+        .from('payout_requests')
+        .select('*')
+        .order('created_at', ascending: false)
+        .then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r))
+        .catchError((_) => <Map<String, dynamic>>[]);
+    final uFuture = _canViewUsers
+        ? supabase.rpc('admin_list_users').then<List<Map<String, dynamic>>>((r) => List<Map<String, dynamic>>.from(r ?? [])).catchError((_) => <Map<String, dynamic>>[])
+        : Future<List<Map<String, dynamic>>?>.value(null);
+
+    final w = await wFuture;
+    final p = await pFuture;
+    final u = await uFuture;
+    if (!mounted) return;
+    setState(() {
+      wallets = w;
+      payouts = p;
+      nameById = {
+        if (u != null)
+          for (final row in u)
+            (row['id'] ?? '').toString(): (row['full_name'] ?? 'مستخدم').toString(),
+      };
+      loading = false;
+    });
+  }
+
+  Future<void> releasePendingEarnings(Map<String, dynamic> w) async {
+    if (!_canManagePayments) {
+      showMessage(context, 'ليس لديك صلاحية إدارة المدفوعات.', isError: true);
+      return;
+    }
+    final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
+    if (pending <= 0) return;
+
+    setState(() => updating = true);
+    try {
+      await supabase.rpc(
+        'admin_release_instructor_earnings',
+        params: {
+          'p_instructor_id': w['instructor_id']?.toString() ?? '',
+          'p_amount': pending,
+        },
+      );
+      if (!mounted) return;
+      showMessage(context, 'تم تحرير الأرباح المعلقة إلى الرصيد المتاح ✓');
+      await _load();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => updating = false);
+    }
+  }
+
+  Future<void> processPayout(Map<String, dynamic> p, String newStatus) async {
+    if (!_canManagePayments) {
+      showMessage(context, 'ليس لديك صلاحية مراجعة السحوبات.', isError: true);
+      return;
+    }
+    setState(() => updating = true);
+    try {
+      await supabase
+          .from('payout_requests')
+          .update({
+            'status': newStatus,
+            'reviewed_by': supabase.auth.currentUser!.id,
+            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+          })
+          .eq('id', p['id'].toString());
+      if (!mounted) return;
+      showMessage(
+        context,
+        newStatus == 'paid'
+            ? 'تم تأكيد صرف وتحويل مستحقات المدرّب ✓'
+            : 'تم رفض طلب السحب',
+      );
+      await _load();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => updating = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cfg = PlatformConfig.instance;
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
+        children: [
+          const Padding(
+            padding: EdgeInsets.only(bottom: 10),
+            child: Row(children: [
+              Icon(Icons.account_balance_wallet_rounded, color: LamhahColors.navy),
+              SizedBox(width: 8),
+              Expanded(child: Text('محافظ المدرّبين والأرصدة',
+                  style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold, color: LamhahColors.navy))),
+            ]),
+          ),
+          ...wallets.map((w) {
+            final id = w['instructor_id']?.toString() ?? '';
+            final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
+            final avail = num.tryParse(w['available_balance'].toString()) ?? 0;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 10),
+              child: ListTile(
+                title: Text(
+                  nameById[id] ?? 'مدرّب',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+                subtitle: Text(
+                  'معلق: ${cfg.formatPriceUsd(pending)}  •  متاح للسحب: ${cfg.formatPriceUsd(avail)}',
+                ),
+                trailing: (pending > 0 && _canManagePayments && !updating)
+                    ? FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: LamhahColors.emerald,
+                        ),
+                        onPressed: () => releasePendingEarnings(w),
+                        child: const Text('اعتماد المعلق'),
+                      )
+                    : null,
+              ),
+            );
+          }),
+          const Divider(height: 28),
+          const Text(
+            'طلبات سحب الأرباح (مع نسخ رقم حساب المدرب):',
+            style: TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+              color: LamhahColors.navy,
+            ),
+          ),
+          const SizedBox(height: 10),
+          if (payouts.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(20),
+                child: Center(
+                  child: Text('لا توجد طلبات سحب حالياً.'),
+                ),
+              ),
+            ),
+          ...payouts.map((p) {
+            final st = p['status'].toString();
+            final amt = num.tryParse(p['amount'].toString()) ?? 0;
+            return Card(
+              margin: const EdgeInsets.only(bottom: 14),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${nameById[p['instructor_id'].toString()] ?? 'مدرّب'} • ${cfg.formatPriceUsd(amt)}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              color: LamhahColors.navy,
+                            ),
+                          ),
+                        ),
+                        Chip(label: Text(st)),
+                      ],
+                    ),
+                    Text(
+                      'طريقة التحويل المطلوبة: ${p['payout_method']}',
+                      style: const TextStyle(color: Colors.black54),
+                    ),
+                    const SizedBox(height: 10),
+                    buildCopyableAccountBox(
+                      context,
+                      title: 'رقم حساب المدرّب للتحويل (${p['payout_method']})',
+                      value: p['payout_details'].toString(),
+                      copyLabel: 'رقم حساب المدرب',
+                    ),
+                    if (st == 'pending' && _canManagePayments) ...[
+                      const SizedBox(height: 12),
+                      Row(
+                        children: [
+                          FilledButton.icon(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: Colors.green.shade700,
+                            ),
+                            onPressed: updating ? null : () => processPayout(p, 'paid'),
+                            icon: const Icon(Icons.check_circle),
+                            label: const Text('تأكيد التحويل والصرف'),
+                          ),
+                          const SizedBox(width: 8),
+                          TextButton.icon(
+                            onPressed: updating ? null : () => processPayout(p, 'rejected'),
+                            icon: const Icon(
+                              Icons.cancel,
+                              color: Colors.red,
+                            ),
+                            label: const Text(
+                              'رفض',
+                              style: TextStyle(color: Colors.red),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
+class AdminAnnouncementsSection extends StatefulWidget {
+  final Map<String, dynamic>? permissions;
+  const AdminAnnouncementsSection({super.key, this.permissions});
+
+  @override
+  State<AdminAnnouncementsSection> createState() => _AdminAnnouncementsSectionState();
+}
+
+class _AdminAnnouncementsSectionState extends State<AdminAnnouncementsSection> {
+  List<Map<String, dynamic>> announcements = [];
+  bool loading = true;
+  bool _isAdmin = false;
+
+  bool _has(String perm) => widget.permissions?[perm] == true;
+  bool get _canManageAnnouncements => _isAdmin; // announcements are admin-only, same as before
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    if (!mounted) return;
+    _isAdmin = await appPermCache.isAdmin();
+    if (!mounted) return;
+    setState(() => loading = true);
+    try {
+      final a = await supabase
+          .from('announcements')
+          .select('*')
+          .order('created_at', ascending: false);
+      if (!mounted) return;
+      setState(() {
+        announcements = List<Map<String, dynamic>>.from(a);
+        loading = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  Future<void> _addAnnouncement() async {
+    if (!_canManageAnnouncements) {
+      showMessage(context, 'ليس لديك صلاحية إدارة الإعلانات.', isError: true);
+      return;
+    }
+    final res = await showDialog<Map<String, dynamic>>(
+      context: context,
+      builder: (_) => const AdminAnnouncementDialog(),
+    );
+    if (res == null || !mounted) return;
+    try {
+      await supabase.from('announcements').insert({
+        ...res,
+        'created_by': supabase.auth.currentUser!.id,
+      });
+      await _load();
+    } catch (_) {}
+  }
+
+  Future<void> _toggleAnnouncement(Map<String, dynamic> a) async {
+    if (!_canManageAnnouncements) return;
+    final newV = !(a['is_published'] == true);
+    await supabase.from('announcements').update({'is_published': newV}).eq('id', a['id']);
+    _load();
+  }
+
+  Future<void> _deleteAnnouncement(Map<String, dynamic> a) async {
+    if (!_canManageAnnouncements) return;
+    final ok = await confirmDeleteDialog(context, 'حذف الإعلان', 'سيتم حذف هذا الإعلان نهائياً.');
+    if (!ok) return;
+    await supabase.from('announcements').delete().eq('id', a['id']);
+    _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    if (!_canManageAnnouncements) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'ليس لديك صلاحية إدارة الإعلانات.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.black54, fontSize: 15),
+          ),
+        ),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 32),
+        children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+            onPressed: _addAnnouncement,
+            icon: const Icon(Icons.campaign_rounded),
+            label: const Text('نشر إعلان جديد للطلاب والمدرّبين'),
+          ),
+          const SizedBox(height: 12),
+          if (announcements.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Center(child: Text('لا توجد إعلانات.')),
+              ),
+            )
+          else
+            ...announcements.map((a) {
+              final published = a['is_published'] == true;
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                color: published ? Colors.white : Colors.grey.shade50,
+                child: ListTile(
+                  leading: Icon(
+                    published ? Icons.campaign_rounded : Icons.campaign_outlined,
+                    color: published ? LamhahColors.navy : Colors.grey,
+                    size: 22,
+                  ),
+                  title: Text(
+                    (a['title'] ?? '').toString(),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  subtitle: Text((a['body'] ?? '').toString()),
+                  trailing: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: published ? 'إخفاء' : 'نشر',
+                        icon: Icon(
+                          published ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                          size: 20,
+                          color: published ? Colors.grey : LamhahColors.emerald,
+                        ),
+                        onPressed: () => _toggleAnnouncement(a),
+                      ),
+                      IconButton(
+                        tooltip: 'حذف',
+                        icon: const Icon(Icons.delete_outline_rounded, color: Colors.red, size: 20),
+                        onPressed: () => _deleteAnnouncement(a),
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            }),
+        ],
+      ),
+    );
+  }
+}
+
 class _AdminTab {
   final String label;
   final Widget Function() builder;
   const _AdminTab({required this.label, required this.builder});
 }
 
-class _AnnouncementDialog extends StatefulWidget {
-  const _AnnouncementDialog();
+class AdminAnnouncementDialog extends StatefulWidget {
+  const AdminAnnouncementDialog();
 
   @override
-  State<_AnnouncementDialog> createState() => _AnnouncementDialogState();
+  State<AdminAnnouncementDialog> createState() => _AdminAnnouncementDialogState();
 }
 
-class _AnnouncementDialogState extends State<_AnnouncementDialog> {
+class _AdminAnnouncementDialogState extends State<AdminAnnouncementDialog> {
   final titleCtrl = TextEditingController();
   final bodyCtrl = TextEditingController();
 
