@@ -1229,14 +1229,12 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       for (final q in questions) {
         final qid = q['id'].toString();
         final qt = q['question_type']?.toString() ?? 'single_choice';
+        // Sync text controllers into answers map
         if (qt == 'short_answer' || qt == 'fill_blank') {
           final txt = _shortCtrls[qid]?.text.trim() ?? '';
-          if (txt.isEmpty) { showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return; }
           answers[qid] = txt;
-        } else if (qt == 'multi_select') {
-          final sel = answers[qid];
-          if (sel == null || (sel is List && sel.isEmpty)) { showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return; }
-        } else if (!answers.containsKey(qid) || answers[qid] == null) {
+        }
+        if (!_isQuestionAnswered(q)) {
           showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return;
         }
       }

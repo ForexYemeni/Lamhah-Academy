@@ -2759,7 +2759,10 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       _currentWatchPercent = pct;
     }
 
-    if (force || dur > 0) {
+    // Save if forced, or if media has duration, or if text lesson has progress > 0
+    final shouldSave = force || dur > 0 || (cType == 'text' && pct > 0);
+
+    if (shouldSave) {
       try {
         final res = await supabase.rpc('update_lesson_progress', params: {
           'p_lesson_id': lid,
