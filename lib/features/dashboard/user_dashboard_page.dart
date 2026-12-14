@@ -9,7 +9,7 @@ import '../staff/staff_pages.dart' show StaffDashboardPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../courses/learning_stats_page.dart';
-import '../admin/super_admin_page.dart';
+import '../admin/admin_dashboard_page.dart';
 import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../library/library_page.dart';
@@ -941,14 +941,6 @@ class _UserDashboardState extends State<UserDashboard> {
             onTap: () => _openAndRefresh(const AdminApplicationsPage()),
           ),
           _LuxuryTileData(
-            icon: Icons.account_balance_rounded,
-            accent: const Color(0xFFD97706),
-            title: 'الأعضاء والمحافظ والإعلانات',
-            subtitle:
-                'إدارة حسابات المستخدمين، تحرير أرباح المدربين، ونشر الإعلانات',
-            onTap: () => _openAndRefresh(const AdminUsersAndFinancePage()),
-          ),
-          _LuxuryTileData(
             icon: Icons.category_rounded,
             accent: const Color(0xFF0EA5E9),
             title: 'التصنيفات والمجالات',
@@ -965,10 +957,10 @@ class _UserDashboardState extends State<UserDashboard> {
           _LuxuryTileData(
             icon: Icons.admin_panel_settings_rounded,
             accent: const Color(0xFF0C274C),
-            title: 'لوحة الإدارة الكاملة',
-            subtitle: 'مركز القيادة: الموظفون، الإحصائيات، مفاتيح التشغيل، الإعدادات العامة، سجل التدقيق',
+            title: 'لوحة الإدارة',
+            subtitle: 'مركز التحكم المركزي: نظرة عامة، الأعضاء والمحافظ، الموظفون، الذكاء الاصطناعي، مفاتيح التشغيل، الإعدادات، السجل الدقيق، إدارة الموقع',
             badge: 'موحّدة',
-            onTap: () => _openAndRefresh(const SuperAdminPage()),
+            onTap: () => _openAndRefresh(const AdminDashboardPage()),
           ),
           // Quick content-system admin tiles — direct access from main dashboard
           _LuxuryTileData(

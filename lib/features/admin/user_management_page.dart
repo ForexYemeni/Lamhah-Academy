@@ -75,7 +75,13 @@ class _UserManagementPageState extends State<UserManagementPage> {
 
   List<Map<String, dynamic>> get _filteredUsers {
     return _users.where((u) {
-      if (_filterRole != 'all' && '${u['role']}' != _filterRole) return false;
+      if (_filterRole != 'all') {
+        final _role = '${u['role']}';
+        if (_filterRole == 'admin') {
+          // "المديرون" — إدارة المنصة بأكملها (admin + superadmin)
+          if (_role != 'admin' && _role != 'superadmin' && _role != 'super_admin') return false;
+        } else if (_role != _filterRole) return false;
+      }
       if (_filterStatus != 'all' && '${u['account_status']}' != _filterStatus) return false;
       if (_searchQuery.isNotEmpty) {
         final q = _searchQuery.toLowerCase();
@@ -141,6 +147,8 @@ class _UserManagementPageState extends State<UserManagementPage> {
             _filterChip('الطلاب', 'student', _filterRole, (v) => setState(() => _filterRole = v)),
             const SizedBox(width: 6),
             _filterChip('المدربون', 'instructor', _filterRole, (v) => setState(() => _filterRole = v)),
+            const SizedBox(width: 6),
+            _filterChip('المديرون', 'admin', _filterRole, (v) => setState(() => _filterRole = v)),
             const SizedBox(width: 14),
             Container(width: 1, height: 24, color: Colors.grey.shade300),
             const SizedBox(width: 14),
@@ -238,6 +246,9 @@ class _UserCard extends StatelessWidget {
       case 'student': return 'طالب';
       case 'instructor': return 'مدرب';
       case 'staff': return 'موظف';
+      case 'admin': return 'مدير';
+      case 'superadmin':
+      case 'super_admin': return 'مدير عام';
       default: return r;
     }
   }
@@ -245,7 +256,10 @@ class _UserCard extends StatelessWidget {
   IconData _roleIcon(String r) {
     switch (r) {
       case 'instructor': return Icons.co_present_rounded;
-      case 'staff': return Icons.admin_panel_settings_rounded;
+      case 'admin':
+      case 'superadmin':
+      case 'super_admin': return Icons.admin_panel_settings_rounded;
+      case 'staff': return Icons.badge_rounded;
       default: return Icons.school_rounded;
     }
   }
