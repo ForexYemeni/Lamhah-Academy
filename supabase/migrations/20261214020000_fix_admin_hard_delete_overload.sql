@@ -16,3 +16,7 @@
 -- ============================================================
 
 DROP FUNCTION IF EXISTS public.admin_hard_delete_user(uuid);
+
+-- Force PostgREST to reload its schema cache so the change is visible immediately
+-- instead of waiting for the next poll interval (default 30s-60s in Supabase).
+NOTIFY pgrst, 'reload schema';
