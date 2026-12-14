@@ -249,6 +249,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
       }
 
       final instIds = courseList
+          .where((c) => c['instructor_id'] != null)
           .map((c) => c['instructor_id'].toString())
           .toSet()
           .toList();
@@ -681,7 +682,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     final isFree = course['is_free'] == true || price == 0;
     final catName = ((course['categories'] as Map?)?['name'] ?? 'عام').toString();
     final instName =
-        instructorNames[course['instructor_id'].toString()] ?? 'مدرب الأكاديمية';
+        (course['instructor_id'] != null ? instructorNames[course['instructor_id'].toString()] : null) ?? 'مدرب الأكاديمية';
     final coverUrl =
         publicStorageUrl('course-covers', course['cover_path']?.toString());
     final avg = avgRatings[cid];

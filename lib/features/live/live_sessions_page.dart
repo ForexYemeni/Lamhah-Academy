@@ -47,7 +47,7 @@ class _LiveSessionsPageState extends State<LiveSessionsPage> {
           .order('starts_at');
       final list = List<Map<String, dynamic>>.from(rows);
 
-      final ids = list.map((s) => s['instructor_id'].toString()).toSet().toList();
+      final ids = list.where((s) => s['instructor_id'] != null).map((s) => s['instructor_id'].toString()).toSet().toList();
       final names = <String, String>{};
       if (ids.isNotEmpty) {
         try {
@@ -315,7 +315,7 @@ class _LiveSessionsPageState extends State<LiveSessionsPage> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'مع المدرّب: ${instructorNames[s['instructor_id'].toString()] ?? 'مدرّب الأكاديمية'}',
+                              'مع المدرّب: ${(s['instructor_id'] != null ? instructorNames[s['instructor_id'].toString()] : null) ?? 'مدرّب الأكاديمية'}',
                               style: const TextStyle(fontSize: 13, color: Colors.black54),
                             ),
                             const SizedBox(height: 8),
@@ -820,7 +820,7 @@ class _LiveReviewTabState extends State<_LiveReviewTab> {
     try {
       final rows = await supabase.from('live_sessions').select('*').order('starts_at', ascending: false).limit(100);
       final list = List<Map<String, dynamic>>.from(rows);
-      final ids = list.map((s) => s['instructor_id'].toString()).toSet().toList();
+      final ids = list.where((s) => s['instructor_id'] != null).map((s) => s['instructor_id'].toString()).toSet().toList();
       final map = <String, String>{};
       if (ids.isNotEmpty) {
         try {
@@ -882,7 +882,7 @@ class _LiveReviewTabState extends State<_LiveReviewTab> {
                     ],
                   ),
                   Text(
-                    '${names[s['instructor_id'].toString()] ?? 'مدرّب'} • ${formatDateAr(s['starts_at'])} • ${s['status']}',
+                    '${(s['instructor_id'] != null ? names[s['instructor_id'].toString()] : null) ?? 'مدرّب'} • ${formatDateAr(s['starts_at'])} • ${s['status']}',
                     style: const TextStyle(fontSize: 12.5, color: Colors.black54),
                   ),
                   const SizedBox(height: 10),
