@@ -408,6 +408,21 @@ jobs:
           mkdir -p ci-deploy-info
           cp "$DEPLOY_JSON" ci-deploy-info/firebase-deploy-response.json
           printf '%s' "$SITE_URL" > ci-deploy-info/deployed-url.txt
+          export SITE_URL
+          # Set commit status via node (proper JSON encoding)
+          node -e "
+            const https=require('https');
+            const url=process.env.SITE_URL;
+            const body=JSON.stringify({state:'success',context:'deployed-url',description:url,target_url:url});
+            const req=https.request({
+              hostname:'api.github.com',
+              path:'/repos/'+process.env.GITHUB_REPOSITORY+'/statuses/'+process.env.GITHUB_SHA,
+              method:'POST',
+              headers:{'Authorization':'Bearer '+process.env.GITHUB_TOKEN,'Accept':'application/vnd.github+json','Content-Type':'application/json','User-Agent':'ci','Content-Length':Buffer.byteLength(body),'X-GitHub-Api-Version':'2022-11-28'}
+            },res=>{let d='';res.on('data',c=>d+=c);res.on('end',()=>console.log('Status post:',res.statusCode,d.slice(0,200)));});
+            req.on('error',e=>console.error('Status post error:',e.message));
+            req.write(body);req.end();
+          "
 
       - name: Upload deploy info artifact
         if: always()
