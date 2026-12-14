@@ -363,8 +363,13 @@ jobs:
             SITE_URL="https://lamhaacademy.web.app/"
           else
             CHANNEL="$CHANNEL_ID"
-            echo "=== Deploying to PREVIEW channel: $CHANNEL ==="
+            echo "=== Deploying to PREVIEW channel: $CHANNEL (site: lamhaacademy) ==="
             DEPLOY_JSON=$(mktemp)
+            # firebase hosting:channel:deploy returns JSON with the channel URL.
+            # Because we use --only lamhah (target → site "lamhaacademy"), the
+            # channel URL format is: https://lamhaacademy--<channel>-<hash>.web.app/
+            # The hash is stable for the lifetime of the channel; redeploying to
+            # the same channel replaces content without changing the URL.
             firebase hosting:channel:deploy "$CHANNEL" \
               --only lamhah \
               --project lamhaacademy-c6c78 \
@@ -372,29 +377,32 @@ jobs:
               --json \
               --non-interactive > "$DEPLOY_JSON"
             DEPLOY_EXIT=$?
-            echo "=== Firebase CLI JSON response (full) ==="
-            cat "$DEPLOY_JSON"
-            echo "=== End JSON ==="
             SITE_URL=$(node -e "
               const out = JSON.parse(require('fs').readFileSync('$DEPLOY_JSON','utf8'));
               let url = null;
-              if (out.result && out.result.channels) {
-                const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
-                url = ch && ch.url;
-              }
-              if (!url && out.result) {
-                for (const key of Object.keys(out.result)) {
-                  if (out.result[key] && typeof out.result[key] === 'object' && out.result[key].url) {
-                    url = out.result[key].url; break;
+              // Result is keyed by target name ('lamhah') when --only lamhah is used
+              if (out.result) {
+                if (out.result.lamhah && out.result.lamhah.url) url = out.result.lamhah.url;
+                if (!url && out.result.channels) {
+                  const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
+                  if (ch && ch.url) url = ch.url;
+                }
+                if (!url) {
+                  for (const key of Object.keys(out.result)) {
+                    const v = out.result[key];
+                    if (v && typeof v === 'object' && v.url) { url = v.url; break; }
                   }
                 }
               }
-              if (!url) {
-                url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
-              }
+              if (!url) throw new Error('Could not parse channel URL from firebase CLI output');
               if (!url.endsWith('/')) url += '/';
               console.log(url);
             ")
+            PARSE_EXIT=$?
+            if [ $PARSE_EXIT -ne 0 ]; then
+              echo "::error::Failed to parse preview URL from Firebase CLI output"
+              exit 1
+            fi
           fi
 
           if [ $DEPLOY_EXIT -ne 0 ]; then
@@ -408,21 +416,6 @@ jobs:
           mkdir -p ci-deploy-info
           cp "$DEPLOY_JSON" ci-deploy-info/firebase-deploy-response.json
           printf '%s' "$SITE_URL" > ci-deploy-info/deployed-url.txt
-          export SITE_URL
-          # Set commit status via node (proper JSON encoding)
-          node -e "
-            const https=require('https');
-            const url=process.env.SITE_URL;
-            const body=JSON.stringify({state:'success',context:'deployed-url',description:url,target_url:url});
-            const req=https.request({
-              hostname:'api.github.com',
-              path:'/repos/'+process.env.GITHUB_REPOSITORY+'/statuses/'+process.env.GITHUB_SHA,
-              method:'POST',
-              headers:{'Authorization':'Bearer '+process.env.GITHUB_TOKEN,'Accept':'application/vnd.github+json','Content-Type':'application/json','User-Agent':'ci','Content-Length':Buffer.byteLength(body),'X-GitHub-Api-Version':'2022-11-28'}
-            },res=>{let d='';res.on('data',c=>d+=c);res.on('end',()=>console.log('Status post:',res.statusCode,d.slice(0,200)));});
-            req.on('error',e=>console.error('Status post error:',e.message));
-            req.write(body);req.end();
-          "
 
       - name: Upload deploy info artifact
         if: always()
