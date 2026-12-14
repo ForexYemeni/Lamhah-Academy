@@ -410,17 +410,24 @@ jobs:
       # ============================================================
       - name: Diagnose preview URL
         run: |
-          echo "=== Step outputs ==="
-          echo "preview_url=${{ steps.firebase-deploy.outputs.preview_url }}"
-          echo "canonical_preview_url=${{ steps.firebase-deploy.outputs.canonical_preview_url }}"
-          echo ""
+          PU="${{ steps.firebase-deploy.outputs.preview_url }}"
+          CPU="${{ steps.firebase-deploy.outputs.canonical_preview_url }}"
+          echo "preview_url=$PU"
+          echo "canonical_preview_url=$CPU"
           echo "=== Testing candidate URLs ==="
           for u in \
             "https://lamhaacademy--preview-ci.web.app/" \
             "https://lamhaacademy-c6c78--preview-ci.web.app/"; do
             code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "$u" || echo "000")
-            echo "  $u -> HTTP $code"
+            echo "URL_TEST $u HTTP $code"
           done
+          # Write URL to commit status for visibility via API
+          curl -s -X POST \
+            -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            "https://api.github.com/repos/${{ github.repository }}/statuses/${{ github.sha }}" \
+            -d "{\"state\":\"success\",\"context\":\"preview-url\",\"description\":\"$PU\",\"target_url\":\"$PU\"}" \
+            -o /dev/null || true
 
       # ============================================================
       - name: Verify Firebase deployment
