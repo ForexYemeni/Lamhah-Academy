@@ -100,7 +100,7 @@ jobs:
         with:
           node-version: "20"
 
-      - name: Install firebase-tools
+      - name: Install firebase-tools (pinned for compatibility)
         run: npm install -g firebase-tools@13.29.1
 
       - name: Enable Web
@@ -369,6 +369,10 @@ jobs:
               --non-interactive 2>&1 | tee /tmp/fb_deploy.log
             DEPLOY_EXIT=${PIPESTATUS[0]}
             echo "Firebase deploy exit code: $DEPLOY_EXIT"
+            if [ $DEPLOY_EXIT -ne 0 ]; then
+              echo "DEPLOY FAILED — last 80 lines of firebase log:"
+              tail -n 80 /tmp/fb_deploy.log || true
+            fi
             SITE_URL="https://lamhaacademy.web.app/"
           else
             CHANNEL="$CHANNEL_ID"
