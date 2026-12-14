@@ -408,9 +408,24 @@ jobs:
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
+      - name: Diagnose preview URL
+        run: |
+          echo "=== Step outputs ==="
+          echo "preview_url=${{ steps.firebase-deploy.outputs.preview_url }}"
+          echo "canonical_preview_url=${{ steps.firebase-deploy.outputs.canonical_preview_url }}"
+          echo ""
+          echo "=== Testing candidate URLs ==="
+          for u in \
+            "https://lamhaacademy--preview-ci.web.app/" \
+            "https://lamhaacademy-c6c78--preview-ci.web.app/"; do
+            code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "$u" || echo "000")
+            echo "  $u -> HTTP $code"
+          done
+
+      # ============================================================
       - name: Verify Firebase deployment
         run: |
-          BASE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
+          BASE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
           echo "=========================================="
           echo " Verifying Firebase Site..."
           echo " Mode: ${{ steps.target.outputs.mode }}"
