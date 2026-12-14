@@ -324,7 +324,7 @@ class _UserActionSheetState extends State<_UserActionSheet> {
   Future<void> _loadDeps() async {
     try {
       final res = await _supabase.rpc('admin_get_user_dependencies', params: {'p_user_id': widget.user['id']});
-      if (mounted) setState(() => _deps = Map<String, dynamic>.from(res as Map));
+      if (mounted && res != null) setState(() => _deps = Map<String, dynamic>.from(res as Map));
     } catch (e) {
       if (mounted) setState(() => _depsError = e.toString());
     }
