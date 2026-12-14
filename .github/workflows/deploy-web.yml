@@ -371,23 +371,29 @@ jobs:
               --json \
               --non-interactive > "$DEPLOY_JSON"
             DEPLOY_EXIT=$?
-            echo "=== Firebase CLI JSON response (truncated) ==="
-            head -c 3000 "$DEPLOY_JSON"; echo ""
-            # Parse URL from firebase CLI JSON response (this is the authoritative URL).
+            echo "=== Firebase CLI JSON response (full) ==="
+            cat "$DEPLOY_JSON"
+            echo "=== End JSON ==="
             SITE_URL=$(node -e "
-              const fs = require('fs');
-              let out; try { out = JSON.parse(fs.readFileSync('$DEPLOY_JSON','utf8')); } catch(e) { out = {}; }
+              const out = JSON.parse(require('fs').readFileSync('$DEPLOY_JSON','utf8'));
               let url = null;
               if (out.result && out.result.channels) {
                 const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
-                if (ch && ch.url) url = ch.url;
+                url = ch && ch.url;
               }
-              // Fallbacks: try site names that could be bound to target 'lamhah'
-              if (!url) url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
+              if (!url && out.result) {
+                for (const key of Object.keys(out.result)) {
+                  if (out.result[key] && typeof out.result[key] === 'object' && out.result[key].url) {
+                    url = out.result[key].url; break;
+                  }
+                }
+              }
+              if (!url) {
+                url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
+              }
               if (!url.endsWith('/')) url += '/';
               console.log(url);
             ")
-            echo "=== Parsed preview URL: $SITE_URL ==="
           fi
 
           if [ $DEPLOY_EXIT -ne 0 ]; then
