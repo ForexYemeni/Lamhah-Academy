@@ -1408,7 +1408,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
                   answers[qid] = List<int>.from(order);
                 });
               },
-              builder: (ctx, cand, _) => _orderTile(opts[origIdx].toString(), pos, cand.isNotEmpty ? LamhahColors.gold.shade100 : Colors.white),
+              builder: (ctx, cand, _) => _orderTile(opts[origIdx].toString(), pos, cand.isNotEmpty ? const Color(0xFFFBF0D0) : Colors.white),
             ),
           );
         }),
