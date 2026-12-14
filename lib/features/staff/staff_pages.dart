@@ -67,7 +67,8 @@ const _permissionLabels = <String, String>{
 
 class StaffAdminPage extends StatefulWidget {
   final bool embedded;
-  const StaffAdminPage({super.key, this.embedded = false});
+  final int initialTab;
+  const StaffAdminPage({super.key, this.embedded = false, this.initialTab = 0});
 
   @override
   State<StaffAdminPage> createState() => _StaffAdminPageState();
@@ -80,7 +81,7 @@ class _StaffAdminPageState extends State<StaffAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 3, vsync: this);
+    _tabController = TabController(length: 3, initialIndex: widget.initialTab.clamp(0, 2), vsync: this);
   }
 
   @override

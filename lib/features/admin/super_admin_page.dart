@@ -9,7 +9,7 @@ import '../medical/medical_atlas_page.dart';
 import '../medical/medical_cases_page.dart';
 
 // ======================================================
-// SHARED ADMIN SECTIONS (reused by the unified AdminDashboardPage)
+// SHARED ADMIN SECTIONS (reused by the main admin surface — user_dashboard_page)
 // ── Overview stats + quick actions
 // ── System toggles, general settings, audit log, content
 //    hub and site management.

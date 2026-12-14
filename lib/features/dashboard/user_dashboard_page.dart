@@ -5,11 +5,13 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
 import '../categories/categories_page.dart';
-import '../staff/staff_pages.dart' show StaffDashboardPage;
+import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../courses/learning_stats_page.dart';
-import '../admin/admin_dashboard_page.dart';
+import '../admin/super_admin_page.dart'
+    show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AuditLogTab, SiteManagementTab;
+import '../admin/user_management_page.dart' show UserManagementPage;
 import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../library/library_page.dart';
@@ -36,6 +38,10 @@ class _UserDashboardState extends State<UserDashboard> {
   List<Map<String, dynamic>> announcements = [];
   int unreadNotifications = 0;
   bool isStaff = false;
+
+  // Admin drill-in: when set, the main admin grid is swapped for the
+  // embedded section (الموظفون / المستخدمون / ...) rendered in place.
+  String? _adminDetail;
 
   bool loading = true;
   String? error;
@@ -242,6 +248,19 @@ class _UserDashboardState extends State<UserDashboard> {
     loadProfile();
   }
 
+  void _openAdminSection(_AdminSection section) {
+    if (section.embedded) {
+      setState(() => _adminDetail = section.id);
+      return;
+    }
+    _openAndRefresh(section.pageWidget);
+  }
+
+  void _closeAdminDetail() {
+    setState(() => _adminDetail = null);
+    loadProfile();
+  }
+
   @override
   Widget build(BuildContext context) {
     if (loading) return pageLoading(label: 'جاري تجهيز بوابتك الأكاديمية...');
@@ -401,12 +420,14 @@ class _UserDashboardState extends State<UserDashboard> {
           ),
         ],
       ),
-      body: RefreshIndicator(
-        onRefresh: loadProfile,
-        child: ListView(
-          padding: EdgeInsets.zero,
-          children: [
-            // Royal Executive Hero Header
+      body: role == 'admin' && _adminDetail != null
+          ? _buildAdminDetailBody()
+          : RefreshIndicator(
+              onRefresh: loadProfile,
+              child: ListView(
+                padding: EdgeInsets.zero,
+                children: [
+                  // Royal Executive Hero Header
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
               decoration: const BoxDecoration(
@@ -700,9 +721,9 @@ class _UserDashboardState extends State<UserDashboard> {
                 ),
               ),
             ),
-          ],
-        ),
-      ),
+                ],
+              ),
+            ),
     );
   }
 
@@ -881,131 +902,651 @@ class _UserDashboardState extends State<UserDashboard> {
     );
   }
 
-  Widget _buildAdminSuite() {
+  // ─── UNIFIED ADMIN SURFACE ───
+  // One premium, fully-integrated admin surface: 7 themed visual groups, each
+  // containing large premium vertical cards. Every card opens its existing
+  // implementation (embedded in-place for the shared sections, pushed page
+  // otherwise) — no feature replication, no data loss, no permission loss.
+
+  List<_AdminGroup> _adminGroups() {
     final pendingApps = int.tryParse('${stats['pending_applications']}') ?? 0;
     final pendingPays = int.tryParse('${stats['pending_payments']}') ?? 0;
     final pendingCourses = int.tryParse('${stats['pending_courses']}') ?? 0;
+    final pendingPayouts = int.tryParse('${stats['pending_payouts']}') ?? 0;
+    final staffCount = int.tryParse('${stats['staff_count']}') ?? 0;
+    final totalUsers = int.tryParse('${stats['total_users']}') ?? 0;
+    final communityReports = int.tryParse('${stats['community_reports']}') ?? 0;
+    final medicalCases = int.tryParse('${stats['medical_cases']}') ?? 0;
+    final atlasOrgans = int.tryParse('${stats['atlas_organs']}') ?? 0;
+    final libraryItems = int.tryParse('${stats['library_items']}') ?? 0;
+    final liveSessions = int.tryParse('${stats['live_sessions']}') ?? 0;
+    final aiSubs = int.tryParse('${stats['ai_subscriptions']}') ?? 0;
 
+    return [
+      _AdminGroup(
+        id: 'leadership',
+        title: 'القيادة والإدارة المركزية',
+        subtitle: 'الإحصاءات الكلية، المستخدمون، الموظفون، الصلاحيات، سجل التدقيق، وإدارة الموقع',
+        icon: Icons.admin_panel_settings_rounded,
+        accent: const Color(0xFF0C274C),
+        deep: const Color(0xFF1D5D9B),
+        sections: [
+          _AdminSection(
+            id: 'overview',
+            title: 'نظرة عامة وإحصاءات',
+            subtitle: 'مركز القيادة: جميع مؤشرات الأكاديمية الحيّة والتحضير اليومي',
+            icon: Icons.dashboard_rounded,
+            accent: const Color(0xFF0C274C),
+            embedded: true,
+            pageWidget: const AdminOverviewTab(),
+          ),
+          _AdminSection(
+            id: 'users',
+            title: 'المستخدمون والمتابعة',
+            subtitle: 'إدارة حسابات الأعضاء والطلاب والمدربين والمديرين — فلترة وحالات ومتابعة',
+            icon: Icons.groups_rounded,
+            accent: const Color(0xFF1D4ED8),
+            embedded: true,
+            countLabel: '$totalUsers مستخدم',
+            pageWidget: const UserManagementPage(),
+          ),
+          _AdminSection(
+            id: 'staff',
+            title: 'الموظفون',
+            subtitle: 'إدارة الموظفات والموظفين — تعيينات تفعيل الحسابات والرواتب',
+            icon: Icons.badge_rounded,
+            accent: const Color(0xFF0D9488),
+            embedded: true,
+            countLabel: '$staffCount موظف',
+            pageWidget: const StaffAdminPage(embedded: true, initialTab: 0),
+          ),
+          _AdminSection(
+            id: 'roles',
+            title: 'الصلاحيات والأدوار',
+            subtitle: 'إنشاء الأدوار وتحديد الصلاحيات لكل دور في منظومة الموظفين',
+            icon: Icons.shield_rounded,
+            accent: const Color(0xFF7C3AED),
+            embedded: true,
+            pageWidget: const StaffAdminPage(embedded: true, initialTab: 1),
+          ),
+          _AdminSection(
+            id: 'audit',
+            title: 'سجل التدقيق والمراجعة',
+            subtitle: 'سجل جميع العمليات الإدارية والاعتمادات والتعديلات — مرجعية كاملة',
+            icon: Icons.fact_check_rounded,
+            accent: const Color(0xFF0D9488),
+            embedded: true,
+            pageWidget: const AuditLogTab(),
+          ),
+          _AdminSection(
+            id: 'site',
+            title: 'إدارة الموقع',
+            subtitle: 'هوية الموقع والتواصل والصفحات الثابتة',
+            icon: Icons.web_rounded,
+            accent: const Color(0xFF1D5D9B),
+            embedded: true,
+            pageWidget: const SiteManagementTab(includeAnnouncements: false),
+          ),
+        ],
+      ),
+      _AdminGroup(
+        id: 'education',
+        title: 'الإدارة التعليمية',
+        subtitle: 'الدورات والدرس والمحتوى، التصنيفات، طلبات انضمام المدربين، الشهادات والتحقق',
+        icon: Icons.school_rounded,
+        accent: const Color(0xFF1D4ED8),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          _AdminSection(
+            id: 'courses',
+            title: 'الدورات والدروس والمحتوى واعتمادها',
+            subtitle: 'إنشاء الدورات واعتمادها ومراجعة محتوى المدربين واعتماد النشر — إدارة الوحدات والدروس',
+            icon: Icons.ondemand_video_rounded,
+            accent: const Color(0xFF1D4ED8),
+            pendingCount: pendingCourses,
+            pendingLabel: 'بانتظار النشر',
+            pageWidget: const ManageCoursesPage(isAdmin: true),
+          ),
+          _AdminSection(
+            id: 'categories',
+            title: 'التصنيفات والمجالات',
+            subtitle: 'تنظيم الأقسام والأقسام التخصصية وترتيب عرضها للطلاب',
+            icon: Icons.category_rounded,
+            accent: const Color(0xFF0EA5E9),
+            pageWidget: const CategoriesPage(),
+          ),
+          _AdminSection(
+            id: 'applications',
+            title: 'طلبات انضمام المدربين',
+            subtitle: 'فحص طلبات المدربين الجدد واعتمادهم تلقائياً في المنصة',
+            icon: Icons.verified_user_rounded,
+            accent: const Color(0xFF7C3AED),
+            pendingCount: pendingApps,
+            pendingLabel: 'طلب جديد',
+            pageWidget: const AdminApplicationsPage(),
+          ),
+          _AdminSection(
+            id: 'certificates',
+            title: 'الشهادات والتحقق',
+            subtitle: 'فحص ومطابقة رموز الشهادات الصادرة عن الأكاديمية',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFF0D9488),
+            pageWidget: const VerifyCertificatePage(),
+          ),
+        ],
+      ),
+      _AdminGroup(
+        id: 'finance',
+        title: 'الإدارة المالية',
+        subtitle: 'المدفوعات ووسائلها، المحافظ والأرصدة، أسعار الصرف، الاتفاقيات',
+        icon: Icons.payments_rounded,
+        accent: const Color(0xFF059669),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          _AdminSection(
+            id: 'payments',
+            title: 'المدفوعات وتفعيل الاشتراكات',
+            subtitle: 'مراجعة إيصالات الحوالات وإدارة طلبات الدفع واعتمادها وتفعيل الاشتراكات',
+            icon: Icons.payments_rounded,
+            accent: const Color(0xFF059669),
+            pendingCount: pendingPays,
+            pendingLabel: 'إيصال معلّق',
+            pageWidget: const AdminPaymentsPage(initialTab: 0),
+          ),
+          _AdminSection(
+            id: 'methods',
+            title: 'وسائل الدفع والحسابات',
+            subtitle: 'إدارة الحسابات البنكية ووسائل الدفع الآمنة المعتمدة على المنصة',
+            icon: Icons.account_balance_rounded,
+            accent: const Color(0xFF0D9488),
+            pageWidget: const AdminPaymentsPage(initialTab: 1),
+          ),
+          _AdminSection(
+            id: 'wallets',
+            title: 'المحافظ والأرصدة',
+            subtitle: 'محافظ أرباح المدربين ومراجعة طلبات السحب وسحوها واعتمادها',
+            icon: Icons.account_balance_wallet_rounded,
+            accent: const Color(0xFFB45309),
+            embedded: true,
+            pendingCount: pendingPayouts,
+            pendingLabel: 'طلب سحب',
+            pageWidget: const AdminWalletsSection(),
+          ),
+          _AdminSection(
+            id: 'rates',
+            title: 'أسعار الصرف والعملات',
+            subtitle: 'التحكم بسعر صرف الدولار مقابل العملات المدعومة وإضافة عملات جديدة',
+            icon: Icons.currency_exchange_rounded,
+            accent: const Color(0xFF0D9488),
+            pageWidget: const AdminPaymentsPage(initialTab: 2),
+          ),
+          _AdminSection(
+            id: 'agreements',
+            title: 'اتفاقيات نسب المدربين',
+            subtitle: 'تحديد نسبة عمولة الأكاديمية وتحرير بنود اتفاقية الشراكة المالية مع المدربين',
+            icon: Icons.handshake_rounded,
+            accent: const Color(0xFFB45309),
+            pageWidget: const AdminPaymentsPage(initialTab: 3),
+          ),
+        ],
+      ),
+      _AdminGroup(
+        id: 'community',
+        title: 'إدارة المجتمع',
+        subtitle: 'المنشورات والتعليقات والبلاغات والأعضاء والإشراف والإعلانات',
+        icon: Icons.forum_rounded,
+        accent: const Color(0xFF0891B2),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          _AdminSection(
+            id: 'moderation',
+            title: 'المنشورات والبلاغات والإشراف',
+            subtitle: 'مراجعة المنشورات والتعليقات والبلاغات — حذف وإخفاء المحتوى والإشراف عليه',
+            icon: Icons.flag_rounded,
+            accent: const Color(0xFF0891B2),
+            pendingCount: communityReports,
+            pendingLabel: 'بلاغ معلّق',
+            pageWidget: const CommunityAdminPage(),
+          ),
+          _AdminSection(
+            id: 'announcements',
+            title: 'الإعلانات',
+            subtitle: 'نشر وإدارة الإعلانات العامة على المنصة للطلاب والمدربين والإداريين',
+            icon: Icons.campaign_rounded,
+            accent: const Color(0xFFF59E0B),
+            embedded: true,
+            pageWidget: const AdminAnnouncementsSection(),
+          ),
+        ],
+      ),
+      _AdminGroup(
+        id: 'medical',
+        title: 'الإدارة الطبية',
+        subtitle: 'حالات الأكاديمية اليومية، الأطلس الطبي، ونشر المحتوى الطبي',
+        icon: Icons.medical_services_rounded,
+        accent: const Color(0xFF0F766E),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          _AdminSection(
+            id: 'medical_cases',
+            title: 'الحالات الطبية واعتمادها',
+            subtitle: 'اعتماد ونشر الحالات الطبية اليومية، تعيين حالة اليوم، تثبيت الحالات',
+            icon: Icons.medical_services_rounded,
+            accent: const Color(0xFF0F766E),
+            countLabel: '$medicalCases حالة منشورة',
+            pageWidget: const MedicalCasesAdminPage(),
+          ),
+          _AdminSection(
+            id: 'atlas',
+            title: 'الأطلس الطبي',
+            subtitle: 'استعراض ومعاينة أطلس التشريح الكامل والبحث في 42 عضواً',
+            icon: Icons.personal_injury_rounded,
+            accent: const Color(0xFF4F46E5),
+            countLabel: '$atlasOrgans عضواً',
+            pageWidget: const MedicalAtlasPage(),
+          ),
+        ],
+      ),
+      _AdminGroup(
+        id: 'services',
+        title: 'الخدمات التعليمية والإعلامية',
+        subtitle: 'المكتبة والكتب والملفات، الجلسات المباشرة واعتمادها',
+        icon: Icons.library_books_rounded,
+        accent: const Color(0xFF7C3AED),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          _AdminSection(
+            id: 'library',
+            title: 'المكتبة والكتب والملفات',
+            subtitle: 'إدارة الكتب والتصنيفات والملفات، مراجعة المشتريات واعتماد الدفع',
+            icon: Icons.menu_book_rounded,
+            accent: const Color(0xFF7C3AED),
+            countLabel: '$libraryItems مادة',
+            pageWidget: const LibraryAdminPage(),
+          ),
+          _AdminSection(
+            id: 'live',
+            title: 'الجلسات المباشرة واعتمادها',
+            subtitle: 'اعتماد الجلسات، مراقبة البث، صلاحيات المدربين، إعدادات مزود البث',
+            icon: Icons.live_tv_rounded,
+            accent: const Color(0xFFDC2626),
+            countLabel: '$liveSessions جلسة',
+            pageWidget: const LiveAdminPage(),
+          ),
+        ],
+      ),
+      _AdminGroup(
+        id: 'systems',
+        title: 'الذكاء الاصطناعي والأنظمة',
+        subtitle: 'الذكاء الاصطناعي ومفاتيح التشغيل والإعدادات العامة',
+        icon: Icons.smart_toy_rounded,
+        accent: const Color(0xFF4F46E5),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          _AdminSection(
+            id: 'ai',
+            title: 'إدارة الذكاء الاصطناعي',
+            subtitle: 'ربط مفتاح AI وضبط النموذج وإعدادات الردود وإدارة الباقات والحصص واختبار الاتصال',
+            icon: Icons.smart_toy_rounded,
+            accent: const Color(0xFF4F46E5),
+            countLabel: '$aiSubs اشتراك',
+            embedded: true,
+            pageWidget: const AiAdminPage(embedded: true),
+          ),
+          _AdminSection(
+            id: 'toggles',
+            title: 'مفاتيح التشغيل',
+            subtitle: 'مفاتيح التشغيل والتحكم بنظم الأكاديمية فوراً دون نشر إصدار جديد',
+            icon: Icons.tune_rounded,
+            accent: const Color(0xFF0D9488),
+            embedded: true,
+            pageWidget: const SystemTogglesTab(),
+          ),
+          _AdminSection(
+            id: 'settings',
+            title: 'الإعدادات العامة',
+            subtitle: 'الإعدادات العامة للأكاديمية وهويتها المؤسسية والاتصال',
+            icon: Icons.settings_rounded,
+            accent: const Color(0xFF1D5D9B),
+            embedded: true,
+            pageWidget: const GeneralSettingsTab(),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  Widget _buildAdminSuite() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _sectionHeader(
-          'منظومة الإدارة والاعتماد الأكاديمي',
-          'تحكم كامل بالمحتوى التعليمي والعمليات المالية والأعضاء',
+          'منظومة الإدارة الكلية',
+          'جميع أقسام الإدارة والاعتماد الأكاديمي في بوابة واحدة — مركّزة وموحّدة',
         ),
-        const SizedBox(height: 14),
-        _luxuryGrid([
-          _LuxuryTileData(
-            icon: Icons.ondemand_video_rounded,
-            accent: const Color(0xFF1D4ED8),
-            title: 'إدارة واعتماد الدورات',
-            subtitle: 'إنشاء الدورات ورفع الدروس ومراجعة محتوى المدربين ونشره',
-            badge:
-                pendingCourses > 0 ? '$pendingCourses بانتظار المراجعة' : null,
-            onTap: () => _openAndRefresh(const ManageCoursesPage(isAdmin: true)),
+        const SizedBox(height: 16),
+        for (final group in _adminGroups()) ...[
+          _buildAdminGroup(group),
+          const SizedBox(height: 18),
+        ],
+      ],
+    );
+  }
+
+  Widget _buildAdminGroup(_AdminGroup group) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 18),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.65),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: const Color(0xFF0C274C).withValues(alpha: 0.07)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [group.accent, group.deep],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: [
+                    BoxShadow(
+                      color: group.accent.withValues(alpha: 0.35),
+                      blurRadius: 10,
+                      offset: const Offset(0, 3),
+                    ),
+                  ],
+                ),
+                child: Icon(group.icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      group.title,
+                      style: const TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0C274C),
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      group.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: LamhahColors.gold.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
+                ),
+                child: Text(
+                  '${group.sections.length} أقسام',
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: Color(0xFF8A6D1D),
+                  ),
+                ),
+              ),
+            ],
           ),
-          _LuxuryTileData(
-            icon: Icons.payments_rounded,
-            accent: const Color(0xFF059669),
-            title: 'المدفوعات وتفعيل الاشتراكات',
-            subtitle: 'مراجعة إيصالات الحوالات وإدارة الحسابات البنكية ووسائل الدفع',
-            badge: pendingPays > 0 ? '$pendingPays إيصال جديد' : null,
-            onTap: () => _openAndRefresh(const AdminPaymentsPage()),
+          const SizedBox(height: 14),
+          for (final section in group.sections) ...[
+            _buildAdminCard(section),
+            if (section != group.sections.last) const SizedBox(height: 12),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildAdminCard(_AdminSection section) {
+    final pending = section.pendingCount > 0;
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(
+          color: pending
+              ? const Color(0xFFEA580C).withValues(alpha: 0.28)
+              : const Color(0xFF0C274C).withValues(alpha: 0.07),
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0C274C).withValues(alpha: 0.05),
+            blurRadius: 14,
+            offset: const Offset(0, 4),
           ),
-          _LuxuryTileData(
-            icon: Icons.currency_exchange_rounded,
-            accent: const Color(0xFF0D9488),
-            title: 'أسعار الصرف والعملات',
-            subtitle:
-                'التحكم بسعر صرف الدولار مقابل الريال اليمني والسعودي وإضافة عملات جديدة',
-            badge: '1\$ = 530 ر.ي',
-            onTap: () =>
-                _openAndRefresh(const AdminPaymentsPage(initialTab: 2)),
+        ],
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: () => _openAdminSection(section),
+        child: Padding(
+          padding: const EdgeInsets.all(15),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 54,
+                height: 54,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [section.accent.withValues(alpha: 0.18), section.accent.withValues(alpha: 0.06)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(17),
+                  border: Border.all(color: section.accent.withValues(alpha: 0.22)),
+                ),
+                child: Icon(section.icon, color: section.accent, size: 27),
+              ),
+              const SizedBox(width: 13),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      section.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 16.5,
+                        fontWeight: FontWeight.bold,
+                        color: Color(0xFF0C274C),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      section.subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        _statusPill(pending ? '${section.pendingCount} ${section.pendingLabel}' : 'نشط',
+                            pending ? const Color(0xFFEA580C) : const Color(0xFF059669),
+                            pending ? const Color(0xFFFFF7ED) : const Color(0xFFECFDF5)),
+                        if (section.countLabel != null) ...[
+                          const SizedBox(width: 7),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: LamhahColors.gold.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
+                            ),
+                            child: Text(
+                              section.countLabel!,
+                              style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF8A6D1D)),
+                            ),
+                          ),
+                        ],
+                        const Spacer(),
+                        _enterButton(),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          _LuxuryTileData(
-            icon: Icons.handshake_rounded,
-            accent: const Color(0xFFB45309),
-            title: 'اتفاقية نسبة المدرب',
-            subtitle:
-                'تحديد نسبة عمولة الأكاديمية وتحرير بنود اتفاقية الشراكة المالية مع المدربين',
-            badge: 'حصة المدرب 80%',
-            onTap: () =>
-                _openAndRefresh(const AdminPaymentsPage(initialTab: 3)),
+        ),
+      ),
+    );
+  }
+
+  Widget _statusPill(String text, Color dotColor, Color bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: dotColor.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: dotColor, shape: BoxShape.circle),
           ),
-          _LuxuryTileData(
-            icon: Icons.verified_user_rounded,
-            accent: const Color(0xFF7C3AED),
-            title: 'طلبات انضمام المدربين',
-            subtitle: 'فحص طلبات المدربين الجدد واعتمادهم تلقائياً في المنصة',
-            badge: pendingApps > 0 ? '$pendingApps طلب جديد' : null,
-            onTap: () => _openAndRefresh(const AdminApplicationsPage()),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: dotColor),
+            ),
           ),
-          _LuxuryTileData(
-            icon: Icons.category_rounded,
-            accent: const Color(0xFF0EA5E9),
-            title: 'التصنيفات والمجالات',
-            subtitle: 'تنظيم الأقسام والأقسام التخصصية وترتيب عرضها للطلاب',
-            onTap: () => _openAndRefresh(const CategoriesPage()),
+        ],
+      ),
+    );
+  }
+
+  Widget _enterButton() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0C274C), Color(0xFF1D5D9B)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(12),
+        boxShadow: const [BoxShadow(color: Color(0x140C274C), blurRadius: 8, offset: Offset(0, 3))],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: const [
+          Text('ادخل', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
+          SizedBox(width: 5),
+          Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
+        ],
+      ),
+    );
+  }
+
+  // ─── Detail view (embedded sections rendered in place, no new page) ───
+  Widget _buildAdminDetailBody() {
+    final group = _adminGroups().firstWhere(
+      (g) => g.sections.any((section) => section.id == _adminDetail),
+    );
+    final section = group.sections.firstWhere((section) => section.id == _adminDetail);
+    return Column(
+      children: [
+        Container(
+          padding: const EdgeInsets.fromLTRB(12, 12, 14, 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [group.accent, group.deep],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(26),
+              bottomRight: Radius.circular(26),
+            ),
+            boxShadow: const [
+              BoxShadow(color: Color(0x330C274C), blurRadius: 16, offset: Offset(0, 6)),
+            ],
           ),
-          _LuxuryTileData(
-            icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFF0D9488),
-            title: 'بوابة التحقق من الشهادات',
-            subtitle: 'فحص ومطابقة رموز الشهادات الصادرة عن الأكاديمية',
-            onTap: () => _openAndRefresh(const VerifyCertificatePage()),
+          child: Row(
+            children: [
+              Material(
+                color: Colors.white.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(12),
+                child: InkWell(
+                  onTap: _closeAdminDetail,
+                  borderRadius: BorderRadius.circular(12),
+                  child: const Padding(
+                    padding: EdgeInsets.all(10),
+                    child: Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 22),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(section.icon, color: Colors.white, size: 24),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      section.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '${group.title}  •  الإدارة الكلية للمنصة',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
-          _LuxuryTileData(
-            icon: Icons.admin_panel_settings_rounded,
-            accent: const Color(0xFF0C274C),
-            title: 'لوحة الإدارة',
-            subtitle: 'مركز التحكم المركزي: نظرة عامة، الأعضاء والمحافظ، الموظفون، الذكاء الاصطناعي، مفاتيح التشغيل، الإعدادات، السجل الدقيق، إدارة الموقع',
-            badge: 'موحّدة',
-            onTap: () => _openAndRefresh(const AdminDashboardPage()),
-          ),
-          // Quick content-system admin tiles — direct access from main dashboard
-          _LuxuryTileData(
-            icon: Icons.forum_rounded,
-            accent: const Color(0xFF0891B2),
-            title: 'إدارة المجتمع',
-            subtitle: 'مراجعة المنشورات والتعليقات والبلاغات، إدارة الأعضاء والتصنيفات',
-            onTap: () => _openAndRefresh(const CommunityAdminPage()),
-          ),
-          _LuxuryTileData(
-            icon: Icons.medical_services_rounded,
-            accent: const Color(0xFF0F766E),
-            title: 'إدارة الحالات الطبية',
-            subtitle: 'اعتماد ونشر الحالات الطبية اليومية، تعيين حالة اليوم، تثبيت الحالات',
-            onTap: () => _openAndRefresh(const MedicalCasesAdminPage()),
-          ),
-          _LuxuryTileData(
-            icon: Icons.live_tv_rounded,
-            accent: const Color(0xFFDC2626),
-            title: 'إدارة الجلسات المباشرة',
-            subtitle: 'اعتماد الجلسات، مراقبة البث، صلاحيات المدربين، إعدادات مزود البث',
-            onTap: () => _openAndRefresh(const LiveAdminPage()),
-          ),
-          _LuxuryTileData(
-            icon: Icons.menu_book_rounded,
-            accent: const Color(0xFF7C3AED),
-            title: 'إدارة المكتبة',
-            subtitle: 'إدارة الكتب والتصنيفات، مراجعة المشتريات واعتماد الدفع، رفع الملفات',
-            onTap: () => _openAndRefresh(const LibraryAdminPage()),
-          ),
-          _LuxuryTileData(
-            icon: Icons.smart_toy_rounded,
-            accent: const Color(0xFF4F46E5),
-            title: 'إدارة الذكاء الاصطناعي',
-            subtitle: 'ربط مفتاح AI، ضبط النموذج وإعدادات الردود، إدارة الباقات، اختبار الاتصال',
-            onTap: () => _openAndRefresh(const AiAdminPage()),
-          ),
-          _LuxuryTileData(
-            icon: Icons.personal_injury_rounded,
-            accent: const Color(0xFF4F46E5),
-            title: 'الأطلس الطبي',
-            subtitle: 'استعراض ومعاينة أطلس التشريح الكامل والبحث في 42 عضواً',
-            onTap: () => _openAndRefresh(const MedicalAtlasPage()),
-          ),
-        ]),
+        ),
+        Expanded(
+          child: section.pageWidget,
+        ),
       ],
     );
   }
@@ -1463,7 +2004,55 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 }
 
+
+class _AdminSection {
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
+  final int pendingCount;
+  final String pendingLabel;
+  final String? countLabel;
+  final bool embedded;
+  final Widget pageWidget;
+
+  const _AdminSection({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    this.pendingCount = 0,
+    this.pendingLabel = '',
+    this.countLabel,
+    this.embedded = false,
+    required this.pageWidget,
+  });
+}
+
+class _AdminGroup {
+  final String id;
+  final String title;
+  final String subtitle;
+  final IconData icon;
+  final Color accent;
+  final Color deep;
+  final List<_AdminSection> sections;
+
+  const _AdminGroup({
+    required this.id,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
+    required this.accent,
+    required this.deep,
+    required this.sections,
+  });
+}
+
 class _KpiItem {
+
   final String label;
   final String value;
   final IconData icon;

@@ -2420,7 +2420,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
 
 
 // ======================================================
-// SHARED ADMIN WIDGETS — reused by AdminDashboardPage.
+// SHARED ADMIN WIDGETS — reused by the main admin surface (user_dashboard_page).
 // ======================================================
 
 class AdminWalletsSection extends StatefulWidget {
