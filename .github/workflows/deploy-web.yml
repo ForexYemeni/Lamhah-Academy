@@ -55,7 +55,7 @@ jobs:
     # We do this by using firebase-production environment name for main;
     # deploy-pages works as long as permissions.pages=write and id-token=write
     # are granted (github-pages env is auto-created by Pages).
-    # environment: firebase-production bypassed for launch
+    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
     steps:
       # ============================================================
       # CHECKOUT — uses the EXACT commit SHA that triggered the build
@@ -96,7 +96,7 @@ jobs:
           node-version: "20"
 
       - name: Install firebase-tools
-        run: npm install -g firebase-tools@13.29.1
+        run: npm install -g firebase-tools
 
       - name: Enable Web
         run: flutter create --platforms=web .
@@ -353,23 +353,13 @@ jobs:
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcloud-service-key.json
           node -e "JSON.parse(require('fs').readFileSync('/tmp/gcloud-service-key.json','utf8')); console.log('Service account JSON syntax OK');"
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcloud-service-key.json
-          echo "=== Firebase CLI version ==="
-          firebase --version
-          echo "=== Firebase projects list (auth check) ==="
-          firebase projects:list --non-interactive 2>&1 | head -10 || echo "(projects:list not available)"
-          echo "=== Debug: current directory ==="
-          pwd && ls -la build/web/ | head -20
+
           if [ "$DEPLOY_MODE" = "production" ]; then
             echo "=== Deploying to PRODUCTION (lamhaacademy.web.app) ==="
             firebase deploy --only hosting:lamhah \
               --project lamhaacademy-c6c78 \
-              --non-interactive 2>&1 | tee /tmp/fb_deploy.log
-            DEPLOY_EXIT=${PIPESTATUS[0]}
-            echo "Firebase deploy exit code: $DEPLOY_EXIT"
-            if [ $DEPLOY_EXIT -ne 0 ]; then
-              echo "--- LAST 60 LINES OF DEBUG LOG ---"
-              tail -60 /tmp/fb_deploy.log
-            fi
+              --non-interactive
+            DEPLOY_EXIT=$?
             SITE_URL="https://lamhaacademy.web.app/"
           else
             CHANNEL="$CHANNEL_ID"
@@ -427,11 +417,6 @@ jobs:
           cp "$DEPLOY_JSON" ci-deploy-info/firebase-deploy-response.json
           printf '%s' "$SITE_URL" > ci-deploy-info/deployed-url.txt
 
-      - name: Save debug log for artifact
-        if: always()
-        run: |
-          mkdir -p ci-deploy-info
-          if [ -f /tmp/fb_deploy.log ]; then cp /tmp/fb_deploy.log ci-deploy-info/firebase-deploy.log; fi
       - name: Upload deploy info artifact
         if: always()
         uses: actions/upload-artifact@v4
