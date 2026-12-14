@@ -23,6 +23,7 @@ import '../notifications/notifications_and_profile_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
 import '../auth/auth_pages.dart' show BannedAccountPage;
+import 'premium_panels.dart';
 
 class UserDashboard extends StatefulWidget {
   const UserDashboard({super.key});
@@ -38,6 +39,11 @@ class _UserDashboardState extends State<UserDashboard> {
   List<Map<String, dynamic>> announcements = [];
   int unreadNotifications = 0;
   bool isStaff = false;
+
+  // Per-role real stats (instructor / student). Populated in loadProfile()
+  // so the KPI strip and group counts always reflect live data, never placeholders.
+  Map<String, dynamic> instructorStats = {};
+  Map<String, dynamic> studentStats = {};
 
   // Admin drill-in: when set, the main admin grid is swapped for the
   // embedded section (الموظفون / المستخدمون / ...) rendered in place.
@@ -132,6 +138,208 @@ class _UserDashboardState extends State<UserDashboard> {
     finally { _checkingUpdate = false; }
   }
 
+  // ─── Real per-role stats ───
+  // Powers the instructor / student KPI strip and group counters.
+  // Every value is read from live Supabase data — never fabricated.
+
+  Future<Map<String, dynamic>> _loadInstructorStats(String uid) async {
+    final res = <String, dynamic>{
+      'total_courses': 0,
+      'published_courses': 0,
+      'pending_courses': 0,
+      'total_students': 0,
+      'sales_count': 0,
+      'sales_amount': 0.0,
+      'avg_rating': 0.0,
+      'rating_count': 0,
+      'available_balance': 0.0,
+      'pending_balance': 0.0,
+      'total_earned': 0.0,
+      'pending_payouts': 0,
+    };
+    try {
+      final courseRows = await supabase
+          .from('courses')
+          .select('id, status')
+          .eq('instructor_id', uid);
+      final courses = List<Map<String, dynamic>>.from(courseRows as List);
+      res['total_courses'] = courses.length;
+      res['published_courses'] =
+          courses.where((c) => c['status'] == 'published').length;
+      res['pending_courses'] = courses
+          .where((c) => c['status'] != 'published' && c['status'] != 'archived')
+          .length;
+
+      final cids = courses.map((c) => c['id'].toString()).toList();
+
+      // Unique students enrolled in my courses + payment sales
+      int studentCount = 0;
+      int salesCount = 0;
+      double salesAmount = 0;
+      if (cids.isNotEmpty) {
+        try {
+          final enrollRows = await supabase
+              .from('enrollments')
+              .select('student_id')
+              .inFilter('course_id', cids);
+          studentCount = (List<Map>.from(enrollRows as List))
+              .map((e) => e['student_id']?.toString())
+              .where((s) => s != null && s.isNotEmpty)
+              .toSet()
+              .length;
+        } catch (_) {}
+        try {
+          final orderRows = await supabase
+              .from('payment_orders')
+              .select('id, amount, status')
+              .inFilter('course_id', cids)
+              .eq('status', 'paid');
+          final orders = List<Map>.from(orderRows as List);
+          salesCount = orders.length;
+          salesAmount = orders.fold<double>(
+              0, (sum, o) => sum + (num.tryParse(o['amount']?.toString() ?? '0') ?? 0).toDouble());
+        } catch (_) {}
+        try {
+          final reviewRows = await supabase
+              .from('course_reviews')
+              .select('rating')
+              .inFilter('course_id', cids);
+          final reviews = List<Map>.from(reviewRows as List);
+          final ratings = reviews
+              .map((r) => num.tryParse(r['rating']?.toString() ?? '0') ?? 0)
+              .where((r) => r > 0)
+              .toList();
+          if (ratings.isNotEmpty) {
+            res['rating_count'] = reviews.length;
+            res['avg_rating'] = ratings.reduce((a, b) => a + b) / ratings.length;
+          }
+        } catch (_) {}
+      }
+      res['total_students'] = studentCount;
+      res['sales_count'] = salesCount;
+      res['sales_amount'] = salesAmount;
+
+      // Wallet balances
+      try {
+        final w = await supabase
+            .from('instructor_wallets')
+            .select('available_balance, pending_balance, total_earned')
+            .eq('instructor_id', uid)
+            .maybeSingle();
+        if (w != null) {
+          res['available_balance'] = num.tryParse(w['available_balance']?.toString() ?? '0') ?? 0.0;
+          res['pending_balance'] = num.tryParse(w['pending_balance']?.toString() ?? '0') ?? 0.0;
+          res['total_earned'] = num.tryParse(w['total_earned']?.toString() ?? '0') ?? 0.0;
+        }
+      } catch (_) {}
+
+      // Pending payout requests
+      try {
+        final p = await supabase
+            .from('payout_requests')
+            .select('id')
+            .eq('instructor_id', uid)
+            .eq('status', 'pending');
+        res['pending_payouts'] = (p as List).length;
+      } catch (_) {}
+
+      // Certificates issued for my courses
+      try {
+        if (cids.isNotEmpty) {
+          final certRows = await supabase
+              .from('certificates')
+              .select('id')
+              .inFilter('course_id', cids);
+          res['certificates_issued'] = (certRows as List).length;
+        }
+      } catch (_) {}
+    } catch (_) {
+      // partial data is acceptable; UI must degrade to zero-safe values
+    }
+    return res;
+  }
+
+  Future<Map<String, dynamic>> _loadStudentStats(String uid) async {
+    final res = <String, dynamic>{
+      'enrolled_courses': 0,
+      'completed_courses': 0,
+      'completed_lessons': 0,
+      'total_lessons': 0,
+      'progress_pct': 0,
+      'passed_quizzes': 0,
+      'total_attempts': 0,
+      'certificates_count': 0,
+      'completed_course_titles': <String>[],
+    };
+    try {
+      final enrollRaw = await supabase
+          .from('enrollments')
+          .select('id, status, course_id')
+          .eq('student_id', uid);
+      final enrollments = List<Map<String, dynamic>>.from(enrollRaw as List);
+      final activeEnrolls = enrollments.where((e) => e['status'] == 'active' || e['status'] == 'completed').toList();
+      res['enrolled_courses'] = activeEnrolls.length;
+      res['completed_courses'] = activeEnrolls.where((e) => e['status'] == 'completed').length;
+
+      final cids = activeEnrolls.map((e) => e['course_id']?.toString()).where((s) => s != null && s.isNotEmpty).toList();
+
+      // Lessons completed
+      final progRaw = await supabase
+          .from('lesson_progress')
+          .select('lesson_id, completed')
+          .eq('student_id', uid);
+      final prog = List<Map<String, dynamic>>.from(progRaw as List);
+      final completedLessons = prog.where((p) => p['completed'] == true).length;
+      res['completed_lessons'] = completedLessons;
+
+      // Total lessons across enrolled courses
+      int totalLessons = 0;
+      if (cids.isNotEmpty) {
+        try {
+          final secRaw = await supabase
+              .from('course_sections')
+              .select('id')
+              .inFilter('course_id', cids);
+          final secIds = (secRaw as List).map((s) => s['id'].toString()).toList();
+          if (secIds.isNotEmpty) {
+            final lessonRaw = await supabase
+                .from('lessons')
+                .select('id')
+                .inFilter('section_id', secIds);
+            totalLessons = (lessonRaw as List).length;
+          }
+        } catch (_) {}
+      }
+      res['total_lessons'] = totalLessons;
+      res['progress_pct'] = totalLessons > 0
+          ? ((completedLessons / totalLessons) * 100).round()
+          : 0;
+
+      // Quiz attempts
+      try {
+        final quizRaw = await supabase
+            .from('quiz_attempts')
+            .select('id, passed')
+            .eq('student_id', uid);
+        final quizzes = List<Map<String, dynamic>>.from(quizRaw as List);
+        res['total_attempts'] = quizzes.length;
+        res['passed_quizzes'] = quizzes.where((q) => q['passed'] == true).length;
+      } catch (_) {}
+
+      // Certificates
+      try {
+        final certRaw = await supabase
+            .from('certificates')
+            .select('id')
+            .eq('student_id', uid);
+        res['certificates_count'] = (certRaw as List).length;
+      } catch (_) {}
+    } catch (_) {
+      // partial data is acceptable; UI must degrade to zero-safe values
+    }
+    return res;
+  }
+
   Future<void> loadProfile() async {
     try {
       final user = supabase.auth.currentUser;
@@ -139,7 +347,7 @@ class _UserDashboardState extends State<UserDashboard> {
 
       final result = await supabase
           .from('profiles')
-          .select('full_name, phone, role, account_status')
+          .select('id, full_name, phone, avatar_path, role, account_status')
           .eq('id', user.id)
           .single();
 
@@ -210,6 +418,20 @@ class _UserDashboardState extends State<UserDashboard> {
         }
       } catch (_) {}
 
+      // Real per-role stats (only loaded for the active role). These power the
+      // KPI strip and the group counters — no fabricated numbers.
+      Map<String, dynamic> loadedInstructorStats = {};
+      Map<String, dynamic> loadedStudentStats = {};
+      try {
+        if (result['role'] == 'instructor') {
+          loadedInstructorStats = await _loadInstructorStats(user.id);
+        } else if (result['role'] == 'student') {
+          loadedStudentStats = await _loadStudentStats(user.id);
+        }
+      } catch (_) {
+        // Keep partial data; the UI degrades to zero-safe values.
+      }
+
       if (!mounted) return;
 
       setState(() {
@@ -218,6 +440,8 @@ class _UserDashboardState extends State<UserDashboard> {
         unreadNotifications = unreadCount;
         announcements = annList;
         stats = loadedStats;
+        instructorStats = loadedInstructorStats;
+        studentStats = loadedStudentStats;
         isStaff = staffActive;
         loading = false;
         error = null;
@@ -243,9 +467,154 @@ class _UserDashboardState extends State<UserDashboard> {
     await supabase.auth.signOut();
   }
 
+  String _instructorStatusText() {
+    final status = (profile?['account_status'] ?? 'active').toString();
+    final map = {
+      'active': 'حساب نشط ومعتمد',
+      'pending': 'بانتظار اعتماد الإدارة',
+      'suspended': 'حساب معلّق',
+      'inactive': 'حساب غير مفعّل',
+    };
+    final label = map[status] ?? status;
+    final id = (profile?['id'] ?? '').toString();
+    final short = id.length >= 8 ? '${id.substring(0, 8)}' : id;
+    return '$label • #$short';
+  }
+
+  Widget _studentActivityLine() {
+    final isGroup = studentStats.isNotEmpty;
+    final en = isGroup ? (int.tryParse('${studentStats['enrolled_courses']}') ?? 0) : 0;
+    final done = isGroup ? (int.tryParse('${studentStats['completed_courses']}') ?? 0) : 0;
+    final pct = isGroup ? (int.tryParse('${studentStats['progress_pct']}') ?? 0) : 0;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.auto_graph_rounded, color: LamhahColors.gold, size: 15),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            'أنشطتك التعليمية: $en دورة نشطة • $done مكتملة • $pct% تقدّم',
+            style: const TextStyle(color: Colors.white70, fontSize: 11.5),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─── Status / quote lines under the hero subtitle ───
+  Widget _statusLine(String text, IconData icon) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: const Color(0xFF86EFAC), size: 13),
+              const SizedBox(width: 5),
+              Flexible(
+                child: Text(
+                  text,
+                  style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _motivationalQuote() {
+    const quotes = [
+      'كل درس مكتمل هو خطوة إضافية نحو مستقبلك.',
+      'التعلّم اليوم هو أساس النجاح الغد.',
+      'أنت على الطريق الصحيح — استمر كما أنت.',
+      'الأدوات التي تملكها اليوم تكتب مستقبلك.',
+      'التدرّب اليوم هو النجاح غداً.',
+      'أحلامك تُصنع بخطوة صغيرة كل يوم.',
+      'المعرفة الجديدة تصنع العقل الحيّ.',
+    ];
+    final quote = quotes[DateTime.now().weekday % quotes.length];
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.format_quote_rounded, color: LamhahColors.gold, size: 18),
+        const SizedBox(width: 7),
+        Flexible(
+          child: Text(
+            quote,
+            style: const TextStyle(
+              color: Color(0xFFBFDBFE),
+              fontSize: 12.5,
+              fontStyle: FontStyle.italic,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ─── Avatar image (falls back to initial letter) ───
+  Widget _avatarWidget(String name) {
+    final path = (profile?['avatar_path'] ?? '').toString().trim();
+    final letter = name.isNotEmpty ? name.substring(0, 1) : 'ل';
+    final deco = BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: LamhahColors.gold, width: 2),
+      color: Colors.white.withValues(alpha: 0.14),
+    );
+    if (path.isNotEmpty) {
+      try {
+        final url = path.startsWith('http') ? path : publicStorageUrl('avatars', path);
+        if (url != null && url.isNotEmpty) {
+          return Container(
+            width: 58,
+            height: 58,
+            decoration: deco,
+            clipBehavior: Clip.antiAlias,
+            child: Image.network(
+              url,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => Center(
+                child: Text(
+                  letter,
+                  style: const TextStyle(color: LamhahColors.gold, fontSize: 24, fontWeight: FontWeight.bold),
+                ),
+              ),
+            ),
+          );
+        }
+      } catch (_) {}
+    }
+    return Container(
+      width: 58,
+      height: 58,
+      alignment: Alignment.center,
+      decoration: deco,
+      child: Text(
+        letter,
+        style: const TextStyle(color: LamhahColors.gold, fontSize: 24, fontWeight: FontWeight.bold),
+      ),
+    );
+  }
+
   Future<void> _openAndRefresh(Widget page) async {
     await Navigator.push(context, MaterialPageRoute(builder: (_) => page));
     loadProfile();
+  }
+
+  void _openAndRefreshSync(Widget page) {
+    // Fire-and-forget variant used by PremiumSectionData.onTap (a VoidCallback).
+    _openAndRefresh(page);
   }
 
   void _openAdminSection(_AdminSection section) {
@@ -453,27 +822,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            width: 58,
-                            height: 58,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: LamhahColors.gold,
-                                width: 2,
-                              ),
-                              color: Colors.white.withValues(alpha: 0.12),
-                            ),
-                            child: Text(
-                              name.isNotEmpty ? name.substring(0, 1) : 'ل',
-                              style: const TextStyle(
-                                color: LamhahColors.gold,
-                                fontSize: 24,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
+                          _avatarWidget(name),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -519,6 +868,23 @@ class _UserDashboardState extends State<UserDashboard> {
                                     fontSize: 13,
                                   ),
                                 ),
+                                // Role-specific hero line: account status for
+                                // instructors; motivational quote + progress summary
+                                // for students.
+                                const SizedBox(height: 12),
+                                if (role == 'instructor')
+                                  _statusLine(_instructorStatusText(), Icons.verified_user_rounded)
+                                else if (role == 'student')
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      _motivationalQuote(),
+                                      const SizedBox(height: 8),
+                                      _studentActivityLine(),
+                                    ],
+                                  )
+                                else
+                                  const SizedBox.shrink(),
                               ],
                             ),
                           ),
@@ -763,51 +1129,126 @@ class _UserDashboardState extends State<UserDashboard> {
         ),
       ]);
     } else if (role == 'instructor') {
+      final isGroup = instructorStats.isNotEmpty;
+      final totalCourses = isGroup ? (int.tryParse('${instructorStats['total_courses']}') ?? 0) : 0;
+      final published = isGroup ? (int.tryParse('${instructorStats['published_courses']}') ?? 0) : 0;
+      final pending = isGroup ? (int.tryParse('${instructorStats['pending_courses']}') ?? 0) : 0;
+      final totalStudents = isGroup ? (int.tryParse('${instructorStats['total_students']}') ?? 0) : 0;
+      final salesCount = isGroup ? (int.tryParse('${instructorStats['sales_count']}') ?? 0) : 0;
+      final salesAmount = isGroup ? (num.tryParse('${instructorStats['sales_amount']}') ?? 0).toDouble() : 0.0;
+      final cfg = PlatformConfig.instance;
+      final available = isGroup ? (num.tryParse('${instructorStats['available_balance']}') ?? 0).toDouble() : 0.0;
+      final pendingBalance = isGroup ? (num.tryParse('${instructorStats['pending_balance']}') ?? 0).toDouble() : 0.0;
+      final totalEarned = isGroup ? (num.tryParse('${instructorStats['total_earned']}') ?? 0).toDouble() : 0.0;
+      final avgRating = isGroup ? (num.tryParse('${instructorStats['avg_rating']}') ?? 0).toDouble() : 0.0;
+      final pendingPayouts = isGroup ? (int.tryParse('${instructorStats['pending_payouts']}') ?? 0) : 0;
       items.addAll([
         _KpiItem(
           'دوراتي التدريبية',
-          '${stats['my_courses'] ?? 0}',
+          '$totalCourses',
           Icons.video_library_rounded,
+          highlight: pending > 0,
+          badge: pending > 0 ? pending : null,
+        ),
+        _KpiItem(
+          'دورات منشورة',
+          '$published',
+          Icons.ondemand_video_rounded,
+        ),
+        _KpiItem(
+          'بانتظار المراجعة',
+          '$pending',
+          Icons.hourglass_top_rounded,
+          highlight: pending > 0,
         ),
         _KpiItem(
           'طلابي المشتركون',
-          '${stats['total_students'] ?? 0}',
+          '$totalStudents',
           Icons.school_rounded,
         ),
         _KpiItem(
-          'الرصيد المتاح',
-          '\$${stats['available_balance'] ?? 0}',
+          'إجمالي المبيعات',
+          cfg.formatPriceUsd(salesAmount),
+          Icons.sell_rounded,
+          highlight: salesCount > 0,
+          badge: salesCount > 0 ? salesCount : null,
+        ),
+        _KpiItem(
+          'الرصيد المستحق',
+          cfg.formatPriceUsd(available),
           Icons.account_balance_wallet_rounded,
           highlight: true,
         ),
         _KpiItem(
           'إجمالي الأرباح',
-          '\$${stats['total_earned'] ?? 0}',
+          cfg.formatPriceUsd(totalEarned),
           Icons.monetization_on_rounded,
+        ),
+        _KpiItem(
+          'أرباح معلّقة',
+          cfg.formatPriceUsd(pendingBalance),
+          Icons.pending_actions_rounded,
+          highlight: pendingBalance > 0,
+        ),
+        _KpiItem(
+          'التقييم العام',
+          avgRating > 0 ? '${avgRating.toStringAsFixed(1)} ★' : '—',
+          Icons.star_rounded,
+          highlight: pendingPayouts > 0,
+          badge: pendingPayouts > 0 ? pendingPayouts : null,
         ),
       ]);
     } else {
+      final isGroup = studentStats.isNotEmpty;
+      final enrolled = isGroup ? (int.tryParse('${studentStats['enrolled_courses']}') ?? 0) : 0;
+      final completed = isGroup ? (int.tryParse('${studentStats['completed_courses']}') ?? 0) : 0;
+      final completedLessons = isGroup ? (int.tryParse('${studentStats['completed_lessons']}') ?? 0) : 0;
+      final progressPct = isGroup ? (int.tryParse('${studentStats['progress_pct']}') ?? 0) : 0;
+      final passed = isGroup ? (int.tryParse('${studentStats['passed_quizzes']}') ?? 0) : 0;
+      final certs = isGroup ? (int.tryParse('${studentStats['certificates_count']}') ?? 0) : 0;
+      final totalAttempts = isGroup ? (int.tryParse('${studentStats['total_attempts']}') ?? 0) : 0;
       items.addAll([
         _KpiItem(
           'دوراتي النشطة',
-          '${stats['enrolled_courses'] ?? 0}',
+          '$enrolled',
           Icons.local_library_rounded,
         ),
         _KpiItem(
-          'دروس منجزة',
-          '${stats['completed_lessons'] ?? 0}',
+          'الدروس المكتملة',
+          '$completedLessons',
           Icons.task_alt_rounded,
         ),
         _KpiItem(
-          'اختبارات مجتازة',
-          '${stats['passed_quizzes'] ?? 0}',
-          Icons.quiz_rounded,
+          'تقدم التعلم',
+          '$progressPct%',
+          Icons.show_chart_rounded,
+          highlight: true,
         ),
         _KpiItem(
           'شهادات معتمدة',
-          '${stats['certificates_count'] ?? 0}',
+          '$certs',
           Icons.workspace_premium_rounded,
           highlight: true,
+        ),
+        _KpiItem(
+          'دورات مكتملة',
+          '$completed',
+          Icons.verified_rounded,
+        ),
+        _KpiItem(
+          'اختبارات مجتازة',
+          '$passed',
+          Icons.quiz_rounded,
+        ),
+        _KpiItem(
+          'محاولات الاختبارات',
+          '$totalAttempts',
+          Icons.history_rounded,
+        ),
+        _KpiItem(
+          'دورات قيد المتابعة',
+          '${(enrolled - completed) < 0 ? 0 : enrolled - completed}',
+          Icons.hourglass_top_rounded,
         ),
       ]);
     }
@@ -1551,314 +1992,508 @@ class _UserDashboardState extends State<UserDashboard> {
     );
   }
 
-  Widget _buildInstructorSuite() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionHeader(
-          'استوديو المدرّب المحترف',
-          'أنشئ دوراتك وارفع دروسك المرئية والصوتية وتابع طلابك وأرباحك',
+  // ════════════════════════════════════════════════════════
+  // PREMIUM INSTRUCTOR SUITE — 3 premium vertical groups
+  // إدارة التدريس والتعليم | الإدارة المالية | التواصل والمتابعة
+  // Uses real live data only (no fabricated stats).
+  // ════════════════════════════════════════════════════════
+  Future<void> _openInstructorApplication() async {
+    final submitted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => const InstructorApplicationPage(),
+      ),
+    );
+    if (submitted == true) loadProfile();
+  }
+
+  Future<void> _openNewCourseForInstructor() async {
+    List<Map<String, dynamic>> categories = [];
+    try {
+      final rows = await supabase
+          .from('categories')
+          .select('id, name')
+          .eq('is_active', true)
+          .order('sort_order', ascending: true);
+      categories = List<Map<String, dynamic>>.from(rows as List);
+    } catch (_) {}
+    if (!mounted) return;
+    final saved = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CourseEditorPage(
+          course: null,
+          categories: categories,
+          isAdmin: false,
         ),
-        const SizedBox(height: 14),
-        _luxuryGrid([
-          _LuxuryTileData(
-            icon: Icons.cloud_upload_rounded,
+      ),
+    );
+    if (saved == true) loadProfile();
+  }
+
+  Widget _buildInstructorSuite() {
+    final cfg = PlatformConfig.instance;
+    final isGroup = instructorStats.isNotEmpty;
+    final totalCourses = isGroup ? (int.tryParse('${instructorStats['total_courses']}') ?? 0) : 0;
+    final published = isGroup ? (int.tryParse('${instructorStats['published_courses']}') ?? 0) : 0;
+    final pending = isGroup ? (int.tryParse('${instructorStats['pending_courses']}') ?? 0) : 0;
+    final totalStudents = isGroup ? (int.tryParse('${instructorStats['total_students']}') ?? 0) : 0;
+    final salesCount = isGroup ? (int.tryParse('${instructorStats['sales_count']}') ?? 0) : 0;
+    final available = isGroup ? (num.tryParse('${instructorStats['available_balance']}') ?? 0).toDouble() : 0.0;
+    final pendingBalance = isGroup ? (num.tryParse('${instructorStats['pending_balance']}') ?? 0).toDouble() : 0.0;
+    final totalEarned = isGroup ? (num.tryParse('${instructorStats['total_earned']}') ?? 0).toDouble() : 0.0;
+    final avgRating = isGroup ? (num.tryParse('${instructorStats['avg_rating']}') ?? 0).toDouble() : 0.0;
+    final ratingCount = isGroup ? (int.tryParse('${instructorStats['rating_count']}') ?? 0) : 0;
+    final pendingPayouts = isGroup ? (int.tryParse('${instructorStats['pending_payouts']}') ?? 0) : 0;
+
+    final sections = <PremiumGroupData>[
+      PremiumGroupData(
+        id: 'teaching',
+        title: 'إدارة التدريس والتعليم',
+        subtitle: 'دوراتك، وحداتك، دروسك، المحتوى، الاختبارات، ومتابعة المتدربين',
+        icon: Icons.school_rounded,
+        accent: const Color(0xFF0D9488),
+        deep: const Color(0xFF1D4ED8),
+        sections: [
+          PremiumSectionData(
+            id: 'my_courses',
+            title: 'دوراتي التدريبية',
+            subtitle: 'إدارة جميع دوراتك — نشر ومراجعة واعتماد وحذف',
+            icon: Icons.video_library_rounded,
             accent: const Color(0xFF1D4ED8),
-            title: 'إدارة دوراتي ورفع الدروس',
-            subtitle:
-                'إنشاء الدورات ورفع الفيديو والصوت والـ PDF والاختبارات والواجبات',
-            badge: 'استوديو المحتوى',
-            onTap: () =>
-                _openAndRefresh(const ManageCoursesPage(isAdmin: false)),
+            countLabel: '$totalCourses دورة • $published منشور',
+            statusText: pending > 0 ? '$pending بانتظار المراجعة' : 'نشط',
+            highlightColor: pending > 0 ? const Color(0xFFEA580C) : null,
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
           ),
-          _LuxuryTileData(
-            icon: Icons.people_alt_rounded,
+          PremiumSectionData(
+            id: 'new_course',
+            title: 'إنشاء دورة جديدة',
+            subtitle: 'ابدأ دورة جديدة وأرفق الغلاف والوصف والسعر وتحديد الفئة',
+            icon: Icons.add_circle_rounded,
+            accent: const Color(0xFF059669),
+            countLabel: 'فوري',
+            onTap: () => _openNewCourseForInstructor(),
+          ),
+          PremiumSectionData(
+            id: 'curriculum',
+            title: 'إدارة الوحدات والدروس',
+            subtitle: 'تنظيم الوحدات والدروس داخل كل دورة ورفع المحتوى',
+            icon: Icons.menu_open_rounded,
+            accent: const Color(0xFF7C3AED),
+            countLabel: 'محتوى تدريبي',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+          PremiumSectionData(
+            id: 'lesson_content',
+            title: 'رفع المحتوى',
+            subtitle: 'رفع الفيديو والصوت والملفات والصور وملفات PDF لدروسك',
+            icon: Icons.cloud_upload_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: 'فيديو • صوت • PDF • صور',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+          PremiumSectionData(
+            id: 'quizzes',
+            title: 'الاختبارات والتقييمات',
+            subtitle: 'إنشاء اختبارات لكل دورة ومتابعة نتائجها وسجلاتها',
+            icon: Icons.quiz_rounded,
+            accent: const Color(0xFF4F46E5),
+            countLabel: 'تقييم',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+          PremiumSectionData(
+            id: 'progress',
+            title: 'متابعة تقدم طلابي',
+            subtitle: 'قائمة الطلاب المشتركين واشتراكاتهم والتقدّم في دوراتك',
+            icon: Icons.trending_up_rounded,
             accent: const Color(0xFF0D9488),
-            title: 'طلابي المشتركون',
-            subtitle: 'قائمة الطلاب المسجلين في دوراتك التدريبية وتواريخ التحاقهم',
-            onTap: () => _openAndRefresh(const InstructorStudentsPage()),
+            countLabel: '$totalStudents طالب مشترك',
+            onTap: () => _openAndRefreshSync(const InstructorStudentsPage()),
           ),
-          _LuxuryTileData(
+          PremiumSectionData(
+            id: 'certificates',
+            title: 'شهادات دوراتي',
+            subtitle: 'الشهادات تُصدر تلقائياً لطلاب دوراتك عند إكمال الدورة — راجع دوراتك من هنا',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFFD97706),
+            countLabel: '${isGroup ? (int.tryParse('${instructorStats['certificates_issued']}') ?? 0) : 0} شهادة صادرة',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+        ],
+      ),
+      PremiumGroupData(
+        id: 'financial',
+        title: 'الإدارة المالية والدفع',
+        subtitle: 'المحفظة والأرباح وسجلات المعاملات ونسبة الاتفاقية',
+        icon: Icons.account_balance_wallet_rounded,
+        accent: const Color(0xFFD97706),
+        deep: const Color(0xFFB45309),
+        sections: [
+          PremiumSectionData(
+            id: 'wallet',
+            title: 'محفظة المدرب',
+            subtitle: 'الرصيد المتاح والمعلّق وتفاصيل كل عملية مالية',
             icon: Icons.account_balance_wallet_rounded,
             accent: const Color(0xFFD97706),
-            title: 'محفظة الأرباح والسحب',
-            subtitle:
-                'كشف تفصيلي بعوائد المبيعات وطلب تحويل الرصيد المتاح لحسابك',
-            onTap: () => _openAndRefresh(const InstructorWalletPage()),
+            countLabel: '${cfg.formatPriceUsd(available)} متاح • ${cfg.formatPriceUsd(pendingBalance)} معلّق',
+            onTap: () => _openAndRefreshSync(const InstructorWalletPage()),
           ),
-          _LuxuryTileData(
+          PremiumSectionData(
+            id: 'transactions',
+            title: 'سجل المعاملات',
+            subtitle: 'جميع الحسابات والإيداعات وترتيب القيمة الزمنية',
+            icon: Icons.receipt_long_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$salesCount معاملة • ${cfg.formatPriceUsd(totalEarned)}',
+            onTap: () => _openAndRefreshSync(const InstructorWalletPage()),
+          ),
+          PremiumSectionData(
+            id: 'payouts',
+            title: 'طلبات السحب',
+            subtitle: 'طلبات سحب أرباحك الحالية وحالات اعتمادها من الإدارة',
+            icon: Icons.payments_rounded,
+            accent: const Color(0xFFEA580C),
+            countLabel: '$pendingPayouts طلب',
+            statusText: pendingPayouts > 0 ? '$pendingPayouts بانتظار الاعتماد' : 'نشط',
+            highlightColor: pendingPayouts > 0 ? const Color(0xFFEA580C) : null,
+            onTap: () => _openAndRefreshSync(const InstructorWalletPage()),
+          ),
+          PremiumSectionData(
+            id: 'agreement',
+            title: 'اتفاقية نسبة الأكاديمية',
+            subtitle: 'قراءة بنود تقسيم العوائد بينك وبين الأكاديمية',
             icon: Icons.handshake_rounded,
             accent: const Color(0xFFB45309),
-            title: 'اتفاقية الشراكة ونسبة الأرباح',
-            subtitle:
-                'قراءة بنود اتفاقية الشراكة المالية وتقسيم العوائد بينك وبين الأكاديمية',
-            badge: 'حصة المدرب 80%',
+            countLabel: '${cfg.instructorShareRate}% تدريب • ${cfg.defaultAcademyCommissionRate}% أكاديمية',
             onTap: () => showDialog(
               context: context,
               builder: (_) => PartnershipAgreementSheet(
-                academyRate:
-                    PlatformConfig.instance.defaultAcademyCommissionRate,
+                academyRate: cfg.defaultAcademyCommissionRate,
               ),
             ),
           ),
-          _LuxuryTileData(
-            icon: Icons.explore_rounded,
-            accent: const Color(0xFF7C3AED),
-            title: 'استعراض كتالوج الأكاديمية',
-            subtitle: 'معاينة الدورات المنشورة في المنصة كما تظهر للطلاب',
-            onTap: () => _openAndRefresh(const CoursesCatalogPage()),
+        ],
+      ),
+      PremiumGroupData(
+        id: 'communication',
+        title: 'التواصل والمتابعة',
+        subtitle: 'الطلاب والإشعارات والجلسات التقييمية والمراجعات',
+        icon: Icons.forum_rounded,
+        accent: const Color(0xFF7C3AED),
+        deep: const Color(0xFF0891B2),
+        sections: [
+          PremiumSectionData(
+            id: 'students',
+            title: 'طلابي المشتركون',
+            subtitle: 'قائمة الطلاب المسجلين في دوراتك وتفاصيل اشتراكاتهم',
+            icon: Icons.people_alt_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: '$totalStudents طالب',
+            onTap: () => _openAndRefreshSync(const InstructorStudentsPage()),
+          ),
+          PremiumSectionData(
+            id: 'notifications',
+            title: 'الرسائل والإشعارات',
+            subtitle: 'إشعاراتك الخاصة بمحتواك والطلاب الذين تابعوا دوراتك',
+            icon: Icons.notifications_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: unreadNotifications > 0 ? '$unreadNotifications غير مقروء' : 'لا إشعارات جديدة',
+            statusText: unreadNotifications > 0 ? 'غير مقروء' : 'نشط',
+            highlightColor: unreadNotifications > 0 ? const Color(0xFF0D9488) : null,
+            onTap: () => _openAndRefreshSync(const NotificationsPage()),
           ),
           if (PlatformConfig.instance.isSystemEnabled('live_enabled'))
-            _LuxuryTileData(
+            PremiumSectionData(
+              id: 'live',
+              title: 'جلساتي المباشرة',
+              subtitle: 'إنشاء جلسات مباشرة وجدولتها ومتابعة الحضور',
               icon: Icons.live_tv_rounded,
               accent: const Color(0xFFDC2626),
-              title: 'جلساتي المباشرة',
-              subtitle: 'إنشاء جلسات مباشرة وجدولتها وإدارتها ومتابعة الحضور والتسجيلات',
-              onTap: () => _openAndRefresh(const InstructorLivePage()),
+              onTap: () => _openAndRefreshSync(const InstructorLivePage()),
             ),
-          if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
-            _LuxuryTileData(
-              icon: Icons.medical_services_rounded,
-              accent: const Color(0xFF0F766E),
-              title: 'إضافة حالة طبية يومية',
-              subtitle: 'المساهمة بحالات سريرية تعليمية تُراجع من الإدارة قبل النشر',
-              onTap: () => _openAndRefresh(const MedicalCasesPage()),
-            ),
-          if (PlatformConfig.instance.isSystemEnabled('library_enabled'))
-            _LuxuryTileData(
-              icon: Icons.menu_book_rounded,
-              accent: const Color(0xFF7C3AED),
-              title: 'مكتبتي ومراجعي',
-              subtitle: 'الوصول للكتب والمراجع التي اشتريتها أو المتاحة مجاناً',
-              onTap: () => _openAndRefresh(const LibraryPage()),
-            ),
-          _LuxuryTileData(
-            icon: Icons.forum_rounded,
-            accent: const Color(0xFF0891B2),
-            title: 'مجتمع الأكاديمية',
-            subtitle: 'التفاعل مع زملائك المدربين والطلاب ومناقشة المواضيع التعليمية',
-            onTap: () => _openAndRefresh(const CommunityPage()),
+          PremiumSectionData(
+            id: 'ratings',
+            title: 'التقييمات والمراجعات',
+            subtitle: 'استعراض دوراتك بشعارات التقييم وآراء الطلاب',
+            icon: Icons.rate_review_rounded,
+            accent: const Color(0xFFB45309),
+            countLabel: avgRating > 0 ? '★ ${avgRating.toStringAsFixed(1)} من $ratingCount تقييم' : null,
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
           ),
           if (PlatformConfig.instance.isSystemEnabled('ai_enabled'))
-            _LuxuryTileData(
+            PremiumSectionData(
+              id: 'ai',
+              title: 'مساعد لمحة الذكي',
+              subtitle: 'إعداد الدروس والأسئلة وتصحيح الواجبات بمساعدة الذكاء الاصطناعي',
               icon: Icons.smart_toy_rounded,
               accent: const Color(0xFF4F46E5),
-              title: 'مساعد لمحة الذكي',
-              subtitle: 'مساعدك في إعداد خطط الدروس، الأسئلة، وتصحيح الواجبات',
-              onTap: () => _openAndRefresh(const AiAssistantPage()),
+              onTap: () => _openAndRefreshSync(const AiAssistantPage()),
             ),
-        ]),
+        ],
+      ),
+    ];
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PremiumSectionHeader(
+          title: 'استوديو المدرّب المحترف',
+          subtitle: 'أنشئ دوراتك وأدر دروسك وأرباحك ومتابعة طلابك — كل شيء من بوابة واحدة',
+          badge: pending > 0 ? pending : null,
+        ),
+        const SizedBox(height: 16),
+        for (final group in sections) ...[
+          PremiumGroupShell(
+            group: group,
+            onSectionTap: (section) => section.onTap(),
+          ),
+          if (group != sections.last) const SizedBox(height: 18),
+        ],
       ],
     );
   }
 
+  // ════════════════════════════════════════════════════════
+  // PREMIUM STUDENT SUITE — 4 premium vertical groups
+  // مكتبتي التعليمية | الاختبارات والتقييم | الشهادات والإنجازات | الخدمات التعليمية
+  // Uses real live data only (no fabricated stats).
+  // ════════════════════════════════════════════════════════
   Widget _buildStudentSuite() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // Featured Quick-Resume Banner
-        InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () =>
-              _openAndRefresh(const CoursesCatalogPage(myLibraryOnly: true)),
-          child: Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0F766E), Color(0xFF0D9488)],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(22),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0D9488).withValues(alpha: 0.25),
-                  blurRadius: 14,
-                  offset: const Offset(0, 6),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(13),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: const Icon(
-                    Icons.play_circle_fill_rounded,
-                    color: Colors.white,
-                    size: 34,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'واصل رحلتك التعليمية الآن',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 17.5,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        'انتقل مباشرةً إلى مكتبتك لمتابعة الدروس وإتمام متطلبات الشهادة',
-                        style: TextStyle(color: Colors.white70, fontSize: 13),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_forward_ios_rounded,
-                  color: Colors.white,
-                  size: 18,
-                ),
-              ],
-            ),
-          ),
-        ),
-        const SizedBox(height: 22),
-        _sectionHeader(
-          'البوابة التعليمية للطالب',
-          'تصفّح الدورات، شاهد الدروس، اختبر مستواك، واستلم شهاداتك',
-        ),
-        const SizedBox(height: 14),
-        _luxuryGrid([
-          _LuxuryTileData(
-            icon: Icons.auto_stories_rounded,
-            accent: const Color(0xFF1D4ED8),
+    final isGroup = studentStats.isNotEmpty;
+    final enrolled = isGroup ? (int.tryParse('${studentStats['enrolled_courses']}') ?? 0) : 0;
+    final completed = isGroup ? (int.tryParse('${studentStats['completed_courses']}') ?? 0) : 0;
+    final completedLessons = isGroup ? (int.tryParse('${studentStats['completed_lessons']}') ?? 0) : 0;
+    final progressPct = isGroup ? (int.tryParse('${studentStats['progress_pct']}') ?? 0) : 0;
+    final passed = isGroup ? (int.tryParse('${studentStats['passed_quizzes']}') ?? 0) : 0;
+    final attempts = isGroup ? (int.tryParse('${studentStats['total_attempts']}') ?? 0) : 0;
+    final certs = isGroup ? (int.tryParse('${studentStats['certificates_count']}') ?? 0) : 0;
+
+    final sections = <PremiumGroupData>[
+      PremiumGroupData(
+        id: 'learning_library',
+        title: 'مكتبتي التعليمية',
+        subtitle: 'دوراتي، الدروس، متابعة التقدم، والمواد المجانية والمدفوعة',
+        icon: Icons.local_library_rounded,
+        accent: const Color(0xFF1D4ED8),
+        deep: const Color(0xFF0C274C),
+        sections: [
+          PremiumSectionData(
+            id: 'catalog',
             title: 'تصفّح الدورات التدريبية',
             subtitle: 'استكشف أحدث الدورات المجانية والاحترافية في جميع المجالات',
-            badge: 'الكتالوج الشامل',
-            onTap: () => _openAndRefresh(const CoursesCatalogPage()),
+            icon: Icons.auto_stories_rounded,
+            accent: const Color(0xFF1D4ED8),
+            countLabel: '$enrolled دورة مسجّلة',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
           ),
-          _LuxuryTileData(
-            icon: Icons.video_library_rounded,
+          PremiumSectionData(
+            id: 'my_library',
+            title: 'متابعة التعلم من آخر نقطة',
+            subtitle: 'واصل مسارك من حيث توقفت — الدروس والتكملة بعد التوقف',
+            icon: Icons.play_circle_fill_rounded,
             accent: const Color(0xFF059669),
-            title: 'مكتبتي ودروسي',
-            subtitle: 'شاهد دروس الفيديو والصوت والـ PDF للدورات المشترك بها',
-            onTap: () =>
-                _openAndRefresh(const CoursesCatalogPage(myLibraryOnly: true)),
+            countLabel: '$progressPct% من التعلم',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage(myLibraryOnly: true)),
           ),
-          _LuxuryTileData(
-            icon: Icons.quiz_rounded,
-            accent: const Color(0xFF7C3AED),
-            title: 'الاختبارات التقييمية',
-            subtitle: 'خُض الاختبارات التفاعلية وتعرّف على نتيجتك الفورية',
-            onTap: () => _openAndRefresh(const StudentQuizzesHubPage()),
+          PremiumSectionData(
+            id: 'lessons',
+            title: 'الدروس والوحدات',
+            subtitle: 'شاهد دروس الفيديو والصوت والملفات داخل دوراتك المسجّلة',
+            icon: Icons.video_library_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$completedLessons درساً مكتملاً',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage(myLibraryOnly: true)),
           ),
-          _LuxuryTileData(
-            icon: Icons.insights_rounded,
+          PremiumSectionData(
+            id: 'files',
+            title: 'الفيديوهات والمراجع',
+            subtitle: 'مداخلة ملفات الـ PDF والصور والصوت داخل كل درس',
+            icon: Icons.folder_shared_rounded,
             accent: const Color(0xFF0891B2),
-            title: 'إحصائيات التعلم',
-            subtitle: 'تابع تقدمك في الدورات ونتائج الاختبارات والدروس التي تحتاج مراجعة',
-            onTap: () => _openAndRefresh(const LearningStatsPage()),
+            countLabel: 'محتوى متعدّد الوسائط',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage(myLibraryOnly: true)),
           ),
-          _LuxuryTileData(
-            icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFFD97706),
-            title: 'شهاداتي المعتمدة',
-            subtitle: 'استعرض شهادات إتمام الدورات وانسخ رموز التحقق الرسمية',
-            onTap: () => _openAndRefresh(const StudentCertificatesPage()),
+          PremiumSectionData(
+            id: 'free_paid',
+            title: 'المواد المجانية والمدفوعة',
+            subtitle: 'دوراتك المجانية والاحترافية المدفوعة في بوابة واحدة',
+            icon: Icons.card_giftcard_rounded,
+            accent: const Color(0xFFB45309),
+            countLabel: '$enrolled دورة',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
           ),
           if (application == null ||
               application!['status'] == 'rejected' ||
               application!['status'] == 'needs_more_info')
-            _LuxuryTileData(
+            PremiumSectionData(
+              id: 'become_instructor',
+              title: 'الانضمام كمدرب',
+              subtitle: 'شارك خبرتك المهنية وابدأ بتقديم دوراتك وتحقيق الدخل',
               icon: Icons.co_present_rounded,
               accent: const Color(0xFF0EA5E9),
-              title: 'الانضمام كمدرب في الأكاديمية',
-              subtitle: 'شارك خبرتك المهنية وابدأ بتقديم دوراتك وتحقيق الدخل',
-              onTap: () async {
-                final submitted = await Navigator.push<bool>(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const InstructorApplicationPage(),
-                  ),
-                );
-                if (submitted == true) loadProfile();
+              onTap: () {
+                _openInstructorApplication();
               },
             ),
-        ]),
-
-        // ===== NEW ULTIMATE SYSTEMS (gated by toggles) =====
-        if (PlatformConfig.instance.isSystemEnabled('community_enabled') ||
-            PlatformConfig.instance.isSystemEnabled('live_enabled') ||
-            PlatformConfig.instance.isSystemEnabled('library_enabled')) ...[
-          const SizedBox(height: 22),
-          _sectionHeader(
-            'الأنظمة التفاعلية',
-            'التواصل والجلسات المباشرة والمكتبة المعرفية وفق إعدادات الإدارة',
-          ),
-          const SizedBox(height: 14),
-          _luxuryGrid([
-            if (PlatformConfig.instance.isSystemEnabled('community_enabled'))
-              _LuxuryTileData(
-                icon: Icons.people_alt_rounded,
-                accent: const Color(0xFF0891B2),
-                title: 'مجتمع لمحة',
-                subtitle: 'انضم إلى النقاشات وشارك خبرتك وتفاعل مع الطلاب والمدربين',
-                onTap: () => _openAndRefresh(const CommunityPage()),
-              ),
-            if (PlatformConfig.instance.isSystemEnabled('live_enabled'))
-              _LuxuryTileData(
-                icon: Icons.live_tv_rounded,
-                accent: const Color(0xFFDC2626),
-                title: 'الجلسات المباشرة',
-                subtitle: 'احضر جلسات مباشرة تفاعلية مع المدربين وسجّل مسبقاً',
-                onTap: () => _openAndRefresh(const LiveSessionsPage()),
-              ),
-            if (PlatformConfig.instance.isSystemEnabled('library_enabled'))
-              _LuxuryTileData(
-                icon: Icons.menu_book_rounded,
-                accent: const Color(0xFF7C3AED),
-                title: 'مكتبة المعرفة',
-                subtitle: 'كتب ومراجع طبية وأدلة وملخصات مجانية ومدفوعة',
-                onTap: () => _openAndRefresh(const LibraryPage()),
-              ),
-          ]),
         ],
-
-        // ===== AI (separate section) =====
-        if (PlatformConfig.instance.isSystemEnabled('ai_enabled') ||
-            PlatformConfig.instance.isSystemEnabled('medical_cases_enabled')) ...[
-          const SizedBox(height: 22),
-          _sectionHeader(
-            'التعلم الذكي',
-            'مساعد ذكي للإجابة عن أسئلتك وشرح المفاهيم الطبية',
+      ),
+      PremiumGroupData(
+        id: 'assessments',
+        title: 'الاختبارات والتقييم',
+        subtitle: 'الاختبارات المتاحة ونتائجك وسجل المحاولات',
+        icon: Icons.quiz_rounded,
+        accent: const Color(0xFF7C3AED),
+        deep: const Color(0xFF4F46E5),
+        sections: [
+          PremiumSectionData(
+            id: 'available',
+            title: 'الاختبارات المتاحة',
+            subtitle: 'خُض الاختبارات التفاعلية في دوراتك وتعرّف على نتيجتك الفورية',
+            icon: Icons.quiz_rounded,
+            accent: const Color(0xFF7C3AED),
+            countLabel: '$passed اجتازت',
+            onTap: () => _openAndRefreshSync(const StudentQuizzesHubPage()),
           ),
-          const SizedBox(height: 14),
-          _luxuryGrid([
-            if (PlatformConfig.instance.isSystemEnabled('ai_enabled'))
-              _LuxuryTileData(
-                icon: Icons.smart_toy_rounded,
-                accent: const Color(0xFF7C3AED),
-                title: 'مساعد لمحة الذكي',
-                subtitle: 'اشرح درساً، اشرح مصطلحاً، أنشئ أسئلة، أو راجع حالة طبية بمساعدة الذكاء الاصطناعي',
-                onTap: () => _openAndRefresh(const AiAssistantPage()),
-              ),
-            if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
-              _LuxuryTileData(
-                icon: Icons.medical_information_rounded,
-                accent: const Color(0xFF0F766E),
-                title: 'الحالات الطبية',
-                subtitle: 'حالات سريرية تعليمية لاختبار مهاراتك التشخيصية',
-                onTap: () => _openAndRefresh(const MedicalCasesPage()),
-              ),
-            if (PlatformConfig.instance.isSystemEnabled('atlas_enabled'))
-              _LuxuryTileData(
-                icon: Icons.personal_injury_rounded,
-                accent: const Color(0xFF4F46E5),
-                title: 'الأطلس الطبي',
-                subtitle: 'مرجع تشريحي تعليمي شامل',
-                onTap: () => _openAndRefresh(const MedicalAtlasPage()),
-              ),
-          ]),
+          PremiumSectionData(
+            id: 'attempts',
+            title: 'سجل المحاولات والنتائج',
+            subtitle: 'جميع المحاولات والدرجات والملفات والتوقيتات مرتبة زمنياً',
+            icon: Icons.history_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: '$attempts محاولة / $passed ناجح',
+            onTap: () => _openAndRefreshSync(const StudentQuizzesHubPage()),
+          ),
+          PremiumSectionData(
+            id: 'stats',
+            title: 'إحصائيات التعلم',
+            subtitle: 'تقدمك في الدورات ونتائج الاختبارات والدروس التي تحتاج مراجعة',
+            icon: Icons.insights_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: '$progressPct% تقدم',
+            onTap: () => _openAndRefreshSync(const LearningStatsPage()),
+          ),
+        ],
+      ),
+      PremiumGroupData(
+        id: 'certificates',
+        title: 'الشهادات والإنجازات',
+        subtitle: 'شهادات إتمام الدورات ورموز التحقق الرسمية',
+        icon: Icons.workspace_premium_rounded,
+        accent: const Color(0xFFD97706),
+        deep: const Color(0xFFB45309),
+        sections: [
+          PremiumSectionData(
+            id: 'my_certs',
+            title: 'شهاداتي',
+            subtitle: 'عرض جميع الشهادات التي أُصدرت لك بانتظار إدخال رمز التحقق',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFFD97706),
+            countLabel: '$certs شهادة',
+            onTap: () => _openAndRefreshSync(const StudentCertificatesPage()),
+          ),
+          PremiumSectionData(
+            id: 'verify_cert',
+            title: 'التحقق من شهادة',
+            subtitle: 'إدخال رمز التحقق الأصلي ومعرفة تفاصيل الشهادة',
+            icon: Icons.verified_rounded,
+            accent: const Color(0xFF059669),
+            onTap: () => _openAndRefreshSync(const VerifyCertificatePage()),
+          ),
+          PremiumSectionData(
+            id: 'completion_log',
+            title: 'سجل إكمال الدورات',
+            subtitle: 'دوراتك المكتملة وتاريخ إكمال كل دورة',
+            icon: Icons.verified_user_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$completed مكتملة',
+            onTap: () => _openAndRefreshSync(const LearningStatsPage()),
+          ),
+        ],
+      ),
+      PremiumGroupData(
+        id: 'services',
+        title: 'الخدمات التعليمية',
+        subtitle: 'المكتبة الطبية والأطلس والجلسات المباشرة والمساعد الذكي',
+        icon: Icons.medical_services_rounded,
+        accent: const Color(0xFF0F766E),
+        deep: const Color(0xFF0D9488),
+        sections: [
+          if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
+            PremiumSectionData(
+              id: 'medical_cases',
+              title: 'الحالات الطبية التعليمية',
+              subtitle: 'حالات سريرية تعليمية لاختبار مهاراتك التشخيصية',
+              icon: Icons.medical_information_rounded,
+              accent: const Color(0xFF0F766E),
+              onTap: () => _openAndRefreshSync(const MedicalCasesPage()),
+            ),
+          if (PlatformConfig.instance.isSystemEnabled('library_enabled'))
+            PremiumSectionData(
+              id: 'library',
+              title: 'المكتبة الطبية',
+              subtitle: 'كتب ومراجع طبية وأدلة مجانية ومدفوعة',
+              icon: Icons.menu_book_rounded,
+              accent: const Color(0xFF7C3AED),
+              onTap: () => _openAndRefreshSync(const LibraryPage()),
+            ),
+          if (PlatformConfig.instance.isSystemEnabled('atlas_enabled'))
+            PremiumSectionData(
+              id: 'atlas',
+              title: 'الأطلس الطبي',
+              subtitle: 'مرجع تشريحي تعليمي شامل',
+              icon: Icons.personal_injury_rounded,
+              accent: const Color(0xFF4F46E5),
+              onTap: () => _openAndRefreshSync(const MedicalAtlasPage()),
+            ),
+          if (PlatformConfig.instance.isSystemEnabled('live_enabled'))
+            PremiumSectionData(
+              id: 'live',
+              title: 'الجلسات المباشرة',
+              subtitle: 'احضر جلسات مباشرة تفاعلية وسجّل مسبقاً',
+              icon: Icons.live_tv_rounded,
+              accent: const Color(0xFFDC2626),
+              onTap: () => _openAndRefreshSync(const LiveSessionsPage()),
+            ),
+          if (PlatformConfig.instance.isSystemEnabled('ai_enabled'))
+            PremiumSectionData(
+              id: 'ai',
+              title: 'مساعد لمحة الذكي',
+              subtitle: 'اشرح درساً أو مصطلحاً أو راجع حالة طبية بمساعدة الذكاء الاصطناعي',
+              icon: Icons.smart_toy_rounded,
+              accent: const Color(0xFF7C3AED),
+              onTap: () => _openAndRefreshSync(const AiAssistantPage()),
+            ),
+          if (PlatformConfig.instance.isSystemEnabled('community_enabled'))
+            PremiumSectionData(
+              id: 'community',
+              title: 'مجتمع لمحة',
+              subtitle: 'انضم إلى النقاشات وتفاعل مع الطلاب والمدربين',
+              icon: Icons.people_alt_rounded,
+              accent: const Color(0xFF0891B2),
+              onTap: () => _openAndRefreshSync(const CommunityPage()),
+            ),
+        ],
+      ),
+    ];
+
+    final visibleSections = sections.where((g) => g.sections.isNotEmpty).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        PremiumSectionHeader(
+          title: 'مركز التعلم والإنجازات',
+          subtitle: 'أدوار تعلمك الكاملة — مكتبتك، اختباراتك، شهاداتك، وخدماتك التعليمية',
+          badge: certs > 0 ? certs : null,
+        ),
+        const SizedBox(height: 16),
+        for (final group in visibleSections) ...[
+          PremiumGroupShell(
+            group: group,
+            onSectionTap: (section) => section.onTap(),
+          ),
+          if (group != visibleSections.last) const SizedBox(height: 18),
         ],
       ],
     );
