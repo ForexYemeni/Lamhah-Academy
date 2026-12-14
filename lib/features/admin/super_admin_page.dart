@@ -1233,8 +1233,8 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
       'سيتم حذف "$entityName": ${selected[displayColumn]} (المعرف: ${id.substring(0, 8)}...)',
       () async {
         if ((filterRole == 'student' || filterRole == 'instructor') && table == 'profiles') {
-          // Hard-delete user (profile + auth.users) via SECURITY DEFINER RPC
-          await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': id, 'p_confirm': true});
+          // Hard-delete user with CASCADE (profile + auth.users + all dependent test data) via SECURITY DEFINER RPC
+          await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': id, 'p_confirm': true, 'p_cascade': true});
         } else if (table == 'profiles') {
           await supabase.from('profiles').update({'account_status': 'suspended'}).eq(idColumn, id);
         } else {
