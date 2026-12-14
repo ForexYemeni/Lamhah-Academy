@@ -440,6 +440,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
 
   String get _status {
     final s = (widget.status ?? 'suspended').toLowerCase();
+    if (s.contains('archived') || s.contains('deleted')) return 'archived';
     if (s.contains('banned')) return 'banned';
     if (s.contains('pending')) return 'pending';
     if (s.contains('email') || s.contains('verif')) return 'unverified';
@@ -449,6 +450,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
   String get _title {
     switch (_status) {
       case 'banned': return 'تم حظر حسابك';
+      case 'archived': return 'تمت أرشفة الحساب';
       case 'pending': return 'الحساب قيد المراجعة';
       case 'unverified': return 'يرجى تأكيد بريدك الإلكتروني';
       default: return 'الحساب موقوف مؤقتاً';
@@ -457,9 +459,10 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
 
   String get _msg {
     final custom = settings['banned_message']?.toString() ?? '';
-    if (custom.isNotEmpty) return custom;
+    if (custom.isNotEmpty && _status == 'banned') return custom;
     switch (_status) {
       case 'banned': return 'تم حظر حسابك بشكل دائم من قِبل الإدارة. يرجى التواصل مع الدعم الفني للاستفسار.';
+      case 'archived': return 'تمت أرشفة هذا الحساب من قِبل الإدارة. البيانات محفوظة لكن لا يمكن تسجيل الدخول. يرجى التواصل مع الدعم الفني إذا كنت تعتقد أن هذا خطأ.';
       case 'pending': return 'حسابك قيد المراجعة من قِبل الإدارة. سيتم تفعيله قريباً.';
       case 'unverified': return 'يرجى تفقد بريدك الإلكتروني والضغط على رابط التأكيد لتفعيل الحساب.';
       default: return 'حسابك موقوف مؤقتاً. يرجى التواصل مع الدعم الفني.';
@@ -469,6 +472,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
   IconData get _icon {
     switch (_status) {
       case 'banned': return Icons.block_rounded;
+      case 'archived': return Icons.inventory_2_rounded;
       case 'pending': return Icons.hourglass_empty_rounded;
       case 'unverified': return Icons.mark_email_unread_rounded;
       default: return Icons.warning_amber_rounded;
@@ -478,6 +482,7 @@ class _BannedAccountPageState extends State<BannedAccountPage> {
   Color get _color {
     switch (_status) {
       case 'banned': return Colors.redAccent;
+      case 'archived': return Colors.blueGrey;
       case 'pending': return Colors.orangeAccent;
       case 'unverified': return Colors.amber;
       default: return Colors.orange;
