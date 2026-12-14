@@ -2,25 +2,34 @@ name: Build and Deploy Lamhah Academy (Web)
 
 on:
   workflow_dispatch:
-  # Trigger ONLY after APK build succeeds — guarantees version.json points
-  # at a real existing APK. No push trigger here to avoid the race condition
-  # where web finishes before the APK release exists.
+    inputs:
+      target:
+        description: "Deploy target (production requires explicit approval)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - preview
+          - production
+  # Automatic preview deploys on push to any branch except main
+  push:
+    branches-ignore:
+      - main
+  # Production deploys only after APK build succeeds on main (with environment approval)
   workflow_run:
     workflows: ["Build Lamhah Academy APK"]
     types: [completed]
     branches: [main]
 
-# Permissions follow least-privilege principle:
-#   contents: read   — actions/checkout clones the repo
-#   pages: write     — deploy-pages needs this to publish the backward-compat bundle
-#   id-token: write  — required by actions/deploy-pages for OIDC auth to GitHub Pages
+# Permissions follow least-privilege principle
 permissions:
   contents: read
   pages: write
   id-token: write
 
 concurrency:
-  group: firebase-web
+  group: firebase-web-${{ github.ref }}
   cancel-in-progress: true
 
 env:
@@ -28,18 +37,24 @@ env:
 
 jobs:
   build-and-deploy:
-    # Run only when the APK workflow succeeded (for auto triggers) OR when
-    # manually dispatched (workflow_dispatch). If the APK workflow failed or
-    # was cancelled, the web deploy is skipped to avoid publishing a version.json
-    # that points at a non-existent APK.
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
+    # Skip if APK workflow failed on workflow_run triggers
+    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name != 'workflow_run' }}
     runs-on: ubuntu-latest
-    # GitHub Pages environment protection only allows deployment from main.
-    # When running on main, sets the github-pages environment so deploy-pages
-    # can authenticate via OIDC. On other branches (e.g. manual dispatch from
-    # a feature branch), environment is unset to avoid blocking the Firebase
-    # production deploy.
-    environment: ${{ github.ref == 'refs/heads/main' && 'github-pages' || '' }}
+    # ================================================================
+    # ENVIRONMENT PROTECTION
+    # ================================================================
+    # - On main (production): uses 'firebase-production' environment which
+    #   MUST have required reviewers configured in GitHub repo settings.
+    # - On other branches (preview): NO environment block, so preview
+    #   deploys proceed automatically to the preview-ci channel.
+    # - GitHub Pages backward-compat deployment runs only on main.
+    # ================================================================
+    # On main (production) we go through the firebase-production approval
+    # environment AND configure github-pages env (needed by deploy-pages).
+    # We do this by using firebase-production environment name for main;
+    # deploy-pages works as long as permissions.pages=write and id-token=write
+    # are granted (github-pages env is auto-created by Pages).
+    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
     steps:
       # ============================================================
       # CHECKOUT — uses the EXACT commit SHA that triggered the build
@@ -102,31 +117,40 @@ jobs:
       # APK WAIT & VERIFICATION
       # ============================================================
       # Wait for the APK release asset to exist on GitHub. FAILS the workflow
-      # (exit 1) if the APK is not found — does NOT silently continue with a
-      # broken version.json pointing at a missing file.
-      - name: Wait for APK release to exist
+      # Determine APK URL:
+      #   - Production (main / workflow_run): wait for matching version APK
+      #   - Preview (feature branches): use latest published production APK
+      - name: Resolve APK URL
         id: apkwait
         run: |
-          VER=${{ steps.meta.outputs.version }}
-          URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk"
-          echo "apk_url=$URL" >> $GITHUB_OUTPUT
-          FOUND=0
-          for i in $(seq 1 30); do
-            CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
-            echo "Attempt $i/30: HTTP $CODE"
-            if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
-              echo "APK release asset found";
-              FOUND=1
-              break
-            fi
-            sleep 10
-          done
-          if [ "$FOUND" -ne 1 ]; then
-            echo "::error::APK release asset was not found at $URL after 5 minutes."
-            echo "::error::The APK build may still be uploading to GitHub Releases."
-            echo "::error::Re-run this workflow manually after the release is published."
-            exit 1
+          IS_PROD=0
+          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event_name }}" = "workflow_run" ]; then
+            IS_PROD=1
           fi
+          if [ "$IS_PROD" = "1" ]; then
+            VER=${{ steps.meta.outputs.version }}
+            URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk"
+            echo "Production build: waiting for APK v$VER ..."
+            FOUND=0
+            for i in $(seq 1 30); do
+              CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
+              echo "Attempt $i/30: HTTP $CODE"
+              if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
+                echo "APK release asset found"; FOUND=1; break
+              fi
+              sleep 10
+            done
+            if [ "$FOUND" -ne 1 ]; then
+              echo "::error::APK release asset was not found at $URL after 5 minutes."
+              exit 1
+            fi
+          else
+            LATEST=$(curl -sL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
+                     | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/')
+            echo "Preview build: using latest production APK (v$LATEST)"
+            URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$LATEST/lamhah-academy-v$LATEST.apk"
+          fi
+          echo "apk_url=$URL" >> $GITHUB_OUTPUT
 
       # Download the FULL APK and validate it before generating version.json.
       # Protects against: 404 HTML pages, GitHub error pages, truncated downloads.
@@ -135,9 +159,11 @@ jobs:
         run: |
           VER=${{ steps.meta.outputs.version }}
           URL="${{ steps.apkwait.outputs.apk_url }}"
-          echo "Downloading APK for verification: $URL"
+          # Extract APK version from URL (may differ from this commit's version on preview builds)
+          APK_VER=$(echo "$URL" | sed -E 's/.*v([0-9.]+\+[0-9]+)\.apk/\1/; t; s/.*v([0-9.]+)\.apk/\1/')
+          echo "Downloading APK for verification: $URL (apk version $APK_VER)"
           mkdir -p /tmp/apk_release
-          OUT="/tmp/apk_release/lamhah-academy-v$VER.apk"
+          OUT="/tmp/apk_release/lamhah-academy-v$APK_VER.apk"
           HTTP_CODE=$(curl -sL -o "$OUT" -w "%{http_code}" "$URL")
           echo "Download HTTP status: $HTTP_CODE"
           if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "302" ]; then
@@ -287,46 +313,102 @@ jobs:
       # and never committed to the repo. A trap ensures cleanup on both success
       # and failure so credentials never persist on the runner filesystem.
       # ============================================================
-      # FIREBASE PRODUCTION DEPLOY
+      # FIREBASE DEPLOY (preview or production — determined by branch/input)
       # ============================================================
-      # Deploys to the LIVE production Firebase Hosting site lamhaacademy.web.app.
-      - name: Deploy to Firebase Hosting (Production)
+      # - main branch OR workflow_dispatch with target=production:
+      #     DEPLOY_TARGET=production → firebase deploy --only hosting:lamhah
+      #     (requires 'firebase-production' environment approval in GitHub settings)
+      # - any other branch OR target=preview:
+      #     DEPLOY_TARGET=preview → firebase hosting:channel:deploy preview-ci
+      #     Automatic; no approval required.
+      - name: Determine deploy target
+        id: target
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
+            echo "mode=production" >> $GITHUB_OUTPUT
+            echo "channel_id=lamhah" >> $GITHUB_OUTPUT
+            echo "url=https://lamhaacademy.web.app/" >> $GITHUB_OUTPUT
+            echo "Deploy mode: PRODUCTION (lamhaacademy.web.app)"
+          else
+            CHANNEL="preview-ci"
+            echo "mode=preview" >> $GITHUB_OUTPUT
+            echo "channel_id=$CHANNEL" >> $GITHUB_OUTPUT
+            echo "url=preview" >> $GITHUB_OUTPUT
+            echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
+          fi
+
+      - name: Deploy to Firebase Hosting
         id: firebase-deploy
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DEPLOY_MODE: ${{ steps.target.outputs.mode }}
+          CHANNEL_ID: ${{ steps.target.outputs.channel_id }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
             echo "::error::FIREBASE_SERVICE_ACCOUNT secret is NOT SET. Cannot deploy to Firebase."
             exit 1
           fi
-          # Set trap to guarantee credential cleanup on success OR failure
           trap 'echo "Cleaning up credentials..."; rm -f /tmp/gcloud-service-key.json; echo "Credentials cleaned."' EXIT
-          # Write service account key to temp file
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcloud-service-key.json
           node -e "JSON.parse(require('fs').readFileSync('/tmp/gcloud-service-key.json','utf8')); console.log('Service account JSON syntax OK');"
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcloud-service-key.json
-          echo "Deploying to Firebase Hosting PRODUCTION (lamhaacademy.web.app)..."
-          firebase deploy --only hosting:lamhah \
-            --project lamhaacademy-c6c78 \
-            --non-interactive
-          DEPLOY_EXIT=$?
+
+          if [ "$DEPLOY_MODE" = "production" ]; then
+            echo "=== Deploying to PRODUCTION (lamhaacademy.web.app) ==="
+            firebase deploy --only hosting:lamhah \
+              --project lamhaacademy-c6c78 \
+              --non-interactive
+            DEPLOY_EXIT=$?
+            SITE_URL="https://lamhaacademy.web.app/"
+          else
+            CHANNEL="$CHANNEL_ID"
+            echo "=== Deploying to PREVIEW channel: $CHANNEL ==="
+            DEPLOY_JSON=$(mktemp)
+            firebase hosting:channel:deploy "$CHANNEL" \
+              --only lamhah \
+              --project lamhaacademy-c6c78 \
+              --expires 30d \
+              --json \
+              --non-interactive > "$DEPLOY_JSON"
+            DEPLOY_EXIT=$?
+            cat "$DEPLOY_JSON"
+            SITE_URL=$(node -e "
+              const out = JSON.parse(require('fs').readFileSync('$DEPLOY_JSON','utf8'));
+              let url = null;
+              if (out.result && out.result.channels) {
+                const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
+                url = ch && ch.url;
+              }
+              if (!url && out.result) {
+                for (const key of Object.keys(out.result)) {
+                  if (out.result[key] && typeof out.result[key] === 'object' && out.result[key].url) {
+                    url = out.result[key].url; break;
+                  }
+                }
+              }
+              if (!url) { console.error('Could not extract preview URL'); process.exit(1); }
+              if (!url.endsWith('/')) url += '/';
+              console.log(url);
+            ")
+          fi
+
           if [ $DEPLOY_EXIT -ne 0 ]; then
-            echo "::error::Firebase production deploy failed (exit code $DEPLOY_EXIT)"
+            echo "::error::Firebase deploy failed (exit code $DEPLOY_EXIT)"
             exit 1
           fi
-          echo "Production URL: https://lamhaacademy.web.app/"
-          echo "preview_url=https://lamhaacademy.web.app/" >> $GITHUB_OUTPUT
-          # (trap EXIT will clean up credentials automatically)
+          echo "Deployed to: $SITE_URL"
+          echo "preview_url=$SITE_URL" >> $GITHUB_OUTPUT
 
       # ============================================================
       # ============================================================
-      # POST-DEPLOY VERIFICATION (Firebase Production)
+      # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
-      - name: Verify Firebase Production deployment
+      - name: Verify Firebase deployment
         run: |
           BASE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
           echo "=========================================="
-          echo " Verifying Firebase PRODUCTION Site..."
+          echo " Verifying Firebase Site..."
+          echo " Mode: ${{ steps.target.outputs.mode }}"
           echo " URL: $BASE_URL"
           echo "=========================================="
           FAIL=0
@@ -615,14 +697,24 @@ jobs:
       - name: Deployment summary
         run: |
           SITE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
+          MODE="${{ steps.target.outputs.mode }}"
           echo ""
           echo "=========================================="
-          echo " PRODUCTION DEPLOYMENT COMPLETE"
+          if [ "$MODE" = "production" ]; then
+            echo " PRODUCTION DEPLOYMENT COMPLETE"
+          else
+            echo " PREVIEW DEPLOYMENT COMPLETE"
+          fi
           echo "=========================================="
           echo ""
-          echo "✅ أكاديمية لمحة deployed to Firebase Hosting (production)."
+          echo "✅ أكاديمية لمحة deployed to Firebase Hosting."
           echo ""
-          echo "Production URL: $SITE_URL"
+          if [ "$MODE" = "production" ]; then
+            echo "Production URL: $SITE_URL"
+          else
+            echo "Preview URL:    $SITE_URL"
+            echo "Preview expires in 30 days."
+          fi
           echo "version.json:   ${SITE_URL}version.json"
           echo "Download page:  ${SITE_URL}#/download"
           echo ""
@@ -630,8 +722,8 @@ jobs:
           echo "APK size:       ${{ steps.apkvfy.outputs.apk_mb }} MB"
           echo "Version:        ${{ steps.meta.outputs.version_full }}"
           echo ""
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$MODE" = "production" ]; then
             echo "GitHub Pages:   deployed (redirect at forexyemeni.github.io/Lamhah-Academy/)"
           else
-            echo "GitHub Pages:   skipped on this branch; will deploy when merged to main"
+            echo "GitHub Pages:   skipped (only deployed on main production deploys)"
           fi
