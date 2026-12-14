@@ -364,9 +364,11 @@ jobs:
             CHANNEL="$CHANNEL_ID"
             echo "=== Deploying to PREVIEW channel: $CHANNEL ==="
             DEPLOY_JSON=$(mktemp)
-            # --expires 30d: long-lived channel; deploying again to the SAME channel
-            # replaces content without changing URL. The canonical preview URL is:
-            #   https://lamhaacademy-c6c78--<channel>.web.app/
+            # IMPORTANT: when using --only <target>, firebase deploys to the Hosting
+            # SITE bound to that target (per .firebaserc: target "lamhah" → site "lamhaacademy").
+            # Channel URL format: https://<SITE>--<CHANNEL>.web.app/
+            # (NOT the project ID; channels are per SITE.)
+            # We capture the authoritative URL from firebase CLI JSON output.
             firebase hosting:channel:deploy "$CHANNEL" \
               --only lamhah \
               --project lamhaacademy-c6c78 \
@@ -374,30 +376,29 @@ jobs:
               --json \
               --non-interactive > "$DEPLOY_JSON"
             DEPLOY_EXIT=$?
+            echo "=== Firebase CLI response ==="
             cat "$DEPLOY_JSON"
+            echo ""
             SITE_URL=$(node -e "
-              const out = JSON.parse(require('fs').readFileSync('$DEPLOY_JSON','utf8'));
-              let url = null;
+              const fs = require('fs');
+              const out = JSON.parse(fs.readFileSync('$DEPLOY_JSON','utf8'));
+              let url = null, site = null;
+              // firebase JSON: result.channels is keyed by channel ID, each entry has url + site
               if (out.result && out.result.channels) {
-                const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
-                url = ch && ch.url;
+                const chKey = '$CHANNEL' in out.result.channels ? '$CHANNEL' : Object.keys(out.result.channels)[0];
+                const ch = out.result.channels[chKey];
+                if (ch) { url = ch.url; site = ch.site || chKey; }
               }
-              if (!url && out.result) {
-                for (const key of Object.keys(out.result)) {
-                  if (out.result[key] && typeof out.result[key] === 'object' && out.result[key].url) {
-                    url = out.result[key].url; break;
-                  }
-                }
-              }
-              // Fallback: canonical URL for this channel (same channel → same URL)
               if (!url) {
-                url = 'https://lamhaacademy-c6c78--' + '$CHANNEL' + '.web.app/';
+                // Fallback: site is 'lamhaacademy' (from target mapping in .firebaserc)
+                url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
               }
               if (!url.endsWith('/')) url += '/';
-              console.log(url);
+              process.stdout.write(url);
+              process.stderr.write('(site=' + (site||'lamhaacademy') + ')');
             ")
-            # Also output the canonical preview URL as a job output for the summary
-            echo "canonical_preview_url=https://lamhaacademy-c6c78--${CHANNEL}.web.app/" >> $GITHUB_OUTPUT
+            echo "Resolved preview URL: $SITE_URL"
+            echo "canonical_preview_url=${SITE_URL}" >> $GITHUB_OUTPUT
           fi
 
           if [ $DEPLOY_EXIT -ne 0 ]; then
@@ -704,8 +705,7 @@ jobs:
       # ============================================================
       - name: Deployment summary
         run: |
-          SITE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
-          CANONICAL="${{ steps.firebase-deploy.outputs.canonical_preview_url }}"
+          SITE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
           MODE="${{ steps.target.outputs.mode }}"
           SHORT_SHA="${GITHUB_SHA::7}"
           DEPLOY_TIME=$(date -u +"%Y-%m-%d %H:%M UTC")
@@ -723,9 +723,8 @@ jobs:
           if [ "$MODE" = "production" ]; then
             echo "Production URL: $SITE_URL"
           else
-            echo "Preview URL (canonical, fixed): ${CANONICAL:-$SITE_URL}"
-            echo "Preview URL (deployed):        $SITE_URL"
-            echo "Preview expires in 30 days. Same channel = same URL."
+            echo "Preview URL (stable): $SITE_URL"
+            echo "Preview expires in 30 days. Same channel (preview-ci) = same URL."
           fi
           echo "version.json:   ${SITE_URL}version.json"
           echo "Download page:  ${SITE_URL}#/download"
