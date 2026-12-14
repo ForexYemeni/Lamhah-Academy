@@ -427,6 +427,11 @@ jobs:
           cp "$DEPLOY_JSON" ci-deploy-info/firebase-deploy-response.json
           printf '%s' "$SITE_URL" > ci-deploy-info/deployed-url.txt
 
+      - name: Save debug log for artifact
+        if: always()
+        run: |
+          mkdir -p ci-deploy-info
+          if [ -f /tmp/fb_deploy.log ]; then cp /tmp/fb_deploy.log ci-deploy-info/firebase-deploy.log; fi
       - name: Upload deploy info artifact
         if: always()
         uses: actions/upload-artifact@v4
