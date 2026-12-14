@@ -9,7 +9,7 @@ import '../live/live_sessions_page.dart';
 import '../medical/medical_atlas_page.dart';
 import '../medical/medical_cases_page.dart';
 import '../staff/staff_pages.dart' show StaffAdminPage;
-// TODO: UserManagementPage temporarily hidden while Dart errors are resolved
+// UserManagementPage is disabled while full feature is being stabilized.
 // import 'user_management_page.dart';
 
 // ======================================================
@@ -35,7 +35,7 @@ class _SuperAdminPageState extends State<SuperAdminPage>
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 8, vsync: this); // TODO: restore 9 when UserManagementPage is ready
+    _tabController = TabController(length: 8, vsync: this);
     _tabController.addListener(() {
       // Refresh stats when returning to overview
       if (_tabController.index == 0 && !_tabController.indexIsChanging) loadStats();
@@ -78,7 +78,6 @@ class _SuperAdminPageState extends State<SuperAdminPage>
           tabAlignment: TabAlignment.start,
           tabs: const [
             Tab(icon: Icon(Icons.dashboard_rounded), text: 'نظرة عامة'),
-            // TODO: restore Tab(groups_rounded, 'المستخدمون') when UserManagementPage is ready
             Tab(icon: Icon(Icons.people_alt_rounded), text: 'الموظفون'),
             Tab(icon: Icon(Icons.smart_toy_rounded), text: 'الذكاء الاصطناعي'),
             Tab(icon: Icon(Icons.app_registration_rounded), text: 'الأنظمة'),
@@ -93,7 +92,6 @@ class _SuperAdminPageState extends State<SuperAdminPage>
         controller: _tabController,
         children: [
           _buildOverview(),
-          // TODO: restore UserManagementPage() when Dart errors are resolved
           const _EmbeddedStaffAdmin(),
           const _EmbeddedAiAdmin(),
           const _SystemContentHub(),
@@ -1235,7 +1233,7 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
       () async {
         if ((filterRole == 'student' || filterRole == 'instructor') && table == 'profiles') {
           // Hard-delete user (profile + auth.users) via SECURITY DEFINER RPC
-          await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': id});
+          await supabase.rpc('admin_hard_delete_user', params: {'p_user_id': id, 'p_confirm': true});
         } else if (table == 'profiles') {
           await supabase.from('profiles').update({'account_status': 'suspended'}).eq(idColumn, id);
         } else {
