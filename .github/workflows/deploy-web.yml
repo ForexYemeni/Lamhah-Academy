@@ -364,10 +364,6 @@ jobs:
             CHANNEL="$CHANNEL_ID"
             echo "=== Deploying to PREVIEW channel: $CHANNEL ==="
             DEPLOY_JSON=$(mktemp)
-            # IMPORTANT: preview channel URLs for Hosting TARGET 'lamhah' are on the SITE
-            # 'lamhaacademy' (see .firebaserc target mapping), format:
-            #   https://lamhaacademy--<channel>.web.app/
-            # NOT https://<project-id>--<channel>.web.app/
             firebase hosting:channel:deploy "$CHANNEL" \
               --only lamhah \
               --project lamhaacademy-c6c78 \
@@ -375,28 +371,23 @@ jobs:
               --json \
               --non-interactive > "$DEPLOY_JSON"
             DEPLOY_EXIT=$?
-            echo "=== Firebase CLI JSON response ==="
-            cat "$DEPLOY_JSON"
-            echo ""
-            # Authoritative URL from CLI response (parse result.channels[ch].url).
-            # Fallback to known-correct site-based URL if parsing fails.
+            echo "=== Firebase CLI JSON response (truncated) ==="
+            head -c 3000 "$DEPLOY_JSON"; echo ""
+            # Parse URL from firebase CLI JSON response (this is the authoritative URL).
             SITE_URL=$(node -e "
               const fs = require('fs');
-              let out;
-              try { out = JSON.parse(fs.readFileSync('$DEPLOY_JSON','utf8')); } catch(e) { out = {}; }
+              let out; try { out = JSON.parse(fs.readFileSync('$DEPLOY_JSON','utf8')); } catch(e) { out = {}; }
               let url = null;
               if (out.result && out.result.channels) {
                 const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
                 if (ch && ch.url) url = ch.url;
               }
+              // Fallbacks: try site names that could be bound to target 'lamhah'
               if (!url) url = 'https://lamhaacademy--' + '$CHANNEL' + '.web.app/';
               if (!url.endsWith('/')) url += '/';
               console.log(url);
             ")
-            echo "=== Resolved preview URL: $SITE_URL ==="
-            echo "canonical_preview_url=${SITE_URL}" >> $GITHUB_OUTPUT
-            # Wait a few seconds for Firebase CDN to propagate before verification
-            sleep 5
+            echo "=== Parsed preview URL: $SITE_URL ==="
           fi
 
           if [ $DEPLOY_EXIT -ne 0 ]; then
@@ -405,6 +396,7 @@ jobs:
           fi
           echo "Deployed to: $SITE_URL"
           echo "preview_url=$SITE_URL" >> $GITHUB_OUTPUT
+          echo "canonical_preview_url=$SITE_URL" >> $GITHUB_OUTPUT
 
       # ============================================================
       # ============================================================
