@@ -404,19 +404,18 @@ jobs:
           echo "Deployed to: $SITE_URL"
           echo "preview_url=$SITE_URL" >> $GITHUB_OUTPUT
           echo "canonical_preview_url=$SITE_URL" >> $GITHUB_OUTPUT
-          # Write URL to a build artifact file that will be uploaded
-          mkdir -p build/web/ci
-          printf '%s' "$SITE_URL" > build/web/ci/deployed-url.txt
-          # Also set GitHub commit status with the deployed URL
-          echo "Setting commit status for URL: $SITE_URL"
-          curl -s -X POST \
-            -H "Authorization: token $GITHUB_TOKEN" \
-            -H "Accept: application/vnd.github+json" \
-            "https://api.github.com/repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
-            -d "{\"state\":\"success\",\"context\":\"deployed-url\",\"description\":\"$SITE_URL\",\"target_url\":\"$SITE_URL\"}" \
-            -w "\nHTTP_STATUS:%{http_code}\n" || echo "curl failed"
+          # Save firebase JSON response for artifact upload
+          mkdir -p ci-deploy-info
+          cp "$DEPLOY_JSON" ci-deploy-info/firebase-deploy-response.json
+          printf '%s' "$SITE_URL" > ci-deploy-info/deployed-url.txt
 
-      # ============================================================
+      - name: Upload deploy info artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-deploy-info
+          path: ci-deploy-info/
+
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
