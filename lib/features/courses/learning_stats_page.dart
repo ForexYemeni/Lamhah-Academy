@@ -66,6 +66,17 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
       final totalTabSwitches = attempts.fold<int>(0, (sum, a) => sum + ((a['tab_switches'] as num?)?.toInt() ?? 0));
 
       // 3. Per-course progress
+      // Fetch this user's lesson_progress once (not per course) to keep the page fast
+      List<Map<String, dynamic>> progList = [];
+      try {
+        final progRaw = await _supabase
+            .from('lesson_progress')
+            .select('completed, watch_percent, last_position_seconds, total_duration_seconds, lesson_id')
+            .eq('student_id', uid);
+        progList = List<Map<String, dynamic>>.from(progRaw as List);
+      } catch (_) {
+        progList = [];
+      }
       final List<Map<String, dynamic>> courseStats = [];
       for (final e in enrollments) {
         final cid = e['course_id'].toString();
@@ -74,16 +85,6 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
         int doneLessons = 0;
         double avgPct = 0;
         int totalWatchSec = 0;
-        List<Map<String, dynamic>> progList = [];
-        try {
-          final progRaw = await _supabase
-              .from('lesson_progress')
-              .select('completed, watch_percent, last_position_seconds, total_duration_seconds, lesson_id')
-              .eq('student_id', uid);
-          progList = List<Map<String, dynamic>>.from(progRaw as List);
-        } catch (_) {
-          progList = [];
-        }
         try {
           final lessonsRaw = await _supabase
               .from('lessons')
@@ -116,31 +117,34 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
       final List<Map<String, dynamic>> difficult = [];
       try {
         List<dynamic> lessonsRaw = [];
-        try {
-          lessonsRaw = await _supabase
-              .from('lessons')
-              .select('id, title, content_type, section_id, course_sections(course_id, courses(title))')
-              .limit(100);
-        } catch (_) {
+        final enrolledCourseIds = enrollments
+            .map((e) => e['course_id']?.toString())
+            .where((id) => id != null && id.isNotEmpty)
+            .toSet()
+            .toList();
+        if (enrolledCourseIds.isNotEmpty) {
           try {
-            lessonsRaw = await _supabase.from('lessons').select('id, title, content_type').limit(100);
+            lessonsRaw = await _supabase
+                .from('lessons')
+                .select('id, title, content_type, section_id, course_sections!inner(course_id, courses(title))')
+                .inFilter('course_sections.course_id', enrolledCourseIds)
+                .limit(100);
           } catch (_) {
-            lessonsRaw = [];
+            try {
+              lessonsRaw = await _supabase
+                  .from('lessons')
+                  .select('id, title, content_type, course_sections!inner(course_id)')
+                  .inFilter('course_sections.course_id', enrolledCourseIds)
+                  .limit(100);
+            } catch (_) {
+              lessonsRaw = [];
+            }
           }
         }
-        List<dynamic> progRaw = [];
-        try {
-          progRaw = await _supabase
-              .from('lesson_progress')
-              .select('lesson_id, watch_percent, completed')
-              .eq('student_id', uid);
-        } catch (_) {
-          progRaw = [];
-        }
+        // Reuse the already-fetched lesson_progress (single query per page load)
         final progMap = <String, Map<String, dynamic>>{};
-        for (final p in progRaw) {
-          final m = Map<String, dynamic>.from(p as Map);
-          progMap[m['lesson_id'].toString()] = m;
+        for (final p in progList) {
+          progMap[p['lesson_id'].toString()] = p;
         }
         for (final l in lessonsRaw) {
           final lm = Map<String, dynamic>.from(l as Map);
@@ -197,7 +201,7 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error = e.toString();
+        _error = 'حدث خطأ غير متوقع أثناء تحميل الإحصائيات. المحاولة تتم تلقائياً عند إعادة الفتح.';
         _loading = false;
       });
     }

@@ -336,9 +336,104 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
   String? roleId;
   bool saving = false;
 
+  // --- User-ID identity verification ---
+  String? _profileName;
+  String? _profileEmail;
+  String? _profileRole;
+  String? _profilePhone;
+  String? _profileStatus;
+  bool _profileVerified = false;
+  String? _profileError;
+
+  void _resetProfile() {
+    _profileName = null;
+    _profileEmail = null;
+    _profileRole = null;
+    _profilePhone = null;
+    _profileStatus = null;
+    _profileVerified = false;
+    _profileError = null;
+  }
+
+  String _roleLabel(String? r) {
+    switch (r) {
+      case 'student': return 'طالب';
+      case 'instructor': return 'مدرب';
+      case 'admin':
+      case 'superadmin':
+      case 'super_admin': return 'مدير';
+      case 'staff': return 'موظف';
+      default: return r ?? '—';
+    }
+  }
+
+  String _statusLabel(String? s) {
+    switch (s) {
+      case 'active': return 'نشط';
+      case 'suspended': return 'موقوف';
+      case 'banned': return 'محظور';
+      case 'archived': return 'مؤرشف';
+      default: return s ?? '—';
+    }
+  }
+
+  Future<void> _lookupProfile() async {
+    _resetProfile();
+    final uid = userIdCtrl.text.trim();
+    if (!_uuidReg.hasMatch(uid)) {
+      _profileError = 'صيغة المعرف غير صالحة — يجب أن يكون بصيغة UUID';
+      if (mounted) setState(() {});
+      return;
+    }
+    try {
+      final prof = await supabase.from('profiles')
+          .select('full_name, role, phone, account_status')
+          .eq('id', uid)
+          .maybeSingle();
+      if (prof == null) {
+        _profileError = 'المعرف لا يشير إلى أي مستخدم موجود. تحقق من المعرف أولاً.';
+      } else {
+        _profileName = prof['full_name']?.toString();
+        _profileRole = prof['role']?.toString();
+        _profilePhone = prof['phone']?.toString();
+        _profileStatus = prof['account_status']?.toString();
+        // البريد الإلكتروني مطابق عبر admin_list_users (يتطلب صلاحية عرض المستخدمين)
+        try {
+          final rows = await supabase.rpc('admin_list_users');
+          if (rows is List) {
+            for (final r in rows) {
+              final m = Map<String, dynamic>.from(r as Map);
+              if (m['id']?.toString() == uid) {
+                _profileEmail = m['email']?.toString();
+                break;
+              }
+            }
+          }
+        } catch (_) {}
+        _profileVerified = true;
+      }
+    } catch (e) {
+      _profileError = 'تعذر التحقق من المستخدم. أعد المحاولة لاحقاً.';
+    }
+    if (mounted) setState(() {});
+  }
+
+  void _onUserIdChanged() {
+    final uid = userIdCtrl.text.trim();
+    if (!_uuidReg.hasMatch(uid)) {
+      _resetProfile();
+      if (mounted) setState(() {});
+      return;
+    }
+    _lookupProfile();
+  }
+
   @override
   void initState() {
     super.initState();
+    if (widget.member == null) {
+      userIdCtrl.addListener(_onUserIdChanged);
+    }
     final m = widget.member;
     if (m != null) {
       userIdCtrl.text = m['user_id'].toString();
@@ -353,6 +448,7 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
 
   @override
   void dispose() {
+    userIdCtrl.removeListener(_onUserIdChanged);
     userIdCtrl.dispose();
     jobTitleCtrl.dispose();
     salaryCtrl.dispose();
@@ -371,6 +467,10 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
     }
     if (widget.member == null && !_uuidReg.hasMatch(userIdCtrl.text.trim())) {
       showMessage(context, 'صيغة معرف المستخدم غير صالحة — يجب أن يكون بصيغة UUID حقيقية (مثال: 7b3f9b9e-....)', isError: true);
+      return;
+    }
+    if (widget.member == null && !_profileVerified) {
+      showMessage(context, 'تحقق من هوية هذا المعرف (انظر بطاقة التأكيد بالأعلى) قبل إتمام التعيين.', isError: true);
       return;
     }
     setState(() => saving = true);
@@ -435,6 +535,65 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
     }
   }
 
+  Widget _buildIdentityCard() {
+    final uid = userIdCtrl.text.trim();
+    if (_profileVerified && _profileName != null) {
+      final detail = [
+        if ((_profileEmail ?? '').isNotEmpty) _profileEmail!,
+        'الدور: ${_roleLabel(_profileRole)}',
+        'الحالة: ${_statusLabel(_profileStatus)}',
+        if ((_profilePhone ?? '').isNotEmpty) _profilePhone!,
+      ].join(' • ');
+      return Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 4),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: Colors.green.shade50,
+            border: Border.all(color: Colors.green.shade200),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(children: [
+            const Icon(Icons.verified_user_rounded, color: Colors.green, size: 22),
+            const SizedBox(width: 10),
+            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(_profileName!, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+              const SizedBox(height: 2),
+              Text(detail, style: const TextStyle(fontSize: 11.5, color: Colors.black54)),
+              const SizedBox(height: 4),
+              Text('المعرف: $uid', style: const TextStyle(fontFamily: 'monospace', fontSize: 9.5, color: Colors.black38), maxLines: 1, overflow: TextOverflow.ellipsis),
+            ])),
+            Icon(Icons.check_circle_rounded, color: Colors.green.shade600, size: 18),
+          ]),
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: 8, bottom: 4),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: _profileError == null ? Colors.blue.shade50 : Colors.orange.shade50,
+          border: Border.all(color: _profileError == null ? Colors.blue.shade200 : Colors.orange.shade300),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(children: [
+          Icon(_profileError == null ? Icons.hourglass_top_rounded : Icons.error_outline_rounded, color: _profileError == null ? Colors.blue.shade700 : Colors.orange.shade800, size: 20),
+          const SizedBox(width: 8),
+          Expanded(child: Text(
+            _profileError ?? 'جارٍ التحقق من هوية المستخدم...',
+            style: TextStyle(fontSize: 12, color: _profileError == null ? Colors.blue.shade900 : Colors.orange.shade900),
+          )),
+        ]),
+      ),
+    );
+  }
+
+  Widget _identityCardWidget() {
+    if (userIdCtrl.text.trim().isEmpty) return const SizedBox.shrink();
+    return _buildIdentityCard();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -472,13 +631,16 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
                                     return;
                                   }
                                   userIdCtrl.text = t;
-                                  if (mounted) showMessage(context, '✅ تم اللصق بنجاح');
+                                  if (mounted) {
+                                    showMessage(context, '✅ تم اللصق بنجاح');
+                                    _lookupProfile();
+                                  }
                                 },
                               ),
                               IconButton(
                                 tooltip: 'مسح',
                                 icon: const Icon(Icons.clear_rounded, size: 20),
-                                onPressed: () => userIdCtrl.clear(),
+                                onPressed: () { userIdCtrl.clear(); _resetProfile(); setState(() {}); },
                               ),
                             ]),
                           ),
@@ -490,11 +652,12 @@ class _StaffMemberEditorPageState extends State<_StaffMemberEditorPage> {
                         const SizedBox(width: 4),
                         const Expanded(
                           child: Text(
-                            'انسخ المعرف من صفحة المستخدمين (زر النسخ بجانب كل مستخدم) ثم الصقه هنا.',
+                            'انسخ المعرف من صفحة إدارة المستخدمين (زر النسخ بجانب كل مستخدم) ثم الصقه هنا.',
                             style: TextStyle(fontSize: 11.5, color: Colors.black54),
                           ),
                         ),
                       ]),
+                      _identityCardWidget(),
                       const SizedBox(height: 12),
                     ],
                     if (widget.roles.isNotEmpty)
