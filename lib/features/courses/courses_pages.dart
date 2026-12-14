@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
@@ -2712,6 +2713,17 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   Duration _audioPosition = Duration.zero;
   Duration _audioDuration = Duration.zero;
 
+  // Periodic in-video quiz state
+  bool _periodicQuizShown = false;
+  int _periodicQuizInterval = 0;
+  String? _periodicQuizQuestionId;
+  int _lastPeriodicQuizAt = 0; // seconds
+  // Text lesson reading tracking
+  final ScrollController _scrollController = ScrollController();
+  double _textReadPercent = 0;
+  DateTime? _lessonOpenedAt;
+  Timer? _textReadTimer;
+
   Map<String, dynamic> get lesson => widget.lessons[currentIndex];
 
   /// Send progress to server (throttled to every 10 seconds)
@@ -2811,6 +2823,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           _saveWatchProgress(force: true);
         } else {
           _saveWatchProgress();
+          _checkPeriodicQuiz();
         }
       }
     });
@@ -2830,7 +2843,126 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _saveWatchProgress(force: true);
     _disposeVideo();
     _audioPlayer.dispose();
+    _textReadTimer?.cancel();
+    _scrollController.dispose();
     super.dispose();
+  }
+
+  // Text lesson reading tracking: estimate progress via scroll position + time
+  void _updateTextReadProgress() {
+    if (!mounted || !widget.isEnrolled) return;
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final maxExtent = pos.maxScrollExtent;
+    if (maxExtent <= 0) {
+      // Short content (no scroll): mark 100% after 5s
+      if (_lessonOpenedAt != null && DateTime.now().difference(_lessonOpenedAt!).inSeconds >= 5) {
+        _textReadPercent = 100;
+      }
+    } else {
+      final viewH = pos.viewportDimension;
+      final scrollPct = ((pos.pixels + viewH) / (maxExtent + viewH) * 100).clamp(0.0, 100.0);
+      // Combine scroll % with minimum time heuristic (don't mark 100% if just quick-scroll)
+      final elapsed = _lessonOpenedAt != null ? DateTime.now().difference(_lessonOpenedAt!).inSeconds : 0;
+      // Require minimum 10 seconds + scrolled to bottom for 100%, otherwise scroll %
+      if (scrollPct >= 95 && elapsed >= 10) {
+        _textReadPercent = 100;
+      } else {
+        _textReadPercent = scrollPct;
+      }
+    }
+    _currentWatchPercent = _textReadPercent;
+    if (_textReadPercent >= 95 && !_progressMarkedComplete) {
+      _progressMarkedComplete = true;
+      _saveWatchProgress(force: true);
+    } else {
+      _saveWatchProgress();
+    }
+    if (mounted) setState(() {});
+  }
+
+  // Periodic in-video quiz check: called during video/audio playback
+  Future<void> _checkPeriodicQuiz() async {
+    if (_periodicQuizShown) return;
+    if (_periodicQuizInterval <= 0 || _periodicQuizQuestionId == null) return;
+    if (_currentPosition <= 0 || _currentDuration <= 0) return;
+    // Don't fire in last 30s
+    if (_currentPosition >= _currentDuration - 30) return;
+    // Only fire after reaching N seconds since last quiz (or start)
+    if (_currentPosition - _lastPeriodicQuizAt < _periodicQuizInterval) return;
+    _periodicQuizShown = true;
+    _lastPeriodicQuizAt = _currentPosition;
+    // Pause video
+    _videoController?.pause();
+    if (_ytController != null) {
+      _ytController!.runJavaScript('if(player)player.pauseVideo();');
+    }
+    await _audioPlayer.pause();
+    if (!mounted) return;
+    await _showPeriodicQuizDialog();
+    _periodicQuizShown = false;
+  }
+
+  Future<void> _showPeriodicQuizDialog() async {
+    try {
+      final qRow = await supabase
+          .from('quiz_questions')
+          .select('id, question, question_type, options, points')
+          .eq('id', _periodicQuizQuestionId!)
+          .maybeSingle();
+      if (qRow == null || !mounted) return;
+      final opts = (qRow['options'] as List?) ?? [];
+      final qt = qRow['question_type']?.toString() ?? 'single_choice';
+      int? chosenInt;
+      bool? chosenBool;
+      final ctrl = TextEditingController();
+      final result = await showDialog<bool>(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) => AlertDialog(
+          title: const Text('📝 سؤال مراجعة سريع'),
+          content: SingleChildScrollView(child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            const Text('يجب الإجابة على هذا السؤال قبل متابعة المشاهدة.', style: TextStyle(fontSize: 12, color: Colors.black54)),
+            const SizedBox(height: 12),
+            Text(qRow['question']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+            const SizedBox(height: 12),
+            if (qt == 'true_false')
+              Row(children: [
+                Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, title: const Text('صح'), value: true, groupValue: chosenBool, onChanged: (v) => setSt(() => chosenBool = v))),
+                Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, title: const Text('خطأ'), value: false, groupValue: chosenBool, onChanged: (v) => setSt(() => chosenBool = v))),
+              ])
+            else if (qt == 'short_answer' || qt == 'fill_blank')
+              TextField(controller: ctrl, decoration: appInput('إجابتك', Icons.edit_rounded))
+            else
+              Column(children: opts.asMap().entries.map((e) => RadioListTile<int>(
+                contentPadding: EdgeInsets.zero,
+                title: Text(e.value.toString(), style: const TextStyle(fontSize: 12)),
+                value: e.key, groupValue: chosenInt, onChanged: (v) => setSt(() => chosenInt = v),
+              )).toList()),
+          ])),
+          actions: [
+            FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () {
+              if (qt == 'single_choice' && chosenInt == null) return;
+              if (qt == 'true_false' && chosenBool == null) return;
+              if ((qt == 'short_answer' || qt == 'fill_blank') && ctrl.text.trim().isEmpty) return;
+              Navigator.pop(ctx, true);
+            }, child: const Text('إجابة ومتابعة')),
+          ],
+        )),
+      );
+      ctrl.dispose();
+      if (result == true && mounted) {
+        // Resume playback (don't reveal correctness to avoid distraction — this is
+        // a reinforcement checkpoint; real assessment happens in formal quizzes)
+        _videoController?.play();
+        if (_ytController != null) {
+          _ytController!.runJavaScript('if(player)player.playVideo();');
+        }
+        await _audioPlayer.resume();
+      }
+    } catch (_) {
+      _periodicQuizShown = false;
+    }
   }
 
   void _disposeVideo() {
@@ -2895,10 +3027,25 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     mediaUrl ??= extUrl.isNotEmpty ? extUrl : null;
 
     if (!mounted) return;
+    // Read periodic quiz config for this lesson
+    _periodicQuizInterval = (lesson['periodic_quiz_interval_seconds'] as num?)?.toInt() ?? 0;
+    _periodicQuizQuestionId = lesson['periodic_quiz_question_id']?.toString();
+    _periodicQuizShown = false;
+    _lastPeriodicQuizAt = 0;
+    _textReadPercent = 0;
+    _lessonOpenedAt = DateTime.now();
+
     setState(() {
       resolvedMediaUrl = mediaUrl;
       loadingMedia = false;
     });
+
+    // Start text reading timer for text lessons
+    _textReadTimer?.cancel();
+    if (cType == 'text') {
+      if (_scrollController.hasClients) _scrollController.jumpTo(0);
+      _textReadTimer = Timer.periodic(const Duration(seconds: 5), (_) => _updateTextReadProgress());
+    }
 
     if (mediaUrl != null && cType == 'video') {
       if (_isYoutubeUrl(mediaUrl)) {
@@ -3060,6 +3207,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 _saveWatchProgress(force: true);
               } else {
                 _saveWatchProgress();
+                // Periodic quiz check (non-blocking)
+                if (v.isPlaying) _checkPeriodicQuiz();
               }
             }
             setState(() {});
@@ -3180,6 +3329,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         ),
       ),
       body: ListView(
+        controller: _scrollController,
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
         children: [
           // Media Player Stage
@@ -3335,6 +3485,36 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                       ? 'سيتم تمييز الدرس كمكتمل تلقائياً عند مشاهدة 95% من الفيديو'
                       : 'سيتم تمييز الدرس كمكتمل تلقائياً عند الاستماع لـ 95% من المقطع',
                     style: const TextStyle(fontSize: 11, color: Colors.black54),
+                  )),
+              ]),
+            ),
+            const SizedBox(height: 10),
+          ],
+          // Progress indicator for text lessons
+          if (widget.isEnrolled && cType == 'text') ...[
+            const SizedBox(height: 6),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: LamhahColors.softBlue, borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  const Icon(Icons.menu_book_rounded, size: 18, color: LamhahColors.navy),
+                  const SizedBox(width: 8),
+                  const Text('تقدم القراءة:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                  const Spacer(),
+                  Text('${_textReadPercent.toStringAsFixed(0)}%', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: _textReadPercent>=95 ? Colors.green : LamhahColors.navy)),
+                ]),
+                const SizedBox(height: 8),
+                ClipRRect(borderRadius: BorderRadius.circular(6), child: LinearProgressIndicator(
+                  value: (_textReadPercent/100).clamp(0.0, 1.0),
+                  minHeight: 8,
+                  backgroundColor: Colors.white,
+                  valueColor: AlwaysStoppedAnimation<Color>(_textReadPercent>=95 ? Colors.green : LamhahColors.gold),
+                )),
+                if (!isDone && _textReadPercent < 95)
+                  const Padding(padding: EdgeInsets.only(top: 6), child: Text(
+                    'تابع القراءة والتمرير لأسفل — سيتم تسجيل الإكمال تلقائياً عند قراءة 95% من المحتوى',
+                    style: TextStyle(fontSize: 11, color: Colors.black54),
                   )),
               ]),
             ),

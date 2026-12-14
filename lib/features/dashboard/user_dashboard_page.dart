@@ -8,6 +8,7 @@ import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
+import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart';
 import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -1217,6 +1218,13 @@ class _UserDashboardState extends State<UserDashboard> {
             title: 'الاختبارات التقييمية',
             subtitle: 'خُض الاختبارات التفاعلية وتعرّف على نتيجتك الفورية',
             onTap: () => _openAndRefresh(const StudentQuizzesHubPage()),
+          ),
+          _LuxuryTileData(
+            icon: Icons.insights_rounded,
+            accent: const Color(0xFF0891B2),
+            title: 'إحصائيات التعلم',
+            subtitle: 'تابع تقدمك في الدورات ونتائج الاختبارات والدروس التي تحتاج مراجعة',
+            onTap: () => _openAndRefresh(const LearningStatsPage()),
           ),
           _LuxuryTileData(
             icon: Icons.workspace_premium_rounded,

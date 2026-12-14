@@ -524,26 +524,32 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
   late final TextEditingController pointsCtrl;
   late final TextEditingController shortAnswerCtrl;
   late List<TextEditingController> optionCtrls;
+  // Multi-select: indices of correct options
+  final Set<int> _multiCorrectIndices = {};
+  // Matching: list of (left, right) pairs
+  late List<_MatchPair> _matchPairs;
+  // Ordering: ordered list of item controllers (correct order is the order entered)
+  late List<TextEditingController> _orderCtrls;
   String qType = 'single_choice';
   int correctIndex = 0;
-  bool tfAnswer = true; // true=صح / false=خطأ
+  bool tfAnswer = true;
   String shortCorrect = '';
 
   static const _typeLabels = {
     'single_choice': 'اختيار من متعدد',
+    'multi_select': 'اختيار متعدد (أكثر من إجابة)',
     'true_false': 'صح / خطأ',
     'short_answer': 'إجابة قصيرة',
+    'fill_blank': 'املأ الفراغ',
+    'matching': 'مطابقة (توصيل)',
+    'ordering': 'ترتيب (تسلسل صحيح)',
   };
 
   @override
   void initState() {
     super.initState();
-    questionCtrl = TextEditingController(
-      text: widget.question?['question']?.toString() ?? '',
-    );
-    pointsCtrl = TextEditingController(
-      text: (widget.question?['points'] ?? 1).toString(),
-    );
+    questionCtrl = TextEditingController(text: widget.question?['question']?.toString() ?? '');
+    pointsCtrl = TextEditingController(text: (widget.question?['points'] ?? 1).toString());
     shortAnswerCtrl = TextEditingController();
 
     final existingType = widget.question?['question_type']?.toString();
@@ -552,39 +558,86 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
     }
 
     final rawOpts = (widget.question?['options'] as List?) ?? [];
-    if (rawOpts.isNotEmpty) {
-      optionCtrls = rawOpts
-          .map((o) => TextEditingController(text: o.toString()))
-          .toList();
+    final ec = widget.existingCorrect;
+
+    // Default initializations
+    if (rawOpts.isNotEmpty && (qType == 'single_choice' || qType == 'multi_select')) {
+      optionCtrls = rawOpts.map((o) => TextEditingController(text: o.toString())).toList();
     } else {
       optionCtrls = List.generate(4, (_) => TextEditingController());
     }
 
-    final ec = widget.existingCorrect;
+    // Matching pairs
+    _matchPairs = [];
+    if (qType == 'matching' && rawOpts.isNotEmpty) {
+      // options is a list of {"l":"..","r":".."} pairs
+      for (final p in rawOpts) {
+        if (p is Map) {
+          _matchPairs.add(_MatchPair(
+            TextEditingController(text: p['l']?.toString() ?? ''),
+            TextEditingController(text: p['r']?.toString() ?? ''),
+          ));
+        }
+      }
+    }
+    if (_matchPairs.isEmpty) _matchPairs = List.generate(3, (_) => _MatchPair(TextEditingController(), TextEditingController()));
+
+    // Ordering items
+    _orderCtrls = [];
+    if (qType == 'ordering' && rawOpts.isNotEmpty) {
+      _orderCtrls = rawOpts.map((o) => TextEditingController(text: o.toString())).toList();
+    }
+    if (_orderCtrls.isEmpty) _orderCtrls = List.generate(3, (_) => TextEditingController());
+
     if (qType == 'true_false') {
       if (ec is bool) tfAnswer = ec;
       else if (ec == true || ec == 1 || ec == 'true' || ec == '1') tfAnswer = true;
       else tfAnswer = false;
-    } else if (qType == 'short_answer') {
+    } else if (qType == 'short_answer' || qType == 'fill_blank') {
       shortCorrect = ec?.toString() ?? '';
       shortAnswerCtrl.text = shortCorrect;
+    } else if (qType == 'multi_select') {
+      if (ec is List) {
+        for (final v in ec) {
+          if (v is int) _multiCorrectIndices.add(v);
+          else if (v is num) _multiCorrectIndices.add(v.toInt());
+        }
+      }
+      correctIndex = 0;
+    } else if (qType == 'matching') {
+      // correct_answers is {leftIdx: rightIdx} — correct order is 0→0,1→1 etc. as entered
+    } else if (qType == 'ordering') {
+      // correct_answers is [0,1,2,...] — the order as entered
     } else {
       if (ec is int) correctIndex = ec;
       else if (ec is num) correctIndex = ec.toInt();
     }
   }
 
-  void _addOption() {
-    setState(() => optionCtrls.add(TextEditingController()));
-  }
-
+  void _addOption() { setState(() => optionCtrls.add(TextEditingController())); }
   void _removeOption(int idx) {
     if (optionCtrls.length <= 2) return;
     setState(() {
       optionCtrls[idx].dispose();
       optionCtrls.removeAt(idx);
+      _multiCorrectIndices.removeWhere((i) => i == idx);
+      final shifted = <int>{};
+      for (final i in _multiCorrectIndices) { shifted.add(i > idx ? i - 1 : i); }
+      _multiCorrectIndices
+        ..clear()
+        ..addAll(shifted);
       if (correctIndex >= optionCtrls.length) correctIndex = optionCtrls.length - 1;
     });
+  }
+  void _addMatchPair() { setState(() => _matchPairs.add(_MatchPair(TextEditingController(), TextEditingController()))); }
+  void _removeMatchPair(int idx) {
+    if (_matchPairs.length <= 2) return;
+    setState(() { _matchPairs[idx].dispose(); _matchPairs.removeAt(idx); });
+  }
+  void _addOrderItem() { setState(() => _orderCtrls.add(TextEditingController())); }
+  void _removeOrderItem(int idx) {
+    if (_orderCtrls.length <= 2) return;
+    setState(() { _orderCtrls[idx].dispose(); _orderCtrls.removeAt(idx); });
   }
 
   @override
@@ -593,6 +646,8 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
     pointsCtrl.dispose();
     shortAnswerCtrl.dispose();
     for (final c in optionCtrls) { c.dispose(); }
+    for (final p in _matchPairs) { p.dispose(); }
+    for (final c in _orderCtrls) { c.dispose(); }
     super.dispose();
   }
 
@@ -605,149 +660,148 @@ class _QuestionFormDialogState extends State<_QuestionFormDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            TextField(
-              controller: questionCtrl,
-              maxLines: 3,
-              decoration: appInput('نص السؤال', Icons.help_outline),
-            ),
+            TextField(controller: questionCtrl, maxLines: 3, decoration: appInput('نص السؤال', Icons.help_outline)),
             const SizedBox(height: 12),
-            TextField(
-              controller: pointsCtrl,
-              keyboardType: TextInputType.number,
-              decoration: appInput('درجة السؤال', Icons.grade_outlined),
-            ),
+            TextField(controller: pointsCtrl, keyboardType: TextInputType.number, decoration: appInput('درجة السؤال', Icons.grade_outlined)),
             const SizedBox(height: 12),
             DropdownButtonFormField<String>(
               value: qType,
               decoration: appInput('نوع السؤال', Icons.category_rounded),
-              items: _typeLabels.entries
-                  .map((e) => DropdownMenuItem(value: e.key, child: Text(e.value)))
-                  .toList(),
+              items: _typeLabels.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value, style: const TextStyle(fontSize: 12)))).toList(),
               onChanged: (v) => setState(() => qType = v ?? 'single_choice'),
             ),
             const SizedBox(height: 14),
+            // ---------- SINGLE CHOICE ----------
             if (qType == 'single_choice') ...[
-              const Text('الخيارات (اختر الإجابة الصحيحة):',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const Text('الخيارات (اختر الإجابة الصحيحة):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               const SizedBox(height: 8),
               ...optionCtrls.asMap().entries.map((entry) {
                 final idx = entry.key;
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Row(children: [
-                    Radio<int>(
-                      value: idx,
-                      groupValue: correctIndex,
-                      activeColor: Colors.green,
-                      onChanged: (v) => setState(() => correctIndex = v ?? 0),
-                    ),
-                    Expanded(
-                      child: TextField(
-                        controller: entry.value,
-                        decoration: InputDecoration(
-                          labelText: 'الخيار ${idx + 1}',
-                          isDense: true,
-                          border: const OutlineInputBorder(),
-                          suffixIcon: optionCtrls.length > 2
-                              ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _removeOption(idx))
-                              : null,
-                        ),
-                      ),
-                    ),
-                  ]),
-                );
+                return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+                  Radio<int>(value: idx, groupValue: correctIndex, activeColor: Colors.green,
+                    onChanged: (v) => setState(() => correctIndex = v ?? 0)),
+                  Expanded(child: TextField(controller: entry.value,
+                    decoration: InputDecoration(labelText: 'الخيار ${idx + 1}', isDense: true, border: const OutlineInputBorder(),
+                      suffixIcon: optionCtrls.length > 2 ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _removeOption(idx)) : null))),
+                ]));
               }),
-              TextButton.icon(
-                onPressed: _addOption,
-                icon: const Icon(Icons.add, size: 18),
-                label: const Text('إضافة خيار'),
-              ),
+              TextButton.icon(onPressed: _addOption, icon: const Icon(Icons.add, size: 18), label: const Text('إضافة خيار')),
+            // ---------- MULTI SELECT ----------
+            ] else if (qType == 'multi_select') ...[
+              const Text('الخيارات (علّم ✅ على جميع الإجابات الصحيحة):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 8),
+              ...optionCtrls.asMap().entries.map((entry) {
+                final idx = entry.key;
+                return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+                  Checkbox(value: _multiCorrectIndices.contains(idx), activeColor: Colors.green,
+                    onChanged: (v) => setState(() { if (v == true) _multiCorrectIndices.add(idx); else _multiCorrectIndices.remove(idx); })),
+                  Expanded(child: TextField(controller: entry.value,
+                    decoration: InputDecoration(labelText: 'الخيار ${idx + 1}', isDense: true, border: const OutlineInputBorder(),
+                      suffixIcon: optionCtrls.length > 2 ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _removeOption(idx)) : null))),
+                ]));
+              }),
+              TextButton.icon(onPressed: _addOption, icon: const Icon(Icons.add, size: 18), label: const Text('إضافة خيار')),
+            // ---------- TRUE/FALSE ----------
             ] else if (qType == 'true_false') ...[
-              const Text('الإجابة الصحيحة:',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const Text('الإجابة الصحيحة:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
               const SizedBox(height: 8),
               Row(children: [
-                Expanded(child: RadioListTile<bool>(
-                  title: const Text('صح'),
-                  value: true,
-                  groupValue: tfAnswer,
-                  activeColor: Colors.green,
-                  onChanged: (v) => setState(() => tfAnswer = v ?? true),
-                )),
-                Expanded(child: RadioListTile<bool>(
-                  title: const Text('خطأ'),
-                  value: false,
-                  groupValue: tfAnswer,
-                  activeColor: Colors.red,
-                  onChanged: (v) => setState(() => tfAnswer = v ?? false),
-                )),
+                Expanded(child: RadioListTile<bool>(title: const Text('صح'), value: true, groupValue: tfAnswer, activeColor: Colors.green, onChanged: (v) => setState(() => tfAnswer = v ?? true))),
+                Expanded(child: RadioListTile<bool>(title: const Text('خطأ'), value: false, groupValue: tfAnswer, activeColor: Colors.red, onChanged: (v) => setState(() => tfAnswer = v ?? false))),
               ]),
-            ] else if (qType == 'short_answer') ...[
-              const Text('اكتب الإجابة الصحيحة النموذجية (تقبل أي إجابة تحتوي على هذه الكلمات):',
-                  style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+            // ---------- SHORT ANSWER / FILL BLANK ----------
+            ] else if (qType == 'short_answer' || qType == 'fill_blank') ...[
+              Text(qType == 'fill_blank' ? 'اكتب الكلمة التي تملأ الفراغ (مطابقة دقيقة غير حساسة لحالة الأحرف):'
+                : 'اكتب الإجابة الصحيحة النموذجية:',
+                  style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
               const SizedBox(height: 8),
-              TextField(
-                controller: shortAnswerCtrl,
-                maxLines: 2,
-                decoration: appInput('الإجابة النموذجية', Icons.check_circle_outline),
-              ),
+              TextField(controller: shortAnswerCtrl, maxLines: 2, decoration: appInput('الإجابة النموذجية', Icons.check_circle_outline)),
+            // ---------- MATCHING ----------
+            ] else if (qType == 'matching') ...[
+              const Text('أزواج المطابقة (العمود الأيسر مع العمود الأيمن الصحيح):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 8),
+              ..._matchPairs.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final p = entry.value;
+                return Padding(padding: const EdgeInsets.only(bottom: 10), child: Row(children: [
+                  Expanded(child: TextField(controller: p.left, decoration: InputDecoration(labelText: 'العنصر ${idx+1} (أ)', isDense: true, border: const OutlineInputBorder()))),
+                  const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.swap_horiz, size: 18, color: Colors.grey)),
+                  Expanded(child: TextField(controller: p.right, decoration: InputDecoration(labelText: 'يطابق (ب)', isDense: true, border: const OutlineInputBorder(),
+                    suffixIcon: _matchPairs.length > 2 ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _removeMatchPair(idx)) : null))),
+                ]));
+              }),
+              TextButton.icon(onPressed: _addMatchPair, icon: const Icon(Icons.add, size: 18), label: const Text('إضافة زوج')),
+            // ---------- ORDERING ----------
+            ] else if (qType == 'ordering') ...[
+              const Text('عناصر الترتيب (ادخلها بالترتيب الصحيح من الأول إلى الأخير):', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+              const SizedBox(height: 8),
+              ..._orderCtrls.asMap().entries.map((entry) {
+                final idx = entry.key;
+                return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+                  CircleAvatar(radius: 12, backgroundColor: LamhahColors.navy, child: Text('${idx+1}', style: const TextStyle(color: Colors.white, fontSize: 11))),
+                  const SizedBox(width: 8),
+                  Expanded(child: TextField(controller: entry.value,
+                    decoration: InputDecoration(labelText: 'الخطوة ${idx + 1}', isDense: true, border: const OutlineInputBorder(),
+                      suffixIcon: _orderCtrls.length > 2 ? IconButton(icon: const Icon(Icons.close, size: 18), onPressed: () => _removeOrderItem(idx)) : null))),
+                ]));
+              }),
+              TextButton.icon(onPressed: _addOrderItem, icon: const Icon(Icons.add, size: 18), label: const Text('إضافة عنصر')),
             ],
           ],
         ),
       ),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('إلغاء'),
-        ),
-        FilledButton(
-          style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
-          onPressed: () {
-            final qText = questionCtrl.text.trim();
-            if (qText.isEmpty) return;
-            final pts = num.tryParse(pointsCtrl.text.trim()) ?? 1;
-            final sortOrd = widget.question?['sort_order'] ?? widget.defaultOrder;
-            Map<String, dynamic> payload;
-            if (qType == 'single_choice') {
-              final opts = optionCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
-              if (opts.length < 2) return;
-              final safeCorrect = correctIndex < opts.length ? correctIndex : 0;
-              payload = {
-                'question': qText,
-                'question_type': 'single_choice',
-                'options': opts,
-                'correct_answers': safeCorrect,
-                'points': pts,
-                'sort_order': sortOrd,
-              };
-            } else if (qType == 'true_false') {
-              payload = {
-                'question': qText,
-                'question_type': 'true_false',
-                'options': ['صح', 'خطأ'],
-                'correct_answers': tfAnswer,
-                'points': pts,
-                'sort_order': sortOrd,
-              };
-            } else {
-              final ans = shortAnswerCtrl.text.trim();
-              if (ans.isEmpty) return;
-              payload = {
-                'question': qText,
-                'question_type': 'short_answer',
-                'options': <String>[],
-                'correct_answers': ans,
-                'points': pts,
-                'sort_order': sortOrd,
-              };
-            }
-            Navigator.pop(context, payload);
-          },
-          child: const Text('حفظ السؤال'),
-        ),
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('إلغاء')),
+        FilledButton(style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy), onPressed: () {
+          final qText = questionCtrl.text.trim();
+          if (qText.isEmpty) return;
+          final pts = num.tryParse(pointsCtrl.text.trim()) ?? 1;
+          final sortOrd = widget.question?['sort_order'] ?? widget.defaultOrder;
+          Map<String, dynamic> payload;
+          if (qType == 'single_choice') {
+            final opts = optionCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+            if (opts.length < 2) return;
+            payload = {'question': qText, 'question_type': 'single_choice', 'options': opts, 'correct_answers': correctIndex < opts.length ? correctIndex : 0, 'points': pts, 'sort_order': sortOrd};
+          } else if (qType == 'multi_select') {
+            final opts = optionCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+            if (opts.length < 2) return;
+            final correct = _multiCorrectIndices.where((i) => i < opts.length).toList()..sort();
+            if (correct.isEmpty) return;
+            payload = {'question': qText, 'question_type': 'multi_select', 'options': opts, 'correct_answers': correct, 'points': pts, 'sort_order': sortOrd};
+          } else if (qType == 'true_false') {
+            payload = {'question': qText, 'question_type': 'true_false', 'options': ['صح', 'خطأ'], 'correct_answers': tfAnswer, 'points': pts, 'sort_order': sortOrd};
+          } else if (qType == 'fill_blank') {
+            final ans = shortAnswerCtrl.text.trim(); if (ans.isEmpty) return;
+            payload = {'question': qText, 'question_type': 'fill_blank', 'options': <String>[], 'correct_answers': ans, 'points': pts, 'sort_order': sortOrd};
+          } else if (qType == 'short_answer') {
+            final ans = shortAnswerCtrl.text.trim(); if (ans.isEmpty) return;
+            payload = {'question': qText, 'question_type': 'short_answer', 'options': <String>[], 'correct_answers': ans, 'points': pts, 'sort_order': sortOrd};
+          } else if (qType == 'matching') {
+            final pairs = _matchPairs.where((p) => p.left.text.trim().isNotEmpty && p.right.text.trim().isNotEmpty).toList();
+            if (pairs.length < 2) return;
+            final opts = pairs.map((p) => {'l': p.left.text.trim(), 'r': p.right.text.trim()}).toList();
+            // correct_answers maps each left index (0..n-1) to right index (0..n-1) — by construction 0→0,1→1
+            final correct = <String, int>{};
+            for (var i = 0; i < pairs.length; i++) correct[i.toString()] = i;
+            payload = {'question': qText, 'question_type': 'matching', 'options': opts, 'correct_answers': correct, 'points': pts, 'sort_order': sortOrd};
+          } else if (qType == 'ordering') {
+            final opts = _orderCtrls.map((c) => c.text.trim()).where((s) => s.isNotEmpty).toList();
+            if (opts.length < 2) return;
+            // correct_answers is the array of indices [0,1,..n-1] representing entered order
+            payload = {'question': qText, 'question_type': 'ordering', 'options': opts, 'correct_answers': List<int>.generate(opts.length, (i) => i), 'points': pts, 'sort_order': sortOrd};
+          } else { return; }
+          Navigator.pop(context, payload);
+        }, child: const Text('حفظ السؤال')),
       ],
     );
   }
+}
+
+class _MatchPair {
+  final TextEditingController left;
+  final TextEditingController right;
+  _MatchPair(this.left, this.right);
+  void dispose() { left.dispose(); right.dispose(); }
 }
 
 // ======================================================
@@ -1134,6 +1188,17 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     if (qt == 'multi_select') {
       return answers[qid] is List && (answers[qid] as List).isNotEmpty;
     }
+    if (qt == 'matching') {
+      if (answers[qid] is! Map) return false;
+      final opts = (q['options'] as List?) ?? [];
+      final m = answers[qid] as Map;
+      return m.length == opts.length && m.values.every((v) => v != null);
+    }
+    if (qt == 'ordering') {
+      if (answers[qid] is! List) return false;
+      final opts = (q['options'] as List?) ?? [];
+      return (answers[qid] as List).length == opts.length;
+    }
     return answers.containsKey(qid) && answers[qid] != null;
   }
 
@@ -1184,10 +1249,10 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
         }
       }
     }
-    // Strip shuffle order keys from answers payload
+    // Strip shuffle order keys from answers payload (shuf_, matchR_, ord_)
     final cleanAnswers = <String, dynamic>{};
     answers.forEach((k, v) {
-      if (!k.startsWith('shuf_')) cleanAnswers[k] = v;
+      if (!k.startsWith('shuf_') && !k.startsWith('matchR_') && !k.startsWith('ord_')) cleanAnswers[k] = v;
     });
 
     setState(() => submitting = true);
@@ -1245,47 +1310,131 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     final qt = q['question_type']?.toString() ?? 'single_choice';
     final opts = (q['options'] as List?) ?? [];
     final key = 'shuf_$qid';
-    List<int> order;
-    if (!answers.containsKey(key) && (qt == 'single_choice' || qt == 'multi_select') && opts.length > 1) {
-      order = List<int>.generate(opts.length, (i) => i)..shuffle(Random(q['id'].hashCode));
-      answers[key] = order;
-    } else {
-      order = (answers[key] as List<int>?) ?? List<int>.generate(opts.length, (i) => i);
+
+    // Helper: shuffled order for options-based questions
+    List<int> getShuffledOrder() {
+      if (!answers.containsKey(key) && opts.length > 1) {
+        final o = List<int>.generate(opts.length, (i) => i)..shuffle(Random(q['id'].hashCode ^ 0xA5));
+        answers[key] = o;
+      }
+      return (answers[key] as List<int>?) ?? List<int>.generate(opts.length, (i) => i);
     }
+
     if (qt == 'true_false') {
       return Row(children: [
         Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: true, groupValue: answers[qid] is bool ? answers[qid] : null, title: const Text('صح'), activeColor: Colors.green, onChanged: (val) => setState(() => answers[qid] = true))),
         Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: false, groupValue: answers[qid] is bool ? answers[qid] : null, title: const Text('خطأ'), activeColor: Colors.red, onChanged: (val) => setState(() => answers[qid] = false))),
       ]);
-    } else if (qt == 'short_answer' || qt == 'fill_blank') {
+    }
+    if (qt == 'short_answer' || qt == 'fill_blank') {
       final ctrl = _shortCtrls.putIfAbsent(qid, () => TextEditingController());
       final hint = qt == 'fill_blank' ? 'املأ الفراغ...' : 'اكتب إجابتك هنا...';
       return Padding(padding: const EdgeInsets.only(top: 4), child: TextField(controller: ctrl, maxLines: 2, decoration: appInput(hint, Icons.edit_rounded)));
-    } else if (qt == 'multi_select') {
+    }
+    if (qt == 'multi_select') {
       final selected = (answers[qid] as List?)?.cast<int>() ?? <int>[];
       answers[qid] = selected;
+      final order = getShuffledOrder();
       return Column(children: order.map((origIdx) => CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        value: selected.contains(origIdx),
-        title: Text(opts[origIdx].toString()),
+        contentPadding: EdgeInsets.zero, value: selected.contains(origIdx), title: Text(opts[origIdx].toString()),
         onChanged: (val) => setState(() {
-          if (val == true) {
-            if (!selected.contains(origIdx)) selected.add(origIdx);
-          } else {
-            selected.remove(origIdx);
-          }
+          if (val == true) { if (!selected.contains(origIdx)) selected.add(origIdx); } else { selected.remove(origIdx); }
         }),
       )).toList());
-    } else {
-      // single_choice (default)
-      return Column(children: order.map((origIdx) => RadioListTile<int>(
-        contentPadding: EdgeInsets.zero,
-        value: origIdx,
-        groupValue: answers[qid] is int ? answers[qid] : null,
-        title: Text(opts[origIdx].toString()),
-        onChanged: (val) { if (val != null) setState(() => answers[qid] = val); },
-      )).toList());
     }
+    if (qt == 'matching') {
+      // opts is a list of {"l": "...", "r": "..."} pairs
+      final pairs = opts.map((o) => Map<String, dynamic>.from(o as Map)).toList();
+      // Shuffle right-side labels for the student
+      final rightKey = 'matchR_$qid';
+      List<int> rightOrder;
+      if (!answers.containsKey(rightKey) && pairs.length > 1) {
+        rightOrder = List<int>.generate(pairs.length, (i) => i)..shuffle(Random(q['id'].hashCode ^ 0x3C));
+        answers[rightKey] = rightOrder;
+      } else {
+        rightOrder = (answers[rightKey] as List<int>?) ?? List<int>.generate(pairs.length, (i) => i);
+      }
+      final matchMap = (answers[qid] as Map?) ?? <String, int>{};
+      answers[qid] = matchMap;
+      final rightLabels = rightOrder.map((i) => pairs[i]['r']?.toString() ?? '').toList();
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('اختر من القائمة المنسدلة المطابقة الصحيحة لكل عنصر:', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        const SizedBox(height: 8),
+        ...List.generate(pairs.length, (i) {
+          final leftText = pairs[i]['l']?.toString() ?? '';
+          final currentMatch = matchMap[i.toString()];
+          return Padding(padding: const EdgeInsets.only(bottom: 8), child: Row(children: [
+            Expanded(flex: 2, child: Container(padding: const EdgeInsets.all(10), decoration: BoxDecoration(color: LamhahColors.softBlue, borderRadius: BorderRadius.circular(8)),
+              child: Text(leftText, style: const TextStyle(fontWeight: FontWeight.w600)))),
+            const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_back_rounded, size: 18, color: Colors.grey)),
+            Expanded(flex: 2, child: DropdownButtonFormField<int>(
+              value: currentMatch, isDense: true, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4), hintText: 'اختر'),
+              items: rightOrder.asMap().entries.map((e) => DropdownMenuItem(value: e.value, child: Text(rightLabels[e.key], style: const TextStyle(fontSize: 12)))).toList(),
+              onChanged: (v) => setState(() { if (v != null) matchMap[i.toString()] = v; }),
+            )),
+          ]));
+        }),
+      ]);
+    }
+    if (qt == 'ordering') {
+      // Items are draggable. answer is list of original indices in chosen order
+      final ordKey = 'ord_$qid';
+      if (!answers.containsKey(ordKey)) {
+        final init = List<int>.generate(opts.length, (i) => i)..shuffle(Random(q['id'].hashCode ^ 0x7F));
+        answers[ordKey] = init;
+      }
+      final order = List<int>.from(answers[ordKey] as List);
+      answers[qid] = order;
+      return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        const Text('اسحب العناصر لإعادة ترتيبها بالتسلسل الصحيح (من الأعلى إلى الأسفل):', style: TextStyle(fontSize: 12, color: Colors.black54)),
+        const SizedBox(height: 8),
+        ...List.generate(order.length, (pos) {
+          final origIdx = order[pos];
+          return LongPressDraggable<int>(
+            data: origIdx,
+            axis: Axis.vertical,
+            feedback: Material(elevation: 4, child: Container(padding: const EdgeInsets.all(12), width: 300, decoration: BoxDecoration(color: LamhahColors.gold.withValues(alpha:0.9), borderRadius: BorderRadius.circular(8)),
+              child: Text(opts[origIdx].toString(), style: const TextStyle(fontWeight: FontWeight.bold)))),
+            childWhenDragging: Opacity(opacity: 0.3, child: _orderTile('', pos, Colors.grey.shade300)),
+            child: DragTarget<int>(
+              onWillAcceptWithDetails: (d) => d.data != origIdx,
+              onAcceptWithDetails: (d) {
+                setState(() {
+                  final from = order.indexOf(d.data);
+                  if (from == -1) return;
+                  order.removeAt(from);
+                  order.insert(pos, d.data);
+                  answers[ordKey] = List<int>.from(order);
+                  answers[qid] = List<int>.from(order);
+                });
+              },
+              builder: (ctx, cand, _) => _orderTile(opts[origIdx].toString(), pos, cand.isNotEmpty ? LamhahColors.gold.shade100 : Colors.white),
+            ),
+          );
+        }),
+      ]);
+    }
+    // single_choice (default)
+    final order = getShuffledOrder();
+    return Column(children: order.map((origIdx) => RadioListTile<int>(
+      contentPadding: EdgeInsets.zero, value: origIdx, groupValue: answers[qid] is int ? answers[qid] : null, title: Text(opts[origIdx].toString()),
+      onChanged: (val) { if (val != null) setState(() => answers[qid] = val); },
+    )).toList());
+  }
+
+  Widget _orderTile(String text, int position, Color bg) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(color: bg, border: Border.all(color: Colors.grey.shade300), borderRadius: BorderRadius.circular(8)),
+      child: Row(children: [
+        CircleAvatar(radius: 12, backgroundColor: LamhahColors.navy, child: Text('${position + 1}', style: const TextStyle(color: Colors.white, fontSize: 11))),
+        const SizedBox(width: 10),
+        Icon(Icons.drag_indicator_rounded, color: Colors.grey.shade500, size: 20),
+        const SizedBox(width: 8),
+        Expanded(child: Text(text, style: const TextStyle(fontSize: 13))),
+      ]),
+    );
   }
 
   Widget _buildQuestionCard(Map<String,dynamic> q, int idx) {
@@ -1295,6 +1444,8 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       'short_answer' => ' (إجابة قصيرة)',
       'fill_blank' => ' (املأ الفراغ)',
       'multi_select' => ' (اختيار متعدد)',
+      'matching' => ' (مطابقة/توصيل)',
+      'ordering' => ' (ترتيب)',
       _ => ' (اختيار من متعدد)'
     };
     return Card(margin: const EdgeInsets.only(bottom: 14), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
