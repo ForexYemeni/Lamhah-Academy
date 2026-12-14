@@ -11,11 +11,13 @@ on:
     branches: [main]
 
 # Permissions follow least-privilege principle:
-#   contents: read — actions/checkout clones the repo
-# (pages:write and id-token:write are not needed in preview mode since GitHub
-#  Pages deployment is disabled; they will be re-added when switching to production.)
+#   contents: read   — actions/checkout clones the repo
+#   pages: write     — deploy-pages needs this to publish the backward-compat bundle
+#   id-token: write  — required by actions/deploy-pages for OIDC auth to GitHub Pages
 permissions:
   contents: read
+  pages: write
+  id-token: write
 
 concurrency:
   group: firebase-web
@@ -32,9 +34,12 @@ jobs:
     # that points at a non-existent APK.
     if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name == 'workflow_dispatch' }}
     runs-on: ubuntu-latest
-    # NOTE: 'environment: github-pages' is REMOVED during preview testing because
-    # it requires branch protection rules that block non-main branches. It will
-    # be restored when re-enabling GitHub Pages deployment for production rollout.
+    # GitHub Pages environment protection only allows deployment from main.
+    # When running on main, sets the github-pages environment so deploy-pages
+    # can authenticate via OIDC. On other branches (e.g. manual dispatch from
+    # a feature branch), environment is unset to avoid blocking the Firebase
+    # production deploy.
+    environment: ${{ github.ref == 'refs/heads/main' && 'github-pages' || '' }}
     steps:
       # ============================================================
       # CHECKOUT — uses the EXACT commit SHA that triggered the build
@@ -282,106 +287,46 @@ jobs:
       # and never committed to the repo. A trap ensures cleanup on both success
       # and failure so credentials never persist on the runner filesystem.
       # ============================================================
-      # FIREBASE PREVIEW CHANNEL DEPLOY (for testing — NOT production)
+      # FIREBASE PRODUCTION DEPLOY
       # ============================================================
-      # Uses Firebase Hosting Preview Channel "migration-test" which creates a
-      # temporary URL (e.g. https://lamhah--migration-test-XXXX.web.app) that
-      # expires after 7 days. Does NOT deploy to the live site lamhaacademy.web.app.
-      # After all testing passes, this step will be switched back to 'firebase deploy'
-      # for the production rollout.
-      - name: Deploy to Firebase Hosting (Preview Channel)
+      # Deploys to the LIVE production Firebase Hosting site lamhaacademy.web.app.
+      - name: Deploy to Firebase Hosting (Production)
         id: firebase-deploy
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
           if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
-            echo "::error::============================================================================="
             echo "::error::FIREBASE_SERVICE_ACCOUNT secret is NOT SET. Cannot deploy to Firebase."
-            echo "::error::"
-            echo "::error::Setup instructions:"
-            echo "::error::1. Go to Google Cloud Console -> IAM -> Service Accounts"
-            echo "::error::2. Project: lamhaacademy-c6c78"
-            echo "::error::3. Create account 'firebase-hosting-deploy'"
-            echo "::error::4. Grant role 'Firebase Hosting Admin' ONLY (no Editor/Owner)"
-            echo "::error::5. Keys -> Add Key -> JSON -> download"
-            echo "::error::6. Paste JSON as GitHub Secret: FIREBASE_SERVICE_ACCOUNT"
-            echo "::error::============================================================================="
             exit 1
           fi
           # Set trap to guarantee credential cleanup on success OR failure
           trap 'echo "Cleaning up credentials..."; rm -f /tmp/gcloud-service-key.json; echo "Credentials cleaned."' EXIT
           # Write service account key to temp file
           printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcloud-service-key.json
-          # Validate JSON before attempting deploy
           node -e "JSON.parse(require('fs').readFileSync('/tmp/gcloud-service-key.json','utf8')); console.log('Service account JSON syntax OK');"
           export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcloud-service-key.json
-          # Deploy to PREVIEW CHANNEL "migration-test" (NOT live site)
-          # --json gives machine-readable output including the preview URL
-          # --expires 7d sets the channel to expire in 7 days
-          echo "Deploying to Firebase Hosting Preview Channel: migration-test"
-          firebase hosting:channel:deploy migration-test \
-            --only lamhah \
+          echo "Deploying to Firebase Hosting PRODUCTION (lamhaacademy.web.app)..."
+          firebase deploy --only hosting:lamhah \
             --project lamhaacademy-c6c78 \
-            --expires 7d \
-            --json \
-            --non-interactive > /tmp/firebase_deploy.json
+            --non-interactive
           DEPLOY_EXIT=$?
-          echo "--- firebase-tools output ---"
-          cat /tmp/firebase_deploy.json
-          echo ""
           if [ $DEPLOY_EXIT -ne 0 ]; then
-            echo "::error::Firebase preview channel deploy failed (exit code $DEPLOY_EXIT)"
+            echo "::error::Firebase production deploy failed (exit code $DEPLOY_EXIT)"
             exit 1
           fi
-          # Extract the preview channel URL from JSON output
-          PREVIEW_URL=$(node -e "
-            const out = JSON.parse(require('fs').readFileSync('/tmp/firebase_deploy.json','utf8'));
-            // firebase-tools JSON structure varies by version; try multiple formats:
-            // Format 1: { result: { channels: { migration-test: { url: '...' } } } }
-            // Format 2: { result: { '<channel>': { url: '...' } } }
-            // Format 3: { result: { '<target>': { url: '...', channel: '...' } } }
-            let url = null;
-            if (out.result) {
-              if (out.result.channels) {
-                const ch = out.result.channels['migration-test'] || Object.values(out.result.channels)[0];
-                url = ch && ch.url;
-              }
-              if (!url) {
-                for (const key of Object.keys(out.result)) {
-                  if (out.result[key] && typeof out.result[key] === 'object' && out.result[key].url) {
-                    url = out.result[key].url;
-                    if (url.includes('web.app') || url.includes('firebaseapp.com')) break;
-                  }
-                }
-              }
-            }
-            if (!url) {
-              console.error('Could not extract preview URL from deploy output.');
-              console.error('Full output:', JSON.stringify(out, null, 2));
-              process.exit(1);
-            }
-            if (!url.endsWith('/')) url += '/';
-            console.log(url);
-          ")
-          if [ -z "$PREVIEW_URL" ]; then
-            echo "::error::Failed to extract preview URL from firebase-tools output"
-            exit 1
-          fi
-          echo "Preview URL: $PREVIEW_URL"
-          echo "preview_url=$PREVIEW_URL" >> $GITHUB_OUTPUT
+          echo "Production URL: https://lamhaacademy.web.app/"
+          echo "preview_url=https://lamhaacademy.web.app/" >> $GITHUB_OUTPUT
           # (trap EXIT will clean up credentials automatically)
 
       # ============================================================
       # ============================================================
-      # POST-DEPLOY VERIFICATION (Firebase Preview Channel)
+      # POST-DEPLOY VERIFICATION (Firebase Production)
       # ============================================================
-      # Verifies the preview channel deployment is serving correct content.
-      # Uses the preview URL extracted from the deploy step output.
-      - name: Verify Firebase Preview deployment
+      - name: Verify Firebase Production deployment
         run: |
           BASE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
           echo "=========================================="
-          echo " Verifying Firebase PREVIEW Channel..."
+          echo " Verifying Firebase PRODUCTION Site..."
           echo " URL: $BASE_URL"
           echo "=========================================="
           FAIL=0
@@ -417,38 +362,43 @@ jobs:
               FAIL=1
               return
             fi
-            local vb vbuild vapk vmb
+            local vb vbuild vapk vmb vweb vdl
             vb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).version)" 2>/dev/null)
             vbuild=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).build_number)" 2>/dev/null)
             vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
+            vweb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).web_url||'')" 2>/dev/null)
+            vdl=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).download_page||'')" 2>/dev/null)
             vmb=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.apk_size_mb||'MISSING')" 2>/dev/null)
             echo "PASS $label -> HTTP $code (version=$vb, build=$vbuild, apk_size_mb=$vmb)"
+            echo "  web_url=$vweb"
+            echo "  download_page=$vdl"
             if [ -z "$vapk" ]; then
               echo "::error::FAIL $label -> apk_url is missing/empty"
               FAIL=1
             fi
+            if [ "$vweb" != "https://lamhaacademy.web.app/" ]; then
+              echo "::warning::$label web_url is '$vweb' (expected https://lamhaacademy.web.app/)"
+            fi
           }
           echo "Waiting 8s for Firebase CDN propagation..."
           sleep 8
-          check_http "Preview GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
-          check_json "Preview GET /version.json"       "${BASE_URL}version.json"
-          check_http "Preview GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
-          check_http "Preview GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
-          # flutter_bootstrap.js may or may not exist depending on Flutter version
+          check_http "Production GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
+          check_json "Production GET /version.json"       "${BASE_URL}version.json"
+          check_http "Production GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
+          check_http "Production GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
           FB_CODE=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}flutter_bootstrap.js" || echo "000")
           if [ "$FB_CODE" = "200" ]; then
-            echo "PASS Preview GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
+            echo "PASS Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
           else
-            echo "INFO Preview GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
+            echo "INFO Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
           fi
           # SPA rewrite: a non-root path must return index.html (not 404)
-          dl_code=
           dl_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}download" || echo "000")
           if [ "$dl_code" != "200" ]; then
-            echo "::error::FAIL Preview GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
+            echo "::error::FAIL Production GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
             FAIL=1
           else
-            echo "PASS Preview GET /download (SPA rewrite) -> HTTP $dl_code"
+            echo "PASS Production GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
           # version.json apk_url must be present and non-empty
           vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
@@ -459,21 +409,19 @@ jobs:
             echo "PASS version.json apk_url present: $vapk"
           fi
           if [ "$FAIL" -ne 0 ]; then
-            echo "::error::============================================================================="
-            echo "::error::One or more Firebase preview verification checks FAILED."
-            echo "::error::Fix deployment issues and re-run."
-            echo "::error::============================================================================="
+            echo "::error::One or more Firebase production verification checks FAILED."
             exit 1
           fi
           echo ""
-          echo "All Firebase preview verification checks PASSED."
+          echo "All Firebase production verification checks PASSED."
 
       # ============================================================
-      # GITHUB PAGES BACKWARD-COMPAT LAYER (SKIPPED IN PREVIEW MODE)
+      # GITHUB PAGES BACKWARD-COMPAT LAYER (main branch only)
       # ============================================================
-      # NOTE: GitHub Pages deployment is SKIPPED during preview channel testing
-      # because it modifies the production site at forexyemeni.github.io.
-      # It will be re-enabled when switching to production 'firebase deploy'.
+      # Deploys a small redirect shell to GitHub Pages so that old
+      # forexyemeni.github.io/Lamhah-Academy/bookmark URLs keep working.
+      # Pages deployment is restricted to the main branch because
+      # the github-pages environment requires branch protection rules.
       #
       # CRITICAL: version.json must be served as raw JSON, NOT redirected.
       # GitHub Pages serves files that physically exist in the artifact directly,
@@ -488,7 +436,7 @@ jobs:
       #   - Uses window.location.replace() so the old URL doesn't stay in history
       # SKIPPED in preview mode (would update production GitHub Pages)
       - name: Build GitHub Pages backward-compat bundle
-        if: false
+        if: github.ref == 'refs/heads/main'
         run: |
           PAGES_DIR="build/pages-redirect"
           mkdir -p "$PAGES_DIR"
@@ -590,20 +538,20 @@ jobs:
       # ============================================================
       # SKIPPED in preview mode
       - name: Setup GitHub Pages
-        if: false
+        if: github.ref == 'refs/heads/main'
         id: pages
         uses: actions/configure-pages@v5
 
       # SKIPPED in preview mode
       - name: Upload Pages backward-compat artifact
-        if: false
+        if: github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/pages-redirect
 
       # SKIPPED in preview mode
       - name: Deploy to GitHub Pages (backward compat)
-        if: false
+        if: github.ref == 'refs/heads/main'
         id: pages-deployment
         uses: actions/deploy-pages@v4
 
@@ -615,7 +563,7 @@ jobs:
       # live at this point and Pages is just the backward-compat layer.
       # SKIPPED in preview mode
       - name: Verify GitHub Pages backward-compat deployment
-        if: false
+        if: github.ref == 'refs/heads/main'
         run: |
           echo "=========================================="
           echo " Verifying GitHub Pages backward-compat..."
@@ -666,29 +614,24 @@ jobs:
       # ============================================================
       - name: Deployment summary
         run: |
-          PREVIEW_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
+          SITE_URL="${{ steps.firebase-deploy.outputs.preview_url }}"
           echo ""
           echo "=========================================="
-          echo " PREVIEW DEPLOYMENT COMPLETE"
+          echo " PRODUCTION DEPLOYMENT COMPLETE"
           echo "=========================================="
           echo ""
-          echo "⚠️  This is a PREVIEW CHANNEL deployment (migration-test)."
-          echo "   The live site https://lamhaacademy.web.app/ was NOT modified."
-          echo "   GitHub Pages was NOT modified."
+          echo "✅ أكاديمية لمحة deployed to Firebase Hosting (production)."
           echo ""
-          echo "Preview URL:    $PREVIEW_URL"
-          echo "version.json:   ${PREVIEW_URL}version.json"
-          echo "Download page:  ${PREVIEW_URL}#/download"
-          echo "Channel:        migration-test (expires in 7 days)"
+          echo "Production URL: $SITE_URL"
+          echo "version.json:   ${SITE_URL}version.json"
+          echo "Download page:  ${SITE_URL}#/download"
           echo ""
           echo "APK:            ${{ steps.apkwait.outputs.apk_url }}"
           echo "APK size:       ${{ steps.apkvfy.outputs.apk_mb }} MB"
           echo "Version:        ${{ steps.meta.outputs.version_full }}"
           echo ""
-          echo "After preview is validated:"
-          echo "  1. Change 'firebase hosting:channel:deploy migration-test' back to"
-          echo "     'firebase deploy --only hosting:lamhah'"
-          echo "  2. Remove 'if: false' from GitHub Pages steps"
-          echo "  3. Update verification URLs back to lamhaacademy.web.app"
-          echo "  4. Add Supabase Auth Redirect URLs"
-          echo "  5. Merge to main for production deployment"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            echo "GitHub Pages:   deployed (redirect at forexyemeni.github.io/Lamhah-Academy/)"
+          else
+            echo "GitHub Pages:   skipped on this branch; will deploy when merged to main"
+          fi
