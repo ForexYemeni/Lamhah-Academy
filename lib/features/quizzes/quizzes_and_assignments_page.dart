@@ -1056,7 +1056,16 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
         debugPrint('start_quiz_attempt RPC unavailable (using legacy flow): $e');
       }
 
-      final quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page,max_tab_switches,auto_submit_on_tab_switch').eq('id', quizId).maybeSingle();
+      Map<String, dynamic>? quizMeta;
+      try {
+        quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page,max_tab_switches,auto_submit_on_tab_switch').eq('id', quizId).maybeSingle();
+      } catch (e) {
+        // Fallback: new columns may not exist yet (pre-v3 migration)
+        debugPrint('quiz meta new columns unavailable, using legacy select: $e');
+        try {
+          quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page').eq('id', quizId).maybeSingle();
+        } catch (_) {}
+      }
 
       // Use server-returned values if available, else fall back to client query
       if (sessionInfo == null) {
@@ -1195,10 +1204,22 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       if (_sessionId != null) {
         params['p_session_id'] = _sessionId;
       }
-      final res = await supabase.rpc(
-        'submit_quiz_attempt',
-        params: params,
-      );
+      dynamic res;
+      try {
+        res = await supabase.rpc('submit_quiz_attempt', params: params);
+      } on PostgrestException catch (firstErr) {
+        // Fallback: retry without p_session_id for pre-v3 (legacy) overload
+        if (_sessionId != null) {
+          params.remove('p_session_id');
+          try {
+            res = await supabase.rpc('submit_quiz_attempt', params: params);
+          } catch (_) {
+            throw firstErr;
+          }
+        } else {
+          rethrow;
+        }
+      }
 
       if (!mounted) return;
       setState(() { result = Map<String, dynamic>.from(res as Map); _attemptsLocked = true; });
