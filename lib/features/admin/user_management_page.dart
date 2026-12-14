@@ -44,7 +44,7 @@ class _UserManagementPageState extends State<UserManagementPage> {
     setState(() { _loading = true; _error = false; });
     try {
       final rows = await _supabase.rpc('admin_list_users');
-      _users = List<Map<String, dynamic>>.from(rows as List);
+      _users = (rows as List).map((r) => Map<String, dynamic>.from(r as Map)).toList();
     } catch (e) {
       _error = true;
       _errorMsg = e.toString();
@@ -238,8 +238,8 @@ class _UserCard extends StatelessWidget {
     final email = (user['email'] ?? '').toString();
     final role = (user['role'] ?? 'student').toString();
     final status = (user['account_status'] ?? 'active').toString();
-    final courses = (user['courses_count'] ?? 0) as num;
-    final enrollments = (user['enrollments_count'] ?? 0) as num;
+    final courses = (user['courses_count'] is num) ? (user['courses_count'] as num).toInt() : 0;
+    final enrollments = (user['enrollments_count'] is num) ? (user['enrollments_count'] as num).toInt() : 0;
     final createdAt = DateTime.tryParse(user['created_at']?.toString() ?? '')?.toLocal();
 
     return Card(
@@ -324,7 +324,9 @@ class _UserActionSheetState extends State<_UserActionSheet> {
   Future<void> _loadDeps() async {
     try {
       final res = await _supabase.rpc('admin_get_user_dependencies', params: {'p_user_id': widget.user['id']});
-      if (mounted && res != null) setState(() => _deps = Map<String, dynamic>.from(res as Map));
+      if (mounted && res != null) {
+        setState(() => _deps = Map<String, dynamic>.from(Map<String, dynamic>.from(res as Map)));
+      }
     } catch (e) {
       if (mounted) setState(() => _depsError = e.toString());
     }
@@ -397,10 +399,21 @@ class _UserActionSheetState extends State<_UserActionSheet> {
     final status = (user['account_status'] ?? 'active').toString();
     final name = (user['full_name'] ?? '').toString();
 
-    final blocking = _deps?['blocking_critical'] as Map<String, dynamic>?;
-    final personal = _deps?['personal_data'] as Map<String, dynamic>?;
-    final hasBlockers = blocking != null && blocking.values.any((v) =>
-      (v is num && v.toInt() > 0) || v == true);
+    final blocking = _deps == null ? null : Map<String, dynamic>.from(_deps!['blocking_critical'] as Map);
+    // final personal = _deps?['personal_data'] as Map<String, dynamic>?; // reserved for future use
+    bool hasBlockers = false;
+    int blockingCourseCount = 0;
+    if (blocking != null) {
+      for (final entry in blocking.entries) {
+        final v = entry.value;
+        if (entry.key == 'has_instructor_wallet') {
+          if (v == true) { hasBlockers = true; }
+        } else if (v is num && v.toInt() > 0) {
+          hasBlockers = true;
+          if (entry.key == 'courses') blockingCourseCount = v.toInt();
+        }
+      }
+    }
     final blockingList = <String>[];
     if (blocking != null) {
       const labels = {
@@ -550,12 +563,12 @@ class _UserActionSheetState extends State<_UserActionSheet> {
                     if (!ok) return null;
                     final reason = await _askReason('سبب الأرشفة (اختياري)');
                     if (reason == null) return null;
-                    final res = await _supabase.rpc('admin_archive_user', params: {'p_user_id': user['id'], 'p_reason': reason.isEmpty ? null : reason});
-                    return Map<String, dynamic>.from(res as Map);
+                    await _supabase.rpc('admin_archive_user', params: {'p_user_id': user['id'], 'p_reason': reason.isEmpty ? null : reason});
+                    return {'success': true};
                   }),
                   color: Colors.blueGrey,
                 ),
-              if (role == 'instructor' && ((blocking?['courses'] as num?)?.toInt() ?? 0) > 0)
+              if (role == 'instructor' && blockingCourseCount > 0)
                 _actionButton(
                   icon: Icons.swap_horiz_rounded,
                   label: 'نقل الدورات إلى مدرب آخر',
@@ -577,8 +590,8 @@ class _UserActionSheetState extends State<_UserActionSheet> {
                     // Double confirm
                     final confirm2 = await confirmDeleteDialog(context, 'تأكيد نهائي', 'اكتب تأكيداً نهائياً بأنك تريد حذف هذا الحساب بشكل دائم.');
                     if (!confirm2) return null;
-                    final res = await _supabase.rpc('admin_hard_delete_user', params: {'p_user_id': user['id'], 'p_confirm': true});
-                    return Map<String, dynamic>.from(res as Map);
+                    await _supabase.rpc('admin_hard_delete_user', params: {'p_user_id': user['id'], 'p_confirm': true});
+                    return {'success': true};
                   }),
                 color: Colors.red,
                 isDanger: true,
@@ -622,7 +635,15 @@ class _UserActionSheetState extends State<_UserActionSheet> {
     );
     if (target == null) return null;
 
-    final count = (((_deps?['blocking_critical'] as Map<String, dynamic>?)?['courses']) as num?)?.toInt() ?? 0;
+    int count = 0;
+    final deps = _deps;
+    if (deps != null) {
+      final bc = deps['blocking_critical'];
+      if (bc is Map) {
+        final c = bc['courses'];
+        if (c is num) count = c.toInt();
+      }
+    }
     final ok = await confirmDeleteDialog(context, 'تأكيد نقل الدورات',
       'سيتم نقل $count دورة/دورات من "${user['full_name']}" إلى "${target['full_name']}".\n\nبعد النقل يمكنك أرشفة أو حذف حساب المدرب الأصلي.');
     if (!ok) return null;
@@ -630,13 +651,13 @@ class _UserActionSheetState extends State<_UserActionSheet> {
     final reason = await _askReason('سبب النقل (اختياري)');
     if (reason == null) return null;
 
-    final res = await _supabase.rpc('admin_transfer_instructor_courses', params: {
+    await _supabase.rpc('admin_transfer_instructor_courses', params: {
       'p_from_instructor': user['id'],
       'p_to_instructor': target['id'],
       'p_reason': reason.isEmpty ? null : reason,
     });
     await _loadDeps(); // refresh dependency counts after transfer
-    return Map<String, dynamic>.from(res as Map);
+    return {'success': true, 'courses_transferred': count};
   }
 
   Future<String?> _askReason(String title) async {
