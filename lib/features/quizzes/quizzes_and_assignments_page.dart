@@ -1366,7 +1366,12 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
               child: Text(leftText, style: const TextStyle(fontWeight: FontWeight.w600)))),
             const Padding(padding: EdgeInsets.symmetric(horizontal: 6), child: Icon(Icons.arrow_back_rounded, size: 18, color: Colors.grey)),
             Expanded(flex: 2, child: DropdownButtonFormField<int>(
-              value: currentMatch, isDense: true, decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4), hintText: 'اختر'),
+              value: currentMatch, decoration: const InputDecoration(
+                border: OutlineInputBorder(),
+                contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                hintText: 'اختر',
+                isDense: true,
+              ),
               items: rightOrder.asMap().entries.map((e) => DropdownMenuItem(value: e.value, child: Text(rightLabels[e.key], style: const TextStyle(fontSize: 12)))).toList(),
               onChanged: (v) => setState(() { if (v != null) matchMap[i.toString()] = v; }),
             )),
