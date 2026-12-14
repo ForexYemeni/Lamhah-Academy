@@ -431,6 +431,19 @@ jobs:
           name: firebase-deploy-info
           path: ci-deploy-info/
 
+      - name: Record deployed URL as commit status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEPLOYED_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
+          echo "Recording URL: $DEPLOYED_URL"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="success" \
+            -f context="deployed-url" \
+            -f description="$DEPLOYED_URL" \
+            -f target_url="$DEPLOYED_URL"
+
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
