@@ -951,6 +951,9 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
   Map<String, dynamic>? result;
   int _currentQIndex = 0;
   int _tabSwitches = 0;
+  int _maxTabSwitches = 0;
+  bool _autoSubmitOnTabSwitch = true;
+  String? _sessionId;
   Duration _remaining = Duration.zero;
   Timer? _timer;
   Timer? _tick;
@@ -973,7 +976,11 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       if (started && result == null && !submitting && !timedOut) {
         _tabSwitches++;
-        // Auto-submit if they leave the app (anti-cheat)
+        // BUG-3 FIXED: Auto-submit if max tab switches exceeded and policy enabled
+        if (_maxTabSwitches > 0 && _tabSwitches > _maxTabSwitches && _autoSubmitOnTabSwitch) {
+          submitQuiz(autoSubmit: true);
+          return;
+        }
         if (mounted) setState(() {});
       }
     }
@@ -1035,7 +1042,27 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     setState(() => loading = true);
     try {
       final quizId = widget.quiz['id'].toString();
-      final quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page').eq('id', quizId).maybeSingle();
+
+      // Server-side start (enforces max attempts, sequential lock, returns session id)
+      Map<String, dynamic>? sessionInfo;
+      try {
+        final s = await supabase.rpc('start_quiz_attempt', params: {'p_quiz_id': quizId});
+        sessionInfo = Map<String, dynamic>.from(s as Map);
+        _sessionId = sessionInfo['session_id']?.toString();
+        _maxTabSwitches = (sessionInfo['max_tab_switches'] as num?)?.toInt() ?? 0;
+        _autoSubmitOnTabSwitch = sessionInfo['auto_submit_on_tab_switch'] != false;
+      } catch (e) {
+        // Fallback to client-side if RPC unavailable
+        debugPrint('start_quiz_attempt RPC unavailable (using legacy flow): $e');
+      }
+
+      final quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page,max_tab_switches,auto_submit_on_tab_switch').eq('id', quizId).maybeSingle();
+
+      // Use server-returned values if available, else fall back to client query
+      if (sessionInfo == null) {
+        _maxTabSwitches = (quizMeta?['max_tab_switches'] as num?)?.toInt() ?? 0;
+        _autoSubmitOnTabSwitch = quizMeta?['auto_submit_on_tab_switch'] != false;
+      }
 
       final rows = await supabase
           .from('quiz_questions')
@@ -1044,17 +1071,21 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
           .order('sort_order');
 
       var qList = List<Map<String, dynamic>>.from(rows);
-      if (quizMeta?['shuffle_questions'] == true) {
+      if (quizMeta?['shuffle_questions'] == true || sessionInfo?['shuffle_questions'] == true) {
         qList = _shuffleList(qList);
       }
+      // NOTE: Option shuffle is not enabled client-side because it would require
+      // remapping answer indexes to match server-side answer key order.
+      // Server-side shuffle_options is recorded for future use.
       for (final q in qList) {
-        if (q['question_type']?.toString() == 'short_answer') {
+        final qt = q['question_type']?.toString() ?? 'single_choice';
+        if (qt == 'short_answer' || qt == 'fill_blank') {
           final qid = q['id'].toString();
           _shortCtrls.putIfAbsent(qid, () => TextEditingController());
         }
       }
 
-      final timeLimit = (quizMeta?['time_limit_minutes'] as num?)?.toInt() ?? 0;
+      final timeLimit = (quizMeta?['time_limit_minutes'] as num?)?.toInt() ?? (sessionInfo?['time_limit_minutes'] as num?)?.toInt() ?? 0;
       _startedAt = DateTime.now();
       if (timeLimit > 0) {
         _remaining = Duration(minutes: timeLimit);
@@ -1088,8 +1119,11 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
   bool _isQuestionAnswered(Map<String,dynamic> q) {
     final qid = q['id'].toString();
     final qt = q['question_type']?.toString() ?? 'single_choice';
-    if (qt == 'short_answer') {
+    if (qt == 'short_answer' || qt == 'fill_blank') {
       return (_shortCtrls[qid]?.text.trim().isNotEmpty ?? false);
+    }
+    if (qt == 'multi_select') {
+      return answers[qid] is List && (answers[qid] as List).isNotEmpty;
     }
     return answers.containsKey(qid) && answers[qid] != null;
   }
@@ -1121,11 +1155,14 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       for (final q in questions) {
         final qid = q['id'].toString();
         final qt = q['question_type']?.toString() ?? 'single_choice';
-        if (qt == 'short_answer') {
+        if (qt == 'short_answer' || qt == 'fill_blank') {
           final txt = _shortCtrls[qid]?.text.trim() ?? '';
           if (txt.isEmpty) { showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return; }
           answers[qid] = txt;
-        } else if (!answers.containsKey(qid)) {
+        } else if (qt == 'multi_select') {
+          final sel = answers[qid];
+          if (sel == null || (sel is List && sel.isEmpty)) { showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return; }
+        } else if (!answers.containsKey(qid) || answers[qid] == null) {
           showMessage(context, 'يرجى الإجابة على جميع الأسئلة أولاً', isError: true); return;
         }
       }
@@ -1133,25 +1170,34 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       for (final q in questions) {
         final qid = q['id'].toString();
         final qt = q['question_type']?.toString() ?? 'single_choice';
-        if (qt == 'short_answer') {
+        if (qt == 'short_answer' || qt == 'fill_blank') {
           answers[qid] = _shortCtrls[qid]?.text.trim() ?? '';
         }
       }
     }
+    // Strip shuffle order keys from answers payload
+    final cleanAnswers = <String, dynamic>{};
+    answers.forEach((k, v) {
+      if (!k.startsWith('shuf_')) cleanAnswers[k] = v;
+    });
 
     setState(() => submitting = true);
     try {
-      final payload = jsonDecode(jsonEncode(answers));
+      final payload = jsonDecode(jsonEncode(cleanAnswers));
       final timeLimit = (widget.quiz['time_limit_minutes'] as num?)?.toInt() ?? 0;
       final timeTaken = _startedAt != null ? DateTime.now().difference(_startedAt!).inSeconds : (timeLimit > 0 ? timeLimit*60 - _remaining.inSeconds : null);
+      final params = <String, dynamic>{
+        'p_quiz_id': widget.quiz['id'].toString(),
+        'p_answers': payload,
+        'p_tab_switches': _tabSwitches,
+        'p_time_taken_seconds': timeTaken,
+      };
+      if (_sessionId != null) {
+        params['p_session_id'] = _sessionId;
+      }
       final res = await supabase.rpc(
         'submit_quiz_attempt',
-        params: {
-          'p_quiz_id': widget.quiz['id'].toString(),
-          'p_answers': payload,
-          'p_tab_switches': _tabSwitches,
-          'p_time_taken_seconds': timeTaken,
-        },
+        params: params,
       );
 
       if (!mounted) return;
@@ -1179,7 +1225,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     final opts = (q['options'] as List?) ?? [];
     final key = 'shuf_$qid';
     List<int> order;
-    if (!answers.containsKey(key) && qt == 'single_choice' && opts.length > 1) {
+    if (!answers.containsKey(key) && (qt == 'single_choice' || qt == 'multi_select') && opts.length > 1) {
       order = List<int>.generate(opts.length, (i) => i)..shuffle(Random(q['id'].hashCode));
       answers[key] = order;
     } else {
@@ -1190,10 +1236,27 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
         Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: true, groupValue: answers[qid] is bool ? answers[qid] : null, title: const Text('صح'), activeColor: Colors.green, onChanged: (val) => setState(() => answers[qid] = true))),
         Expanded(child: RadioListTile<bool>(contentPadding: EdgeInsets.zero, value: false, groupValue: answers[qid] is bool ? answers[qid] : null, title: const Text('خطأ'), activeColor: Colors.red, onChanged: (val) => setState(() => answers[qid] = false))),
       ]);
-    } else if (qt == 'short_answer') {
+    } else if (qt == 'short_answer' || qt == 'fill_blank') {
       final ctrl = _shortCtrls.putIfAbsent(qid, () => TextEditingController());
-      return Padding(padding: const EdgeInsets.only(top: 4), child: TextField(controller: ctrl, maxLines: 2, decoration: appInput('اكتب إجابتك هنا...', Icons.edit_rounded)));
+      final hint = qt == 'fill_blank' ? 'املأ الفراغ...' : 'اكتب إجابتك هنا...';
+      return Padding(padding: const EdgeInsets.only(top: 4), child: TextField(controller: ctrl, maxLines: 2, decoration: appInput(hint, Icons.edit_rounded)));
+    } else if (qt == 'multi_select') {
+      final selected = (answers[qid] as List?)?.cast<int>() ?? <int>[];
+      answers[qid] = selected;
+      return Column(children: order.map((origIdx) => CheckboxListTile(
+        contentPadding: EdgeInsets.zero,
+        value: selected.contains(origIdx),
+        title: Text(opts[origIdx].toString()),
+        onChanged: (val) => setState(() {
+          if (val == true) {
+            if (!selected.contains(origIdx)) selected.add(origIdx);
+          } else {
+            selected.remove(origIdx);
+          }
+        }),
+      )).toList());
     } else {
+      // single_choice (default)
       return Column(children: order.map((origIdx) => RadioListTile<int>(
         contentPadding: EdgeInsets.zero,
         value: origIdx,
@@ -1206,7 +1269,13 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
 
   Widget _buildQuestionCard(Map<String,dynamic> q, int idx) {
     final qt = q['question_type']?.toString() ?? 'single_choice';
-    final typeLabel = switch(qt) { 'true_false' => ' (صح/خطأ)', 'short_answer' => ' (إجابة قصيرة)', _ => ' (اختيار من متعدد)' };
+    final typeLabel = switch(qt) {
+      'true_false' => ' (صح/خطأ)',
+      'short_answer' => ' (إجابة قصيرة)',
+      'fill_blank' => ' (املأ الفراغ)',
+      'multi_select' => ' (اختيار متعدد)',
+      _ => ' (اختيار من متعدد)'
+    };
     return Card(margin: const EdgeInsets.only(bottom: 14), child: Padding(padding: const EdgeInsets.all(16), child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('س${idx + 1}: ${q['question']}$typeLabel • ${q['points']} درجة', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 15)),
       const SizedBox(height: 8),

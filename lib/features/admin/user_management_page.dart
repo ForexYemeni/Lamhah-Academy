@@ -17,6 +17,12 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 
+class _ReactivateInfo {
+  final String password;
+  final String reason;
+  _ReactivateInfo({required this.password, required this.reason});
+}
+
 class UserManagementPage extends StatefulWidget {
   const UserManagementPage({super.key});
 
@@ -463,11 +469,18 @@ class _UserActionSheetState extends State<_UserActionSheet> {
                 _actionButton(
                   icon: Icons.verified_user_rounded,
                   label: 'إعادة التفعيل',
-                  sublabel: 'إلغاء الإيقاف/الحظر/الأرشفة والسماح بتسجيل الدخول',
+                  sublabel: 'إلغاء الأرشفة/الحظر وتعيين كلمة مرور مؤقتة للسماح بتسجيل الدخول',
                   onPressed: () => _run('reactivate', () async {
-                    final reasonCtrl = await _askReason('سبب إعادة التفعيل (اختياري)');
-                    if (reasonCtrl == null) return null;
-                    await _supabase.rpc('admin_reactivate_user', params: {'p_user_id': user['id'], 'p_reason': reasonCtrl.isEmpty ? null : reasonCtrl});
+                    final info = await _askReactivateInfo();
+                    if (info == null) return null;
+                    await _supabase.rpc('admin_reactivate_user', params: {
+                      'p_user_id': user['id'],
+                      'p_temporary_password': info.password,
+                      'p_reason': info.reason.isEmpty ? null : info.reason,
+                    });
+                    if (mounted) {
+                      showMessage(context, 'تم إعادة التفعيل. كلمة المرور المؤقتة: ${info.password}\nأعطِها للمستخدم ليقوم بتغييرها بعد تسجيل الدخول.', isError: false);
+                    }
                     return null;
                   }),
                   color: Colors.green,
@@ -735,6 +748,56 @@ class _UserActionSheetState extends State<_UserActionSheet> {
     );
     ctrl.dispose();
     return res;
+  }
+
+  Future<_ReactivateInfo?> _askReactivateInfo() async {
+    final reasonCtrl = TextEditingController();
+    final pwdCtrl = TextEditingController();
+    final res = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('إعادة تفعيل الحساب'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          TextField(
+            controller: pwdCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              labelText: 'كلمة المرور المؤقتة (6 أحرف على الأقل)',
+              hintText: 'ستعطى للمستخدم لتسجيل الدخول',
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: reasonCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              border: OutlineInputBorder(),
+              labelText: 'السبب (اختياري)',
+            ),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          FilledButton(onPressed: () {
+            if (pwdCtrl.text.trim().length < 6) {
+              ScaffoldMessenger.of(ctx).showSnackBar(const SnackBar(content: Text('كلمة المرور يجب أن تكون 6 أحرف على الأقل')));
+              return;
+            }
+            Navigator.pop(ctx, true);
+          }, child: const Text('إعادة التفعيل')),
+        ],
+      ),
+    );
+    if (res != true) {
+      reasonCtrl.dispose();
+      pwdCtrl.dispose();
+      return null;
+    }
+    final info = _ReactivateInfo(password: pwdCtrl.text.trim(), reason: reasonCtrl.text.trim());
+    reasonCtrl.dispose();
+    pwdCtrl.dispose();
+    return info;
   }
 
   Widget _actionButton({required IconData icon, required String label, String? sublabel, required VoidCallback? onPressed, Color color = Colors.black87, bool isDanger = false, Color? textColor}) {

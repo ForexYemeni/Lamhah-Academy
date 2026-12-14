@@ -16,10 +16,17 @@ DROP FUNCTION IF EXISTS public.admin_anonymize_user(uuid, text);
 DROP FUNCTION IF EXISTS public.admin_get_user_dependencies(uuid);
 DROP FUNCTION IF EXISTS public.admin_hard_delete_user(uuid, boolean);
 DROP FUNCTION IF EXISTS public.admin_archive_user(uuid, text);
+DROP FUNCTION IF EXISTS public.admin_transfer_instructor_courses(uuid, uuid, text);
+DROP FUNCTION IF EXISTS public.admin_reactivate_user(uuid, text, text);
+DROP FUNCTION IF EXISTS public.admin_list_users();
+-- v3 educational functions
+DROP FUNCTION IF EXISTS public.start_quiz_attempt(uuid);
+DROP FUNCTION IF EXISTS public.submit_quiz_attempt(uuid, jsonb, integer, integer, uuid);
+DROP FUNCTION IF EXISTS public.submit_quiz_attempt(uuid, jsonb, integer, integer);
+DROP FUNCTION IF EXISTS public.get_course_lesson_state(uuid);
+DROP FUNCTION IF EXISTS public.check_course_ready_for_quiz(uuid);
 -- Note: admin_hard_delete_user(uuid) was dropped by the migration;
--- we do NOT restore the old unsafe uuid-only overload (it deleted users
--- without any blocker checks). If you need it back, restore from prior
--- migration history manually.
+-- we do NOT restore the old unsafe uuid-only overload.
 
 -- 2. Restore courses.instructor_id NOT NULL + NO ACTION FK (original state)
 -- First, assign any NULL instructor_ids to a default admin (CHANGE THIS UUID to your admin).
@@ -48,6 +55,17 @@ DROP FUNCTION IF EXISTS public.admin_archive_user(uuid, text);
 ALTER TABLE public.profiles DROP COLUMN IF EXISTS archived_at;
 ALTER TABLE public.profiles DROP COLUMN IF EXISTS archived_by;
 ALTER TABLE public.profiles DROP COLUMN IF EXISTS archive_reason;
+
+-- 3b. Rollback v3 educational columns/tables
+ALTER TABLE public.quizzes DROP COLUMN IF EXISTS shuffle_options;
+ALTER TABLE public.quizzes DROP COLUMN IF EXISTS max_tab_switches;
+ALTER TABLE public.quizzes DROP COLUMN IF EXISTS auto_submit_on_tab_switch;
+ALTER TABLE public.courses DROP COLUMN IF EXISTS sequential_lock;
+ALTER TABLE public.courses DROP COLUMN IF EXISTS prevent_seek;
+ALTER TABLE public.lessons DROP COLUMN IF EXISTS is_required;
+ALTER TABLE public.lessons DROP COLUMN IF EXISTS periodic_quiz_question_id;
+ALTER TABLE public.lessons DROP COLUMN IF EXISTS periodic_quiz_interval_seconds;
+DROP TABLE IF EXISTS public.quiz_sessions CASCADE;
 
 -- 4. Revoke EXECUTE from public/authenticated on dropped functions (automatic on DROP)
 

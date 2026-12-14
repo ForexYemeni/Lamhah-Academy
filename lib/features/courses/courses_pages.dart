@@ -1238,12 +1238,15 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   bool enrolling = false;
   bool isEnrolled = false;
   bool isAdmin = false;
+  bool sequentialLock = false;
+  bool preventSeek = false;
   int activeTab = 0; // 0 = المنهج والوحدات (أعلى الشاشة افتراضياً), 1 = عن الدورة, 2 = التقييمات
   String? selectedSectionFilter;
   List<Map<String, dynamic>> sections = [];
   Map<String, List<Map<String, dynamic>>> lessonsBySection = {};
   List<Map<String, dynamic>> flatLessons = [];
   Set<String> completedLessonIds = {};
+  Set<String> lockedLessonIds = {};
   Map<String, Map<String, dynamic>> lessonProgressMap = {};
   List<Map<String, dynamic>> reviews = [];
 
@@ -1348,14 +1351,44 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           .eq('is_visible', true)
           .order('created_at', ascending: false);
 
+      // Fetch course lock settings
+      bool seqLock = false;
+      bool prevSeek = false;
+      final lockSet = <String>{};
+      try {
+        final courseMeta = await supabase.from('courses').select('sequential_lock,prevent_seek').eq('id', cid).maybeSingle();
+        seqLock = courseMeta?['sequential_lock'] == true;
+        prevSeek = courseMeta?['prevent_seek'] == true;
+        if (enrolled && uid != null && seqLock) {
+          try {
+            final ls = await supabase.rpc('get_course_lesson_state', params: {'p_course_id': cid});
+            if (ls is Map && ls['lessons'] is List) {
+              for (final l in (ls['lessons'] as List)) {
+                final lm = Map<String, dynamic>.from(l as Map);
+                if (lm['is_locked'] == true) {
+                  lockSet.add(lm['lesson_id'].toString());
+                }
+              }
+            }
+          } catch (e) {
+            debugPrint('lesson state RPC unavailable: $e');
+          }
+        }
+      } catch (e) {
+        debugPrint('course lock settings unavailable: $e');
+      }
+
       if (!mounted) return;
       setState(() {
         isEnrolled = enrolled;
         isAdmin = admin;
+        sequentialLock = seqLock;
+        preventSeek = prevSeek;
         sections = secList;
         lessonsBySection = lMap;
         flatLessons = orderedLessons;
         completedLessonIds = doneSet;
+        lockedLessonIds = lockSet;
         lessonProgressMap = progressMap;
         reviews = List<Map<String, dynamic>>.from(revRows);
         loading = false;
@@ -1433,24 +1466,31 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   }
 
   Future<void> openLessonAtIndex(int index) async {
-    final unlockedList = flatLessons.where((l) {
-      final isOwner =
-          widget.course['instructor_id'] == supabase.auth.currentUser?.id;
-      return isEnrolled || isOwner || isAdmin || l['is_preview'] == true;
+    final isOwner =
+        widget.course['instructor_id'] == supabase.auth.currentUser?.id;
+    final accessibleList = flatLessons.where((l) {
+      final lid = l['id'].toString();
+      final isLocked = lockedLessonIds.contains(lid);
+      return !isLocked && (isEnrolled || isOwner || isAdmin || l['is_preview'] == true);
     }).toList();
 
     final targetId = flatLessons[index]['id'].toString();
-    final unlockedIndex =
-        unlockedList.indexWhere((l) => l['id'].toString() == targetId);
-    if (unlockedIndex < 0) return;
+    if (lockedLessonIds.contains(targetId)) {
+      showMessage(context, 'هذا الدرس مقفل — أكمل الدروس السابقة أولاً');
+      return;
+    }
+    final accessibleIndex =
+        accessibleList.indexWhere((l) => l['id'].toString() == targetId);
+    if (accessibleIndex < 0) return;
 
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => LessonViewerPage(
-          lessons: unlockedList,
-          initialIndex: unlockedIndex,
+          lessons: accessibleList,
+          initialIndex: accessibleIndex,
           isEnrolled: isEnrolled,
+          preventSeek: preventSeek,
           completedIds: completedLessonIds,
           progressMap: lessonProgressMap,
         ),
@@ -2246,10 +2286,11 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   final lid = lesson['id'].toString();
                                   final done = completedLessonIds.contains(lid);
                                   final preview = lesson['is_preview'] == true;
-                                  final canOpen = isEnrolled ||
+                                  final isLocked = lockedLessonIds.contains(lid);
+                                  final canOpen = (isEnrolled ||
                                       preview ||
                                       isOwner ||
-                                      isAdmin;
+                                      isAdmin) && !isLocked;
                                   final cType =
                                       lesson['content_type']?.toString();
                                   final durText = formatDurationAr(
@@ -2370,7 +2411,9 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                           ? () => openLessonAtIndex(globalIdx)
                                           : () => showMessage(
                                                 context,
-                                                'اشترك في الدورة لفتح هذا الدرس ومشاهدته بالكامل',
+                                                isLocked
+                                                    ? 'هذا الدرس مقفل — أكمل الدروس السابقة أولاً'
+                                                    : 'اشترك في الدورة لفتح هذا الدرس ومشاهدته بالكامل',
                                               ),
                                     ),
                                   );
@@ -2626,6 +2669,7 @@ class LessonViewerPage extends StatefulWidget {
   final List<Map<String, dynamic>> lessons;
   final int initialIndex;
   final bool isEnrolled;
+  final bool preventSeek;
   final Set<String> completedIds;
   final Map<String, Map<String, dynamic>> progressMap;
 
@@ -2635,6 +2679,7 @@ class LessonViewerPage extends StatefulWidget {
     required this.initialIndex,
     required this.isEnrolled,
     required this.completedIds,
+    this.preventSeek = false,
     this.progressMap = const {},
   });
 
@@ -2659,6 +2704,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   double _currentWatchPercent = 0;
   int _currentPosition = 0;
   int _currentDuration = 0;
+  int _maxAllowedPosition = 0;
   bool _progressMarkedComplete = false;
 
   final AudioPlayer _audioPlayer = AudioPlayer();
@@ -2828,6 +2874,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       _audioPlaying = false;
       _currentPosition = 0;
       _currentDuration = 0;
+      _maxAllowedPosition = 0;
       _currentWatchPercent = 0;
       _progressMarkedComplete = false;
       _videoInitialized = false;
@@ -2994,6 +3041,15 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             if (v.isInitialized) {
               _currentPosition = v.position.inSeconds;
               _currentDuration = v.duration.inSeconds;
+              // Seek prevention: don't allow jumping past max viewed position + 5s
+              if (widget.preventSeek && _currentPosition > _maxAllowedPosition + 5) {
+                // Force seek back to max allowed
+                ctrl.seekTo(Duration(seconds: _maxAllowedPosition));
+                return;
+              }
+              if (_currentPosition > _maxAllowedPosition) {
+                _maxAllowedPosition = _currentPosition;
+              }
               if (_currentDuration > 0) {
                 _currentWatchPercent = (_currentPosition / _currentDuration) * 100;
               }
@@ -3015,6 +3071,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             final prog = widget.progressMap[lid];
             final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
             final dur = ctrl.value.duration.inSeconds;
+            _maxAllowedPosition = resumePos;
             if (resumePos > 0 && dur > 0 && resumePos < dur - 5) {
               ctrl.seekTo(Duration(seconds: resumePos));
             }
@@ -3087,7 +3144,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       if (!mounted) return;
       setState(() {
         if (next) { doneIds.add(lid); _progressMarkedComplete = true; _currentWatchPercent = 100; }
-        else { doneIds.remove(lid); _progressMarkedComplete = false; _currentWatchPercent = 0; _currentPosition = 0; }
+        else { doneIds.remove(lid); _progressMarkedComplete = false; _currentWatchPercent = 0; _currentPosition = 0; _maxAllowedPosition = 0; }
       });
       showMessage(context, next ? 'تم تسجيل إكمال الدرس ✓' : 'تم إلغاء الإكمال');
     } catch (e) {

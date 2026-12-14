@@ -2186,7 +2186,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
       await supabase.rpc(
         'admin_release_instructor_earnings',
         params: {
-          'p_instructor_id': w['instructor_id'].toString(),
+          'p_instructor_id': w['instructor_id']?.toString() ?? '',
           'p_amount': pending,
         },
       );
@@ -2455,7 +2455,7 @@ class _AdminUsersAndFinancePageState extends State<AdminUsersAndFinancePage> {
         ),
         const SizedBox(height: 8),
         ...wallets.map((w) {
-          final id = w['instructor_id'].toString();
+          final id = w['instructor_id']?.toString() ?? '';
           final pending = num.tryParse(w['pending_balance'].toString()) ?? 0;
           final avail = num.tryParse(w['available_balance'].toString()) ?? 0;
           return Card(
