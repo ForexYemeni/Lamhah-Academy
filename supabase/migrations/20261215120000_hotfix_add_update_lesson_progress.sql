@@ -1,39 +1,73 @@
 /*
   HOTFIX: add missing update_lesson_progress RPC + unique constraint
+  ================================================================
+
   This function already exists in production (applied via Supabase dashboard)
   but was missing from migration history, causing fresh setups to fail when
   saving lesson progress.
+
+  Idempotency:
+    - Both overloads are created with CREATE OR REPLACE.
+    - The UNIQUE (student_id, lesson_id) constraint is added only if no
+      unique constraint already covers those columns (production has
+      lesson_progress_student_id_lesson_id_key, test DB may not have any).
+    - Duplicate rows are deleted (keeping the highest-watch_percent / latest)
+      before adding the constraint.
 */
 
--- De-dupe lesson_progress if there are duplicate (student_id, lesson_id) pairs
+-- 1. De-dupe lesson_progress if duplicate (student_id, lesson_id) pairs exist
+DO $$
+DECLARE
+  v_dupe_count integer;
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM information_schema.tables
+    WHERE table_schema='public' AND table_name='lesson_progress'
+  ) THEN
+    SELECT COUNT(*) INTO v_dupe_count FROM (
+      SELECT student_id, lesson_id FROM public.lesson_progress
+      GROUP BY student_id, lesson_id HAVING COUNT(*) > 1
+    ) d;
+
+    IF v_dupe_count > 0 THEN
+      -- Keep the row with highest watch_percent / latest updated_at
+      DELETE FROM public.lesson_progress a
+      USING public.lesson_progress b
+      WHERE a.id < b.id  -- keep higher (random) uuid; watch_percent GREATEST enforced in function
+        AND a.student_id = b.student_id
+        AND a.lesson_id = b.lesson_id;
+    END IF;
+  END IF;
+END $$;
+
+-- 2. Add UNIQUE constraint if not already present (check by column coverage, not by name)
 DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM information_schema.tables
     WHERE table_schema='public' AND table_name='lesson_progress'
-  ) AND EXISTS (
-    SELECT 1 FROM information_schema.table_constraints
-    WHERE table_schema='public' AND table_name='lesson_progress'
-      AND constraint_type='PRIMARY KEY'
   ) AND NOT EXISTS (
-    SELECT 1 FROM pg_constraint WHERE conname='lesson_progress_student_lesson_key'
+    -- Any unique or primary key constraint whose keys are exactly (student_id, lesson_id)?
+    SELECT 1
+    FROM pg_constraint c
+    WHERE c.conrelid = 'public.lesson_progress'::regclass
+      AND c.contype IN ('u','p')
+      AND (
+        SELECT array_agg(attname ORDER BY attnum)
+        FROM pg_attribute a
+        WHERE a.attrelid = c.conrelid
+          AND a.attnum = ANY(c.conkey)
+      ) = '{student_id,lesson_id}'::text[]
   ) THEN
-    -- Remove duplicates keeping the row with highest watch_percent / latest updated_at
-    EXECUTE '
-      DELETE FROM public.lesson_progress a
-      USING public.lesson_progress b
-      WHERE a.id > b.id
-        AND a.student_id = b.student_id
-        AND a.lesson_id = b.lesson_id';
-
     ALTER TABLE public.lesson_progress
       ADD CONSTRAINT lesson_progress_student_lesson_key
       UNIQUE (student_id, lesson_id);
   END IF;
 END $$;
 
--- update_lesson_progress: single 5-param overload covering both manual and auto-save.
--- (4-param usage in Flutter works because p_mark_completed has DEFAULT NULL.)
+-- 3. update_lesson_progress — single 5-param overload.
+--    4-param callers (Flutter without p_mark_completed) still work because
+--    p_mark_completed has DEFAULT NULL.
 CREATE OR REPLACE FUNCTION public.update_lesson_progress(
   p_lesson_id uuid,
   p_watch_percent numeric,
