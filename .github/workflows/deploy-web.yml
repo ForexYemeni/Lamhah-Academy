@@ -57,10 +57,9 @@ jobs:
       - name: Determine checkout ref
         id: ref
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
+          R="${{ github.sha }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             R="${{ vars.APPROVED_SHA }}"
-          else
-            R="${{ github.sha }}"
           fi
           echo "ref=$R" >> $GITHUB_OUTPUT
 
