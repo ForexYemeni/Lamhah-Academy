@@ -39,7 +39,7 @@ jobs:
 
       - name: Checkout
         id: checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
@@ -48,7 +48,8 @@ jobs:
       # DB/migrations are applied ONLY when ALL of the following are true
       # (checked BEFORE any publish step):
       #   1. Dispatching from refs/heads/main
-      #   2. vars.SUPABASE_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
+      #   2. vars.SUPABASE_APPROVED_SHA == the commit this run was dispatched from (github.sha)
+      #      (and, as a sanity check, == the checked-out commit, git rev-parse HEAD)
       #   3. vars.SUPABASE_APPROVED_VERSION == version from pubspec.yaml
       #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
       #   5. Current UTC time < vars.SUPABASE_APPROVED_EXPIRES_AT
@@ -74,6 +75,11 @@ jobs:
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$EXP_SHA" != "${{ github.sha }}" ]; then
+            echo "::error::Approval SHA $EXP_SHA does not match this run's dispatched commit ${{ github.sha }}"
+            echo "::error::Approvals are single-use and must be issued for exactly the commit being published"
+            exit 1
+          fi
           if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
             echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
             exit 1
@@ -91,17 +97,17 @@ jobs:
           echo "PASS — SUPABASE approval gate: SHA=${{ github.sha }} version=$VER"
 
 
-      - name: Setup Supabase CLI (official action)
+      - name: Setup Supabase CLI (official action, pinned SHA)
         id: setup_cli
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: latest
+          version: "3.6.0"
           github-token: ${{ github.token }}
         continue-on-error: true
 
-      - name: "Fallback: install CLI via npm"
+      - name: "Fallback: install CLI via npm (pinned)"
         if: ${{ steps.setup_cli.outcome != 'success' }}
-        run: npm install -g supabase --no-fund --no-audit
+        run: npm install -g supabase@3.6.0 --no-fund --no-audit
 
       - name: Pre-flight gate
         run: |
@@ -113,8 +119,8 @@ jobs:
           # landing on PATH for later steps. Do not trust it blindly: probe
           # for the CLI here and, if missing, run the npm fallback inline.
           if ! command -v supabase >/dev/null 2>&1; then
-            echo "::warning::supabase not found in PATH — attempting inline npm fallback"
-            npm install -g supabase --no-fund --no-audit || echo "::warning::npm fallback install failed (gate will fail below if still missing)"
+            echo "::warning::supabase not found in PATH — attempting inline npm fallback (pinned 3.6.0)"
+            npm install -g supabase@3.6.0 --no-fund --no-audit || echo "::warning::npm fallback install failed (gate will fail below if still missing)"
           fi
           if ! command -v supabase >/dev/null 2>&1; then
             echo "::error::Supabase CLI not available (official action and npm fallback both failed)"
@@ -179,24 +185,33 @@ jobs:
 
       - name: FULL DATABASE BACKUP (schema + data) — required before apply
         # Blocks the release if a restorable backup cannot be produced.
+        # The DATA dump is kept on-runner (/tmp, ephemeral, never published).
+        # Only the SCHEMA dump is uploaded as an artifact (schema is derived
+        # from committed migrations; it contains no user data).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         run: |
           set -e
           supabase db dump -f /tmp/prod_schema_pre_lamhah2.sql
           supabase db dump --data -f /tmp/prod_data_pre_lamhah2.sql
-          ls -la /tmp/prod_*.sql
           [ -s /tmp/prod_schema_pre_lamhah2.sql ] || { echo "::error::schema dump empty"; exit 1; }
           [ -s /tmp/prod_data_pre_lamhah2.sql ] || { echo "::error::data dump empty"; exit 1; }
-          echo "BACKUP OK — schema + data dumps produced before applying migrations"
+          SCHEMA_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s /tmp/prod_schema_pre_lamhah2.sql)/1048576}")
+          DATA_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s /tmp/prod_data_pre_lamhah2.sql)/1048576}")
+          echo "BACKUP OK — schema ($SCHEMA_MB MB) + data ($DATA_MB MB) produced before applying migrations"
+          echo "NOTE: the data dump is NEVER uploaded to any artifact. This repo is PUBLIC;"
+          echo "uploading it would leak user data (PII). The data dump lives only on the"
+          echo "runner and is discarded when the job ends. For a restorable data backup,"
+          echo "store the dump in a private location (e.g. ops file storage / bucket) — not here."
 
-      - name: Upload production backup artifact
+      - name: Upload schema-only backup artifact
+        # The DATA dump is intentionally NOT uploaded. This repo is public:
+        # publishing user/data SQL (or even raw row data) would leak PII.
+        # The schema dump is derived from committed migrations (public).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: prod-db-backup-pre-lamhah2-${{ github.run_id }}
-          path: |
-            /tmp/prod_schema_pre_lamhah2.sql
-            /tmp/prod_data_pre_lamhah2.sql
+          name: prod-db-schema-backup-pre-lamhah2-${{ github.run_id }}
+          path: /tmp/prod_schema_pre_lamhah2.sql
           retention-days: 90
           if-no-files-found: error
 
@@ -226,15 +241,11 @@ jobs:
             cat cli_version.txt
             echo '```'
             echo ""
-            echo "### 1. supabase projects list (access token check)"
-            echo '```'
-            tail -n 8 token_check.txt
-            echo '```'
+            echo "### 1. Access token check"
+            echo "(token validation result — no project identifiers are published here)"
             echo ""
             echo "### 2. supabase link"
-            echo '```'
-            tail -n 15 link_output.txt
-            echo '```'
+            echo "(link result — not published; see run log for details)"
             echo ""
             echo "### 3. supabase db push --dry-run"
             echo '```'
@@ -252,11 +263,18 @@ jobs:
       - name: Apply migrations (live)
         # Migrations were applied manually via the Management API, so they are
         # not recorded in schema_migrations and db push may fail on old
-        # non-idempotent files. A migration failure must NOT block the edge
-        # function deploy below (that is what keeps AI working).
+        # non-idempotent files. The exit code is captured to /tmp/mig_exit.txt
+        # so the failure is visible in the final step below instead of being
+        # hidden behind continue-on-error. A migration failure must NOT block
+        # the edge function deploy below (that is what keeps AI working).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         continue-on-error: true
-        run: supabase db push --remote 2>&1 | tee apply_output.txt
+        run: |
+          set +e
+          supabase db push --remote 2>&1 | tee apply_output.txt
+          echo "${PIPESTATUS[0]}" > /tmp/mig_exit.txt
+          echo " Migrations captured exit code: $(cat /tmp/mig_exit.txt)"
+          exit 0
 
       - name: Post-apply migration state (verification record)
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
@@ -293,3 +311,24 @@ jobs:
           if [ "$found" -eq 0 ]; then
             echo "No edge functions found to deploy."
           fi
+
+      # A migration failure must NEVER be hidden behind success: the workflow
+      # must fail here (visibly) when migrations failed, even though the edge
+      # functions were still deployed. This step runs after everything else.
+      - name: Enforce migration success (no silent failures)
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          set -e
+          if [ ! -s /tmp/mig_exit.txt ]; then
+            echo "::error::Migration exit code file missing — the Apply migrations step did not complete"
+            exit 1
+          fi
+          MIG_EXIT=$(cat /tmp/mig_exit.txt)
+          echo "Migrations exit code: $MIG_EXIT"
+          if [ "$MIG_EXIT" != "0" ]; then
+            echo "::error::Migrations FAILED (exit code $MIG_EXIT). Failing the workflow — migrations are NOT allowed to complete silently."
+            echo "::error::Repair/roll back manually, then re-run with a fresh approval (see docs/DEPLOYMENT_POLICY.md)."
+            tail -n 50 apply_output.txt || true
+            exit 1
+          fi
+          echo "PASS — migrations applied cleanly (exit 0)."

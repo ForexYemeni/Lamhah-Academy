@@ -23,7 +23,7 @@ jobs:
           echo "ref=$R" >> $GITHUB_OUTPUT
 
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
@@ -32,7 +32,8 @@ jobs:
       # is possible ONLY when ALL of the following are true (checked
       # BEFORE any publish step):
       #   1. Dispatching from refs/heads/main
-      #   2. vars.APK_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
+      #   2. vars.APK_APPROVED_SHA == the commit this run was dispatched from (github.sha)
+      #      (and, as a sanity check, == the checked-out commit, git rev-parse HEAD)
       #   3. vars.APK_APPROVED_VERSION == version from pubspec.yaml
       #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
       #   5. Current UTC time < vars.APK_APPROVED_EXPIRES_AT
@@ -58,6 +59,11 @@ jobs:
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$EXP_SHA" != "${{ github.sha }}" ]; then
+            echo "::error::Approval SHA $EXP_SHA does not match this run's dispatched commit ${{ github.sha }}"
+            echo "::error::Approvals are single-use and must be issued for exactly the commit being published"
+            exit 1
+          fi
           if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
             echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
             exit 1
@@ -76,9 +82,9 @@ jobs:
 
 
       - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2
         with:
-          channel: stable
+          flutter-version: "3.50.3"
           cache: true
 
       - name: Extract version
@@ -138,7 +144,7 @@ jobs:
 
       - name: Upload build logs
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: build-logs-${{ github.run_id }}
           path: |
@@ -152,17 +158,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set +e
+          # SECURITY: this comment is posted in a PUBLIC repository. Redact
+          # anything resembling credentials before it is posted:
+          #   - 40+ char alphanumeric/base64/hex blobs (keys, secrets)
+          #   - password/secret/token/api-key assignments
+          {
+            grep -E "Error:|error:|FAILED|FAILURE:|lib/.*\.dart:[0-9]+|Unhandled" /tmp/build_output.log | tail -40
+          } > /tmp/errors_raw.txt
+          {
+            tail -80 /tmp/build_output.log
+          } > /tmp/tail_raw.txt
+          redact_file() {
+            sed -E 's/[A-Za-z0-9+/=_-]{40,}/[REDACTED]/g; s/([Pp]assword|[Ss]ecret|[Tt]oken|[Aa]pi[_-]?[Kk]ey)[^ "\x27:]*/\1=[REDACTED]/g' "$1"
+          }
           {
             echo "## Build failed (run ${{ github.run_id }})"
             echo ""
-            echo "### Error lines"
+            echo "### Error lines (redacted)"
             echo '```'
-            grep -E "Error:|error:|FAILED|FAILURE:|lib/.*\.dart:[0-9]+|Unhandled" /tmp/build_output.log | tail -40 || true
+            redact_file /tmp/errors_raw.txt
             echo '```'
             echo ""
-            echo "### Last 80 lines"
+            echo "### Last 80 lines (redacted)"
             echo '```'
-            tail -80 /tmp/build_output.log || true
+            redact_file /tmp/tail_raw.txt
             echo '```'
           } > /tmp/comment_body.md
           echo "---COMMENT BODY---"
@@ -196,7 +215,7 @@ jobs:
 
       - name: Upload artifact
         if: success()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: lamhah-academy-v${{ steps.meta.outputs.version }}
           path: lamhah-academy-v${{ steps.meta.outputs.version }}.apk
@@ -204,7 +223,7 @@ jobs:
 
       - name: Create/update GitHub Release
         if: success()
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: v${{ steps.meta.outputs.version }}
           name: Lamhah Academy v${{ steps.meta.outputs.version }}
