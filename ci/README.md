@@ -4,8 +4,23 @@
 
 The keystore and its passwords were previously committed to this public
 repository, which means they are **permanently compromised**. They have been
-removed from the working tree, and a brand-new keystore must be generated and
+removed from the repository entirely. A brand-new keystore must be generated and
 distributed through GitHub Actions secrets.
+
+> **Note:** the old committed `ci/upload-keystore.p12` and `ci/key.properties`
+> were permanently compromised (the password was publicly viewable). Their
+> removal from the working tree is only half the fix — see **Rotation
+> checklist** below.
+
+### Rotation checklist (owner, required after past compromise)
+
+1. Generate the NEW keystore (step 1 below) — never commit it.
+2. Set the four secrets (step 3 below) and verify the next APK build passes.
+3. Users who installed the old build must **uninstall and reinstall** once —
+   the new key cannot update builds signed with the compromised key.
+4. Revoke/clear anything that may have seen the old keystore (e.g. any
+   third-party forks, local clones, CI caches).
+5. Keep the old keystore out of backups and archives.
 
 ### One-time setup (owner)
 

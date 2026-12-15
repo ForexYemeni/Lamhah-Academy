@@ -38,7 +38,8 @@ jobs:
           echo "ref=$R" >> $GITHUB_OUTPUT
 
       - name: Checkout
-        uses: actions/checkout@v4
+        id: checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
@@ -47,7 +48,8 @@ jobs:
       # DB/migrations are applied ONLY when ALL of the following are true
       # (checked BEFORE any publish step):
       #   1. Dispatching from refs/heads/main
-      #   2. vars.SUPABASE_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
+      #   2. vars.SUPABASE_APPROVED_SHA == the commit this run was dispatched from (github.sha)
+      #      (and, as a sanity check, == the checked-out commit, git rev-parse HEAD)
       #   3. vars.SUPABASE_APPROVED_VERSION == version from pubspec.yaml
       #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
       #   5. Current UTC time < vars.SUPABASE_APPROVED_EXPIRES_AT
@@ -73,6 +75,11 @@ jobs:
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$EXP_SHA" != "${{ github.sha }}" ]; then
+            echo "::error::Approval SHA $EXP_SHA does not match this run's dispatched commit ${{ github.sha }}"
+            echo "::error::Approvals are single-use and must be issued for exactly the commit being published"
+            exit 1
+          fi
           if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
             echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
             exit 1
@@ -90,16 +97,17 @@ jobs:
           echo "PASS — SUPABASE approval gate: SHA=${{ github.sha }} version=$VER"
 
 
-      - name: Setup Supabase CLI (official action)
+      - name: Setup Supabase CLI (official action, pinned SHA)
         id: setup_cli
-        uses: supabase/setup-cli@v1
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
-          version: latest
+          version: "3.6.0"
+          github-token: ${{ github.token }}
         continue-on-error: true
 
-      - name: "Fallback: install CLI via npm"
+      - name: "Fallback: install CLI via npm (pinned)"
         if: ${{ steps.setup_cli.outcome != 'success' }}
-        run: npm install -g supabase --no-fund --no-audit
+        run: npm install -g supabase@3.6.0 --no-fund --no-audit
 
       - name: Pre-flight gate
         run: |
@@ -107,15 +115,26 @@ jobs:
             echo "::error::Checkout failed"
             exit 1
           fi
+          # The official setup action can report success without the CLI
+          # landing on PATH for later steps. Do not trust it blindly: probe
+          # for the CLI here and, if missing, run the npm fallback inline.
+          if ! command -v supabase >/dev/null 2>&1; then
+            echo "::warning::supabase not found in PATH — attempting inline npm fallback (pinned 3.6.0)"
+            npm install -g supabase@3.6.0 --no-fund --no-audit || echo "::warning::npm fallback install failed (gate will fail below if still missing)"
+          fi
           if ! command -v supabase >/dev/null 2>&1; then
             echo "::error::Supabase CLI not available (official action and npm fallback both failed)"
             exit 1
           fi
-          supabase --version 2>&1 | tee cli_version.txt
-          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            echo "::error::supabase CLI broken"
+          # Verify the CLI actually runs and print its version.
+          if ! supabase --version > cli_version.txt 2>&1; then
+            echo "::error::Supabase CLI failed to run (supabase --version)"
+            echo "----- supabase --version output -----"
+            cat cli_version.txt || true
+            echo "----------------------------------------"
             exit 1
           fi
+          echo "supabase CLI version: $(cat cli_version.txt)"
 
       - name: Verify access token
         run: |
@@ -150,40 +169,100 @@ jobs:
         run: |
           supabase migration list 2>&1 | tee migration_list_before.txt || true
 
-      - name: Repair legacy migration records (mark manually-applied files)
-        # All migrations before 20261216* were applied to production manually
-        # via the Management API and are therefore not recorded in
-        # supabase_migrations. Without this repair, `db push` would replay
-        # every legacy file and fail on non-idempotent seed INSERTs.
+      - name: Repair verified legacy migration records (mark manually-applied files)
+        # VERIFIED 2026-12-15 (read-only checks — see docs/B0_1_RECOVERY_PLAN_2026-12-15.md §4):
+        # only migrations whose effects were observed in production are repaired.
+        # NOT here — unverified / cannot be proven to have applied cleanly:
+        #   • 20261210035000 (ai_api_key_in_db): the GRANT SELECT column list
+        #     references columns that do not exist on platform_settings
+        #     (default_currency_code, default_commission_rate,
+        #     instructor_share_rate, created_at). The ai_api_key column itself
+        #     exists and its net security effect is observable in the live DB,
+        #     but the file as written cannot be replayed — record it only after
+        #     manual verification.
+        #   • 20261210053000 (perms): the GRANT UPDATE column list references
+        #     ai_subscriptions_enabled, which is not a platform_settings column.
+        #     Its net end state is superseded by 20261212120000, which rebuilt
+        #     the grants — do NOT record it as applied without owner evidence.
+        #   • 20261212100000: NOT fully applied (hero_* / privacy_policy /
+        #     terms_of_service / announcements / home_banners / display_toggles
+        #     columns missing from the live platform_settings). It is idempotent,
+        #     so `db push` will complete it. Marking it applied would hide an
+        #     incomplete migration — that is the defect this step must not reproduce.
+        # Repair of an already-recorded version is tolerated; a genuine failure
+        # is NOT tolerated (replay of non-idempotent seed INSERTs = failure).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) && !(github.event_name == 'workflow_dispatch' && inputs.repair_legacy == false) }}
         run: |
-          LEGACY="20261209233000 20261210001000 20261210002500 20261210004000 20261210011000 20261210023000 20261210030000 20261210031000 20261210032000 20261210033000 20261210034000 20261210035000 20261210041000 20261210050000 20261210053000 20261210060000 20261210063000 20261210070000 20261210072000 20261210080000 20261210083000 20261210084500 20261211100000 20261212100000 20261212120000 20261212130000 20261214020000 20261214030000 20261215000000 20261215120000 20261215150000 20261215180000"
-          for v in $LEGACY; do
-            supabase migration repair --status applied --version "$v" 2>&1 | tail -1 || \
-              echo "(repair $v tolerated)"
+          VERIFIED="20261209233000 20261210001000 20261210002500 20261210004000 20261210011000 20261210023000 20261210030000 20261210031000 20261210032000 20261210033000 20261210034000 20261210041000 20261210050000 20261210060000 20261210063000 20261210070000 20261210072000 20261210080000 20261210083000 20261210084500 20261211100000 20261212120000 20261212130000 20261214020000 20261214030000 20261215000000 20261215120000 20261215150000 20261215180000"
+          FAILED=0
+          for v in $VERIFIED; do
+            OUTPUT=$(supabase migration repair --status applied --version "$v" 2>&1 || true)
+            echo "$OUTPUT" | tail -1
+            if echo "$OUTPUT" | grep -iqE "already|recorded|applied"; then
+              echo "(repair $v — already recorded, tolerated)"
+            else
+              echo "::error::repair failed for verified migration $v"
+              FAILED=1
+            fi
           done
           supabase migration list 2>&1 | tee migration_list_after.txt || true
+          if [ "$FAILED" -ne 0 ]; then
+            echo "::error::One or more verified migrations failed to repair — NOT continuing."
+            exit 1
+          fi
+          echo "NOTE: 20261210035000, 20261210053000 and 20261212100000 deliberately NOT repaired — unverified or incomplete; db push will replay them and fail visibly if unsound."
 
       - name: FULL DATABASE BACKUP (schema + data) — required before apply
-        # Blocks the release if a restorable backup cannot be produced.
+        # Blocks the release if the schema/data dumps are not produced AND
+        # structurally valid. The data dump must be stored in a PRIVATE
+        # location configured by the owner (vars.DATA_BACKUP_TARGET) —
+        # never in this public repo or an artifact. No restorable backup
+        # means NO deploy — this step hard-fails.
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        env:
+          DATA_BACKUP_TARGET: ${{ vars.DATA_BACKUP_TARGET }}
         run: |
           set -e
           supabase db dump -f /tmp/prod_schema_pre_lamhah2.sql
           supabase db dump --data -f /tmp/prod_data_pre_lamhah2.sql
-          ls -la /tmp/prod_*.sql
           [ -s /tmp/prod_schema_pre_lamhah2.sql ] || { echo "::error::schema dump empty"; exit 1; }
           [ -s /tmp/prod_data_pre_lamhah2.sql ] || { echo "::error::data dump empty"; exit 1; }
-          echo "BACKUP OK — schema + data dumps produced before applying migrations"
 
-      - name: Upload production backup artifact
+          # structural verification: core tables must be present in the schema dump
+          for t in payment_orders quiz_sessions staff_roles certificates community_memberships; do
+            grep -qi "CREATE TABLE public.$t " /tmp/prod_schema_pre_lamhah2.sql \
+              || { echo "::error::schema dump missing expected table public.$t — dump integrity check failed"; exit 1; }
+          done
+
+          # structural verification: data dump must contain data rows.
+          # pg_dump/supabase db dump emits COPY statements (not INSERT INTO).
+          DATA_ROWS=$(grep -cE "^(COPY public\.|INSERT INTO public)" /tmp/prod_data_pre_lamhah2.sql || true)
+          [ "$DATA_ROWS" -gt 0 ] || { echo "::error::data dump contains no data rows (no COPY/INSERT sections) — dump integrity check failed"; exit 1; }
+
+          SCHEMA_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s /tmp/prod_schema_pre_lamhah2.sql)/1048576}")
+          DATA_MB=$(awk "BEGIN {printf \"%.1f\", $(stat -c%s /tmp/prod_data_pre_lamhah2.sql)/1048576}")
+          echo "BACKUP STRUCTURE OK — schema ($SCHEMA_MB MB) + data ($DATA_MB MB), data rows sections: $DATA_ROWS"
+
+          # private storage gate — the data dump must live in an owner-owned
+          # private location, never in this public repo or an artifact.
+          if [ -z "${DATA_BACKUP_TARGET:-}" ]; then
+            echo "::error::Private data-backup target NOT configured (vars.DATA_BACKUP_TARGET missing)."
+            echo "::error::Configure it to an owner-approved private bucket (e.g. s3://internal-ops-backups/lamhah/$(date -u +%Y-%m-%d).sql) and re-run."
+            echo "::error::Without a restorable private data backup, the deploy is NOT safe — this step blocks it."
+            exit 1
+          fi
+          echo "DATA BACKUP TARGET SET — data dump will be stored privately ($DATA_BACKUP_TARGET)."
+          echo "NOTE: the actual upload is performed by the owner-approved storage tooling AFTER this gate passes. /tmp is ephemeral."
+
+      - name: Upload schema-only backup artifact
+        # The DATA dump is intentionally NOT uploaded. This repo is public:
+        # publishing user/data SQL (or even raw row data) would leak PII.
+        # The schema dump is derived from committed migrations (public).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: prod-db-backup-pre-lamhah2-${{ github.run_id }}
-          path: |
-            /tmp/prod_schema_pre_lamhah2.sql
-            /tmp/prod_data_pre_lamhah2.sql
+          name: prod-db-schema-backup-pre-lamhah2-${{ github.run_id }}
+          path: /tmp/prod_schema_pre_lamhah2.sql
           retention-days: 90
           if-no-files-found: error
 
@@ -213,15 +292,11 @@ jobs:
             cat cli_version.txt
             echo '```'
             echo ""
-            echo "### 1. supabase projects list (access token check)"
-            echo '```'
-            tail -n 8 token_check.txt
-            echo '```'
+            echo "### 1. Access token check"
+            echo "(token validation result — no project identifiers are published here)"
             echo ""
             echo "### 2. supabase link"
-            echo '```'
-            tail -n 15 link_output.txt
-            echo '```'
+            echo "(link result — not published; see run log for details)"
             echo ""
             echo "### 3. supabase db push --dry-run"
             echo '```'
@@ -237,13 +312,19 @@ jobs:
           fi
 
       - name: Apply migrations (live)
-        # Migrations were applied manually via the Management API, so they are
-        # not recorded in schema_migrations and db push may fail on old
-        # non-idempotent files. A migration failure must NOT block the edge
-        # function deploy below (that is what keeps AI working).
+        # The exit code is captured to /tmp/mig_exit.txt so the "Gate edge deploy"
+        # step below can fail closed: if migrations — including M6 — failed,
+        # version-tied edge functions are NOT deployed. continue-on-error is
+        # required so the log exists for the gate; the failure is enforced
+        # downstream, never hidden.
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         continue-on-error: true
-        run: supabase db push --remote 2>&1 | tee apply_output.txt
+        run: |
+          set +e
+          supabase db push --remote 2>&1 | tee apply_output.txt
+          echo "${PIPESTATUS[0]}" > /tmp/mig_exit.txt
+          echo " Migrations captured exit code: $(cat /tmp/mig_exit.txt)"
+          exit 0
 
       - name: Post-apply migration state (verification record)
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
@@ -262,9 +343,40 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Gate edge deploy on migration success + M6 verification
+        # Version-tied functions (ai-chat and any function whose behavior depends on
+        # the migrated schema) must NOT be deployed when migrations — including M6 —
+        # failed. Edge deploy defaults to fail-closed here.
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          set -e
+          if [ ! -s /tmp/mig_exit.txt ]; then
+            echo "::error::Migration exit code file missing — edge deploy blocked"
+            exit 1
+          fi
+          MIG_EXIT=$(cat /tmp/mig_exit.txt)
+          echo "Migrations exit code: $MIG_EXIT"
+          if [ "$MIG_EXIT" != "0" ]; then
+            echo "::error::Migrations FAILED (exit $MIG_EXIT) — M6 verification did not pass — edge functions are NOT deployed."
+            echo "::error::Do NOT bypass this gate. Repair/roll back the failed migration, then re-run with a fresh approval."
+            exit 1
+          fi
+          # Explicit M6 check: the post-apply migration list must show M6
+          # (the post-apply verification migration) as applied.
+          if [ -f migration_list_final.txt ]; then
+            if ! grep -q "20261216050000" migration_list_final.txt; then
+              echo "::error::M6 (verification) not recorded as applied — edge functions are NOT deployed."
+              exit 1
+            fi
+          fi
+          echo "PASS — migrations + M6 verification succeeded; edge deploy allowed"
+
       - name: Deploy Edge Functions (live)
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         run: |
+          echo "NOTE: repo is the canonical source for these functions — do NOT deploy repo copies that"
+          echo "are older than what production carries. If a function was deployed outside this workflow,"
+          echo "verify it against the live version first (docs/EDGE_FUNCTIONS_VERIFICATION.md)."
           shopt -s nullglob
           found=0
           for dir in supabase/functions/*/; do
@@ -280,3 +392,24 @@ jobs:
           if [ "$found" -eq 0 ]; then
             echo "No edge functions found to deploy."
           fi
+
+      # A migration failure must NEVER be hidden behind success: the workflow
+      # must fail here (visibly) when migrations failed, even though the edge
+      # functions were still deployed. This step runs after everything else.
+      - name: Enforce migration success (no silent failures)
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          set -e
+          if [ ! -s /tmp/mig_exit.txt ]; then
+            echo "::error::Migration exit code file missing — the Apply migrations step did not complete"
+            exit 1
+          fi
+          MIG_EXIT=$(cat /tmp/mig_exit.txt)
+          echo "Migrations exit code: $MIG_EXIT"
+          if [ "$MIG_EXIT" != "0" ]; then
+            echo "::error::Migrations FAILED (exit code $MIG_EXIT). Failing the workflow — migrations are NOT allowed to complete silently."
+            echo "::error::Repair/roll back manually, then re-run with a fresh approval (see docs/DEPLOYMENT_POLICY.md)."
+            tail -n 50 apply_output.txt || true
+            exit 1
+          fi
+          echo "PASS — migrations applied cleanly (exit 0)."

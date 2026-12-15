@@ -1244,6 +1244,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   bool preventSeek = false;
   int activeTab = 0; // 0 = المنهج والوحدات (أعلى الشاشة افتراضياً), 1 = عن الدورة, 2 = التقييمات
   String? selectedSectionFilter;
+  String? loadError;
   List<Map<String, dynamic>> sections = [];
   Map<String, List<Map<String, dynamic>>> lessonsBySection = {};
   List<Map<String, dynamic>> flatLessons = [];
@@ -1259,7 +1260,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   }
 
   Future<void> loadDetails() async {
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      loadError = null;
+    });
     try {
       final user = supabase.auth.currentUser;
       final uid = user?.id;
@@ -1295,14 +1299,15 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       final secList = List<Map<String, dynamic>>.from(secRows);
       final secIds = secList.map((s) => s['id'].toString()).toList();
 
-      final outlineRows = await supabase.rpc(
-        'get_course_curriculum_outline',
-        params: {'p_course_id': cid},
-      );
+      // Outline (titles/structure) is best-effort: if it is unavailable,
+      // the direct fallback below still restores lesson content.
+      final outlineRows = await _fetchOutline(cid);
 
       // Lamhah 2.0: lesson content (body/files/urls) is served through the
       // content-bundle RPC — full fields for enrolled users, masked outline
-      // for visitors. Direct lessons.select('*') exposure is closed.
+      // for visitors. When it is unavailable (migration not applied yet),
+      // fall back to a direct lessons read — RLS enforces enrollment /
+      // preview / instructor / admin, so no content leaks to visitors.
       final fullById = <String, Map<String, dynamic>>{};
       try {
         final bundleRes = await supabase.rpc(
@@ -1317,14 +1322,28 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           }
         }
       } catch (_) {
-        // Bundle RPC unavailable (migration not applied yet): fall back to
-        // the outline rows only — never to a wide client-side select.
+        // Bundle RPC unavailable: fall through to the direct table read.
+      }
+      if (fullById.isEmpty && secIds.isNotEmpty) {
+        try {
+          final directRows = await supabase
+              .from('lessons')
+              .select('*')
+              .inFilter('section_id', secIds)
+              .order('sort_order', ascending: true);
+          for (final r in (directRows as List)) {
+            final m = Map<String, dynamic>.from(r);
+            fullById[m['id'].toString()] = m;
+          }
+        } catch (e) {
+          debugPrint('direct lessons fallback failed: $e');
+        }
       }
 
       final lMap = <String, List<Map<String, dynamic>>>{};
       final orderedLessons = <Map<String, dynamic>>[];
 
-      if (outlineRows is List) {
+      if (outlineRows is List && outlineRows.isNotEmpty) {
         for (final row in outlineRows) {
           final outlineMap = Map<String, dynamic>.from(row);
           final lid = outlineMap['id'].toString();
@@ -1332,6 +1351,21 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           final sid = merged['section_id'].toString();
           lMap.putIfAbsent(sid, () => []).add(merged);
           orderedLessons.add(merged);
+        }
+      } else {
+        // Outline unavailable: build the ordered list from what we have,
+        // following the sort order of the sections.
+        for (final s in secList) {
+          final sid = s['id'].toString();
+          final secLessons = fullById.values
+              .where((m) => m['section_id'].toString() == sid)
+              .toList()
+            ..sort((a, b) => ((a['sort_order'] as num?) ?? 0)
+                .compareTo((b['sort_order'] as num?) ?? 0));
+          for (final l in secLessons) {
+            lMap.putIfAbsent(sid, () => []).add(l);
+            orderedLessons.add(l);
+          }
         }
       }
 
@@ -1403,9 +1437,27 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         reviews = List<Map<String, dynamic>>.from(revRows);
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('course details load failed: $e');
       if (!mounted) return;
-      setState(() => loading = false);
+      setState(() {
+        loading = false;
+        loadError = 'تعذر تحميل الدروس والمحتوى. يرجى المحاولة مرة أخرى.';
+      });
+    }
+  }
+
+  /// Best-effort outline fetch used only for structure/order.
+  Future<Object?> _fetchOutline(String cid) async {
+    try {
+      final outlineRows = await supabase.rpc(
+        'get_course_curriculum_outline',
+        params: {'p_course_id': cid},
+      );
+      return outlineRows;
+    } catch (e) {
+      debugPrint('curriculum outline unavailable: $e');
+      return null;
     }
   }
 
@@ -1552,7 +1604,33 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline_rounded,
+                            size: 56, color: Colors.redAccent),
+                        const SizedBox(height: 16),
+                        Text(loadError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w600, color: LamhahColors.navy)),
+                        const SizedBox(height: 18),
+                        FilledButton.icon(
+                          onPressed: loadDetails,
+                          style: FilledButton.styleFrom(
+                              backgroundColor: LamhahColors.navy),
+                          icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                          label: const Text('إعادة المحاولة', style: TextStyle(color: Colors.white)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
               children: [
                 // Hero Cover + Summary Card
@@ -2719,6 +2797,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   VideoPlayerController? _videoController;
   bool _videoReady = false;
   String? _videoError;
+  String? _mediaError;
   String? _ytVideoId;
   WebViewController? _ytController;
   bool _videoInitialized = false;
@@ -3040,16 +3119,22 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     final storagePath = (lesson['storage_path'] ?? '').toString();
     final extUrl = (lesson['external_url'] ?? '').toString();
     final cType = (lesson['content_type'] ?? 'text').toString();
+    final body = (lesson['body'] ?? '').toString();
 
     String? mediaUrl;
+    bool storageFailed = false;
     if (storagePath.isNotEmpty) {
       try {
         mediaUrl = await supabase.storage
             .from('lesson-content')
             .createSignedUrl(storagePath, 7200);
-      } catch (_) {}
+      } catch (_) {
+        storageFailed = true;
+      }
     }
-    mediaUrl ??= extUrl.isNotEmpty ? extUrl : null;
+    if (mediaUrl == null && extUrl.isNotEmpty) {
+      mediaUrl = extUrl;
+    }
 
     if (!mounted) return;
     // Read periodic quiz config for this lesson
@@ -3060,9 +3145,24 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _textReadPercent = 0;
     _lessonOpenedAt = DateTime.now();
 
+    final needsMedia = cType == 'video' ||
+        cType == 'audio' ||
+        cType == 'image' ||
+        cType == 'pdf' ||
+        cType == 'external_link';
+
     setState(() {
       resolvedMediaUrl = mediaUrl;
       loadingMedia = false;
+      if (needsMedia && mediaUrl == null) {
+        _mediaError = storageFailed
+            ? 'تعذر تحميل الملف من Storage. سيُعاد المحاولة عند فتح المؤشر مجدداً.'
+            : 'تعذر تحميل محتوى الدرس — لا يوجد رابط محتوى متاح.';
+      } else if (cType == 'text' && body.isEmpty) {
+        _mediaError = 'لا يوجد نص في هذا الدرس.';
+      } else {
+        _mediaError = null;
+      }
     });
 
     // Start text reading timer for text lessons
@@ -3379,6 +3479,34 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             _buildPdfStage(resolvedMediaUrl!)
           else if (resolvedMediaUrl != null)
             _buildExternalStage(resolvedMediaUrl!),
+
+          if (!loadingMedia && _mediaError != null)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+              decoration: BoxDecoration(
+                color: Colors.red.withValues(alpha: 0.07),
+                border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.error_outline_rounded,
+                      color: Colors.redAccent, size: 36),
+                  const SizedBox(height: 10),
+                  Text(_mediaError!,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                          color: Colors.red, fontSize: 13, fontWeight: FontWeight.w600)),
+                  const SizedBox(height: 10),
+                  TextButton.icon(
+                    onPressed: _prepareLessonMedia,
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('إعادة المحاولة'),
+                  ),
+                ],
+              ),
+            ),
 
           const SizedBox(height: 16),
 
@@ -5469,6 +5597,7 @@ class CourseCurriculumPage extends StatefulWidget {
 
 class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
   bool loading = true;
+  String? loadError;
   List<Map<String, dynamic>> sections = [];
   Map<String, List<Map<String, dynamic>>> lessons = {};
 
@@ -5479,7 +5608,10 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
   }
 
   Future<void> loadCurriculum() async {
-    setState(() => loading = true);
+    setState(() {
+      loading = true;
+      loadError = null;
+    });
     try {
       final sRows = await supabase
           .from('course_sections')
@@ -5491,7 +5623,9 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
 
       final lMap = <String, List<Map<String, dynamic>>>{};
       // Lamhah 2.0: instructor curriculum loads through the bundle RPC
-      // (full fields are returned for the course owner / staff).
+      // (full fields are returned for the course owner / staff). When the
+      // RPC is unavailable (migration not applied yet) or returns no lessons,
+      // fall back to a direct lessons read — RLS enforces the owner/staff.
       try {
         final bundleRes = await supabase.rpc(
           'get_course_content_bundle',
@@ -5505,16 +5639,17 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
           }
         }
       } catch (_) {
-        if (sIds.isNotEmpty) {
-          final lRows = await supabase
-              .from('lessons')
-              .select('*')
-              .inFilter('section_id', sIds)
-              .order('sort_order', ascending: true);
-          for (final l in (lRows as List)) {
-            final item = Map<String, dynamic>.from(l);
-            lMap.putIfAbsent(item['section_id'].toString(), () => []).add(item);
-          }
+        // fall through to the direct read below
+      }
+      if (lMap.isEmpty && sIds.isNotEmpty) {
+        final lRows = await supabase
+            .from('lessons')
+            .select('*')
+            .inFilter('section_id', sIds)
+            .order('sort_order', ascending: true);
+        for (final l in (lRows as List)) {
+          final item = Map<String, dynamic>.from(l);
+          lMap.putIfAbsent(item['section_id'].toString(), () => []).add(item);
         }
       }
 
@@ -5524,9 +5659,13 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
         lessons = lMap;
         loading = false;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('curriculum load failed: $e');
       if (!mounted) return;
-      setState(() => loading = false);
+      setState(() {
+        loading = false;
+        loadError = 'تعذر تحميل أقسام الدروس. يرجى المحاولة مرة أخرى.';
+      });
     }
   }
 
@@ -5672,7 +5811,33 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
       ),
       body: loading
           ? const Center(child: CircularProgressIndicator())
-          : ListView(
+          : loadError != null
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline_rounded,
+                            size: 52, color: Colors.redAccent),
+                        const SizedBox(height: 14),
+                        Text(loadError!,
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                                fontSize: 15, fontWeight: FontWeight.w600, color: LamhahColors.navy)),
+                        const SizedBox(height: 16),
+                        FilledButton.icon(
+                          onPressed: loadCurriculum,
+                          style: FilledButton.styleFrom(
+                              backgroundColor: LamhahColors.navy),
+                          icon: const Icon(Icons.refresh_rounded, color: Colors.white),
+                          label: const Text('إعادة المحاولة', style: TextStyle(color: Colors.white)),
+                        ),
+                      ],
+                    ),
+                  ),
+                )
+              : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 95),
               children: [
                 buildGradientBanner(
