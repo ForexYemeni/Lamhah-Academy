@@ -399,6 +399,11 @@ jobs:
               tail -n 80 /tmp/fb_deploy.log || true
             fi
             SITE_URL="https://lamhaacademy.web.app/"
+            # Production path has no channel-JSON response. Seed DEPLOY_JSON
+            # with the deploy log so the post-deploy artifact step
+            # (cp "$DEPLOY_JSON" ...) does not fail after a successful deploy.
+            DEPLOY_JSON=$(mktemp)
+            cp /tmp/fb_deploy.log "$DEPLOY_JSON" 2>/dev/null || printf 'deploy ok\n' > "$DEPLOY_JSON"
           else
             CHANNEL="$CHANNEL_ID"
             echo "=== Deploying to PREVIEW channel: $CHANNEL (site: lamhaacademy) ==="
