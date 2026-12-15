@@ -625,10 +625,19 @@ class _CreatePostPageState extends State<_CreatePostPage> {
     try {
       final uid = supabase.auth.currentUser!.id;
       try {
-        await supabase.from('community_memberships').upsert({
-          'user_id': uid, 'can_post': true, 'suspended': false,
-          'joined_at': DateTime.now().toUtc().toIso8601String(),
-        }, onConflict: 'user_id');
+        // Lamhah 2.0: members cannot self-grant posting rights — join only
+        // inserts a passive membership (admins grant can_post).
+        final existing = await supabase
+            .from('community_memberships')
+            .select('user_id')
+            .eq('user_id', uid)
+            .maybeSingle();
+        if (existing == null) {
+          await supabase.from('community_memberships').insert({
+            'user_id': uid, 'can_post': false, 'suspended': false,
+            'joined_at': DateTime.now().toUtc().toIso8601String(),
+          });
+        }
       } catch (_) {}
       final title = titleCtrl.text.trim().isEmpty
           ? (body.length > 40 ? '${body.substring(0, 40)}...' : body)

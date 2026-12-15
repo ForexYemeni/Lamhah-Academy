@@ -276,7 +276,7 @@ jobs:
           MB="${{ steps.apkvfy.outputs.apk_mb }}"
           # Update policy:
           #   force_update: true  — users must update to continue using the app
-          #   min_build: 61       — builds older than 61 are blocked
+          #   min_build: 67       — builds older than 67 are blocked (2.0 security closure)
           # web_url points to the PRODUCTION site (lamhaacademy.web.app) because:
           #   1. On mobile/APK, this is the fallback URL for opening the web version
           #   2. On web, the app uses Uri.base.origin at runtime (appWebBaseUrl)
@@ -291,8 +291,8 @@ jobs:
             "apk_url": "$APK",
             "web_url": "https://lamhaacademy.web.app/",
             "download_page": "https://lamhaacademy.web.app/#/download",
-            "changelog": "• \uD83D\uDEE1\uFE0F ترقية أمنية وزاريّة: مكافحة الغش في الاختبارات\n• محاولة واحدة فقط افتراضياً، مؤقت زمني، خلط الأسئلة، كشف تبديل التبويب\n• \uD83D\uDCFA تتبع حقيقي لتقدّم الدروس (فيديو/صوت) — لا إكمال إلا بعد 95% مشاهدة\n• استئناف تلقائي من آخر موضع، حماية سيرفر تمنع إنقاص النسبة\n• زر إكمال الدرس للفيديو/الصوت معطّل حتى المشاهدة الفعلية\n• شريط نسبة المشاهدة + شريط المؤقت + تنبيهات مغادرة الاختبار\n• المعلم يستطيع تحديد: عدد المحاولات، الوقت، خلط الأسئلة، سؤال لكل صفحة",
-            "min_build": 61,
+            "changelog": "• 🔒 أمن 2.0: اعتماد المدفوعات والسحوبات والمشتريات أصبح خادمياً بالكامل\n• 📝 جلسة اختبار إلزامية: وقت وخلط ومراقبة مغادرة محسوبة من الخادم مع سجل أحداث\n• 🎓 شهادات PDF فاخرة برمز QR ورابط تحقق علني وإمكانية الإبطال\n• 📊 لوحات خادمية أسرع للطالب والمدرب والمدير\n• 🩺 تصحيح خادمي للحالات الطبية والأطلس مع حماية مفاتيح الإجابات\n• 📚 إدارة أقسام كاملة وتنظيف الملفات اليتيمة وحماية محتوى الدروس",
+            "min_build": 67,
             "force_update": true,
             "apk_size_mb": $MB
           }
@@ -307,7 +307,7 @@ jobs:
             if(j.download_page !== 'https://lamhaacademy.web.app/#/download') throw new Error('download_page incorrect');
             if(typeof j.apk_size_mb !== 'number' || j.apk_size_mb <= 0) throw new Error('apk_size_mb invalid');
             if(j.force_update !== true) throw new Error('force_update should be true');
-            if(j.min_build !== 61) throw new Error('min_build should be 61');
+            if(j.min_build !== 67) throw new Error('min_build should be 67');
             console.log('version.json validated:', JSON.stringify({v:j.version,b:j.build_number,mb:j.apk_size_mb}));
           "
 

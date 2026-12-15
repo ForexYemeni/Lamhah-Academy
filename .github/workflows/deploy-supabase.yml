@@ -8,6 +8,11 @@ on:
         type: boolean
         required: false
         default: false
+      repair_legacy:
+        description: 'Mark pre-existing (manually applied) legacy migrations as recorded before pushing'
+        type: boolean
+        required: false
+        default: true
 
 concurrency:
   group: supabase-deploy
@@ -140,6 +145,48 @@ jobs:
             echo "::warning::supabase db push --dry-run failed (see report below)"
           fi
 
+      - name: Record migration list (pre-repair)
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' }}
+        run: |
+          supabase migration list 2>&1 | tee migration_list_before.txt || true
+
+      - name: Repair legacy migration records (mark manually-applied files)
+        # All migrations before 20261216* were applied to production manually
+        # via the Management API and are therefore not recorded in
+        # supabase_migrations. Without this repair, `db push` would replay
+        # every legacy file and fail on non-idempotent seed INSERTs.
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) && !(github.event_name == 'workflow_dispatch' && inputs.repair_legacy == false) }}
+        run: |
+          LEGACY="20261209233000 20261210001000 20261210002500 20261210004000 20261210011000 20261210023000 20261210030000 20261210031000 20261210032000 20261210033000 20261210034000 20261210035000 20261210041000 20261210050000 20261210053000 20261210060000 20261210063000 20261210070000 20261210072000 20261210080000 20261210083000 20261210084500 20261211100000 20261212100000 20261212120000 20261212130000 20261214020000 20261214030000 20261215000000 20261215120000 20261215150000 20261215180000"
+          for v in $LEGACY; do
+            supabase migration repair --status applied --version "$v" 2>&1 | tail -1 || \
+              echo "(repair $v tolerated)"
+          done
+          supabase migration list 2>&1 | tee migration_list_after.txt || true
+
+      - name: FULL DATABASE BACKUP (schema + data) — required before apply
+        # Blocks the release if a restorable backup cannot be produced.
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          set -e
+          supabase db dump -f /tmp/prod_schema_pre_lamhah2.sql
+          supabase db dump --data -f /tmp/prod_data_pre_lamhah2.sql
+          ls -la /tmp/prod_*.sql
+          [ -s /tmp/prod_schema_pre_lamhah2.sql ] || { echo "::error::schema dump empty"; exit 1; }
+          [ -s /tmp/prod_data_pre_lamhah2.sql ] || { echo "::error::data dump empty"; exit 1; }
+          echo "BACKUP OK — schema + data dumps produced before applying migrations"
+
+      - name: Upload production backup artifact
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: prod-db-backup-pre-lamhah2-${{ github.run_id }}
+          path: |
+            /tmp/prod_schema_pre_lamhah2.sql
+            /tmp/prod_data_pre_lamhah2.sql
+          retention-days: 90
+          if-no-files-found: error
+
       - name: Publish deploy report as issue comment
         if: always()
         continue-on-error: true
@@ -196,7 +243,24 @@ jobs:
         # function deploy below (that is what keeps AI working).
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
         continue-on-error: true
-        run: supabase db push --remote
+        run: supabase db push --remote 2>&1 | tee apply_output.txt
+
+      - name: Post-apply migration state (verification record)
+        if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}
+        run: |
+          supabase migration list 2>&1 | tee migration_list_final.txt || true
+          {
+            echo "### Post-apply migration state"
+            echo '```'
+            tail -n 12 migration_list_final.txt
+            echo '```'
+            if [ -f apply_output.txt ]; then
+              echo "### db push output (tail)"
+              echo '```'
+              tail -n 30 apply_output.txt
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Deploy Edge Functions (live)
         if: ${{ hashFiles('.github/supabase-live.flag') != '' && !(github.event_name == 'workflow_dispatch' && inputs.dry_run == true) }}

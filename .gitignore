@@ -17,3 +17,4 @@ ci/key.properties
 android/key.properties
 android/app/upload-keystore.p12
 node_modules/
+web/

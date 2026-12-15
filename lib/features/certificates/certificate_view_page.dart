@@ -1,0 +1,444 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+import '../../core/app_core.dart';
+import 'certificate_pdf.dart' as gen;
+import 'verify_certificate_page.dart';
+import '../../core/web_download.dart';
+
+// ======================================================
+// LAMHAH ACADEMY 2.0 — Certificate view page
+// Luxury certificate surface (navy/gold identity) with:
+//  * on-screen QR code → public verification URL
+//  * public verify link + copy action
+//  * PDF download (web) in the academy branding
+//  * admin-only revoke / restore (server RPCs)
+//  * honest disclaimer: self-issued verifiable completion,
+//    not a government accreditation.
+// ======================================================
+
+class CertificateViewPage extends StatefulWidget {
+  final String code; // certificate number or verification code
+  const CertificateViewPage({super.key, required this.code});
+
+  @override
+  State<CertificateViewPage> createState() => _CertificateViewPageState();
+}
+
+class _CertificateViewPageState extends State<CertificateViewPage> {
+  bool loading = true;
+  Map<String, dynamic>? data;
+  bool isAdmin = false;
+  String? _ownRole;
+  bool _adminWorking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => loading = true);
+    try {
+      final res = await supabase.rpc(
+        'verify_certificate_code',
+        params: {'p_code': widget.code},
+      );
+      if (!mounted) return;
+      setState(() => data = Map<String, dynamic>.from(res as Map));
+    } catch (_) {
+      if (mounted) setState(() => data = null);
+    }
+    // Role check for admin actions (revocation is server-enforced anyway).
+    try {
+      final uid = supabase.auth.currentUser?.id;
+      if (uid != null) {
+        final row = await supabase
+            .from('profiles')
+            .select('role')
+            .eq('id', uid)
+            .maybeSingle();
+        _ownRole = row?['role']?.toString();
+        isAdmin = _ownRole == 'admin' || _ownRole == 'super_admin';
+      }
+    } catch (_) {}
+    if (mounted) setState(() => loading = false);
+  }
+
+  Future<void> _adminAction(String action) async {
+    if (_adminWorking) return;
+    final certId = data?['id']?.toString();
+    final code = data?['certificate_number']?.toString() ?? widget.code;
+    // The verify RPC does not expose the UUID by default; resolve it by code.
+    String? id = certId;
+    try {
+      if (id == null || id.isEmpty) {
+        final row = await supabase
+            .from('certificates')
+            .select('id')
+            .eq('certificate_number', code)
+            .maybeSingle();
+        id = row?['id']?.toString();
+      }
+    } catch (_) {}
+    if (id == null || id.isEmpty) {
+      if (mounted) showMessage(context, 'تعذر تحديد الشهادة', isError: true);
+      return;
+    }
+    String? reason;
+    if (action == 'revoke') {
+      final ctrl = TextEditingController();
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (c) => AlertDialog(
+          title: const Text('سبب إبطال الشهادة'),
+          content: TextField(
+            controller: ctrl,
+            maxLines: 2,
+            decoration: const InputDecoration(hintText: 'مثال: تحقق مكتشف الغش'),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+            FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('إبطال الشهادة')),
+          ],
+        ),
+      );
+      if (ok != true) return;
+      reason = ctrl.text.trim();
+      if (reason.isEmpty) {
+        if (mounted) showMessage(context, 'أدخل سبب الإبطال', isError: true);
+        return;
+      }
+    }
+    setState(() => _adminWorking = true);
+    try {
+      if (action == 'revoke') {
+        await supabase.rpc('admin_revoke_certificate',
+            params: {'p_certificate_id': id, 'p_reason': reason});
+        if (mounted) showMessage(context, 'تم إبطال الشهادة وتسجيل السبب ✓');
+      } else {
+        await supabase.rpc('admin_restore_certificate', params: {'p_certificate_id': id});
+        if (mounted) showMessage(context, 'تمت استعادة الشهادة ✓');
+      }
+      await _load();
+    } on PostgrestException catch (e) {
+      if (mounted) showMessage(context, e.message, isError: true);
+    } finally {
+      if (mounted) setState(() => _adminWorking = false);
+    }
+  }
+
+  Future<void> _downloadPdf() async {
+    final d = data;
+    if (d == null) return;
+    try {
+      final bytes = await gen.buildCertificatePdf(
+        academyName: 'أكاديمية لمحة',
+        studentName: d['student_name']?.toString() ?? 'طالب في أكاديمية لمحة',
+        courseTitle: d['course_title']?.toString() ?? 'دورة تدريبية',
+        certificateNumber: d['certificate_number']?.toString() ?? '',
+        verificationCode: d['verification_code']?.toString() ?? widget.code,
+        issuedAtAr: formatDateAr(d['issued_at']),
+        signatoryName: d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
+        signatoryRole: d['signatory_role']?.toString() ?? 'المدير المسؤول',
+        creditHours: (d['credit_hours'] as num?)?.toDouble(),
+      );
+      final ok = await webDownloadBytes(
+          bytes, 'lamhah-certificate-${d['certificate_number'] ?? widget.code}.pdf');
+      if (!ok && mounted) {
+        showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر توليد الـ PDF: $e', isError: true);
+    }
+  }
+
+  void _copyVerifyLink() {
+    final code = data?['verification_code']?.toString() ?? widget.code;
+    Clipboard.setData(ClipboardData(text: gen.publicVerifyUrl(code)));
+    if (mounted) showMessage(context, 'تم نسخ رابط التحقق العام ✓');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final valid = data?['valid'] == true;
+    final revoked = data?['revoked'] == true;
+    final d = data;
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('الشهادة')),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: (!valid || d == null)
+                      ? _invalidCard(revoked)
+                      : _certificateCard(d, revoked),
+                ),
+              ),
+            ),
+    );
+  }
+
+  Widget _invalidCard(bool revoked) {
+    return Card(
+      color: revoked ? Colors.orange.shade50 : Colors.red.shade50,
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(revoked ? Icons.gpp_bad_rounded : Icons.error_outline,
+                color: revoked ? Colors.orange : Colors.red, size: 44),
+            const SizedBox(height: 10),
+            Text(
+              revoked ? 'هذه الشهادة ملغاة من إدارة الأكاديمية' : 'لم يتم العثور على الشهادة',
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
+            ),
+            if (revoked && data?['revocation_reason'] != null) ...[
+              const SizedBox(height: 6),
+              Text('السبب: ${data!['revocation_reason']}',
+                  style: const TextStyle(color: Colors.black87)),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _certificateCard(Map<String, dynamic> d, bool revoked) {
+    final verifyCode = d['verification_code']?.toString() ?? widget.code;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // ---- The certificate surface ----
+        Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF0F2A43),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFD4AF37), width: 4),
+            boxShadow: [
+              BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 18,
+                  offset: const Offset(0, 8)),
+            ],
+          ),
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              const Text('أكاديمية لمحة',
+                  style: TextStyle(
+                      fontSize: 26,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white)),
+              const Text('تعلّم اليوم… واصنع مستقبلك',
+                  style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12)),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                decoration: BoxDecoration(
+                  border: Border.all(color: const Color(0xFFD4AF37)),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  revoked ? 'شهادة مُلغاة' : 'شهادة إتمام دورة تدريبية',
+                  style: TextStyle(
+                      color: revoked ? Colors.red.shade200 : Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold),
+                ),
+              ),
+              const SizedBox(height: 18),
+              const Text('تشهد أكاديمية لمحة بأن المتدرب(ة)',
+                  style: TextStyle(color: Colors.white70, fontSize: 13)),
+              Text(
+                d['student_name']?.toString() ?? '',
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'قد أتمّ(ت) بنجاح متطلبات الدورة',
+                style: const TextStyle(color: Colors.white70, fontSize: 13),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                d['course_title']?.toString() ?? '',
+                style: const TextStyle(
+                    color: Color(0xFF7EB3FF),
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold),
+                textAlign: TextAlign.center,
+              ),
+              if ((d['credit_hours'] as num?) != null && (d['credit_hours'] as num) > 0)
+                Text(
+                  'بعدد (${gen.fmtHours((d['credit_hours'] as num).toDouble())}) ساعات تدريبية موثقة',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+              const SizedBox(height: 18),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _whiteLabel('رقم الشهادة', d['certificate_number']),
+                      const SizedBox(height: 4),
+                      _whiteLabel('تاريخ الإصدار', formatDateAr(d['issued_at'])),
+                    ],
+                  ),
+                  Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFD4AF37),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: QrImageView(
+                          data: gen.publicVerifyUrl(verifyCode),
+                          size: 108,
+                          backgroundColor: const Color(0xFFD4AF37),
+                          eyeStyle: const QrEyeStyle(
+                            eyeShape: QrEyeShape.square,
+                            color: Color(0xFF0F2A43),
+                          ),
+                          dataModuleStyle: const QrDataModuleStyle(
+                              color: Color(0xFF0F2A43)),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text('امسح للتحقق المباشر',
+                          style: TextStyle(color: Colors.white, fontSize: 11)),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Container(width: 120, height: 1, color: Colors.white),
+                      const SizedBox(height: 4),
+                      Text(
+                        d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13),
+                      ),
+                      Text(
+                        d['signatory_role']?.toString() ?? 'المدير المسؤول',
+                        style:
+                            const TextStyle(color: Colors.white70, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                'شهادة إتمام ذاتي قابلة للتحقق برمز فريد — ليست ترخيصاً مهنياً أو اعتماداً حكومياً.',
+                style: TextStyle(color: Colors.white54, fontSize: 10),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        // ---- Actions ----
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF0F2A43)),
+                      onPressed: _downloadPdf,
+                      icon: const Icon(Icons.picture_as_pdf_rounded),
+                      label: const Text('تحميل PDF'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _copyVerifyLink,
+                      icon: const Icon(Icons.link_rounded),
+                      label: const Text('نسخ رابط التحقق'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const VerifyCertificatePage(),
+                        ),
+                      ),
+                      icon: const Icon(Icons.verified_rounded),
+                      label: const Text('بوابة التحقق'),
+                    ),
+                  ],
+                ),
+                if (isAdmin) ...[
+                  const Divider(height: 24),
+                  Text(isAdmin ? 'إجراءات الإدارة' : '',
+                      style: const TextStyle(fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      if (!revoked)
+                        FilledButton.icon(
+                          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                          onPressed: _adminWorking ? null : () => _adminAction('revoke'),
+                          icon: const Icon(Icons.gpp_bad_rounded),
+                          label: const Text('إبطال الشهادة'),
+                        ),
+                      if (revoked)
+                        FilledButton.icon(
+                          onPressed: _adminWorking ? null : () => _adminAction('restore'),
+                          icon: const Icon(Icons.restore_rounded),
+                          label: const Text('استعادة الشهادة'),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _whiteLabel(String label, dynamic value) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(color: Colors.white60, fontSize: 10.5)),
+        Text('${value ?? '-'}',
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 13,
+                fontWeight: FontWeight.bold)),
+      ],
+    );
+  }
+}

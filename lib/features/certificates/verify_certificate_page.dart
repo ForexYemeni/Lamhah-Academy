@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_core.dart';
+import 'certificate_view_page.dart';
 
 class VerifyCertificatePage extends StatefulWidget {
   final String? initialCode;
@@ -155,18 +156,69 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                                   'تاريخ الإصدار',
                                   formatDateAr(verificationResult!['issued_at']),
                                 ),
-                              ],
-                            )
-                          : const Row(
-                              children: [
-                                Icon(Icons.error_outline, color: Colors.red),
-                                SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'لم يتم العثور على شهادة مطابقة لهذا الرمز. يرجى التأكد من الرقم والمحاولة مجدداً.',
-                                    style: TextStyle(color: Colors.red),
+                                _row('التوقيع — الاسم', verificationResult!['signatory_name']),
+                                _row('التوقيع — الصفة', verificationResult!['signatory_role']),
+                                if (verificationResult!['credit_hours'] != null)
+                                  _row('الساعات التدريبية الموثقة', verificationResult!['credit_hours']),
+                                const SizedBox(height: 6),
+                                Align(
+                                  alignment: Alignment.centerLeft,
+                                  child: TextButton.icon(
+                                    onPressed: () => Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => CertificateViewPage(
+                                          code: (verificationResult!['verification_code'] ??
+                                                  verificationResult!['certificate_number'] ??
+                                                  codeController.text)
+                                              .toString(),
+                                        ),
+                                      ),
+                                    ),
+                                    icon: const Icon(Icons.workspace_premium_rounded),
+                                    label: const Text('عرض الشهادة الكاملة (QR + PDF)'),
                                   ),
                                 ),
+                              ],
+                            )
+                          : Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      verificationResult?['revoked'] == true
+                                          ? Icons.gpp_bad_rounded
+                                          : Icons.error_outline,
+                                      color: verificationResult?['revoked'] == true
+                                          ? Colors.orange
+                                          : Colors.red,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Text(
+                                        verificationResult?['revoked'] == true
+                                            ? 'هذه الشهادة ملغاة من إدارة الأكاديمية.'
+                                            : 'لم يتم العثور على شهادة مطابقة لهذا الرمز. يرجى التأكد من الرقم والمحاولة مجدداً.',
+                                        style: TextStyle(
+                                          color: verificationResult?['revoked'] == true
+                                              ? Colors.orange.shade800
+                                              : Colors.red,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (verificationResult?['revocation_reason'] != null) ...[
+                                  const SizedBox(height: 8),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: Text(
+                                      'سبب الإبطال: ${verificationResult!['revocation_reason']}',
+                                      style: const TextStyle(color: Colors.black87, fontSize: 13),
+                                    ),
+                                  ),
+                                ],
                               ],
                             ),
                     ),

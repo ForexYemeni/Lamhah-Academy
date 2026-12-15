@@ -8,6 +8,7 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../certificates/certificate_view_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
@@ -1299,17 +1300,25 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         params: {'p_course_id': cid},
       );
 
+      // Lamhah 2.0: lesson content (body/files/urls) is served through the
+      // content-bundle RPC — full fields for enrolled users, masked outline
+      // for visitors. Direct lessons.select('*') exposure is closed.
       final fullById = <String, Map<String, dynamic>>{};
-      if (secIds.isNotEmpty) {
-        final fullRows = await supabase
-            .from('lessons')
-            .select('*')
-            .inFilter('section_id', secIds)
-            .order('sort_order', ascending: true);
-        for (final r in (fullRows as List)) {
-          final m = Map<String, dynamic>.from(r);
-          fullById[m['id'].toString()] = m;
+      try {
+        final bundleRes = await supabase.rpc(
+          'get_course_content_bundle',
+          params: {'p_course_id': cid},
+        );
+        if (bundleRes is Map) {
+          final bundleMap = Map<String, dynamic>.from(bundleRes);
+          for (final r in (bundleMap['lessons'] as List? ?? [])) {
+            final m = Map<String, dynamic>.from(r);
+            fullById[m['id'].toString()] = m;
+          }
         }
+      } catch (_) {
+        // Bundle RPC unavailable (migration not applied yet): fall back to
+        // the outline rows only — never to a wide client-side select.
       }
 
       final lMap = <String, List<Map<String, dynamic>>>{};
@@ -1435,6 +1444,18 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         context,
         'مبارك! تم إصدار شهادتك برقم: ${map['certificate_number']}',
       );
+      // Lamhah 2.0: show the full certificate (QR + public link + PDF).
+      final code = map['certificate_number']?.toString() ??
+          map['verification_code']?.toString() ??
+          '';
+      if (code.isNotEmpty) {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => CertificateViewPage(code: code),
+          ),
+        );
+      }
     } on PostgrestException catch (e) {
       if (mounted) showMessage(context, e.message, isError: true);
     }
@@ -2817,6 +2838,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       if (mounted) {
         setState(() => _audioPosition = p);
         _currentPosition = p.inSeconds;
+        if (p.inSeconds > _maxAllowedPosition) _maxAllowedPosition = p.inSeconds;
         if (_audioDuration.inSeconds > 0) {
           _currentWatchPercent = (_currentPosition / _audioDuration.inSeconds) * 100;
         }
@@ -2859,7 +2881,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     final maxExtent = pos.maxScrollExtent;
     if (maxExtent <= 0) {
       // Short content (no scroll): mark 100% after 5s
-      if (_lessonOpenedAt != null && DateTime.now().difference(_lessonOpenedAt!).inSeconds >= 5) {
+      if (_lessonOpenedAt != null && DateTime.now().difference(_lessonOpenedAt!).inSeconds >= 45) {
+        // Lamhah 2.0: 5 seconds was not meaningful reading time; raised to 45s.
         _textReadPercent = 100;
       }
     } else {
@@ -3964,7 +3987,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             activeColor: LamhahColors.gold,
             inactiveColor: Colors.white24,
             onChanged: (v) {
-              _audioPlayer.seek(Duration(seconds: v.round()));
+              // Lamhah 2.0: enforce prevent_seek on audio too (video already
+              // guards; audio previously allowed arbitrary jumps).
+              final limit = _maxAllowedPosition.toDouble();
+              final target =
+                  (lesson['prevent_seek'] == true && limit > 0 && v > limit + 5)
+                      ? limit
+                      : v;
+              _audioPlayer.seek(Duration(seconds: target.round()));
             },
           ),
           Row(
@@ -5460,15 +5490,31 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
       final sIds = sList.map((s) => s['id'].toString()).toList();
 
       final lMap = <String, List<Map<String, dynamic>>>{};
-      if (sIds.isNotEmpty) {
-        final lRows = await supabase
-            .from('lessons')
-            .select('*')
-            .inFilter('section_id', sIds)
-            .order('sort_order', ascending: true);
-        for (final l in (lRows as List)) {
-          final item = Map<String, dynamic>.from(l);
-          lMap.putIfAbsent(item['section_id'].toString(), () => []).add(item);
+      // Lamhah 2.0: instructor curriculum loads through the bundle RPC
+      // (full fields are returned for the course owner / staff).
+      try {
+        final bundleRes = await supabase.rpc(
+          'get_course_content_bundle',
+          params: {'p_course_id': widget.courseId},
+        );
+        if (bundleRes is Map) {
+          final bundleMap = Map<String, dynamic>.from(bundleRes);
+          for (final l in (bundleMap['lessons'] as List? ?? [])) {
+            final item = Map<String, dynamic>.from(l);
+            lMap.putIfAbsent(item['section_id'].toString(), () => []).add(item);
+          }
+        }
+      } catch (_) {
+        if (sIds.isNotEmpty) {
+          final lRows = await supabase
+              .from('lessons')
+              .select('*')
+              .inFilter('section_id', sIds)
+              .order('sort_order', ascending: true);
+          for (final l in (lRows as List)) {
+            final item = Map<String, dynamic>.from(l);
+            lMap.putIfAbsent(item['section_id'].toString(), () => []).add(item);
+          }
         }
       }
 
@@ -5495,6 +5541,102 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
       'title': title,
       'sort_order': sections.length,
     });
+    await loadCurriculum();
+  }
+
+  /// Lamhah 2.0: explicit confirmation + orphan-file cleanup on lesson delete.
+  Future<void> _confirmDeleteLesson(Map<String, dynamic> lesson) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (c) => AlertDialog(
+        title: const Text('حذف الدرس؟'),
+        content: Text(
+            'سيتم حذف "${lesson['title'] ?? ''}" نهائياً مع ملفه المرفوع. هل أنت متأكد؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.pop(c, true),
+            child: const Text('حذف نهائي'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final path = lesson['storage_path']?.toString();
+    if (path != null && path.isNotEmpty) {
+      try {
+        await supabase.storage.from('lesson-content').remove([path]);
+      } catch (_) {}
+    }
+    await supabase.from('lessons').delete().eq('id', lesson['id'].toString());
+    if (mounted) showMessage(context, 'تم حذف الدرس');
+    loadCurriculum();
+  }
+
+  /// Lamhah 2.0: full section management (rename / reorder / delete).
+  Future<void> _sectionAction(
+      String action, Map<String, dynamic> section, int index) async {
+    final sid = section['id'].toString();
+    switch (action) {
+      case 'rename':
+        final title = await showDialog<String>(
+          context: context,
+          builder: (_) => _SimpleTitleDialog(
+            label: 'عنوان القسم الجديد',
+            initial: section['title']?.toString(),
+            confirmLabel: 'حفظ',
+          ),
+        );
+        if (title == null || title.isEmpty || !mounted) return;
+        await supabase
+            .from('course_sections')
+            .update({'title': title})
+            .eq('id', sid);
+        break;
+      case 'up':
+      case 'down':
+        final neighborIndex = action == 'up' ? index - 1 : index + 1;
+        if (neighborIndex < 0 || neighborIndex >= sections.length) return;
+        final a = sections[index]['sort_order'] as int? ?? index;
+        final b = sections[neighborIndex]['sort_order'] as int? ?? neighborIndex;
+        await supabase
+            .from('course_sections')
+            .update({'sort_order': b})
+            .eq('id', sections[index]['id'].toString());
+        await supabase
+            .from('course_sections')
+            .update({'sort_order': a})
+            .eq('id', sections[neighborIndex]['id'].toString());
+        break;
+      case 'delete':
+        final hasLessons =
+            (lessons[sid] ?? const <Map<String, dynamic>>[]).isNotEmpty;
+        if (hasLessons) {
+          if (mounted) {
+            showMessage(context, 'انقل أو احذف دروس هذا القسم أولاً', isError: true);
+          }
+          return;
+        }
+        final ok = await showDialog<bool>(
+          context: context,
+          builder: (c) => AlertDialog(
+            title: const Text('حذف القسم؟'),
+            content: const Text('لا يمكن التراجع عن حذف القسم.'),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+              FilledButton(
+                style: FilledButton.styleFrom(backgroundColor: Colors.red),
+                onPressed: () => Navigator.pop(c, true),
+                child: const Text('حذف'),
+              ),
+            ],
+          ),
+        );
+        if (ok != true || !mounted) return;
+        await supabase.from('course_sections').delete().eq('id', sid);
+        break;
+    }
     await loadCurriculum();
   }
 
@@ -5573,6 +5715,23 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
                                   ),
                                 ),
                               ),
+                              PopupMenuButton<String>(
+                                tooltip: 'إدارة القسم',
+                                onSelected: (v) =>
+                                    _sectionAction(v, s, sections.indexOf(s)),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(
+                                      value: 'rename',
+                                      child: Text('تعديل العنوان')),
+                                  PopupMenuItem(
+                                      value: 'up', child: Text('تحريك لأعلى')),
+                                  PopupMenuItem(
+                                      value: 'down',
+                                      child: Text('تحريك لأسفل')),
+                                  PopupMenuItem(
+                                      value: 'delete', child: Text('حذف القسم')),
+                                ],
+                              ),
                               FilledButton.tonalIcon(
                                 onPressed: () => openLessonEditor(
                                   sectionId: sid,
@@ -5639,13 +5798,7 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
                                       Icons.delete_outline,
                                       color: Colors.red,
                                     ),
-                                    onPressed: () async {
-                                      await supabase
-                                          .from('lessons')
-                                          .delete()
-                                          .eq('id', l['id'].toString());
-                                      loadCurriculum();
-                                    },
+                                    onPressed: () => _confirmDeleteLesson(l),
                                   ),
                                 ],
                               ),
@@ -5664,15 +5817,22 @@ class _CourseCurriculumPageState extends State<CourseCurriculumPage> {
 
 class _SimpleTitleDialog extends StatefulWidget {
   final String label;
+  final String? initial;
+  final String confirmLabel;
 
-  const _SimpleTitleDialog({required this.label});
+  const _SimpleTitleDialog({
+    required this.label,
+    this.initial,
+    this.confirmLabel = 'إضافة',
+  });
 
   @override
   State<_SimpleTitleDialog> createState() => _SimpleTitleDialogState();
 }
 
 class _SimpleTitleDialogState extends State<_SimpleTitleDialog> {
-  final ctrl = TextEditingController();
+  late final TextEditingController ctrl =
+      TextEditingController(text: widget.initial ?? '');
 
   @override
   void dispose() {
@@ -5696,7 +5856,7 @@ class _SimpleTitleDialogState extends State<_SimpleTitleDialog> {
         FilledButton(
           style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
           onPressed: () => Navigator.pop(context, ctrl.text.trim()),
-          child: const Text('إضافة'),
+          child: Text(widget.confirmLabel),
         ),
       ],
     );
@@ -5738,6 +5898,12 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   PlatformFile? selectedFile;
   bool saving = false;
 
+  // Lamhah 2.0: periodic in-video quiz settings (previously columns existed
+  // with no instructor UI to configure them).
+  String? periodicQuizQuestionId;
+  int periodicQuizIntervalSeconds = 0;
+  List<Map<String, dynamic>> periodicChoices = const [];
+
   @override
   void initState() {
     super.initState();
@@ -5752,9 +5918,36 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
     bodyCtrl = TextEditingController(text: l?['body']?.toString() ?? '');
     contentType = l?['content_type']?.toString() ?? 'video';
     isPreview = l?['is_preview'] == true;
+    periodicQuizQuestionId = l?['periodic_quiz_question_id']?.toString();
+    periodicQuizIntervalSeconds =
+        (l?['periodic_quiz_interval_seconds'] as num?)?.toInt() ?? 0;
     if ((l?['external_url'] ?? '').toString().isNotEmpty &&
         (l?['storage_path'] ?? '').toString().isEmpty) {
       useDirectUpload = false;
+    }
+    _loadPeriodicChoices();
+  }
+
+  Future<void> _loadPeriodicChoices() async {
+    try {
+      final qz = await supabase
+          .from('quizzes')
+          .select('id')
+          .eq('course_id', widget.courseId);
+      final qids =
+          (qz as List).map((e) => e['id'].toString()).toList();
+      if (qids.isEmpty) return;
+      final qq = await supabase
+          .from('quiz_questions')
+          .select('id, question, quiz_id')
+          .inFilter('quiz_id', qids)
+          .order('sort_order');
+      if (!mounted) return;
+      setState(() {
+        periodicChoices = List<Map<String, dynamic>>.from(qq);
+      });
+    } catch (_) {
+      // Choices stay empty; the picker shows a hint instead of failing.
     }
   }
 
@@ -5904,6 +6097,10 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
         'duration_seconds': mins > 0 ? mins * 60 : 0,
         'is_preview': isPreview,
         'sort_order': widget.defaultOrder,
+        // Lamhah 2.0: periodic quiz configuration
+        'periodic_quiz_question_id': periodicQuizQuestionId,
+        'periodic_quiz_interval_seconds':
+            periodicQuizIntervalSeconds > 0 ? periodicQuizIntervalSeconds : 0,
       };
 
       if (widget.existingLesson == null) {
@@ -5913,6 +6110,15 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
             .from('lessons')
             .update(payload)
             .eq('id', widget.existingLesson!['id'].toString());
+        // Lamhah 2.0: drop the replaced upload so nothing is orphaned.
+        final oldPath = widget.existingLesson!['storage_path']?.toString();
+        if (oldPath != null &&
+            oldPath.isNotEmpty &&
+            payload['storage_path'] != oldPath) {
+          try {
+            await supabase.storage.from('lesson-content').remove([oldPath]);
+          } catch (_) {}
+        }
       }
 
       if (!mounted) return;
@@ -6120,6 +6326,61 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
                       ),
                       value: isPreview,
                       onChanged: (v) => setState(() => isPreview = v),
+                    ),
+                    const SizedBox(height: 6),
+                    // Lamhah 2.0: periodic in-video quiz configuration.
+                    Card(
+                      color: LamhahColors.softBlue.withValues(alpha: 0.25),
+                      child: Padding(
+                        padding: const EdgeInsets.all(12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text('اختبار دوري أثناء المشاهدة (اختياري)',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.bold,
+                                    color: LamhahColors.navy)),
+                            const SizedBox(height: 8),
+                            DropdownButtonFormField<String>(
+                              value: periodicQuizQuestionId,
+                              isExpanded: true,
+                              decoration: appInput(
+                                'اختر سؤالاً من أسئلة اختبارات هذه الدورة',
+                                Icons.quiz_rounded,
+                              ),
+                              items: [
+                                const DropdownMenuItem(
+                                    value: null, child: Text('بدون اختبار دوري')),
+                                ...periodicChoices.map((q) => DropdownMenuItem(
+                                      value: q['id'].toString(),
+                                      child: Text(
+                                        (q['question']?.toString() ?? 'سؤال'),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    )),
+                              ],
+                              onChanged: (v) =>
+                                  setState(() => periodicQuizQuestionId = v),
+                            ),
+                            const SizedBox(height: 8),
+                            TextField(
+                              keyboardType: TextInputType.number,
+                              decoration: appInput(
+                                'الفاصل الزمني بالثواني (مثال: 300 = كل 5 دقائق)',
+                                Icons.timer_rounded,
+                              ),
+                              controller: TextEditingController(
+                                text: periodicQuizIntervalSeconds > 0
+                                    ? periodicQuizIntervalSeconds.toString()
+                                    : '',
+                              ),
+                              onChanged: (v) => periodicQuizIntervalSeconds =
+                                  int.tryParse(v.trim()) ?? 0,
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 16),
                     SizedBox(

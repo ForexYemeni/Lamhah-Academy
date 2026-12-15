@@ -143,6 +143,13 @@ class _UserDashboardState extends State<UserDashboard> {
   // Every value is read from live Supabase data — never fabricated.
 
   Future<Map<String, dynamic>> _loadInstructorStats(String uid) async {
+    // Lamhah 2.0: server-side aggregation (one RPC, no N+1, no silent
+    // multi-currency sums). Falls back to the legacy client computation if
+    // the RPC is unavailable (e.g., migration not applied yet).
+    try {
+      final res = await supabase.rpc('get_instructor_dashboard_stats');
+      if (res is Map) return Map<String, dynamic>.from(res);
+    } catch (_) {}
     final res = <String, dynamic>{
       'total_courses': 0,
       'published_courses': 0,
@@ -260,6 +267,12 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 
   Future<Map<String, dynamic>> _loadStudentStats(String uid) async {
+    // Lamhah 2.0: server-side aggregation replaces the sequential N+1
+    // queries. Legacy fallback kept for environments without the migration.
+    try {
+      final res = await supabase.rpc('get_student_dashboard_stats');
+      if (res is Map) return Map<String, dynamic>.from(res);
+    } catch (_) {}
     final res = <String, dynamic>{
       'enrolled_courses': 0,
       'completed_courses': 0,
@@ -411,12 +424,21 @@ class _UserDashboardState extends State<UserDashboard> {
       } catch (_) {}
 
       Map<String, dynamic> loadedStats = {};
+      // Lamhah 2.0: platform-wide stats are admin/staff-only. Students get
+      // their own scoped stats instead of the old unguarded platform RPC.
       try {
         final rpcRes = await supabase.rpc('get_dashboard_stats');
         if (rpcRes is Map) {
           loadedStats = Map<String, dynamic>.from(rpcRes);
         }
-      } catch (_) {}
+      } catch (_) {
+        if (result['role'] == 'student') {
+          try {
+            final own = await supabase.rpc('get_student_dashboard_stats');
+            if (own is Map) loadedStats = Map<String, dynamic>.from(own);
+          } catch (_) {}
+        }
+      }
 
       // Real per-role stats (only loaded for the active role). These power the
       // KPI strip and the group counters — no fabricated numbers.

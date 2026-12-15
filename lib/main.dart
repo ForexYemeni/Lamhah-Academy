@@ -6,6 +6,24 @@ import 'core/app_core.dart';
 import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
 import 'features/auth/auth_pages.dart';
+import 'features/certificates/verify_certificate_page.dart';
+
+/// Extracts ?code= from a /verify deep link (path or hash form).
+String? _extractVerifyCode(String name) {
+  try {
+    final lower = name.toLowerCase();
+    final isVerify = lower.startsWith('/verify') ||
+        lower.contains('#/verify') ||
+        lower.endsWith('/verify');
+    if (!isVerify) return null;
+    final qIndex = name.indexOf('?');
+    if (qIndex < 0) return null;
+    final uri = Uri(query: name.substring(qIndex + 1));
+    return uri.queryParameters['code'];
+  } catch (_) {
+    return null;
+  }
+}
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -65,6 +83,15 @@ class LamhahApp extends StatelessWidget {
             return MaterialPageRoute(builder: (_) => const AuthGate(), settings: settings);
           }
           return MaterialPageRoute(builder: (_) => const AppDownloadPage(), settings: settings);
+        }
+        // Lamhah 2.0: public certificate verification deep link —
+        // https://lamhaacademy.web.app/verify?code=LMH-... (no login needed).
+        final verifyCode = _extractVerifyCode(name);
+        if (verifyCode != null && verifyCode.isNotEmpty) {
+          return MaterialPageRoute(
+            builder: (_) => VerifyCertificatePage(initialCode: verifyCode),
+            settings: settings,
+          );
         }
         return null;
       },
