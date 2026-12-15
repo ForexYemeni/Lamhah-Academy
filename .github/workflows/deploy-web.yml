@@ -1,0 +1,816 @@
+name: Build and Deploy Lamhah Academy (Web)
+# preview deploy enabled: push + workflow_dispatch
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deploy target (production requires explicit approval)"
+        required: false
+        default: "auto"
+        type: choice
+        options:
+          - auto
+          - preview
+          - production
+  # Automatic preview deploys on push to any branch except main
+  push:
+    branches-ignore:
+      - main
+
+# Permissions follow least-privilege principle
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+  statuses: write
+
+concurrency:
+  group: firebase-web-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_SUPPRESS_ANALYTICS: "true"
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    # ================================================================
+    # ENVIRONMENT PROTECTION
+    # ================================================================
+    # - On main (production): uses 'firebase-production' environment which
+    #   MUST have required reviewers configured in GitHub repo settings.
+    # - On other branches (preview): NO environment block, so preview
+    #   deploys proceed automatically to the preview-ci channel.
+    # - GitHub Pages backward-compat deployment runs only on main.
+    # ================================================================
+    # On main (production) we go through the firebase-production approval
+    # environment AND configure github-pages env (needed by deploy-pages).
+    # We do this by using firebase-production environment name for main;
+    # deploy-pages works as long as permissions.pages=write and id-token=write
+    # are granted (github-pages env is auto-created by Pages).
+    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
+    steps:
+      # ============================================================
+      # CHECKOUT — production uses the APPROVED commit (vars.SITE_APPROVED_SHA);
+      # preview uses the pushed commit (github.sha)
+      # ============================================================
+      - name: Determine checkout ref
+        id: ref
+        run: |
+          R="${{ github.sha }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            R="${{ vars.SITE_APPROVED_SHA }}"
+          fi
+          echo "ref=$R" >> $GITHUB_OUTPUT
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+
+      # ============================================================
+      # SITE APPROVAL GATE (independent) — production publish is possible ONLY when
+      # ALL of the following are true (checked BEFORE any publish step):
+      #   1. Dispatching from refs/heads/main
+      #   2. vars.SITE_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
+      #   3. vars.SITE_APPROVED_VERSION == version from pubspec.yaml
+      #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
+      #   5. Current UTC time < vars.SITE_APPROVED_EXPIRES_AT
+      # Arena sets those vars ONLY after an explicit in-chat approval of THIS SITE
+      # (version + SHA), and clears them after the deploy completes,
+      # so an approval is single-use and expires in 15 minutes.
+      # Any mismatch fails here — before any publish step.
+      # This approval is INDEPENDENT from the APK and Supabase approvals.
+      # ============================================================
+      - name: Enforce SITE approval gate
+        if: github.ref == 'refs/heads/main' || github.event.inputs.target == 'production'
+        run: |
+          echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }}"
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Production publish requires refs/heads/main — got ${{ github.ref }}"
+            exit 1
+          fi
+          EXP_SHA="${{ vars.SITE_APPROVED_SHA }}"
+          EXP_VER="${{ vars.SITE_APPROVED_VERSION }}"
+          EXP_TOKEN="${{ vars.SITE_APPROVED_TOKEN }}"
+          EXP_EXPIRES_AT="${{ vars.SITE_APPROVED_EXPIRES_AT }}"
+          if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_TOKEN" ] || [ -z "$EXP_EXPIRES_AT" ]; then
+            echo "::error::SITE_APPROVED_SHA/SITE_APPROVED_VERSION/SITE_APPROVED_TOKEN/SITE_APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
+            exit 1
+          fi
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
+            exit 1
+          fi
+          VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ' | cut -d'+' -f1)"
+          if [ "$EXP_VER" != "$VER" ]; then
+            echo "::error::Version mismatch — approved=$EXP_VER vs pubspec=$VER"
+            exit 1
+          fi
+          NOW="$(date -u +%Y-%m-%dT%H:%M:%S)"
+          if [ "$NOW" \> "$EXP_EXPIRES_AT" ]; then
+            echo "::error::Approval expired — SITE_APPROVED_EXPIRES_AT=$EXP_EXPIRES_AT (now=$NOW)"
+            exit 1
+          fi
+          echo "PASS — SITE approval gate: SHA=${{ github.sha }} version=$VER"
+
+      # ============================================================
+      # TOOLCHAIN SETUP
+      # ============================================================
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Node.js (for firebase-tools and JSON validation)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install firebase-tools (pinned for compatibility)
+        run: npm install -g firebase-tools@13.29.1
+
+      - name: Enable Web
+        run: flutter create --platforms=web .
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Extract version
+        id: meta
+        run: |
+          V=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ')
+          VERSION=${V%+*}
+          BUILD=${V#*+}
+          echo "version=$VERSION" >> $GITHUB_OUTPUT
+          echo "buildnum=$BUILD" >> $GITHUB_OUTPUT
+          echo "version_full=$V" >> $GITHUB_OUTPUT
+
+      # ============================================================
+      # APK WAIT & VERIFICATION
+      # ============================================================
+      # Wait for the APK release asset to exist on GitHub. FAILS the workflow
+      # Determine APK URL:
+      #   - Production (main / dispatch): wait for matching version APK
+      #   - Preview (feature branches): use latest published production APK
+      - name: Resolve APK URL
+        id: apkwait
+        run: |
+          IS_PROD=0
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            IS_PROD=1
+          fi
+          if [ "$IS_PROD" = "1" ]; then
+            VER=${{ steps.meta.outputs.version }}
+            URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk"
+            echo "Production build: waiting for APK v$VER ..."
+            FOUND=0
+            for i in $(seq 1 30); do
+              CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
+              echo "Attempt $i/30: HTTP $CODE"
+              if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
+                echo "APK release asset found"; FOUND=1; break
+              fi
+              sleep 10
+            done
+            if [ "$FOUND" -ne 1 ]; then
+              echo "::error::APK release asset was not found at $URL after 5 minutes."
+              exit 1
+            fi
+          else
+            LATEST=$(curl -sL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
+                     | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/')
+            echo "Preview build: using latest production APK (v$LATEST)"
+            URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$LATEST/lamhah-academy-v$LATEST.apk"
+          fi
+          echo "apk_url=$URL" >> $GITHUB_OUTPUT
+
+      # Download the FULL APK and validate it before generating version.json.
+      # Protects against: 404 HTML pages, GitHub error pages, truncated downloads.
+      - name: Download and verify APK
+        id: apkvfy
+        run: |
+          VER=${{ steps.meta.outputs.version }}
+          URL="${{ steps.apkwait.outputs.apk_url }}"
+          # Extract APK version from URL (may differ from this commit's version on preview builds)
+          APK_VER=$(echo "$URL" | sed -E 's/.*v([0-9.]+\+[0-9]+)\.apk/\1/; t; s/.*v([0-9.]+)\.apk/\1/')
+          echo "Downloading APK for verification: $URL (apk version $APK_VER)"
+          mkdir -p /tmp/apk_release
+          OUT="/tmp/apk_release/lamhah-academy-v$APK_VER.apk"
+          HTTP_CODE=$(curl -sL -o "$OUT" -w "%{http_code}" "$URL")
+          echo "Download HTTP status: $HTTP_CODE"
+          if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "302" ]; then
+            echo "::error::Failed to download APK (HTTP $HTTP_CODE)"
+            exit 1
+          fi
+          if [ ! -f "$OUT" ]; then
+            echo "::error::APK file was not written to disk"
+            exit 1
+          fi
+          SIZE=$(stat -c%s "$OUT" 2>/dev/null || echo "0")
+          echo "APK file size: $SIZE bytes"
+          # Check 1: File must be at least 10 MB (real APK ~69 MB; HTML error pages are <10KB)
+          if [ "$SIZE" -lt 10000000 ]; then
+            echo "::error::APK file is suspiciously small ($SIZE bytes, expected >10 MB)."
+            echo "::error::This is likely an HTML error page, not a real APK."
+            head -c 500 "$OUT" || true
+            exit 1
+          fi
+          # Check 2: File must have ZIP/APK magic bytes ("PK" = 0x50 0x4B)
+          MAGIC=$(head -c 2 "$OUT" | od -An -tx1 | tr -d ' \n')
+          echo "File magic bytes: $MAGIC (expected 504b = ZIP/APK)"
+          if [ "$MAGIC" != "504b" ]; then
+            echo "::error::File does not have valid ZIP/APK signature (got '$MAGIC')."
+            head -c 500 "$OUT" || true
+            exit 1
+          fi
+          # Check 3: File must NOT contain HTML tags at the start (defense in depth)
+          if head -c 500 "$OUT" | grep -qiE '<!doctype html|<html|<head|<body'; then
+            echo "::error::File appears to be an HTML page, not an APK."
+            head -c 500 "$OUT"
+            exit 1
+          fi
+          MB=$(awk "BEGIN {printf \"%.1f\", $SIZE/1048576}")
+          echo "apk_mb=$MB" >> $GITHUB_OUTPUT
+          echo "apk_size=$SIZE" >> $GITHUB_OUTPUT
+          echo "APK validated successfully - ${MB} MB, valid ZIP/APK signature."
+
+      # ============================================================
+      # BUILD FLUTTER WEB
+      # ============================================================
+      - name: Build Web (for Firebase)
+        run: >
+          flutter build web --release
+          --base-href /
+          --pwa-strategy none
+
+      # Inspect the build output so we know exactly which files Flutter produced
+      # (Flutter version changes can introduce new files like flutter_bootstrap.js).
+      - name: Inspect Web build output
+        run: |
+          echo "=== Flutter Web build output ==="
+          ls -la build/web/
+          echo ""
+          echo "=== Top-level files ==="
+          find build/web/ -maxdepth 1 -type f | sort
+          echo ""
+          echo "=== main.dart.js size ==="
+          ls -la build/web/main.dart.js 2>/dev/null || echo "main.dart.js not found (unexpected)"
+          echo ""
+          echo "=== index.html head (first 20 lines) ==="
+          head -20 build/web/index.html
+
+      # ============================================================
+      # GENERATE version.json
+      # ============================================================
+      # Generated once then copied to both Firebase and Pages bundles so
+      # they stay in sync. JSON is validated after ALL modifications.
+      - name: Generate version.json
+        id: vjson
+        run: |
+          VER=${{ steps.meta.outputs.version }}
+          BUILD=${{ steps.meta.outputs.buildnum }}
+          APK="${{ steps.apkwait.outputs.apk_url }}"
+          MB="${{ steps.apkvfy.outputs.apk_mb }}"
+          # Update policy:
+          #   force_update: true  — users must update to continue using the app
+          #   min_build: 67       — builds older than 67 are blocked (2.0 security closure)
+          # web_url points to the PRODUCTION site (lamhaacademy.web.app) because:
+          #   1. On mobile/APK, this is the fallback URL for opening the web version
+          #   2. On web, the app uses Uri.base.origin at runtime (appWebBaseUrl)
+          #      so the actual origin (preview or production) is always detected
+          #      dynamically — web_url from version.json is NOT used for navigation
+          #      on web (it is only shown as a "open in browser" button and we
+          #      override it with appWebBaseUrl() at runtime).
+          cat > /tmp/version.json <<EOF
+          {
+            "version": "$VER",
+            "build_number": $BUILD,
+            "apk_url": "$APK",
+            "web_url": "https://lamhaacademy.web.app/",
+            "download_page": "https://lamhaacademy.web.app/#/download",
+            "changelog": "• 🔒 أمن 2.0: اعتماد المدفوعات والسحوبات والمشتريات أصبح خادمياً بالكامل\n• 📝 جلسة اختبار إلزامية: وقت وخلط ومراقبة مغادرة محسوبة من الخادم مع سجل أحداث\n• 🎓 شهادات PDF فاخرة برمز QR ورابط تحقق علني وإمكانية الإبطال\n• 📊 لوحات خادمية أسرع للطالب والمدرب والمدير\n• 🩺 تصحيح خادمي للحالات الطبية والأطلس مع حماية مفاتيح الإجابات\n• 📚 إدارة أقسام كاملة وتنظيف الملفات اليتيمة وحماية محتوى الدروس",
+            "min_build": 67,
+            "force_update": true,
+            "apk_size_mb": $MB
+          }
+          EOF
+          # Validate
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync('/tmp/version.json','utf8'));
+            if(!j.version) throw new Error('version missing');
+            if(!j.build_number) throw new Error('build_number missing');
+            if(!j.apk_url) throw new Error('apk_url missing');
+            if(j.web_url !== 'https://lamhaacademy.web.app/') throw new Error('web_url incorrect: '+j.web_url);
+            if(j.download_page !== 'https://lamhaacademy.web.app/#/download') throw new Error('download_page incorrect');
+            if(typeof j.apk_size_mb !== 'number' || j.apk_size_mb <= 0) throw new Error('apk_size_mb invalid');
+            if(j.force_update !== true) throw new Error('force_update should be true');
+            if(j.min_build !== 67) throw new Error('min_build should be 67');
+            console.log('version.json validated:', JSON.stringify({v:j.version,b:j.build_number,mb:j.apk_size_mb}));
+          "
+
+      # ============================================================
+      # Copy version.json to build output BEFORE deploy (placeholders will be
+      # patched with the real preview URL after deploy extracts it)
+      - name: Copy version.json to build
+        run: |
+          cp /tmp/version.json build/web/version.json
+          echo "Copied initial version.json (with placeholders) to build/web/"
+
+      # CACHE-BUSTING PATCH
+      # ============================================================
+      - name: Bust cache + patch index.html
+        run: |
+          cd build/web
+          TS=$(date +%s)
+          # Bust cache for all critical JS entry points (covers both old and new
+          # Flutter web output layouts: flutter.js + main.dart.js always exist;
+          # flutter_bootstrap.js exists in Flutter 3.22+).
+          sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" index.html
+          sed -i "s|flutter\.js|flutter.js?v=$TS|g" index.html || true
+          sed -i "s|flutter_bootstrap\.js|flutter_bootstrap.js?v=$TS|g" index.html || true
+          # Aggressive no-cache meta tags
+          sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">|' index.html
+          # Unregister any old service workers so cached content doesn't linger
+          sed -i 's|<script>|<script>if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}|' index.html
+          echo "=== Patched index.html (script references) ==="
+          grep -oE '(main\.dart\.js|flutter\.js|flutter_bootstrap\.js)\?v=[0-9]+' index.html
+
+      # ============================================================
+      # FIREBASE DEPLOY
+      # ============================================================
+      # Service Account IAM requirements (least privilege):
+      #   Role: Firebase Hosting Admin (roles/firebasehosting.admin) ONLY
+      #   DO NOT assign: Editor, Owner, Firebase Admin, or any other broad role.
+      # The service account key is passed via GitHub Secret FIREBASE_SERVICE_ACCOUNT
+      # and never committed to the repo. A trap ensures cleanup on both success
+      # and failure so credentials never persist on the runner filesystem.
+      # ============================================================
+      # FIREBASE DEPLOY (preview or production — determined by branch/input)
+      # ============================================================
+      # - main branch OR workflow_dispatch with target=production:
+      #     DEPLOY_TARGET=production → firebase deploy --only hosting:lamhah
+      # - any other branch OR target=preview:
+      #     DEPLOY_TARGET=preview → firebase hosting:channel:deploy preview-ci
+      #     Automatic; no approval required.
+      - name: Determine deploy target
+        id: target
+        run: |
+          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
+            echo "mode=production" >> $GITHUB_OUTPUT
+            echo "channel_id=lamhah" >> $GITHUB_OUTPUT
+            echo "url=https://lamhaacademy.web.app/" >> $GITHUB_OUTPUT
+            echo "Deploy mode: PRODUCTION (lamhaacademy.web.app)"
+          else
+            CHANNEL="preview-ci"
+            echo "mode=preview" >> $GITHUB_OUTPUT
+            echo "channel_id=$CHANNEL" >> $GITHUB_OUTPUT
+            echo "url=preview" >> $GITHUB_OUTPUT
+            echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
+          fi
+
+      - name: Deploy to Firebase Hosting
+        id: firebase-deploy
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          DEPLOY_MODE: ${{ steps.target.outputs.mode }}
+          CHANNEL_ID: ${{ steps.target.outputs.channel_id }}
+        run: |
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then
+            echo "::error::FIREBASE_SERVICE_ACCOUNT secret is NOT SET. Cannot deploy to Firebase."
+            exit 1
+          fi
+          trap 'echo "Cleaning up credentials..."; rm -f /tmp/gcloud-service-key.json; echo "Credentials cleaned."' EXIT
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > /tmp/gcloud-service-key.json
+          node -e "JSON.parse(require('fs').readFileSync('/tmp/gcloud-service-key.json','utf8')); console.log('Service account JSON syntax OK');"
+          export GOOGLE_APPLICATION_CREDENTIALS=/tmp/gcloud-service-key.json
+
+          if [ "$DEPLOY_MODE" = "production" ]; then
+            echo "=== Deploying to PRODUCTION (lamhaacademy.web.app) ==="
+            firebase deploy --only hosting:lamhah \
+              --project lamhaacademy-c6c78 \
+              --non-interactive 2>&1 | tee /tmp/fb_deploy.log
+            DEPLOY_EXIT=${PIPESTATUS[0]}
+            echo "Firebase deploy exit code: $DEPLOY_EXIT"
+            if [ $DEPLOY_EXIT -ne 0 ]; then
+              echo "DEPLOY FAILED — last 80 lines of firebase log:"
+              tail -n 80 /tmp/fb_deploy.log || true
+            fi
+            SITE_URL="https://lamhaacademy.web.app/"
+            # Production path has no channel-JSON response. Seed DEPLOY_JSON
+            # with the deploy log so the post-deploy artifact step
+            # (cp "$DEPLOY_JSON" ...) does not fail after a successful deploy.
+            DEPLOY_JSON=$(mktemp)
+            cp /tmp/fb_deploy.log "$DEPLOY_JSON" 2>/dev/null || printf 'deploy ok\n' > "$DEPLOY_JSON"
+          else
+            CHANNEL="$CHANNEL_ID"
+            echo "=== Deploying to PREVIEW channel: $CHANNEL (site: lamhaacademy) ==="
+            DEPLOY_JSON=$(mktemp)
+            # firebase hosting:channel:deploy returns JSON with the channel URL.
+            # Because we use --only lamhah (target → site "lamhaacademy"), the
+            # channel URL format is: https://lamhaacademy--<channel>-<hash>.web.app/
+            # The hash is stable for the lifetime of the channel; redeploying to
+            # the same channel replaces content without changing the URL.
+            firebase hosting:channel:deploy "$CHANNEL" \
+              --only lamhah \
+              --project lamhaacademy-c6c78 \
+              --expires 30d \
+              --json \
+              --non-interactive > "$DEPLOY_JSON"
+            DEPLOY_EXIT=$?
+            SITE_URL=$(node -e "
+              const out = JSON.parse(require('fs').readFileSync('$DEPLOY_JSON','utf8'));
+              let url = null;
+              // Result is keyed by target name ('lamhah') when --only lamhah is used
+              if (out.result) {
+                if (out.result.lamhah && out.result.lamhah.url) url = out.result.lamhah.url;
+                if (!url && out.result.channels) {
+                  const ch = out.result.channels['$CHANNEL'] || Object.values(out.result.channels)[0];
+                  if (ch && ch.url) url = ch.url;
+                }
+                if (!url) {
+                  for (const key of Object.keys(out.result)) {
+                    const v = out.result[key];
+                    if (v && typeof v === 'object' && v.url) { url = v.url; break; }
+                  }
+                }
+              }
+              if (!url) throw new Error('Could not parse channel URL from firebase CLI output');
+              if (!url.endsWith('/')) url += '/';
+              console.log(url);
+            ")
+            PARSE_EXIT=$?
+            if [ $PARSE_EXIT -ne 0 ]; then
+              echo "::error::Failed to parse preview URL from Firebase CLI output"
+              exit 1
+            fi
+          fi
+
+          if [ $DEPLOY_EXIT -ne 0 ]; then
+            echo "::error::Firebase deploy failed (exit code $DEPLOY_EXIT)"
+            exit 1
+          fi
+          echo "Deployed to: $SITE_URL"
+          echo "preview_url=$SITE_URL" >> $GITHUB_OUTPUT
+          echo "canonical_preview_url=$SITE_URL" >> $GITHUB_OUTPUT
+          # Save firebase JSON response for artifact upload
+          mkdir -p ci-deploy-info
+          cp "$DEPLOY_JSON" ci-deploy-info/firebase-deploy-response.json
+          printf '%s' "$SITE_URL" > ci-deploy-info/deployed-url.txt
+
+      - name: Upload deploy info artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: firebase-deploy-info
+          path: ci-deploy-info/
+
+      - name: Record deployed URL as commit status
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          DEPLOYED_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
+          echo "Recording URL: $DEPLOYED_URL"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="success" \
+            -f context="deployed-url" \
+            -f description="$DEPLOYED_URL" \
+            -f target_url="$DEPLOYED_URL"
+
+      # ============================================================
+      # POST-DEPLOY VERIFICATION (Firebase — preview or production)
+      # ============================================================
+      - name: Verify Firebase deployment
+        run: |
+          BASE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
+          echo "=========================================="
+          echo " Verifying Firebase Site..."
+          echo " Mode: ${{ steps.target.outputs.mode }}"
+          echo " URL: $BASE_URL"
+          echo "=========================================="
+          FAIL=0
+          check_http() {
+            local label="$1" url="$2" expect_ct="$3"
+            local code
+            code=$(curl -sL --max-time 15 -o /tmp/verify_body -w "%{http_code}" "$url" || echo "000")
+            if [ "$code" != "200" ]; then
+              echo "::error::FAIL $label -> HTTP $code (expected 200)"
+              FAIL=1
+              return
+            fi
+            if [ -n "$expect_ct" ] && ! grep -q "$expect_ct" /tmp/verify_body 2>/dev/null; then
+              echo "::error::FAIL $label -> HTTP $code but content check failed (expected '$expect_ct')"
+              head -20 /tmp/verify_body
+              FAIL=1
+              return
+            fi
+            echo "PASS $label -> HTTP $code"
+          }
+          check_json() {
+            local label="$1" url="$2"
+            local code
+            code=$(curl -sL --max-time 15 -o /tmp/verify_json -w "%{http_code}" "$url" || echo "000")
+            if [ "$code" != "200" ]; then
+              echo "::error::FAIL $label -> HTTP $code"
+              FAIL=1
+              return
+            fi
+            if ! node -e "JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8'));" 2>/dev/null; then
+              echo "::error::FAIL $label -> HTTP $code but response is not valid JSON"
+              head -c 300 /tmp/verify_json
+              FAIL=1
+              return
+            fi
+            local vb vbuild vapk vmb vweb vdl
+            vb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).version)" 2>/dev/null)
+            vbuild=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).build_number)" 2>/dev/null)
+            vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
+            vweb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).web_url||'')" 2>/dev/null)
+            vdl=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).download_page||'')" 2>/dev/null)
+            vmb=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.apk_size_mb||'MISSING')" 2>/dev/null)
+            echo "PASS $label -> HTTP $code (version=$vb, build=$vbuild, apk_size_mb=$vmb)"
+            echo "  web_url=$vweb"
+            echo "  download_page=$vdl"
+            if [ -z "$vapk" ]; then
+              echo "::error::FAIL $label -> apk_url is missing/empty"
+              FAIL=1
+            fi
+            if [ "$vweb" != "https://lamhaacademy.web.app/" ]; then
+              echo "::warning::$label web_url is '$vweb' (expected https://lamhaacademy.web.app/)"
+            fi
+          }
+          echo "Waiting 8s for Firebase CDN propagation..."
+          sleep 8
+          check_http "Production GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
+          check_json "Production GET /version.json"       "${BASE_URL}version.json"
+          check_http "Production GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
+          check_http "Production GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
+          FB_CODE=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}flutter_bootstrap.js" || echo "000")
+          if [ "$FB_CODE" = "200" ]; then
+            echo "PASS Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
+          else
+            echo "INFO Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
+          fi
+          # SPA rewrite: a non-root path must return index.html (not 404)
+          dl_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}download" || echo "000")
+          if [ "$dl_code" != "200" ]; then
+            echo "::error::FAIL Production GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
+            FAIL=1
+          else
+            echo "PASS Production GET /download (SPA rewrite) -> HTTP $dl_code"
+          fi
+          # version.json apk_url must be present and non-empty
+          vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
+          if [ -z "$vapk" ]; then
+            echo "::error::FAIL version.json apk_url is missing/empty"
+            FAIL=1
+          else
+            echo "PASS version.json apk_url present: $vapk"
+          fi
+          if [ "$FAIL" -ne 0 ]; then
+            echo "::error::One or more Firebase production verification checks FAILED."
+            exit 1
+          fi
+          echo ""
+          echo "All Firebase production verification checks PASSED."
+
+      # ============================================================
+      # GITHUB PAGES BACKWARD-COMPAT LAYER (main branch only)
+      # ============================================================
+      # Deploys a small redirect shell to GitHub Pages so that old
+      # forexyemeni.github.io/Lamhah-Academy/bookmark URLs keep working.
+      # Pages deployment is restricted to the main branch because
+      # the github-pages environment requires branch protection rules.
+      #
+      # CRITICAL: version.json must be served as raw JSON, NOT redirected.
+      # GitHub Pages serves files that physically exist in the artifact directly,
+      # so by placing version.json in the bundle it will be served as a static
+      # file (not caught by any HTML redirect). Only requests for the root "/"
+      # or unknown paths get index.html (the redirect page).
+      #
+      # The redirect page:
+      #   - Preserves URL hash (#/download, #access_token=...&type=recovery, etc.)
+      #     so Supabase auth deep links continue working after redirect
+      #   - Uses meta refresh as fallback for non-JS users
+      #   - Uses window.location.replace() so the old URL doesn't stay in history
+      # SKIPPED in preview mode (would update production GitHub Pages)
+      - name: Build GitHub Pages backward-compat bundle
+        if: github.ref == 'refs/heads/main'
+        run: |
+          PAGES_DIR="build/pages-redirect"
+          mkdir -p "$PAGES_DIR"
+          # 1. Copy the validated version.json (raw JSON file — served directly)
+          cp /tmp/version.json "$PAGES_DIR/version.json"
+          echo "Copied version.json -> Pages bundle"
+          # 2. Validate the copied version.json one more time (final check)
+          node -e "
+            const j = JSON.parse(require('fs').readFileSync('$PAGES_DIR/version.json','utf8'));
+            if(!j.version || !j.build_number || !j.apk_url || !j.apk_size_mb)
+              throw new Error('version.json has missing fields after copy');
+            if(j.web_url !== 'https://lamhaacademy.web.app/')
+              throw new Error('web_url mismatch');
+            console.log('Pages version.json validated (final): v='+j.version+' b='+j.build_number+' mb='+j.apk_size_mb);
+          "
+          # 3. Create redirect index.html using node (avoids heredoc/YAML indent issues)
+          node -e "
+          const fs = require('fs');
+          const html = [
+            '<!DOCTYPE html>',
+            '<html lang=\"ar\" dir=\"rtl\">',
+            '<head>',
+            '  <meta charset=\"UTF-8\">',
+            '  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">',
+            '  <title>أكاديمية لمحة — الانتقال إلى الموقع الجديد</title>',
+            '  <meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\">',
+            '  <meta http-equiv=\"Pragma\" content=\"no-cache\">',
+            '  <meta http-equiv=\"Expires\" content=\"0\">',
+            '  <meta http-equiv=\"refresh\" content=\"0;url=https://lamhaacademy.web.app/\">',
+            '  <style>',
+            '    body{font-family:Segoe UI,Tahoma,Arial,sans-serif;text-align:center;padding:60px 20px;background:#f3f6fb;color:#123B70;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0}',
+            '    .box{background:white;border-radius:18px;padding:36px 28px;box-shadow:0 4px 20px rgba(10,31,61,.10);max-width:420px}',
+            '    h1{font-size:22px;margin:0 0 14px;color:#123B70}',
+            '    p{font-size:15px;line-height:1.8;color:#555;margin:8px 0}',
+            '    a{color:#2475B9;font-weight:bold;text-decoration:none;word-break:break-all}',
+            '    .spinner{width:36px;height:36px;border:4px solid #EAF1FA;border-top-color:#C9972C;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 18px}',
+            '    @keyframes spin{to{transform:rotate(360deg)}}',
+            '  </style>',
+            '</head>',
+            '<body>',
+            '  <div class=\"box\">',
+            '    <div class=\"spinner\"></div>',
+            '    <h1>جاري نقلك إلى الموقع الجديد…</h1>',
+            '    <p>انتقلت أكاديمية لمحة إلى عنوان جديد لتجاوز الحجب.</p>',
+            '    <p>إذا لم تتم إعادة التوجيه تلقائياً، اضغط على الرابط:</p>',
+            '    <p><a href=\"https://lamhaacademy.web.app/\" id=\"target\">https://lamhaacademy.web.app/</a></p>',
+            '  </div>',
+            '  <script>',
+            '    // Preserve the FULL URL hash (including Supabase auth tokens like',
+            '    // #access_token=...&type=recovery) so deep links survive the redirect.',
+            '    (function(){',
+            '      var h = window.location.hash || \"\";',
+            '      var t = \"https://lamhaacademy.web.app/\" + h;',
+            '      document.getElementById(\"target\").href = t;',
+            '      // Use replace() so the old github.io URL does not stay in browser history',
+            '      window.location.replace(t);',
+            '    })();',
+            '  </script>',
+            '</body>',
+            '</html>'
+          ].join('\n');
+          fs.writeFileSync('$PAGES_DIR/index.html', html, 'utf8');
+          console.log('Created redirect index.html -> Pages bundle');
+          "
+          # 4. Create 404.html with same redirect (catches any unknown paths)
+          node -e "
+          const fs = require('fs');
+          const html = [
+            '<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"UTF-8\">',
+            '<meta http-equiv=\"refresh\" content=\"0;url=https://lamhaacademy.web.app/\">',
+            '</head><body><script>',
+            'var h=window.location.hash||\"\";',
+            'window.location.replace(\"https://lamhaacademy.web.app/\"+h);',
+            '</script></body></html>'
+          ].join('');
+          fs.writeFileSync('$PAGES_DIR/404.html', html, 'utf8');
+          console.log('Created 404.html redirect -> Pages bundle');
+          "
+          # 5. .nojekyll (required for GitHub Pages to serve files starting with _ and
+          #    to avoid running Jekyll processing which could modify/omit files)
+          touch "$PAGES_DIR/.nojekyll"
+          echo "Created .nojekyll"
+          echo ""
+          echo "=== Pages bundle contents ==="
+          ls -la "$PAGES_DIR/"
+          echo ""
+          echo "=== Verifying: version.json is a JSON file, NOT HTML ==="
+          if grep -q "<!DOCTYPE\|<html" "$PAGES_DIR/version.json"; then
+            echo "::error::version.json contains HTML! This is a bug."
+            exit 1
+          fi
+          node -e "JSON.parse(require('fs').readFileSync('$PAGES_DIR/version.json','utf8')); console.log('version.json is valid JSON (not HTML). Good.');"
+          echo ""
+          echo "=== Verifying: index.html contains redirect to Firebase ==="
+          grep -q "lamhaacademy.web.app" "$PAGES_DIR/index.html" && echo "index.html redirects to Firebase. Good."
+
+      # ============================================================
+      # GITHUB PAGES DEPLOY
+      # ============================================================
+      # SKIPPED in preview mode
+      - name: Setup GitHub Pages
+        if: github.ref == 'refs/heads/main'
+        id: pages
+        uses: actions/configure-pages@v5
+
+      # SKIPPED in preview mode
+      - name: Upload Pages backward-compat artifact
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/pages-redirect
+
+      # SKIPPED in preview mode
+      - name: Deploy to GitHub Pages (backward compat)
+        if: github.ref == 'refs/heads/main'
+        id: pages-deployment
+        uses: actions/deploy-pages@v4
+
+      # ============================================================
+      # POST-DEPLOY VERIFICATION (GitHub Pages)
+      # ============================================================
+      # Retries for up to 2 minutes because Pages CDN propagation can be slow.
+      # A warning (not a hard error) if not yet live, because Firebase is already
+      # live at this point and Pages is just the backward-compat layer.
+      # SKIPPED in preview mode
+      - name: Verify GitHub Pages backward-compat deployment
+        if: github.ref == 'refs/heads/main'
+        run: |
+          echo "=========================================="
+          echo " Verifying GitHub Pages backward-compat..."
+          echo "=========================================="
+          VER_URL="https://forexyemeni.github.io/Lamhah-Academy/version.json"
+          IDX_URL="https://forexyemeni.github.io/Lamhah-Academy/"
+          OK=0
+          for i in $(seq 1 12); do
+            echo "Attempt $i/12: checking $VER_URL"
+            CODE=$(curl -sL --max-time 15 -o /tmp/pages_vjson -w "%{http_code}" "$VER_URL" || echo "000")
+            echo "  version.json -> HTTP $CODE"
+            if [ "$CODE" = "200" ]; then
+              # Check it's valid JSON pointing to Firebase (not HTML, not old content)
+              if node -e "
+                const j = JSON.parse(require('fs').readFileSync('/tmp/pages_vjson','utf8'));
+                if(j.web_url !== 'https://lamhaacademy.web.app/') process.exit(1);
+                if(!j.apk_size_mb) process.exit(1);
+              " 2>/dev/null; then
+                PVER=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/pages_vjson','utf8')).version)" 2>/dev/null)
+                PMB=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/pages_vjson','utf8')).apk_size_mb)" 2>/dev/null)
+                echo "PASS Pages version.json is live (version=$PVER, apk_size_mb=$PMB) and points to Firebase"
+                # Verify it's valid JSON (starts with '{'), not HTML
+                head -c1 /tmp/pages_vjson | grep -q "{" && echo "PASS Response starts with '{' (JSON), not '<' (HTML)" || echo "::warning::Response does not start with '{', may not be JSON"
+                OK=1
+                break
+              else
+                echo "  (version.json served but content is old or not pointing to Firebase - waiting for CDN)"
+              fi
+            fi
+            sleep 10
+          done
+          if [ "$OK" -ne 1 ]; then
+            echo "::warning::GitHub Pages version.json was not verified within 2 minutes."
+            echo "::warning::This is non-fatal (Firebase is live). Check manually after the run."
+          else
+            # Check index.html is the redirect page
+            IDX_CODE=$(curl -sL --max-time 15 -o /tmp/pages_idx -w "%{http_code}" "$IDX_URL" || echo "000")
+            if grep -q "lamhaacademy.web.app" /tmp/pages_idx 2>/dev/null; then
+              echo "PASS Pages index.html redirect page is live"
+            else
+              echo "::warning::Pages index.html may not have updated yet"
+            fi
+            echo "GitHub Pages backward-compat verification PASSED."
+          fi
+
+      # ============================================================
+      # DEPLOYMENT SUMMARY
+      # ============================================================
+      - name: Deployment summary
+        run: |
+          SITE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
+          MODE="${{ steps.target.outputs.mode }}"
+          SHORT_SHA="${GITHUB_SHA::7}"
+          DEPLOY_TIME=$(date -u +"%Y-%m-%d %H:%M UTC")
+          echo ""
+          echo "=========================================="
+          if [ "$MODE" = "production" ]; then
+            echo " PRODUCTION DEPLOYMENT COMPLETE"
+          else
+            echo " PREVIEW DEPLOYMENT COMPLETE"
+          fi
+          echo "=========================================="
+          echo ""
+          echo "✅ أكاديمية لمحة deployed to Firebase Hosting."
+          echo ""
+          if [ "$MODE" = "production" ]; then
+            echo "Production URL: $SITE_URL"
+          else
+            echo "Preview URL (stable): $SITE_URL"
+            echo "Preview expires in 30 days. Same channel (preview-ci) = same URL."
+          fi
+          echo "version.json:   ${SITE_URL}version.json"
+          echo "Download page:  ${SITE_URL}#/download"
+          echo ""
+          echo "Commit:         $SHORT_SHA"
+          echo "Branch:         ${{ github.ref_name }}"
+          echo "Deployed at:    $DEPLOY_TIME"
+          echo "Version:        ${{ steps.meta.outputs.version_full }}"
+          echo ""
+          echo "APK:            ${{ steps.apkwait.outputs.apk_url }}"
+          echo "APK size:       ${{ steps.apkvfy.outputs.apk_mb }} MB"
+          echo ""
+          if [ "${{ github.ref }}" = "refs/heads/main" ] && [ "$MODE" = "production" ]; then
+            echo "GitHub Pages:   deployed (redirect at forexyemeni.github.io/Lamhah-Academy/)"
+          else
+            echo "GitHub Pages:   skipped (only deployed on main production deploys)"
+          fi
