@@ -167,16 +167,22 @@ jobs:
             URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk"
             echo "Production build: waiting for APK v$VER ..."
             FOUND=0
-            for i in $(seq 1 30); do
-              CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
-              echo "Attempt $i/30: HTTP $CODE"
+            # Wait patiently for the APK release asset to exist: an APK
+            # build + release upload takes ~20+ minutes and the asset URL
+            # only returns 200 once the upload has fully completed. The
+            # previous 30-attempt (5-minute) window timed out on every
+            # production run (e.g. run 49471266628).
+            for i in $(seq 1 90); do
+              CODE=$(curl -sL --max-time 30 -o /dev/null -w "%{http_code}" "$URL" || echo "000")
+              echo "Attempt $i/90: HTTP $CODE"
               if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
                 echo "APK release asset found"; FOUND=1; break
               fi
-              sleep 10
+              sleep 25
             done
             if [ "$FOUND" -ne 1 ]; then
-              echo "::error::APK release asset was not found at $URL after 5 minutes."
+              echo "::error::APK release asset was not found at $URL after ~90 attempts (~37 minutes)."
+              echo "::error::Run 'Build Lamhah Academy APK' first (build takes ~20+ minutes), then re-run this workflow."
               exit 1
             fi
           else
