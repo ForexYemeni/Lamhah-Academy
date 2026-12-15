@@ -1030,6 +1030,8 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
       if (started && result == null && !submitting && !timedOut) {
         _tabSwitches++;
+        // Lamhah 2.0: the leaving event is recorded server-side (quiz_events).
+        _recordEvent('tab_switch', {'count': _tabSwitches});
         // BUG-3 FIXED: Auto-submit if max tab switches exceeded and policy enabled
         if (_maxTabSwitches > 0 && _tabSwitches > _maxTabSwitches && _autoSubmitOnTabSwitch) {
           submitQuiz(autoSubmit: true);
@@ -1040,6 +1042,16 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     }
   }
 
+  /// Server-side quiz event logging (never breaks the quiz flow on failure).
+  Future<void> _recordEvent(String event, [Map<String, dynamic>? details]) async {
+    final sid = _sessionId;
+    if (sid == null || sid.isEmpty) return;
+    try {
+      await supabase.rpc('record_quiz_event',
+          params: {'p_session_id': sid, 'p_event': event, 'p_details': details ?? {}});
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1047,15 +1059,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     _checkLockAndLoadAttempts();
   }
 
-  List<Map<String,dynamic>> _shuffleList(List<Map<String,dynamic>> list) {
-    final copy = List<Map<String,dynamic>>.from(list);
-    final rand = Random();
-    for (var i = copy.length - 1; i > 0; i--) {
-      final j = rand.nextInt(i + 1);
-      final tmp = copy[i]; copy[i] = copy[j]; copy[j] = tmp;
-    }
-    return copy;
-  }
+  // _shuffleList removed in Lamhah 2.0 — question ordering is server-side now.
 
   Future<void> _checkLockAndLoadAttempts() async {
     try {
@@ -1097,49 +1101,25 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
     try {
       final quizId = widget.quiz['id'].toString();
 
-      // Server-side start (enforces max attempts, sequential lock, returns session id)
-      Map<String, dynamic>? sessionInfo;
-      try {
-        final s = await supabase.rpc('start_quiz_attempt', params: {'p_quiz_id': quizId});
-        sessionInfo = Map<String, dynamic>.from(s as Map);
-        _sessionId = sessionInfo['session_id']?.toString();
-        _maxTabSwitches = (sessionInfo['max_tab_switches'] as num?)?.toInt() ?? 0;
-        _autoSubmitOnTabSwitch = sessionInfo['auto_submit_on_tab_switch'] != false;
-      } catch (e) {
-        // Fallback to client-side if RPC unavailable
-        debugPrint('start_quiz_attempt RPC unavailable (using legacy flow): $e');
-      }
+      // Server-side start — MANDATORY since Lamhah 2.0:
+      // enforces attempts/cooldown/lesson locks server-side and creates the
+      // auditable session (question_order/options_order stay server-side).
+      // The old silent fallback to a client-side flow was a cheat bypass.
+      final s = await supabase.rpc('start_quiz_attempt', params: {'p_quiz_id': quizId});
+      final sessionInfo = Map<String, dynamic>.from(s as Map);
+      _sessionId = sessionInfo['session_id']?.toString();
+      _maxTabSwitches = (sessionInfo['max_tab_switches'] as num?)?.toInt() ?? 0;
+      _autoSubmitOnTabSwitch = sessionInfo['auto_submit_on_tab_switch'] != false;
+      final quizMeta = Map<String, dynamic>.from(sessionInfo);
 
-      Map<String, dynamic>? quizMeta;
-      try {
-        quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page,max_tab_switches,auto_submit_on_tab_switch').eq('id', quizId).maybeSingle();
-      } catch (e) {
-        // Fallback: new columns may not exist yet (pre-v3 migration)
-        debugPrint('quiz meta new columns unavailable, using legacy select: $e');
-        try {
-          quizMeta = await supabase.from('quizzes').select('max_attempts,time_limit_minutes,shuffle_questions,one_question_per_page').eq('id', quizId).maybeSingle();
-        } catch (_) {}
-      }
+      // Questions are served BY the session: server-ordered, options
+      // re-indexed, and no answer data is ever included.
+      final bundle = await supabase.rpc('get_quiz_attempt_questions',
+          params: {'p_session_id': _sessionId});
+      final bundleMap = Map<String, dynamic>.from(bundle as Map);
+      final rows = (bundleMap['questions'] as List?) ?? [];
+      final qList = List<Map<String, dynamic>>.from(rows);
 
-      // Use server-returned values if available, else fall back to client query
-      if (sessionInfo == null) {
-        _maxTabSwitches = (quizMeta?['max_tab_switches'] as num?)?.toInt() ?? 0;
-        _autoSubmitOnTabSwitch = quizMeta?['auto_submit_on_tab_switch'] != false;
-      }
-
-      final rows = await supabase
-          .from('quiz_questions')
-          .select('id, question, question_type, options, points, sort_order')
-          .eq('quiz_id', quizId)
-          .order('sort_order');
-
-      var qList = List<Map<String, dynamic>>.from(rows);
-      if (quizMeta?['shuffle_questions'] == true || sessionInfo?['shuffle_questions'] == true) {
-        qList = _shuffleList(qList);
-      }
-      // NOTE: Option shuffle is not enabled client-side because it would require
-      // remapping answer indexes to match server-side answer key order.
-      // Server-side shuffle_options is recorded for future use.
       for (final q in qList) {
         final qt = q['question_type']?.toString() ?? 'single_choice';
         if (qt == 'short_answer' || qt == 'fill_blank') {
@@ -1148,7 +1128,7 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
         }
       }
 
-      final timeLimit = (quizMeta?['time_limit_minutes'] as num?)?.toInt() ?? (sessionInfo?['time_limit_minutes'] as num?)?.toInt() ?? 0;
+      final timeLimit = (quizMeta['time_limit_minutes'] as num?)?.toInt() ?? 0;
       _startedAt = DateTime.now();
       if (timeLimit > 0) {
         _remaining = Duration(minutes: timeLimit);
@@ -1175,7 +1155,18 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
       debugPrint('quiz load err: $e');
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل أسئلة الاختبار: $e', isError: true);
+      final msg = e.toString();
+      if (msg.contains('cooldown_active')) {
+        showMessage(context, 'فترة انتظار بين المحاولات لم تنتهِ بعد — حاول لاحقاً', isError: true);
+      } else if (msg.contains('max_attempts_reached')) {
+        showMessage(context, 'انتهت محاولاتك المتاحة لهذا الاختبار', isError: true);
+      } else if (msg.contains('prerequisite_lessons')) {
+        showMessage(context, 'أكمل الدروس المطلوبة أولاً قبل بدء الاختبار', isError: true);
+      } else if (msg.contains('not_enrolled')) {
+        showMessage(context, 'يجب التسجيل في الدورة لبدء الاختبار', isError: true);
+      } else {
+        showMessage(context, 'تعذر تحميل أسئلة الاختبار: $msg', isError: true);
+      }
     }
   }
 
@@ -1264,34 +1255,34 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
         'p_tab_switches': _tabSwitches,
         'p_time_taken_seconds': timeTaken,
       };
+      // Lamhah 2.0: session is mandatory — the server computes elapsed time
+      // from quiz_sessions.server_start and ignores client-supplied values.
       if (_sessionId != null) {
         params['p_session_id'] = _sessionId;
       }
       dynamic res;
-      try {
-        res = await supabase.rpc('submit_quiz_attempt', params: params);
-      } on PostgrestException catch (firstErr) {
-        // Fallback: retry without p_session_id for pre-v3 (legacy) overload
-        if (_sessionId != null) {
-          params.remove('p_session_id');
-          try {
-            res = await supabase.rpc('submit_quiz_attempt', params: params);
-          } catch (_) {
-            throw firstErr;
-          }
-        } else {
-          rethrow;
-        }
+      if (_sessionId == null || _sessionId!.isEmpty) {
+        throw const PostgrestException(
+            code: 'P0001', message: 'session_required: لا توجد جلسة اختبار صالحة');
       }
+      res = await supabase.rpc('submit_quiz_attempt', params: params);
 
       if (!mounted) return;
-      setState(() { result = Map<String, dynamic>.from(res as Map); _attemptsLocked = true; });
+      final resultMap = Map<String, dynamic>.from(res as Map);
+      final violations = (resultMap['violations'] as List?) ?? [];
+      setState(() { result = resultMap; _attemptsLocked = true; });
+      if (violations.isNotEmpty && mounted) {
+        showMessage(context, '⚠ سُجّلت مخالفات في هذه المحاولة (وقت/مغادرة) وسيتم عرضها للإدارة', isError: true);
+      }
     } on PostgrestException catch (e) {
+      _recordEvent('submit_failed', {'error': e.message});
       if (mounted) {
         final msg = e.message;
         if (msg.contains('استنفدت') || msg.contains('attempt') || msg.contains('محاولات')) {
           _attemptsLocked = true;
           showMessage(context, 'انتهت محاولاتك المتاحة لهذا الاختبار', isError: true);
+        } else if (msg.contains('session_required') || msg.contains('session')) {
+          showMessage(context, 'انتهت جلسة الاختبار — ابدأ المحاولة من جديد', isError: true);
         } else {
           showMessage(context, 'تعذر تسليم الاختبار: $msg', isError: true);
         }

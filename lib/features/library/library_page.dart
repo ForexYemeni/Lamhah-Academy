@@ -999,7 +999,11 @@ class _LibraryPurchasesAdminTabState extends State<_LibraryPurchasesAdminTab> {
   }
 
   Future<void> updateStatus(Map<String, dynamic> p, String status) async {
-    await supabase.from('library_purchases').update({'status': status}).eq('id', p['id'].toString());
+    // Lamhah 2.0: approval moves through the guarded server RPC.
+    await supabase.rpc('process_library_purchase', params: {
+      'p_purchase_id': p['id'].toString(),
+      'p_decision': status,
+    });
     if (!mounted) return;
     showMessage(context, status == 'paid' ? 'تم اعتماد الدفع ومنح الوصول ✓' : 'تم تحديث حالة الشراء');
     loadPurchases();

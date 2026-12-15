@@ -632,6 +632,10 @@ class _MedicalCaseDetailPageState extends State<_MedicalCaseDetailPage> {
   int step = 0; // 0:intro,1:patient,2:symptoms,3:exam,4:labs,5:differential,6:quiz,7:result
   List<Map<String, dynamic>> questions = [];
   Map<int, int> answers = {};
+  // Lamhah 2.0: server-graded results (answer keys are private server-side).
+  int _serverScore = 0;
+  int _serverTotal = 0;
+  Map<int, bool> _perCorrect = {};
   bool submitting = false;
 
   @override
@@ -678,25 +682,20 @@ class _MedicalCaseDetailPageState extends State<_MedicalCaseDetailPage> {
   Future<void> submitResult() async {
     if (submitting) return;
     setState(() => submitting = true);
-    int score = 0;
-    for (int i = 0; i < questions.length; i++) {
-      if (answers[i] == (questions[i]['correct_index'] as num?)?.toInt()) score++;
-    }
-    final pct = questions.isEmpty ? 0 : ((score / questions.length) * 100).round();
     try {
-      final uid = supabase.auth.currentUser?.id;
-      if (uid != null) {
-        await supabase.from('medical_case_attempts').upsert({
-          'case_id': widget.caseData['id'].toString(),
-          'user_id': uid,
-          'answers': answers.map((k, v) => MapEntry(k.toString(), v)),
-          'score': score,
-          'total_questions': questions.length,
-          'percentage': pct,
-          'completed': true,
-          'completed_at': DateTime.now().toUtc().toIso8601String(),
-        }, onConflict: 'case_id,user_id');
-      }
+      // Lamhah 2.0: grading happens on the server — correct answers live in
+      // schema 'private' and are never sent to the client.
+      final res = await supabase.rpc('submit_medical_case_quiz', params: {
+        'p_case_id': widget.caseData['id'].toString(),
+        'p_answers': answers.map((k, v) => MapEntry(k.toString(), v)),
+      });
+      final map = Map<String, dynamic>.from(res as Map);
+      _serverScore = (map['score'] as num?)?.toInt() ?? 0;
+      _serverTotal = (map['total'] as num?)?.toInt() ?? questions.length;
+      _perCorrect = {
+        for (final e in (map['per_question'] as List? ?? []))
+          ((e as Map)['idx'] as num).toInt(): (e as Map)['correct'] == true,
+      };
       if (!mounted) return;
       setState(() => step = 7);
     } catch (_) {
@@ -822,7 +821,7 @@ class _MedicalCaseDetailPageState extends State<_MedicalCaseDetailPage> {
                           const Text('أكملت الحالة!', style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
                           const SizedBox(height: 8),
                           Text(
-                            questions.isEmpty ? 'راجعت الحالة بنجاح' : 'نتيجتك: ${(answers.entries.where((e) => questions[e.key]['correct_index'] == e.value).length)} / ${questions.length}',
+                            questions.isEmpty ? 'راجعت الحالة بنجاح' : 'نتيجتك: $_serverScore / $_serverTotal',
                             style: const TextStyle(fontSize: 16, color: Colors.black54),
                           ),
                         ],

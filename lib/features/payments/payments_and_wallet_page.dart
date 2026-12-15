@@ -643,8 +643,16 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
         if (!mounted) return;
         showMessage(context, '✅ تم اعتماد الدفع وتفعيل اشتراك الذكاء الاصطناعي للمستخدم لمدة 30 يوماً');
       } else {
-        await updateOrderStatus(order, 'paid');
-        return;
+        // Lamhah 2.0: approval is server-side — the amount is recomputed
+        // from the course price, enrollment is created atomically, and the
+        // decision is audit-logged. Direct status writes are revoked.
+        final res = await supabase.rpc('approve_course_payment_order',
+            params: {'p_order_id': order['id'].toString()});
+        if (!mounted) return;
+        final mismatch = (res is Map) ? res['price_mismatch'] : null;
+        showMessage(context, mismatch != null
+            ? '✅ تم الاعتماد — تنبيه: المبلغ المدفوع يخالف السعر المحتسب من الخادم (${mismatch})'
+            : '✅ تم اعتماد الدفع وتفعيل تسجيل الطالب في الدورة');
       }
       loadAll();
     } catch(e) {
@@ -665,7 +673,8 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
       if (otype == 'ai_subscription') {
         await supabase.rpc('reject_payment_order', params: {'p_order_id': order['id'].toString(), 'p_reason': reasonCtrl.text});
       } else {
-        await supabase.from('payment_orders').update({'status':'rejected','reviewed_by':supabase.auth.currentUser!.id,'reviewed_at':DateTime.now().toUtc().toIso8601String(),'rejection_reason':reasonCtrl.text}).eq('id', order['id'].toString());
+        // Lamhah 2.0: rejection goes through the guarded RPC (audit logged).
+        await supabase.rpc('reject_payment_order', params: {'p_order_id': order['id'].toString(), 'p_reason': reasonCtrl.text});
       }
       if (!mounted) return;
       showMessage(context, 'تم رفض الطلب');
@@ -679,15 +688,16 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
     Map<String, dynamic> order,
     String status,
   ) async {
+    // Lamhah 2.0: compatibility wrapper — all status changes go through
+    // the server-side RPCs (no direct client writes on payment_orders).
     try {
-      await supabase
-          .from('payment_orders')
-          .update({
-            'status': status,
-            'reviewed_by': supabase.auth.currentUser!.id,
-            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', order['id'].toString());
+      if (status == 'paid') {
+        await supabase.rpc('approve_course_payment_order',
+            params: {'p_order_id': order['id'].toString()});
+      } else {
+        await supabase.rpc('reject_payment_order',
+            params: {'p_order_id': order['id'].toString(), 'p_reason': null});
+      }
 
       if (!mounted) return;
       showMessage(
@@ -2527,14 +2537,12 @@ class _AdminWalletsSectionState extends State<AdminWalletsSection> {
     }
     setState(() => updating = true);
     try {
-      await supabase
-          .from('payout_requests')
-          .update({
-            'status': newStatus,
-            'reviewed_by': supabase.auth.currentUser!.id,
-            'reviewed_at': DateTime.now().toUtc().toIso8601String(),
-          })
-          .eq('id', p['id'].toString());
+      // Lamhah 2.0: payout processing is server-side with a balance guard
+      // and an idempotent debit record.
+      await supabase.rpc('process_payout_request', params: {
+        'p_request_id': p['id'].toString(),
+        'p_decision': newStatus,
+      });
       if (!mounted) return;
       showMessage(
         context,

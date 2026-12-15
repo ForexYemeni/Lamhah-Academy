@@ -529,6 +529,10 @@ class _AtlasOrganPageState extends State<AtlasOrganPage> {
   List<Map<String, dynamic>> questions = [];
   Map<int, int> answers = {};
   bool submitted = false;
+  // Lamhah 2.0: server-graded results (answer keys are private server-side).
+  int _serverScore = 0;
+  int _serverTotal = 0;
+  Map<String, bool> _correctById = {};
 
   @override
   void initState() {
@@ -545,22 +549,24 @@ class _AtlasOrganPageState extends State<AtlasOrganPage> {
   }
 
   Future<void> submitQuiz() async {
-    int score = 0;
-    for (int i = 0; i < questions.length; i++) {
-      if (answers[i] == (questions[i]['correct_index'] as num?)?.toInt()) score++;
-    }
-    final pct = questions.isEmpty ? 0 : ((score / questions.length) * 100).round();
     try {
-      final uid = supabase.auth.currentUser?.id;
-      if (uid != null) {
-        await supabase.from('atlas_quiz_attempts').insert({
-          'user_id': uid,
-          'organ_id': widget.organ['id'].toString(),
-          'score': score,
-          'total': questions.length,
-          'percentage': pct,
-        });
-      }
+      // Lamhah 2.0: grading happens on the server; attempts keep their full
+      // history (append-only). Answers are keyed by question id.
+      final answersById = <String, dynamic>{
+        for (final e in answers.entries)
+          questions[e.key]['id'].toString(): e.value,
+      };
+      final res = await supabase.rpc('submit_atlas_quiz', params: {
+        'p_organ_id': widget.organ['id'].toString(),
+        'p_answers': answersById,
+      });
+      final map = Map<String, dynamic>.from(res as Map);
+      _serverScore = (map['score'] as num?)?.toInt() ?? 0;
+      _serverTotal = (map['total'] as num?)?.toInt() ?? questions.length;
+      _correctById = {
+        for (final e in (map['per_question'] as List? ?? []))
+          ((e as Map)['id'] as String): (e)['correct'] == true,
+      };
     } catch (_) {}
     if (!mounted) return;
     setState(() => submitted = true);
@@ -700,7 +706,7 @@ class _AtlasOrganPageState extends State<AtlasOrganPage> {
                       const SizedBox(height: 8),
                       ...((questions[i]['choices'] as List).asMap().entries.map((e) {
                         final idx = e.key;
-                        final correct = (questions[i]['correct_index'] as num).toInt() == idx;
+                        final correct = _correctById[questions[i]['id'].toString()] == true;
                         final selected = answers[i] == idx;
                         Color? bg;
                         if (submitted) {

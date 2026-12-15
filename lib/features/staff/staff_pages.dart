@@ -830,17 +830,18 @@ class _StaffRoleEditorPageState extends State<_StaffRoleEditorPage> {
     }
     setState(() => saving = true);
     try {
-      final payload = {
-        'name': nameCtrl.text.trim(),
-        'description': descCtrl.text.trim(),
-        'permissions': perms,
-      };
-      if (widget.role == null) {
-        await supabase.from('staff_roles').insert(payload);
-      } else {
-        await supabase.from('staff_roles').update(payload).eq('id', widget.role!['id'].toString());
-      }
+      // Lamhah 2.0: staff-role management is admin-only via RPC; direct
+      // table writes are revoked from clients.
+      final res = await supabase.rpc('admin_upsert_staff_role', params: {
+        'p_id': widget.role?['id']?.toString(),
+        'p_name': nameCtrl.text.trim(),
+        'p_description': descCtrl.text.trim(),
+        'p_permissions': perms,
+      });
       if (!mounted) return;
+      if (widget.role == null && res is Map && res['id'] != null) {
+        debugPrint('staff role created: ${res['id']}');
+      }
       showMessage(context, 'تم حفظ الدور والصلاحيات ✓');
       Navigator.pop(context, true);
     } on PostgrestException catch (e) {
