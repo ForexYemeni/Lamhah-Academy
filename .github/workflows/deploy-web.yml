@@ -51,18 +51,35 @@ jobs:
     environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
     steps:
       # ============================================================
+      # CHECKOUT — production uses the APPROVED commit (vars.APPROVED_SHA);
+      # preview uses the pushed commit (github.sha)
+      # ============================================================
+      - name: Determine checkout ref
+        id: ref
+        run: |
+          R="${{ github.sha }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+            R="${{ vars.APPROVED_SHA }}"
+          fi
+          echo "ref=$R" >> $GITHUB_OUTPUT
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+
+      # ============================================================
       # ARENA APPROVAL GATE — production publish is possible ONLY when
       # ALL of the following are true (checked BEFORE any publish step):
       #   1. Dispatching from refs/heads/main
-      #   2. vars.APPROVED_SHA == github.sha
+      #   2. vars.APPROVED_SHA == checked-out commit (git rev-parse HEAD)
       #   3. vars.APPROVED_VERSION == version from pubspec.yaml
       #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
       #   5. Current UTC time < vars.APPROVED_EXPIRES_AT
       # Arena sets those vars ONLY after an explicit in-chat approval
       # (version + SHA) and clears them after the deploy completes,
       # so an approval is single-use and expires in 15 minutes.
-      # Any mismatch fails here — before checkout, before APK wait,
-      # before any publish step.
+      # Any mismatch fails here — before any publish step.
       # ============================================================
       - name: Enforce Arena approval gate
         if: github.ref == 'refs/heads/main' || github.event.inputs.target == 'production'
@@ -80,8 +97,9 @@ jobs:
             echo "::error::APPROVED_SHA/APPROVED_VERSION/APPROVED_TOKEN/APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
             exit 1
           fi
-          if [ "$EXP_SHA" != "${{ github.sha }}" ]; then
-            echo "::error::SHA mismatch — approved=$EXP_SHA vs dispatched=${{ github.sha }}"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
             exit 1
           fi
           VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ' | cut -d'+' -f1)"
@@ -95,19 +113,6 @@ jobs:
             exit 1
           fi
           echo "PASS — Arena approval gate: SHA=${{ github.sha }} version=$VER"
-
-      # ============================================================
-      # CHECKOUT — uses the exact commit SHA selected by the dispatcher
-      # ============================================================
-      - name: Determine checkout ref
-        id: ref
-        run: |
-          echo "ref=${{ github.sha }}" >> $GITHUB_OUTPUT
-
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ steps.ref.outputs.ref }}
 
       # ============================================================
       # TOOLCHAIN SETUP

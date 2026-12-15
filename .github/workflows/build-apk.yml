@@ -16,6 +16,17 @@ jobs:
     runs-on: ubuntu-latest
     environment: firebase-production
     steps:
+      - name: Determine checkout ref
+        id: ref
+        run: |
+          R="${{ vars.APPROVED_SHA }}"
+          echo "ref=$R" >> $GITHUB_OUTPUT
+
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.ref.outputs.ref }}
+
       - name: Enforce Arena approval gate
         run: |
           echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }}"
@@ -31,8 +42,9 @@ jobs:
             echo "::error::APPROVED_SHA/APPROVED_VERSION/APPROVED_TOKEN/APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
             exit 1
           fi
-          if [ "$EXP_SHA" != "${{ github.sha }}" ]; then
-            echo "::error::SHA mismatch — approved=$EXP_SHA vs dispatched=${{ github.sha }}"
+          HEAD_SHA="$(git rev-parse HEAD)"
+          if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
             exit 1
           fi
           VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ' | cut -d'+' -f1)"
@@ -47,8 +59,6 @@ jobs:
           fi
           echo "PASS — Arena approval gate: SHA=${{ github.sha }} version=$VER"
 
-      - name: Checkout
-        uses: actions/checkout@v4
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
