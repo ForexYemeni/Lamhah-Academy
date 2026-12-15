@@ -192,10 +192,30 @@ jobs:
               exit 1
             fi
           else
-            LATEST=$(curl -sL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
-                     | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/')
-            echo "Preview build: using latest production APK (v$LATEST)"
+            LATEST=""
+            for attempt in 1 2 3; do
+              LATEST=$(curl -sfL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
+                       | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/' || true)
+              if [ -n "$LATEST" ]; then
+                break
+              fi
+              echo "Latest release lookup attempt $attempt: no usable tag — retrying in 10s..."
+              sleep 10
+            done
+            if [ -z "$LATEST" ]; then
+              echo "::error::Preview build: could not resolve the latest release tag from the GitHub API."
+              echo "::error::Refusing to deploy with a fabricated APK URL — re-run the workflow once the release is reachable."
+              exit 1
+            fi
             URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$LATEST/lamhah-academy-v$LATEST.apk"
+            echo "Preview build: using latest production APK (v$LATEST)"
+          fi
+          # Validate the derived URL before anyone uses it: both the production
+          # path (from pubspec version) and the preview path (from API-derived
+          # tag) must produce a URL whose "release_tag" segment is a semver.
+          if ! echo "$URL" | grep -qE '/releases/download/v[0-9]+(\.[0-9]+)*/lamhah-academy-v[0-9]+(\.[0-9]+)*\.apk'; then
+            echo "::error::Invalid APK URL derived: $URL"
+            exit 1
           fi
           echo "apk_url=$URL" >> $GITHUB_OUTPUT
 
@@ -207,14 +227,19 @@ jobs:
           VER=${{ steps.meta.outputs.version }}
           URL="${{ steps.apkwait.outputs.apk_url }}"
           # Extract APK version from URL (may differ from this commit's version on preview builds)
-          APK_VER=$(echo "$URL" | sed -E 's/.*v([0-9.]+\+[0-9]+)\.apk/\1/; t; s/.*v([0-9.]+)\.apk/\1/')
+          APK_VER=$(echo "$URL" | sed -E 's/.*v([0-9]+(\.[0-9]+)*(\+[0-9]+)?)\.apk.*/\1/; t; s/.*\/([0-9]+(\.[0-9]+)*(\+[0-9]+)?)\.apk.*/\1/')
+          if ! [[ "$APK_VER" =~ ^[0-9]+(\.[0-9]+)*(\+[0-9]+)?$ ]]; then
+            echo "::error::Could not determine a valid APK version from URL: $URL"
+            exit 1
+          fi
           echo "Downloading APK for verification: $URL (apk version $APK_VER)"
           mkdir -p /tmp/apk_release
           OUT="/tmp/apk_release/lamhah-academy-v$APK_VER.apk"
-          HTTP_CODE=$(curl -sL -o "$OUT" -w "%{http_code}" "$URL")
+          HTTP_CODE=$(curl -sL --retry 3 --retry-delay 5 -o "$OUT" -w "%{http_code}" "$URL" || echo "000")
           echo "Download HTTP status: $HTTP_CODE"
-          if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "302" ]; then
-            echo "::error::Failed to download APK (HTTP $HTTP_CODE)"
+          if [ "$HTTP_CODE" != "200" ]; then
+            echo "::error::Failed to download APK (HTTP $HTTP_CODE)."
+            echo "::error::A final 302 means the redirect chain did not complete."
             exit 1
           fi
           if [ ! -f "$OUT" ]; then
