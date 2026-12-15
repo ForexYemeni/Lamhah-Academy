@@ -19,7 +19,7 @@ jobs:
       - name: Determine checkout ref
         id: ref
         run: |
-          R="${{ vars.APPROVED_SHA }}"
+          R="${{ vars.APK_APPROVED_SHA }}"
           echo "ref=$R" >> $GITHUB_OUTPUT
 
       - name: Checkout
@@ -27,19 +27,34 @@ jobs:
         with:
           ref: ${{ steps.ref.outputs.ref }}
 
-      - name: Enforce Arena approval gate
+      # ============================================================
+      # APK APPROVAL GATE (independent from SITE) — production publish
+      # is possible ONLY when ALL of the following are true (checked
+      # BEFORE any publish step):
+      #   1. Dispatching from refs/heads/main
+      #   2. vars.APK_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
+      #   3. vars.APK_APPROVED_VERSION == version from pubspec.yaml
+      #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
+      #   5. Current UTC time < vars.APK_APPROVED_EXPIRES_AT
+      # Arena sets those vars ONLY after an explicit in-chat approval of the APK
+      # (version + SHA) and clears them after the release completes,
+      # so an approval is single-use and expires in 15 minutes.
+      # Any mismatch fails here — before any publish step.
+      # This approval is INDEPENDENT from the SITE publish approval.
+      # ============================================================
+      - name: Enforce APK approval gate
         run: |
           echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }}"
           if [ "${{ github.ref }}" != "refs/heads/main" ]; then
             echo "::error::Production publish is only allowed from the main branch"
             exit 1
           fi
-          EXP_SHA="${{ vars.APPROVED_SHA }}"
-          EXP_VER="${{ vars.APPROVED_VERSION }}"
-          EXP_TOKEN="${{ vars.APPROVED_TOKEN }}"
-          EXP_EXPIRES_AT="${{ vars.APPROVED_EXPIRES_AT }}"
+          EXP_SHA="${{ vars.APK_APPROVED_SHA }}"
+          EXP_VER="${{ vars.APK_APPROVED_VERSION }}"
+          EXP_TOKEN="${{ vars.APK_APPROVED_TOKEN }}"
+          EXP_EXPIRES_AT="${{ vars.APK_APPROVED_EXPIRES_AT }}"
           if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_TOKEN" ] || [ -z "$EXP_EXPIRES_AT" ]; then
-            echo "::error::APPROVED_SHA/APPROVED_VERSION/APPROVED_TOKEN/APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
+            echo "::error::APK_APPROVED_SHA/APK_APPROVED_VERSION/APK_APPROVED_TOKEN/APK_APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
@@ -54,10 +69,10 @@ jobs:
           fi
           NOW="$(date -u +%Y-%m-%dT%H:%M:%S)"
           if [ "$NOW" \> "$EXP_EXPIRES_AT" ]; then
-            echo "::error::Approval expired — APPROVED_EXPIRES_AT=$EXP_EXPIRES_AT (now=$NOW)"
+            echo "::error::Approval expired — APK_APPROVED_EXPIRES_AT=$EXP_EXPIRES_AT (now=$NOW)"
             exit 1
           fi
-          echo "PASS — Arena approval gate: SHA=${{ github.sha }} version=$VER"
+          echo "PASS — APK approval gate: SHA=${{ github.sha }} version=$VER"
 
 
       - name: Setup Flutter
