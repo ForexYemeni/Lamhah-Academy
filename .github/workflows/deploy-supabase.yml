@@ -107,15 +107,26 @@ jobs:
             echo "::error::Checkout failed"
             exit 1
           fi
+          # The official setup action can report success without the CLI
+          # landing on PATH for later steps. Do not trust it blindly: probe
+          # for the CLI here and, if missing, run the npm fallback inline.
+          if ! command -v supabase >/dev/null 2>&1; then
+            echo "::warning::supabase not found in PATH — attempting inline npm fallback"
+            npm install -g supabase --no-fund --no-audit || echo "::warning::npm fallback install failed (gate will fail below if still missing)"
+          fi
           if ! command -v supabase >/dev/null 2>&1; then
             echo "::error::Supabase CLI not available (official action and npm fallback both failed)"
             exit 1
           fi
-          supabase --version 2>&1 | tee cli_version.txt
-          if [ "${PIPESTATUS[0]}" -ne 0 ]; then
-            echo "::error::supabase CLI broken"
+          # Verify the CLI actually runs and print its version.
+          if ! supabase --version > cli_version.txt 2>&1; then
+            echo "::error::Supabase CLI failed to run (supabase --version)"
+            echo "----- supabase --version output -----"
+            cat cli_version.txt || true
+            echo "----------------------------------------"
             exit 1
           fi
+          echo "supabase CLI version: $(cat cli_version.txt)"
 
       - name: Verify access token
         run: |
