@@ -16,11 +16,6 @@ on:
   push:
     branches-ignore:
       - main
-  # Production deploys only after APK build succeeds on main (with environment approval)
-  workflow_run:
-    workflows: ["Build Lamhah Academy APK"]
-    types: [completed]
-    branches: [main]
 
 # Permissions follow least-privilege principle
 permissions:
@@ -38,8 +33,6 @@ env:
 
 jobs:
   build-and-deploy:
-    # Skip if APK workflow failed on workflow_run triggers
-    if: ${{ github.event.workflow_run.conclusion == 'success' || github.event_name != 'workflow_run' }}
     runs-on: ubuntu-latest
     # ================================================================
     # ENVIRONMENT PROTECTION
@@ -58,23 +51,58 @@ jobs:
     environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
     steps:
       # ============================================================
-      # CHECKOUT — uses the EXACT commit SHA that triggered the build
+      # ARENA APPROVAL GATE — production publish is possible ONLY when
+      # ALL of the following are true (checked BEFORE any publish step):
+      #   1. Dispatching from refs/heads/main
+      #   2. vars.APPROVED_SHA == github.sha
+      #   3. vars.APPROVED_VERSION == version from pubspec.yaml
+      #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
+      #   5. Current UTC time < vars.APPROVED_EXPIRES_AT
+      # Arena sets those vars ONLY after an explicit in-chat approval
+      # (version + SHA) and clears them after the deploy completes,
+      # so an approval is single-use and expires in 15 minutes.
+      # Any mismatch fails here — before checkout, before APK wait,
+      # before any publish step.
       # ============================================================
-      # When triggered by workflow_run, we MUST checkout the same commit the
-      # APK was built from (github.event.workflow_run.head_sha), NOT the latest
-      # main, to ensure version.json and Flutter Web match the APK release.
-      # When manually triggered, we use the SHA of the dispatch event (GITHUB_SHA).
+      - name: Enforce Arena approval gate
+        if: github.ref == 'refs/heads/main' || github.event.inputs.target == 'production'
+        run: |
+          echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }}"
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Production publish requires refs/heads/main — got ${{ github.ref }}"
+            exit 1
+          fi
+          EXP_SHA="${{ vars.APPROVED_SHA }}"
+          EXP_VER="${{ vars.APPROVED_VERSION }}"
+          EXP_TOKEN="${{ vars.APPROVED_TOKEN }}"
+          EXP_EXPIRES_AT="${{ vars.APPROVED_EXPIRES_AT }}"
+          if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_TOKEN" ] || [ -z "$EXP_EXPIRES_AT" ]; then
+            echo "::error::APPROVED_SHA/APPROVED_VERSION/APPROVED_TOKEN/APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
+            exit 1
+          fi
+          if [ "$EXP_SHA" != "${{ github.sha }}" ]; then
+            echo "::error::SHA mismatch — approved=$EXP_SHA vs dispatched=${{ github.sha }}"
+            exit 1
+          fi
+          VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ' | cut -d'+' -f1)"
+          if [ "$EXP_VER" != "$VER" ]; then
+            echo "::error::Version mismatch — approved=$EXP_VER vs pubspec=$VER"
+            exit 1
+          fi
+          NOW="$(date -u +%Y-%m-%dT%H:%M:%S)"
+          if [ "$NOW" \> "$EXP_EXPIRES_AT" ]; then
+            echo "::error::Approval expired — APPROVED_EXPIRES_AT=$EXP_EXPIRES_AT (now=$NOW)"
+            exit 1
+          fi
+          echo "PASS — Arena approval gate: SHA=${{ github.sha }} version=$VER"
+
+      # ============================================================
+      # CHECKOUT — uses the exact commit SHA selected by the dispatcher
+      # ============================================================
       - name: Determine checkout ref
         id: ref
         run: |
-          if [ "${{ github.event_name }}" = "workflow_run" ]; then
-            CHECKOUT_REF="${{ github.event.workflow_run.head_sha }}"
-            echo "Triggered by workflow_run — using APK build commit: $CHECKOUT_REF"
-          else
-            CHECKOUT_REF="${{ github.sha }}"
-            echo "Manually triggered — using dispatch commit: $CHECKOUT_REF"
-          fi
-          echo "ref=$CHECKOUT_REF" >> $GITHUB_OUTPUT
+          echo "ref=${{ github.sha }}" >> $GITHUB_OUTPUT
 
       - name: Checkout
         uses: actions/checkout@v4
@@ -119,13 +147,13 @@ jobs:
       # ============================================================
       # Wait for the APK release asset to exist on GitHub. FAILS the workflow
       # Determine APK URL:
-      #   - Production (main / workflow_run): wait for matching version APK
+      #   - Production (main / dispatch): wait for matching version APK
       #   - Preview (feature branches): use latest published production APK
       - name: Resolve APK URL
         id: apkwait
         run: |
           IS_PROD=0
-          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event_name }}" = "workflow_run" ]; then
+          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
             IS_PROD=1
           fi
           if [ "$IS_PROD" = "1" ]; then
@@ -318,7 +346,6 @@ jobs:
       # ============================================================
       # - main branch OR workflow_dispatch with target=production:
       #     DEPLOY_TARGET=production → firebase deploy --only hosting:lamhah
-      #     (requires 'firebase-production' environment approval in GitHub settings)
       # - any other branch OR target=preview:
       #     DEPLOY_TARGET=preview → firebase hosting:channel:deploy preview-ci
       #     Automatic; no approval required.
