@@ -134,6 +134,42 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     }
   }
 
+  Future<void> _copyToClipboard(String text, String successMsg) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) showMessage(context, successMsg, isError: false);
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'تعذر النسخ — انسخ يدوياً: $text', isError: true);
+      }
+    }
+  }
+
+  Future<void> _shareCertificate() async {
+    final d = data;
+    if (d == null) return;
+    final code = d['verification_code']?.toString() ?? widget.code;
+    final link = gen.publicVerifyUrl(code);
+    final student = d['student_name']?.toString() ?? '';
+    final course = d['course_title']?.toString() ?? '';
+    final text = 'شهادة إتمام دورة "$course" من أكاديمية لمحة'
+        '${student.isNotEmpty ? ' باسم $student' : ''}\n'
+        'رقم الشهادة: ${d['certificate_number'] ?? ''}\n'
+        'تحقق من صحة الشهادة: $link';
+    try {
+      final shared = await webShareText(
+        title: 'شهادة أكاديمية لمحة',
+        text: text,
+        url: link,
+      );
+      if (!shared && mounted) {
+        await _copyToClipboard(text, 'المشاركة غير مدعومة هنا — تم نسخ بيانات الشهادة بدلاً منها');
+      }
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر المشاركة', isError: true);
+    }
+  }
+
   Future<void> _downloadPdf() async {
     final d = data;
     if (d == null) return;
@@ -157,12 +193,6 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     } catch (e) {
       if (mounted) showMessage(context, 'تعذر توليد الـ PDF: $e', isError: true);
     }
-  }
-
-  void _copyVerifyLink() {
-    final code = data?['verification_code']?.toString() ?? widget.code;
-    Clipboard.setData(ClipboardData(text: gen.publicVerifyUrl(code)));
-    if (mounted) showMessage(context, 'تم نسخ رابط التحقق العام ✓');
   }
 
   @override
@@ -378,9 +408,30 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                       label: const Text('تحميل PDF'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: _copyVerifyLink,
+                      onPressed: () => _copyToClipboard(
+                          data?['certificate_number']?.toString() ?? '',
+                          'تم نسخ رقم الشهادة ✓'),
+                      icon: const Icon(Icons.numbers_rounded),
+                      label: const Text('نسخ رقم الشهادة'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _copyToClipboard(
+                          data?['verification_code']?.toString() ?? '',
+                          'تم نسخ رمز التحقق ✓'),
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('نسخ رمز التحقق'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _copyToClipboard(
+                          gen.publicVerifyUrl(data?['verification_code']?.toString() ?? widget.code),
+                          'تم نسخ رابط التحقق العام ✓'),
                       icon: const Icon(Icons.link_rounded),
                       label: const Text('نسخ رابط التحقق'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _shareCertificate,
+                      icon: const Icon(Icons.share_rounded),
+                      label: const Text('مشاركة'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.push(
