@@ -99,6 +99,7 @@ jobs:
         run: flutter pub get
 
       - name: Analyze (zero errors gate)
+        id: analyze
         run: |
           flutter analyze > /tmp/analyze.log 2>&1 || true
           cat /tmp/analyze.log
@@ -109,9 +110,11 @@ jobs:
           echo "OK — 0 errors"
 
       - name: Run tests
+        id: test
         run: flutter test
 
       - name: Build Web (release)
+        id: build
         run: flutter build web --release
 
       # ----------------------------------------------------------
@@ -233,7 +236,51 @@ jobs:
           echo "Deployed to: $SITE_URL"
           echo "preview_url=$SITE_URL" >> "$GITHUB_OUTPUT"
 
-      - name: Record deploy summary
+      # ----------------------------------------------------------
+      # 5. DEPLOY EVIDENCE — committed back to the branch so it is
+      #    readable via plain git (Actions API not always reachable
+      #    from the editing sandbox). [skip ci] prevents loops.
+      # ----------------------------------------------------------
+      - name: Record deploy evidence (commit back)
+        if: always()
+        env:
+          STEP_PATCH: ${{ steps.patch.outcome }}
+          STEP_ANALYZE: ${{ steps.analyze.outcome }}
+          STEP_TEST: ${{ steps.test.outcome }}
+          STEP_BUILD: ${{ steps.build.outcome }}
+          STEP_DEPLOY: ${{ steps.firebase-deploy.outcome }}
+          PREVIEW_URL: ${{ steps.firebase-deploy.outputs.preview_url }}
         run: |
-          echo "preview_url=${{ steps.firebase-deploy.outputs.preview_url }}" >> "$GITHUB_STEP_SUMMARY"
-          echo "version=$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ')" >> "$GITHUB_STEP_SUMMARY"
+          git config user.name "Arena Surgical Bot"
+          git config user.email "arena-bot@noreply.local"
+          VER="${{ steps.meta.outputs.version }}"; [ -n "$VER" ] || VER="unknown"
+          BUILD="${{ steps.meta.outputs.buildnum }}"; [ -n "$BUILD" ] || BUILD="0"
+          cat > ci/last-preview-deploy.json <<EOF
+          {
+            "run_id": "${{ github.run_id }}",
+            "run_url": "${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}",
+            "head_sha": "${{ github.sha }}",
+            "triggered_by": "${{ github.event_name }}",
+            "flutter_version": "3.35.7",
+            "steps": {
+              "apply_patches": "$STEP_PATCH",
+              "analyze": "$STEP_ANALYZE",
+              "test": "$STEP_TEST",
+              "build": "$STEP_BUILD",
+              "deploy_preview": "$STEP_DEPLOY"
+            },
+            "version": "$VER",
+            "build_number": $BUILD,
+            "channel": "preview-ci",
+            "preview_url": "$PREVIEW_URL",
+            "recorded_at_utc": "$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          }
+          EOF
+          node -e "JSON.parse(require('fs').readFileSync('ci/last-preview-deploy.json','utf8')); console.log('record JSON valid');"
+          git add ci/last-preview-deploy.json
+          if ! git diff --cached --quiet; then
+            git commit -m "ci: record preview deploy evidence [skip ci]"
+            git push origin "HEAD:fix/web-learning-media-progress-1216" || echo "::warning::record push failed (non-fatal)"
+          else
+            echo "record unchanged — nothing to commit"
+          fi
