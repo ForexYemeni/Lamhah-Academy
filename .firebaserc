@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "lamhaacademy-c6c78"
+  },
+  "targets": {
+    "lamhaacademy-c6c78": {
+      "hosting": {
+        "lamhah": [
+          "lamhaacademy"
+        ]
+      }
+    }
+  }
+}
