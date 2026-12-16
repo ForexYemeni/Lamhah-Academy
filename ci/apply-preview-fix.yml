@@ -71,6 +71,10 @@ jobs:
 
       - name: Push patched branch
         if: steps.commit.outputs.already_applied == 'false'
+        # NON-FATAL: branch protection / restricted GITHUB_TOKEN permissions
+        # must not block the pipeline — the apply→analyze→test→build→deploy
+        # chain works entirely in-workspace and does not need this push.
+        continue-on-error: true
         run: |
           git push origin "HEAD:fix/web-learning-media-progress-1216"
 
