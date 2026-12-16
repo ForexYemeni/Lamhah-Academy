@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lamhah PDF Viewer</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;background:#1c2333;font-family:sans-serif}
+  #bar{position:sticky;top:0;z-index:10;display:flex;gap:8px;align-items:center;
+       background:#0F2A43;color:#fff;padding:8px 12px;font-size:12px}
+  #bar b{color:#D4AF37}
+  #bar button{background:#D4AF37;border:0;color:#0F2A43;font-weight:bold;border-radius:8px;
+       padding:6px 12px;font-size:12px;cursor:pointer}
+  #bar span{flex:1;text-align:center;color:#cfd8ea}
+  #wrap{overflow:auto;-webkit-overflow-scrolling:touch;position:absolute;top:37px;bottom:0;left:0;right:0}
+  #viewer{display:block;margin:0 auto;padding:8px}
+  #viewer canvas{display:block;margin:6px auto;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  #load{position:absolute;inset:37px 0 0 0;display:flex;flex-direction:column;gap:10px;
+        align-items:center;justify-content:center;color:#cfd8ea;font-size:13px;text-align:center;padding:20px}
+  #load .spin{width:34px;height:34px;border:3px solid #D4AF37;border-top-color:transparent;
+        border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #load button{padding:8px 18px;border:0;border-radius:10px;background:#D4AF37;color:#0F2A43;
+        font-weight:bold;font-size:13px;cursor:pointer;display:none}
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="dl">تحميل الملف</button>
+  <span id="pos">جاري التحضير…</span>
+</div>
+<div id="wrap"><div id="viewer"></div></div>
+<div id="load"><div class="spin"></div><div id="loadmsg">جاري فتح ملف PDF داخل الأكاديمية…</div>
+<button id="retry">إعادة المحاولة</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/*
+  Lamhah Academy — in-app PDF viewer (pdf.js, same-origin wrapper page).
+  ?src=<encodeURIComponent(fileUrl)>
+  Reports to Flutter parent: {type:'pdf', page, pages, scrollPct} every second,
+  {type:'pdf-error', msg} on failure. Download button streams the file as a
+  blob download (no third-party preview service is used).
+*/
+var SRC = '';
+try { SRC = decodeURIComponent(new URLSearchParams(location.search).get('src') || ''); } catch(e) { SRC = ''; }
+var pdfDoc = null, currentPage = 0;
+var wrap = document.getElementById('wrap');
+var posEl = document.getElementById('pos');
+var loadBox = document.getElementById('load');
+var loadMsg = document.getElementById('loadmsg');
+var retryBtn = document.getElementById('retry');
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+function hideLoad(){ loadBox.style.display = 'none'; }
+function showLoad(msg, withRetry){
+  loadMsg.textContent = msg || 'جاري فتح ملف PDF داخل الأكاديمية…';
+  retryBtn.style.display = withRetry ? 'inline-block' : 'none';
+  loadBox.style.display = 'flex';
+}
+
+function report(){
+  try {
+    var pct = wrap.scrollHeight > 0
+      ? Math.min(100, Math.round((wrap.scrollTop + wrap.clientHeight) / wrap.scrollHeight * 100))
+      : 0;
+    parent.postMessage({type:'pdf', page: currentPage, scrollPct: pct}, '*');
+  } catch(e) {}
+}
+
+function renderAll(){
+  hideLoad();
+  var viewer = document.getElementById('viewer');
+  viewer.innerHTML = '';
+  var width = Math.min(wrap.clientWidth - 24, 900);
+  for (var i = 1; i <= pdfDoc.numPages; i++) {
+    (function(n){
+      pdfDoc.getPage(n).then(function(page){
+        var scale = width / page.getViewport({scale:1}).width;
+        var vp = page.getViewport({scale: scale});
+        var c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        viewer.appendChild(c);
+        page.render({canvasContext: c.getContext('2d'), viewport: vp});
+        if (n === 1) posEl.textContent = 'صفحة 1 من ' + pdfDoc.numPages;
+      });
+    })(i);
+  }
+}
+
+function loadPdf(){
+  if (!SRC) { showError('لا يوجد ملف لعرضه'); return; }
+  showLoad('جاري فتح ملف PDF داخل الأكاديمية…', false);
+  pdfjsLib.getDocument({url: SRC, withCredentials: false}).promise.then(function(doc){
+    pdfDoc = doc;
+    renderAll();
+  }).catch(function(err){
+    var msg = 'تعذر فتح ملف PDF';
+    if (err && (err.status === 404)) msg = 'الملف غير موجود';
+    else if (err && err.status === 403) msg = 'انتهت صلاحية رابط الملف — أعد فتح الدرس للحصول على رابط جديد';
+    showError(msg);
+  });
+}
+
+function showError(msg){
+  showLoad(msg, true);
+  parent.postMessage({type:'pdf-error', msg: msg}, '*');
+}
+
+retryBtn.onclick = function(){ loadPdf(); };
+setInterval(report, 1000);
+
+document.getElementById('dl').onclick = function(){
+  if (!SRC) return;
+  fetch(SRC).then(function(r){ if (!r.ok) throw 0; return r.blob(); }).then(function(b){
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'lamhah-lesson.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    parent.postMessage({type:'pdf-download-ok'}, '*');
+  }).catch(function(){
+    parent.postMessage({type:'pdf-error', msg:'تعذر تنزيل الملف'}, '*');
+  });
+};
+
+loadPdf();
+</script>
+</body>
+</html>
