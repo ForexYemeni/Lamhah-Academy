@@ -1,0 +1,5 @@
+# Diagnostic re-trigger marker — first surgical run (dca9d69 push at 17:51:53Z)
+# produced no apply-commit and no evidence record within 25 minutes, matching
+# this repo's known GitHub Actions secondary-rate-limit silent-skip behavior
+# (see commit 92c044f message). This file only re-fires the surgical workflow;
+# git apply targets the 6 explicit p*.patch files, so this marker is inert.
