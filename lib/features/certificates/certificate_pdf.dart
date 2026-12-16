@@ -15,9 +15,9 @@ import 'certificate_font_loader.dart';
 //
 // Arabic fix (root cause): the pdf package's default font
 // (Helvetica) contains NO Arabic glyphs — every Arabic string
-// rendered as boxes. We now embed the Tajawal Arabic font
-// (full Arabic coverage + GSUB shaping tables, loaded at runtime
-// with in-memory caching) and render the whole page with
+// rendered as boxes. We now load the Tajawal Arabic font (full
+// Arabic coverage + GSUB shaping tables, fetched at runtime with
+// in-memory caching) and render the whole page with
 // pw.Directionality(rtl) so letters join and the layout flows
 // right-to-left exactly like the on-screen design.
 // ======================================================
@@ -26,8 +26,20 @@ const int kCertNavy = 0xFF0F2A43;
 const int kCertBlue = 0xFF2563EB;
 const int kCertGold = 0xFFD4AF37;
 
-String publicVerifyUrl(String code) =>
-    'https://lamhaacademy.web.app/verify?code=${Uri.encodeComponent(code)}';
+/// Public verification URL — uses the CURRENT web origin when running in a
+/// browser (so QR codes and copied links work on preview channels too) and
+/// falls back to the production domain on mobile / non-http contexts.
+String publicVerifyUrl(String code) {
+  var base = 'https://lamhaacademy.web.app';
+  final uri = Uri.base;
+  if (uri.scheme == 'http' || uri.scheme == 'https') {
+    final port = (uri.port == 0 || uri.port == 80 || uri.port == 443)
+        ? ''
+        : ':${uri.port}';
+    base = '${uri.scheme}://${uri.host}$port';
+  }
+  return '$base/verify?code=${Uri.encodeComponent(code)}';
+}
 
 /// Builds the QR module matrix for [data]; square matrix of dark modules.
 /// Pure-Dart via the `qr` package (already a qr_flutter dependency).

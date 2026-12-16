@@ -101,6 +101,10 @@ class LamhahApp extends StatelessWidget {
         }
         return null;
       },
+      // Explicit initial route for web deep links — deterministic even if
+      // the engine's defaultRouteName was captured before the path URL
+      // strategy became active (null on mobile → normal behavior).
+      initialRoute: configError ? null : webInitialRoute(),
       home: configError ? const ErrorPage() : const _SplashGate(),
     );
   }
