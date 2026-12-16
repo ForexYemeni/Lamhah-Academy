@@ -455,13 +455,37 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                             ],
                           ),
                           const SizedBox(height: 10),
-                          OutlinedButton.icon(
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: verifCode));
-                              showMessage(context, 'تم نسخ رمز التحقق');
-                            },
-                            icon: const Icon(Icons.copy, size: 18),
-                            label: const Text('نسخ رمز التحقق'),
+                          Wrap(
+                            spacing: 10,
+                            runSpacing: 8,
+                            alignment: WrapAlignment.center,
+                            children: [
+                              OutlinedButton.icon(
+                                onPressed: () {
+                                  Clipboard.setData(ClipboardData(text: verifCode));
+                                  showMessage(context, 'تم نسخ رمز التحقق');
+                                },
+                                icon: const Icon(Icons.copy, size: 18),
+                                label: const Text('نسخ رمز التحقق'),
+                              ),
+                              // Lamhah 2.1: open the full luxury certificate
+                              // surface (QR + PDF + copy + share) without
+                              // changing this page's design.
+                              FilledButton.icon(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: LamhahColors.navy,
+                                ),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => CertificateViewPage(
+                                        code: verifCode),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.workspace_premium_rounded),
+                                label: const Text('عرض الشهادة الكاملة (QR + PDF)'),
+                              ),
+                            ],
                           ),
                         ],
                       ),
