@@ -1,5 +1,15 @@
-# Diagnostic re-trigger marker — first surgical run (dca9d69 push at 17:51:53Z)
-# produced no apply-commit and no evidence record within 25 minutes, matching
-# this repo's known GitHub Actions secondary-rate-limit silent-skip behavior
-# (see commit 92c044f message). This file only re-fires the surgical workflow;
-# git apply targets the 6 explicit p*.patch files, so this marker is inert.
+# ROOT CAUSE FOUND (2026-12-16 UTC evening):
+# The surgical workflow NEVER ran — not rate limiting, not concurrency.
+# GitHub Actions only registers workflows under .github/workflows/;
+# ci/apply-preview-fix.yml sits outside it, so it was never a workflow.
+# Meanwhile deploy-web.yml kept building the UNPATCHED branch (build 71)
+# and overwriting the preview-ci channel.
+#
+# Fix requires writing .github/workflows/surgical.yml (full pipeline is
+# prepared and verified locally), but the GitHub App integration returns
+# 403 "Resource not accessible by integration" for anything under
+# .github/workflows/ — the App installation lacks the Workflows permission
+# (contents alone cannot create/modify workflow files).
+#
+# This marker file is a write-probe on ci/** (non-workflow path) to
+# distinguish "workflow-scope missing" from "repo access lost".
