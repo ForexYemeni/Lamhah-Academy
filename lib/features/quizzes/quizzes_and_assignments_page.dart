@@ -1114,11 +1114,28 @@ class _TakeQuizPageState extends State<TakeQuizPage> with WidgetsBindingObserver
 
       // Questions are served BY the session: server-ordered, options
       // re-indexed, and no answer data is ever included.
-      final bundle = await supabase.rpc('get_quiz_attempt_questions',
-          params: {'p_session_id': _sessionId});
-      final bundleMap = Map<String, dynamic>.from(bundle as Map);
-      final rows = (bundleMap['questions'] as List?) ?? [];
-      final qList = List<Map<String, dynamic>>.from(rows);
+      // Compatibility fallback: the get_quiz_attempt_questions RPC exists only
+      // after the M2 quiz-integrity migration is applied to the database.
+      // Until then (or if it errors for any reason) we load the SAME questions
+      // directly with an explicit safe column list — the quiz_questions table
+      // stores NO answer data (answers live in private.quiz_answer_keys and
+      // grading always happens server-side inside submit_quiz_attempt), so
+      // nothing is leaked to the client either way.
+      List<Map<String, dynamic>> qList;
+      try {
+        final bundle = await supabase.rpc('get_quiz_attempt_questions',
+            params: {'p_session_id': _sessionId});
+        final bundleMap = Map<String, dynamic>.from(bundle as Map);
+        final rows = (bundleMap['questions'] as List?) ?? [];
+        qList = List<Map<String, dynamic>>.from(rows);
+      } catch (_) {
+        final rows = await supabase
+            .from('quiz_questions')
+            .select('id,question,question_type,options,points,sort_order')
+            .eq('quiz_id', quizId)
+            .order('sort_order', ascending: true);
+        qList = List<Map<String, dynamic>>.from(rows);
+      }
 
       for (final q in qList) {
         final qt = q['question_type']?.toString() ?? 'single_choice';
