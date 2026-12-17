@@ -2760,6 +2760,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   int _periodicQuizInterval = 0;
   String? _periodicQuizQuestionId;
   int _lastPeriodicQuizAt = 0; // seconds
+
+  // TEMP DIAGNOSTIC OVERLAY (delete after testing)
+  bool _diagnosticMode = true;
+  int _diagMsgCount = 0;
+  String _diagLastMsg = '--';
+  int _diagLastState = -1;
+  bool _diagSaveCalled = false;
+  String _diagSaveResult = '--';
   // Text lesson reading tracking
   final ScrollController _scrollController = ScrollController();
   double _textReadPercent = 0;
@@ -2833,6 +2841,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
     if (shouldSave) {
       try {
+        if (_diagnosticMode) { _diagSaveCalled = true; _diagSaveResult = 'sending...'; }
         final res = await supabase.rpc('update_lesson_progress', params: {
           'p_lesson_id': lid,
           'p_watch_percent': pct,
@@ -2840,6 +2849,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           'p_total_duration_seconds': dur > 0 ? dur : null,
         });
         final m = Map<String, dynamic>.from(res as Map);
+        if (_diagnosticMode) _diagSaveResult = 'ok completed=${m['completed']}';
         if (m['completed'] == true && !doneIds.contains(lid)) {
           if (mounted) setState(() => doneIds.add(lid));
           if (force || m['auto_completed_now'] == true) {
@@ -2847,6 +2857,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           }
         }
       } catch (e) {
+        if (_diagnosticMode) _diagSaveResult = 'err: $e';
         debugPrint('progress save err: $e');
       }
     }
@@ -2945,6 +2956,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   /// postMessage). Updates position/duration, accumulates REAL watched seconds
   /// while state == 1 (playing), and auto-completes only at >= 95% REAL watch.
   void _handleYtState(int pos, int dur, int state) {
+    if (_diagnosticMode) {
+      _diagMsgCount++;
+      _diagLastMsg = 't=$pos d=$dur s=$state';
+      _diagLastState = state;
+    }
     if (!mounted) return;
     if (dur > 0) {
       _currentDuration = dur;
@@ -3631,6 +3647,15 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               ]),
             ),
             const SizedBox(height: 10),
+            if (_diagnosticMode)
+              Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), border: Border.all(color: Colors.red), borderRadius: BorderRadius.circular(8)),
+                child: Text(
+                  'DIAG [TEMP]: state=$_diagLastState msgs=$_diagMsgCount last="$_diagLastMsg" watch=${_watchedSeconds.toStringAsFixed(1)}s pct=${_currentWatchPercent.toStringAsFixed(1)}% save=$_diagSaveCalled res=$_diagSaveResult dur=$_currentDuration pos=$_currentPosition',
+                  style: const TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold),
+                ),
+              ),
           ],
           // Progress indicator for text lessons
           if (widget.isEnrolled && cType == 'text') ...[
