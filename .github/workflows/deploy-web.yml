@@ -165,19 +165,19 @@ jobs:
           if [ "$IS_PROD" = "1" ]; then
             VER=${{ steps.meta.outputs.version }}
             URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$VER/lamhah-academy-v$VER.apk"
-            echo "Production build: waiting for APK v$VER ..."
-            FOUND=0
-            for i in $(seq 1 30); do
-              CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
-              echo "Attempt $i/30: HTTP $CODE"
-              if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
-                echo "APK release asset found"; FOUND=1; break
+            echo "Production build: checking for matching APK v$VER ..."
+            CODE=$(curl -sL -o /dev/null -w "%{http_code}" "$URL" || echo "000")
+            if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
+              echo "Matching APK release asset v$VER found"
+            else
+              LATEST=$(curl -sL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
+                       | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/')
+              if [ -z "$LATEST" ]; then
+                echo "::error::No matching APK v$VER and could not resolve latest production APK release."
+                exit 1
               fi
-              sleep 10
-            done
-            if [ "$FOUND" -ne 1 ]; then
-              echo "::error::APK release asset was not found at $URL after 5 minutes."
-              exit 1
+              echo "Matching APK v$VER not published yet (HTTP $CODE); falling back to latest published production APK (v$LATEST) for independent web release."
+              URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$LATEST/lamhah-academy-v$LATEST.apk"
             fi
           else
             LATEST=$(curl -sL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
