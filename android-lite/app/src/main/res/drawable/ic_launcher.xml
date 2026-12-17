@@ -4,21 +4,44 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Deep Navy Background -->
+    <!-- Deep Executive Navy Background -->
     <path
-        android:fillColor="#0F172A"
+        android:fillColor="#0B1220"
         android:pathData="M0,0h108v108h-108z" />
+    <!-- Subtle Inner Shield Circle -->
+    <path
+        android:fillColor="#13203B"
+        android:pathData="M54,12 A42,42 0 1,1 53.99,12 Z" />
     <!-- Outer Gold Ring -->
     <path
         android:strokeColor="#D4AF37"
-        android:strokeWidth="3"
+        android:strokeWidth="2.8"
         android:fillColor="#00000000"
-        android:pathData="M54,16 A38,38 0 1,1 53.99,16 Z" />
-    <!-- Graduation Cap / Spark Emblem in Gold -->
+        android:pathData="M54,14 A40,40 0 1,1 53.99,14 Z" />
+    <!-- Inner Fine Gold Ring -->
+    <path
+        android:strokeColor="#F3D97E"
+        android:strokeWidth="0.9"
+        android:fillColor="#00000000"
+        android:pathData="M54,19 A35,35 0 1,1 53.99,19 Z" />
+    <!-- Luxury Academic Cap Top -->
     <path
         android:fillColor="#D4AF37"
-        android:pathData="M54,30 L80,43 L54,56 L28,43 Z" />
+        android:pathData="M54,30 L81,43.5 L54,57 L27,43.5 Z" />
+    <!-- Gold Highlight -->
+    <path
+        android:fillColor="#F5DE8A"
+        android:pathData="M54,30 L81,43.5 L54,43.5 Z" />
+    <!-- Academic Cap Base -->
     <path
         android:fillColor="#F8FAFC"
-        android:pathData="M36,51 L36,65 C36,70 44,74 54,74 C64,74 72,70 72,65 L72,51 L54,60 Z" />
+        android:pathData="M37,51.5 L37,65.5 C37,70.5 44.5,74.5 54,74.5 C63.5,74.5 71,70.5 71,65.5 L71,51.5 L54,60 Z" />
+    <!-- Gold Tassel -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="2.4"
+        android:pathData="M78,45 L78,61" />
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M78,61 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
 </vector>
