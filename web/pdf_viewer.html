@@ -32,7 +32,6 @@
   <span id="pos">جاري التحضير…</span>
   <button id="zout" title="تصغير">−</button>
   <button id="zin" title="تكبير">+</button>
-  <button id="dl">تحميل</button>
 </div>
 <div id="wrap"><div id="viewer"></div></div>
 <div id="load"><div class="spin"></div><div id="loadmsg">جاري فتح ملف PDF داخل الأكاديمية…</div>
@@ -48,6 +47,15 @@
 */
 var SRC = '';
 try { SRC = decodeURIComponent(new URLSearchParams(location.search).get('src') || ''); } catch(e) { SRC = ''; }
+// Scrub signed URL from iframe URL/history immediately after reading it
+try { if (history && history.replaceState) history.replaceState(null, '', location.pathname); } catch(e) {}
+// Deter casual saving/printing/context-menu extraction inside the protected viewer
+document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+document.addEventListener('keydown', function(e){
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S' || e.key === 'p' || e.key === 'P')) {
+    e.preventDefault();
+  }
+});
 var pdfDoc = null, currentPage = 1, zoomFactor = 1.0, canvases = [];
 var wrap = document.getElementById('wrap');
 var posEl = document.getElementById('pos');
@@ -156,19 +164,6 @@ function showError(msg){
 
 retryBtn.onclick = function(){ loadPdf(); };
 setInterval(report, 1000);
-
-document.getElementById('dl').onclick = function(){
-  if (!SRC) return;
-  fetch(SRC).then(function(r){ if (!r.ok) throw 0; return r.blob(); }).then(function(b){
-    var a = document.createElement('a');
-    a.href = URL.createObjectURL(b);
-    a.download = 'lamhah-lesson.pdf';
-    document.body.appendChild(a); a.click(); a.remove();
-    parent.postMessage({type:'pdf-download-ok'}, '*');
-  }).catch(function(){
-    parent.postMessage({type:'pdf-error', msg:'تعذر تنزيل الملف'}, '*');
-  });
-};
 
 loadPdf();
 </script>

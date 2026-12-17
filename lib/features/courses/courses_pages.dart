@@ -3184,9 +3184,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     String? mediaUrl;
     if (storagePath.isNotEmpty) {
       try {
+        // Short-lived signed URL (5 min) for PDFs to limit link sharing/extraction;
+        // longer duration (2h) preserved for streaming video/audio playback.
+        final ttlSeconds = cType == 'pdf' ? 300 : 7200;
         mediaUrl = await supabase.storage
             .from('lesson-content')
-            .createSignedUrl(storagePath, 7200);
+            .createSignedUrl(storagePath, ttlSeconds);
       } catch (_) {}
     }
     mediaUrl ??= extUrl.isNotEmpty ? extUrl : null;
@@ -4424,13 +4427,6 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            tooltip: 'تحميل PDF',
-            icon: const Icon(Icons.download_rounded),
-            onPressed: () => openExternalLink(context, widget.url),
-          ),
-        ],
       ),
       body: Stack(
         children: [
@@ -4450,13 +4446,16 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
                   const SizedBox(height: 12),
                   const Text('تعذر عرض ملف PDF داخل التطبيق', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  const Text('يمكنك تحميل الملف وفتحه من مدير الملفات', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+                  const Text('قد تكون صلاحية الرابط انتهت — أعد المحاولة أو ارجع للدرس وأعد فتحه', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-                    onPressed: () => openExternalLink(context, widget.url),
-                    icon: const Icon(Icons.download_rounded),
-                    label: const Text('تحميل PDF'),
+                    style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+                    onPressed: () {
+                      setState(() { _error = false; _loading = true; });
+                      _init();
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('إعادة المحاولة'),
                   ),
                 ],
               ),
