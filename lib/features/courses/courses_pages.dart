@@ -3196,6 +3196,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               onState: _handleYtState,
               resumeAt: _webYtResumeAt,
             );
+            _restoreResumePosition();
             if (mounted) setState(() {});
             return;
           }
