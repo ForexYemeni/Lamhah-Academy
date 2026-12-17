@@ -1,5 +1,10 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -28,6 +33,7 @@ class CertificateViewPage extends StatefulWidget {
 }
 
 class _CertificateViewPageState extends State<CertificateViewPage> {
+  final GlobalKey _certBoundaryKey = GlobalKey();
   bool loading = true;
   Map<String, dynamic>? data;
   bool isAdmin = false;
@@ -170,21 +176,60 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     }
   }
 
+  Future<Uint8List?> _captureCertificatePdf() async {
+    try {
+      final ctx = _certBoundaryKey.currentContext;
+      if (ctx == null) return null;
+      final ro = ctx.findRenderObject();
+      if (ro is! RenderRepaintBoundary) return null;
+      final image = await ro.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return null;
+      final pngBytes = byteData.buffer.asUint8List();
+
+      final doc = pw.Document();
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: pw.EdgeInsets.zero,
+          build: (_) => pw.Container(
+            width: double.infinity,
+            height: double.infinity,
+            color: PdfColor.fromInt(0xFFFDF6E3),
+            alignment: pw.Alignment.center,
+            child: pw.Image(
+              pw.MemoryImage(pngBytes),
+              fit: pw.BoxFit.contain,
+            ),
+          ),
+        ),
+      );
+      return doc.save();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _downloadPdf() async {
     final d = data;
     if (d == null) return;
     try {
-      final bytes = await gen.buildCertificatePdf(
-        academyName: 'أكاديمية لمحة',
-        studentName: d['student_name']?.toString() ?? 'طالب في أكاديمية لمحة',
-        courseTitle: d['course_title']?.toString() ?? 'دورة تدريبية',
-        certificateNumber: d['certificate_number']?.toString() ?? '',
-        verificationCode: d['verification_code']?.toString() ?? widget.code,
-        issuedAtAr: formatDateAr(d['issued_at']),
-        signatoryName: d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
-        signatoryRole: d['signatory_role']?.toString() ?? 'المدير المسؤول',
-        creditHours: (d['credit_hours'] as num?)?.toDouble(),
-      );
+      // Export the exact on-screen canonical landscape certificate at 3x DPI
+      // so the PDF matches the desktop browser design 100%; fall back to
+      // vector builder only if RepaintBoundary capture is unavailable.
+      final captured = await _captureCertificatePdf();
+      final bytes = captured ??
+          await gen.buildCertificatePdf(
+            academyName: 'أكاديمية لمحة',
+            studentName: d['student_name']?.toString() ?? 'طالب في أكاديمية لمحة',
+            courseTitle: d['course_title']?.toString() ?? 'دورة تدريبية',
+            certificateNumber: d['certificate_number']?.toString() ?? '',
+            verificationCode: d['verification_code']?.toString() ?? widget.code,
+            issuedAtAr: formatDateAr(d['issued_at']),
+            signatoryName: d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
+            signatoryRole: d['signatory_role']?.toString() ?? 'المدير المسؤول',
+            creditHours: (d['credit_hours'] as num?)?.toDouble(),
+          );
       final ok = await webDownloadBytes(
           bytes, 'lamhah-certificate-${d['certificate_number'] ?? widget.code}.pdf');
       if (!ok && mounted) {
@@ -298,7 +343,9 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
           fit: BoxFit.contain,
           child: SizedBox(
             width: 842,
-            child: Container(
+            child: RepaintBoundary(
+              key: _certBoundaryKey,
+              child: Container(
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
@@ -569,6 +616,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
             ),
           ),
         ),
+            ),
           ),
         ),
         const SizedBox(height: 16),
