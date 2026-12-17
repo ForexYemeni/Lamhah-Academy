@@ -320,24 +320,69 @@ jobs:
           cp /tmp/version.json build/web/version.json
           echo "Copied initial version.json (with placeholders) to build/web/"
 
-      # CACHE-BUSTING PATCH
+      # CACHE-BUSTING + SERVICE-WORKER KILL-SWITCH + BUILD MANIFEST
       # ============================================================
       - name: Bust cache + patch index.html
         run: |
           cd build/web
           TS=$(date +%s)
-          # Bust cache for all critical JS entry points (covers both old and new
-          # Flutter web output layouts: flutter.js + main.dart.js always exist;
-          # flutter_bootstrap.js exists in Flutter 3.22+).
+          # 1. Bust cache for all critical JS entry points in BOTH index.html AND flutter_bootstrap.js
           sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" index.html
           sed -i "s|flutter\.js|flutter.js?v=$TS|g" index.html || true
           sed -i "s|flutter_bootstrap\.js|flutter_bootstrap.js?v=$TS|g" index.html || true
-          # Aggressive no-cache meta tags
+          if [ -f flutter_bootstrap.js ]; then
+            sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" flutter_bootstrap.js
+          fi
+          # 2. Aggressive no-cache meta tags
           sed -i 's|<head>|<head><meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate"><meta http-equiv="Pragma" content="no-cache"><meta http-equiv="Expires" content="0">|' index.html
-          # Unregister any old service workers so cached content doesn't linger
-          sed -i 's|<script>|<script>if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){rs.forEach(function(r){r.unregister()})})}|' index.html
+          # 3. Inject SW unregister + Cache Storage purge right before </head> (always exists, unlike bare <script>)
+          SW_CLEANUP='<script>(function(){if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){if(rs&&rs.length){Promise.all(rs.map(function(r){return r.unregister()})).then(function(){if("caches"in window){caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).finally(function(){if(!sessionStorage.getItem("sw_purged_v1")){sessionStorage.setItem("sw_purged_v1","1");location.reload()}})}else if(!sessionStorage.getItem("sw_purged_v1")){sessionStorage.setItem("sw_purged_v1","1");location.reload()}})}})}})();</script></head>'
+          sed -i "s|</head>|$SW_CLEANUP|" index.html
+          # 4. Deploy kill-switch flutter_service_worker.js so any browser still polling an old SW immediately clears caches and unregisters it
+          cat > flutter_service_worker.js <<'SWEOF'
+          self.addEventListener('install', function() { self.skipWaiting(); });
+          self.addEventListener('activate', function(event) {
+            event.waitUntil(
+              caches.keys().then(function(keys) {
+                return Promise.all(keys.map(function(k) { return caches.delete(k); }));
+              }).then(function() {
+                return self.registration.unregister();
+              }).then(function() {
+                return self.clients.matchAll({ type: 'window' });
+              }).then(function(clients) {
+                clients.forEach(function(client) { client.navigate(client.url); });
+              })
+            );
+          });
+          SWEOF
+          # 5. Generate verifiable build_manifest.json with commit SHA & SHA-256 of core web bundle files
+          node -e "
+            const fs = require('fs');
+            const crypto = require('crypto');
+            const files = ['index.html', 'flutter_bootstrap.js', 'main.dart.js', 'flutter.js', 'flutter_service_worker.js', 'pdf_viewer.html', 'version.json'];
+            const hashes = {};
+            for (const f of files) {
+              if (fs.existsSync(f)) {
+                const buf = fs.readFileSync(f);
+                hashes[f] = { bytes: buf.length, sha256: crypto.createHash('sha256').update(buf).digest('hex') };
+              }
+            }
+            const manifest = {
+              commit_sha: process.env.GITHUB_SHA || '',
+              version: '${{ steps.meta.outputs.version }}',
+              build_number: Number('${{ steps.meta.outputs.buildnum }}'),
+              cache_bust_ts: '$TS',
+              built_at_utc: new Date().toISOString(),
+              files: hashes
+            };
+            fs.writeFileSync('build_manifest.json', JSON.stringify(manifest, null, 2));
+            console.log('=== build_manifest.json ===');
+            console.log(JSON.stringify(manifest, null, 2));
+          "
           echo "=== Patched index.html (script references) ==="
-          grep -oE '(main\.dart\.js|flutter\.js|flutter_bootstrap\.js)\?v=[0-9]+' index.html
+          grep -oE '(main\.dart\.js|flutter\.js|flutter_bootstrap\.js)\?v=[0-9]+' index.html || true
+          echo "=== Patched flutter_bootstrap.js (main.dart.js references) ==="
+          grep -oE 'main\.dart\.js\?v=[0-9]+' flutter_bootstrap.js || true
 
       # ============================================================
       # FIREBASE DEPLOY
