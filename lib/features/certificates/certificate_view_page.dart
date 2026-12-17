@@ -292,24 +292,29 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ---- The certificate surface ----
-        Container(
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xFFFDF6E3), ivory, Color(0xFFF7EFD9)],
-            ),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: gold, width: 3),
-            boxShadow: [
-              BoxShadow(
-                  color: navy.withValues(alpha: 0.28),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10)),
-            ],
-          ),
-          child: Container(
+        // ---- The certificate surface (locked to canonical Landscape layout
+        //      and scaled cleanly with FittedBox so mobile & desktop match 100%) ----
+        FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: 842,
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFDF6E3), ivory, Color(0xFFF7EFD9)],
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: gold, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                      color: navy.withValues(alpha: 0.28),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10)),
+                ],
+              ),
+              child: Container(
             margin: const EdgeInsets.all(5),
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(12),
@@ -562,6 +567,8 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                 ),
               ],
             ),
+          ),
+        ),
           ),
         ),
         const SizedBox(height: 16),

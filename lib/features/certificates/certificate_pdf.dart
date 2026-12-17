@@ -88,11 +88,14 @@ Future<Uint8List> buildCertificatePdf({
 
   final navy = PdfColor.fromInt(kCertNavy);
   final gold = PdfColor.fromInt(kCertGold);
+  final goldDark = PdfColor.fromInt(0xFFB8860B);
   final blue = PdfColor.fromInt(kCertBlue);
+  final cream = PdfColor.fromInt(0xFFFDF6E3);
+  final muted = PdfColor.fromInt(0xFF5A6B82);
+  final subtle = PdfColor.fromInt(0xFF9AA5B5);
 
-  /// Bulletproof QR rendering: build a bitmap (package:image, already a
-  /// transitive dependency of pdf) and embed it — no table-cell geometry
-  /// issues, crisp modules, guaranteed scannability.
+  /// Bulletproof QR rendering: high-res bitmap embedded in a white card with
+  /// golden border — matches the on-screen desktop certificate design.
   pw.Widget qrWidget() {
     final n = matrix.length;
     const scale = 8; // px per module
@@ -105,34 +108,24 @@ Future<Uint8List> buildCertificatePdf({
         final my = y ~/ scale - quiet;
         final inside = mx >= 0 && my >= 0 && mx < n && my < n;
         final dark = inside && matrix[my][mx];
-        // White quiet zone + navy modules = maximum scanner contrast;
-        // the gold frame around keeps the academy identity.
         bmp.setPixelRgba(x, y, dark ? 15 : 255, dark ? 42 : 255,
             dark ? 67 : 255, 255);
       }
     }
     final png = im.encodePng(bmp);
     return pw.Container(
-      padding: const pw.EdgeInsets.all(6),
+      padding: const pw.EdgeInsets.all(5),
       decoration: pw.BoxDecoration(
-        color: gold,
-        borderRadius: pw.BorderRadius.circular(6),
+        color: PdfColors.white,
+        border: pw.Border.all(color: gold, width: 1.5),
+        borderRadius: pw.BorderRadius.circular(8),
       ),
       child: pw.Image(
-        pw.MemoryImage(png, dpi: dim / 132 * 72),
-        width: 132,
-        height: 132,
+        pw.MemoryImage(png, dpi: dim / 104 * 72),
+        width: 104,
+        height: 104,
       ),
     );
-  }
-
-  pw.Widget _pdfLabel(String label, String value) {
-    return pw.Row(children: [
-      pw.Text('$label: ',
-          style: pw.TextStyle(
-              fontSize: 10, color: navy, fontWeight: pw.FontWeight.bold)),
-      pw.Text(value, style: pw.TextStyle(fontSize: 10, color: navy)),
-    ]);
   }
 
   pw.TextStyle t({
@@ -147,128 +140,166 @@ Future<Uint8List> buildCertificatePdf({
         fontWeight: bold ? pw.FontWeight.bold : pw.FontWeight.normal,
       );
 
+  pw.Widget metaItem(String label, String value) => pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.center,
+        children: [
+          pw.Text(label, style: t(size: 9.5, color: muted)),
+          pw.SizedBox(height: 2),
+          pw.Text(value, style: t(size: 11.5, bold: true, color: navy)),
+        ],
+      );
+
   doc.addPage(
     pw.Page(
       pageFormat: PdfPageFormat.a4.landscape,
       margin: pw.EdgeInsets.zero,
-      // RTL: whole certificate flows right-to-left with joined letters.
       theme: pw.ThemeData.withFont(base: font, bold: fontBold),
       build: (context) => pw.Directionality(
         textDirection: pw.TextDirection.rtl,
         child: pw.Container(
-          decoration: pw.BoxDecoration(
-            border: pw.Border.all(color: gold, width: 6),
-          ),
-          padding: const pw.EdgeInsets.all(10),
+          color: cream,
+          padding: const pw.EdgeInsets.all(14),
           child: pw.Container(
             decoration: pw.BoxDecoration(
-              border: pw.Border.all(color: navy, width: 1.2),
+              color: cream,
+              border: pw.Border.all(color: gold, width: 4),
+              borderRadius: pw.BorderRadius.circular(12),
             ),
-            padding:
-                const pw.EdgeInsets.symmetric(horizontal: 34, vertical: 22),
-            child: pw.Row(
-              crossAxisAlignment: pw.CrossAxisAlignment.center,
-              children: [
-                // ---- Right (RTL visual): QR + verification ----
-                pw.SizedBox(
-                  width: 170,
-                  child: pw.Column(
-                    mainAxisAlignment: pw.MainAxisAlignment.center,
-                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+            padding: const pw.EdgeInsets.all(6),
+            child: pw.Container(
+              decoration: pw.BoxDecoration(
+                border: pw.Border.all(color: navy, width: 1),
+                borderRadius: pw.BorderRadius.circular(8),
+              ),
+              padding:
+                  const pw.EdgeInsets.symmetric(horizontal: 38, vertical: 24),
+              child: pw.Column(
+                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: pw.CrossAxisAlignment.center,
+                children: [
+                  // ---- Top Header ----
+                  pw.Column(
                     children: [
-                      qrWidget(),
-                      pw.SizedBox(height: 8),
-                      pw.Text('امسح للتحقق المباشر',
-                          style: t(size: 9, bold: true)),
-                      pw.Text(verificationCode, style: t(size: 10, color: blue)),
-                      pw.SizedBox(height: 6),
-                      pw.Text('التحقق العام بدون تسجيل دخول:',
-                          style: t(size: 7.5)),
-                      pw.Text('lamhaacademy.web.app/verify',
-                          style: t(size: 8, color: blue)),
-                    ],
-                  ),
-                ),
-                pw.Container(
-                    width: 1.2,
-                    color: gold,
-                    margin: const pw.EdgeInsets.symmetric(horizontal: 16)),
-                // ---- Certificate body ----
-                pw.Expanded(
-                  child: pw.Column(
-                    crossAxisAlignment: pw.CrossAxisAlignment.start,
-                    mainAxisAlignment: pw.MainAxisAlignment.center,
-                    children: [
-                      pw.Text(academyName,
-                          style: t(size: 26, bold: true)),
+                      pw.Text(academyName, style: t(size: 28, bold: true)),
+                      pw.SizedBox(height: 2),
                       pw.Text('تعلّم اليوم… واصنع مستقبلك',
-                          style: t(size: 10, color: blue)),
+                          style: t(size: 12, color: goldDark, bold: true)),
                       pw.SizedBox(height: 10),
-                      pw.Container(
-                        padding: const pw.EdgeInsets.symmetric(
-                            horizontal: 12, vertical: 5),
-                        decoration: pw.BoxDecoration(
-                          border: pw.Border.all(color: gold, width: 1),
-                          borderRadius: pw.BorderRadius.circular(4),
-                        ),
-                        child: pw.Text('شهادة إتمام دورة تدريبية',
-                            style: t(size: 14, bold: true)),
-                      ),
-                      pw.SizedBox(height: 14),
-                      pw.Text('تشهد أكاديمية لمحة بأن المتدرب(ة)',
-                          style: t(size: 11)),
-                      pw.Text(studentName,
-                          style: t(size: 20, bold: true)),
-                      pw.SizedBox(height: 6),
-                      pw.Text('قد أتمّ(ت) بنجاح متطلبات الدورة التدريبية',
-                          style: t(size: 11)),
-                      pw.Text(courseTitle,
-                          style: t(size: 16, color: blue, bold: true)),
-                      if (creditHours != null && creditHours > 0)
-                        pw.Text('بعدد (${fmtHours(creditHours)}) ساعات تدريبية موثقة',
-                            style: t(size: 10.5)),
-                      pw.SizedBox(height: 14),
+                      // Ornamental golden divider
                       pw.Row(
-                        crossAxisAlignment: pw.CrossAxisAlignment.start,
                         children: [
-                          pw.Expanded(
-                            child: pw.Column(
-                              crossAxisAlignment: pw.CrossAxisAlignment.start,
-                              children: [
-                                _pdfLabel('رقم الشهادة', certificateNumber),
-                                pw.SizedBox(height: 4),
-                                _pdfLabel('تاريخ الإصدار', issuedAtAr),
-                              ],
+                          pw.Expanded(child: pw.Container(height: 1, color: gold)),
+                          pw.Container(
+                            width: 7,
+                            height: 7,
+                            margin: const pw.EdgeInsets.symmetric(horizontal: 10),
+                            decoration: pw.BoxDecoration(
+                              color: gold,
+                              shape: pw.BoxShape.circle,
                             ),
                           ),
-                          pw.Container(width: 12),
-                          pw.Column(
-                            crossAxisAlignment: pw.CrossAxisAlignment.end,
-                            children: [
-                              pw.SizedBox(
-                                  width: 120,
-                                  child:
-                                      pw.Container(height: 1, color: navy)),
-                              pw.SizedBox(height: 3),
-                              pw.Text(signatoryName,
-                                  style: t(size: 11, bold: true)),
-                              pw.Text(signatoryRole,
-                                  style: t(size: 9)),
-                            ],
-                          ),
+                          pw.Expanded(child: pw.Container(height: 1, color: gold)),
                         ],
                       ),
-                      pw.SizedBox(height: 8),
-                      pw.Text(
-                        'هذه الشهادة إتمام ذاتي قابل للتحقق برمز فريد من أكاديمية لمحة، '
-                        'ولا تُعد ترخيصاً مهنياً أو اعتماداً حكومياً.',
-                        style: t(size: 7.5),
-                        textAlign: pw.TextAlign.right,
+                      pw.SizedBox(height: 14),
+                      // Dark navy pill badge
+                      pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(
+                            horizontal: 24, vertical: 7),
+                        decoration: pw.BoxDecoration(
+                          color: navy,
+                          borderRadius: pw.BorderRadius.circular(20),
+                        ),
+                        child: pw.Text(
+                          'شهادة إتمام دورة تدريبية',
+                          style: t(size: 13.5, color: PdfColors.white, bold: true),
+                        ),
                       ),
                     ],
                   ),
-                ),
-              ],
+
+                  // ---- Center Recipient & Course ----
+                  pw.Column(
+                    children: [
+                      pw.Text('تشهد أكاديمية لمحة بأن المتدرب(ة)',
+                          style: t(size: 12, color: muted)),
+                      pw.SizedBox(height: 6),
+                      pw.Text(studentName, style: t(size: 24, bold: true)),
+                      pw.SizedBox(height: 4),
+                      pw.Container(width: 200, height: 1, color: gold),
+                      pw.SizedBox(height: 8),
+                      pw.Text('قد أتمّ(ت) بنجاح متطلبات الدورة التدريبية',
+                          style: t(size: 12, color: muted)),
+                      pw.SizedBox(height: 4),
+                      pw.Text(courseTitle,
+                          style: t(size: 18, color: blue, bold: true)),
+                      if (creditHours != null && creditHours > 0) ...[
+                        pw.SizedBox(height: 4),
+                        pw.Text(
+                            'بعدد (${fmtHours(creditHours)}) ساعات تدريبية موثقة',
+                            style: t(size: 11, color: muted)),
+                      ],
+                    ],
+                  ),
+
+                  // ---- Bottom 3-Column Band (matches Desktop Reference 100%) ----
+                  pw.Row(
+                    crossAxisAlignment: pw.CrossAxisAlignment.center,
+                    children: [
+                      // Right (RTL): Certificate Number + Issue Date
+                      pw.Expanded(
+                        child: pw.Column(
+                          mainAxisAlignment: pw.MainAxisAlignment.center,
+                          children: [
+                            metaItem('رقم الشهادة', certificateNumber),
+                            pw.SizedBox(height: 10),
+                            metaItem('تاريخ الإصدار', issuedAtAr),
+                          ],
+                        ),
+                      ),
+                      // Center: QR Code + Scan label
+                      pw.Column(
+                        mainAxisSize: pw.MainAxisSize.min,
+                        children: [
+                          qrWidget(),
+                          pw.SizedBox(height: 5),
+                          pw.Text('امسح للتحقق المباشر',
+                              style: t(size: 9.5, color: muted, bold: true)),
+                        ],
+                      ),
+                      // Left (RTL): Signatory
+                      pw.Expanded(
+                        child: pw.Column(
+                          mainAxisAlignment: pw.MainAxisAlignment.center,
+                          children: [
+                            pw.Container(width: 130, height: 1, color: navy),
+                            pw.SizedBox(height: 6),
+                            pw.Text(signatoryName,
+                                style: t(size: 12, bold: true)),
+                            pw.SizedBox(height: 2),
+                            pw.Text(signatoryRole,
+                                style: t(size: 10, color: muted)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+
+                  // ---- Footer: Verification Code + Disclaimer ----
+                  pw.Column(
+                    children: [
+                      pw.Text('رمز التحقق: $verificationCode',
+                          style: t(size: 10.5, color: muted, bold: true)),
+                      pw.SizedBox(height: 3),
+                      pw.Text(
+                        'شهادة إتمام ذاتي قابلة للتحقق برمز فريد — ليست ترخيصاً مهنياً أو اعتماداً حكومياً.',
+                        style: t(size: 8.5, color: subtle),
+                        textAlign: pw.TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
