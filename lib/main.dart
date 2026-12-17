@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/app_core.dart';
 import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
+import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
 import 'features/certificates/verify_certificate_page.dart';
 
@@ -27,6 +28,11 @@ String? _extractVerifyCode(String name) {
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Flutter Web: enable the path URL strategy + rewrite legacy '#/route'
+  // bookmarks, so public deep links (/verify?code=..., /download) actually
+  // reach the router (no-op on mobile/desktop).
+  bootstrapWebEntry();
 
   if (supabaseUrl.isEmpty || supabaseKey.isEmpty) {
     runApp(const LamhahApp(configError: true));
@@ -95,6 +101,10 @@ class LamhahApp extends StatelessWidget {
         }
         return null;
       },
+      // Explicit initial route for web deep links — deterministic even if
+      // the engine's defaultRouteName was captured before the path URL
+      // strategy became active (null on mobile → normal behavior).
+      initialRoute: configError ? null : webInitialRoute(),
       home: configError ? const ErrorPage() : const _SplashGate(),
     );
   }

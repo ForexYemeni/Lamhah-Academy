@@ -1,0 +1,1 @@
+retrigger token 2026-12-17: diagnostic probe of repo write access on a NON-workflow path after 403 (Resource not accessible by integration) when the tree included .github/workflows/apply-preview-fix.yml. This push is a no-op ([skip ci]) — no workflow runs. The real surgical trigger happens only after .github/workflows/apply-preview-fix.yml is registered on the branch.

@@ -1,0 +1,15 @@
+diff --git a/pubspec.yaml b/pubspec.yaml
+old mode 100644
+new mode 100755
+index 282cd5a..d936d81
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: lamhah_academy
+ description: أكاديمية لمحة - منصة تعليمية طبية يمنية
+ publish_to: 'none'
+-version: 1.8.1+71
++version: 1.8.2+73
+ 
+ environment:
+   sdk: ^3.5.0

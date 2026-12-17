@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Lamhah YouTube Player</title>
+<style>
+  *{margin:0;padding:0;border:0;overflow:hidden;background:#000}
+  html,body{width:100%;height:100%}
+  #player{position:absolute;top:0;left:0;width:100%;height:100%}
+  #err{position:absolute;inset:0;display:none;flex-direction:column;align-items:center;justify-content:center;
+       color:#fff;font-family:sans-serif;font-size:14px;text-align:center;padding:18px;gap:8px}
+  #err button{margin-top:6px;padding:8px 18px;border:0;border-radius:10px;background:#D4AF37;color:#0F2A43;
+       font-weight:bold;font-size:13px;cursor:pointer}
+</style>
+</head>
+<body>
+<div id="player"></div>
+<div id="err"><span id="errmsg"></span><button onclick="reload()">إعادة المحاولة</button></div>
+<script src="https://www.youtube.com/iframe_api"></script>
+<script>
+/*
+  Lamhah Academy — same-origin YouTube IFrame API wrapper.
+  The Flutter web app embeds this page in an <iframe>; because both the app
+  and this wrapper share one origin, the IFrame API works and progress can
+  be relayed to Flutter through window.parent.postMessage safely.
+  Messages to parent (every 1s while the page is alive):
+    {type:'yt', s:<state>, t:<seconds>, d:<duration>, ready:bool}
+    {type:'yt-error', code:<int>, msg:<text>}
+  Messages from parent:
+    {type:'yt-cmd', cmd:'play'|'pause'|'seek', sec:<int>}
+  YT states: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued
+*/
+var qs = new URLSearchParams(location.search);
+var vid = qs.get('videoId') || '';
+var player = null;
+var pendingSeek = parseFloat(qs.get('start') || '0');
+var dur = 0;
+
+function report(extra) {
+  try {
+    var msg = {type: 'yt', s: player ? player.getPlayerState() : -1,
+               t: player ? Math.floor(player.getCurrentTime() || 0) : 0,
+               d: Math.max(dur, player ? Math.floor(player.getDuration() || 0) : 0),
+               ready: !!player};
+    if (extra) for (var k in extra) msg[k] = extra[k];
+    parent.postMessage(msg, '*');
+  } catch (e) {}
+}
+
+window.addEventListener('message', function(ev) {
+  try {
+    var m = ev.data || {};
+    if (m.type !== 'yt-cmd' || !player) return;
+    if (m.cmd === 'play') player.playVideo();
+    else if (m.cmd === 'pause') player.pauseVideo();
+    else if (m.cmd === 'seek') player.seekTo(m.sec || 0, true);
+  } catch (e) {}
+});
+
+function showErr(text) {
+  var box = document.getElementById('err');
+  document.getElementById('errmsg').textContent = text;
+  box.style.display = 'flex';
+  parent.postMessage({type:'yt-error', code:-1, msg:text}, '*');
+}
+
+function reload() {
+  document.getElementById('err').style.display = 'none';
+  if (player) { try { player.loadVideoById(vid); } catch (e) { location.reload(); } }
+  else location.reload();
+}
+
+window.onYouTubeIframeAPIReady = function() {
+  if (!vid) { showErr('رابط الفيديو غير صالح'); return; }
+  var origin = location.origin;
+  player = new YT.Player('player', {
+    videoId: vid,
+    host: 'https://www.youtube-nocookie.com',
+    playerVars: {
+      autoplay: 0, rel: 0, modestbranding: 1, playsinline: 1,
+      controls: 1, fs: 1, iv_load_policy: 3, cc_load_policy: 0,
+      enablejsapi: 1, origin: origin
+    },
+    events: {
+      onReady: function(e) {
+        dur = Math.floor(e.target.getDuration() || 0);
+        if (pendingSeek > 0 && pendingSeek < (dur - 3)) {
+          e.target.seekTo(pendingSeek, true);
+        }
+        report({ready: true});
+      },
+      onStateChange: function() { report(); },
+      onError: function(e) {
+        var msgs = {
+          2:  'معرف الفيديو غير صالح',
+          5:  'تعذر تشغيل هذا الفيديو في المشغل',
+          100:'الفيديو غير موجود أو تم حذفه',
+          101:'صاحب الفيديو منع التشغيل داخل المواقع/التطبيقات',
+          150:'صاحب الفيديو منع التشغيل داخل المواقع/التطبيقات'
+        };
+        parent.postMessage({type:'yt-error', code: e.data, msg: msgs[e.data] || 'تعذر تشغيل الفيديو'}, '*');
+        showErr(msgs[e.data] || 'تعذر تشغيل الفيديو');
+      }
+    }
+  });
+};
+
+// Periodic heartbeat report even when paused (so Flutter knows liveness)
+setInterval(function() {
+  if (player) report();
+  else parent.postMessage({type:'yt', s:-1, t:0, d:0, ready:false}, '*');
+}, 1000);
+
+// Fail-safe: if the API never becomes ready (blocked network etc.)
+setTimeout(function() {
+  if (!player) showErr('تعذر تحميل مشغل YouTube — تحقق من الاتصال بالإنترنت');
+}, 12000);
+</script>
+</body>
+</html>

@@ -1,5 +1,10 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -28,6 +33,7 @@ class CertificateViewPage extends StatefulWidget {
 }
 
 class _CertificateViewPageState extends State<CertificateViewPage> {
+  final GlobalKey _certBoundaryKey = GlobalKey();
   bool loading = true;
   Map<String, dynamic>? data;
   bool isAdmin = false;
@@ -134,21 +140,96 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     }
   }
 
+  Future<void> _copyToClipboard(String text, String successMsg) async {
+    try {
+      await Clipboard.setData(ClipboardData(text: text));
+      if (mounted) showMessage(context, successMsg, isError: false);
+    } catch (_) {
+      if (mounted) {
+        showMessage(context, 'تعذر النسخ — انسخ يدوياً: $text', isError: true);
+      }
+    }
+  }
+
+  Future<void> _shareCertificate() async {
+    final d = data;
+    if (d == null) return;
+    final code = d['verification_code']?.toString() ?? widget.code;
+    final link = gen.publicVerifyUrl(code);
+    final student = d['student_name']?.toString() ?? '';
+    final course = d['course_title']?.toString() ?? '';
+    final text = 'شهادة إتمام دورة "$course" من أكاديمية لمحة'
+        '${student.isNotEmpty ? ' باسم $student' : ''}\n'
+        'رقم الشهادة: ${d['certificate_number'] ?? ''}\n'
+        'تحقق من صحة الشهادة: $link';
+    try {
+      final shared = await webShareText(
+        title: 'شهادة أكاديمية لمحة',
+        text: text,
+        url: link,
+      );
+      if (!shared && mounted) {
+        await _copyToClipboard(text, 'المشاركة غير مدعومة هنا — تم نسخ بيانات الشهادة بدلاً منها');
+      }
+    } catch (_) {
+      if (mounted) showMessage(context, 'تعذر المشاركة', isError: true);
+    }
+  }
+
+  Future<Uint8List?> _captureCertificatePdf() async {
+    try {
+      final ctx = _certBoundaryKey.currentContext;
+      if (ctx == null) return null;
+      final ro = ctx.findRenderObject();
+      if (ro is! RenderRepaintBoundary) return null;
+      final image = await ro.toImage(pixelRatio: 3.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return null;
+      final pngBytes = byteData.buffer.asUint8List();
+
+      final doc = pw.Document();
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4.landscape,
+          margin: pw.EdgeInsets.zero,
+          build: (_) => pw.Container(
+            width: double.infinity,
+            height: double.infinity,
+            color: PdfColor.fromInt(0xFFFDF6E3),
+            alignment: pw.Alignment.center,
+            child: pw.Image(
+              pw.MemoryImage(pngBytes),
+              fit: pw.BoxFit.contain,
+            ),
+          ),
+        ),
+      );
+      return doc.save();
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _downloadPdf() async {
     final d = data;
     if (d == null) return;
     try {
-      final bytes = await gen.buildCertificatePdf(
-        academyName: 'أكاديمية لمحة',
-        studentName: d['student_name']?.toString() ?? 'طالب في أكاديمية لمحة',
-        courseTitle: d['course_title']?.toString() ?? 'دورة تدريبية',
-        certificateNumber: d['certificate_number']?.toString() ?? '',
-        verificationCode: d['verification_code']?.toString() ?? widget.code,
-        issuedAtAr: formatDateAr(d['issued_at']),
-        signatoryName: d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
-        signatoryRole: d['signatory_role']?.toString() ?? 'المدير المسؤول',
-        creditHours: (d['credit_hours'] as num?)?.toDouble(),
-      );
+      // Export the exact on-screen canonical landscape certificate at 3x DPI
+      // so the PDF matches the desktop browser design 100%; fall back to
+      // vector builder only if RepaintBoundary capture is unavailable.
+      final captured = await _captureCertificatePdf();
+      final bytes = captured ??
+          await gen.buildCertificatePdf(
+            academyName: 'أكاديمية لمحة',
+            studentName: d['student_name']?.toString() ?? 'طالب في أكاديمية لمحة',
+            courseTitle: d['course_title']?.toString() ?? 'دورة تدريبية',
+            certificateNumber: d['certificate_number']?.toString() ?? '',
+            verificationCode: d['verification_code']?.toString() ?? widget.code,
+            issuedAtAr: formatDateAr(d['issued_at']),
+            signatoryName: d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
+            signatoryRole: d['signatory_role']?.toString() ?? 'المدير المسؤول',
+            creditHours: (d['credit_hours'] as num?)?.toDouble(),
+          );
       final ok = await webDownloadBytes(
           bytes, 'lamhah-certificate-${d['certificate_number'] ?? widget.code}.pdf');
       if (!ok && mounted) {
@@ -157,12 +238,6 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     } catch (e) {
       if (mounted) showMessage(context, 'تعذر توليد الـ PDF: $e', isError: true);
     }
-  }
-
-  void _copyVerifyLink() {
-    final code = data?['verification_code']?.toString() ?? widget.code;
-    Clipboard.setData(ClipboardData(text: gen.publicVerifyUrl(code)));
-    if (mounted) showMessage(context, 'تم نسخ رابط التحقق العام ✓');
   }
 
   @override
@@ -217,144 +292,331 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
   Widget _certificateCard(Map<String, dynamic> d, bool revoked) {
     final verifyCode = d['verification_code']?.toString() ?? widget.code;
+    const navy = Color(0xFF0F2A43);
+    const gold = Color(0xFFD4AF37);
+    const goldDark = Color(0xFFB8912C);
+    const ivory = Color(0xFFFFFCF3);
+    const courseBlue = Color(0xFF1D4ED8);
+
+    // Ornamental L-shaped corner (rotated per quadrant).
+    Widget corner(Alignment align, int quarterTurns) {
+      return Align(
+        alignment: align,
+        child: RotatedBox(
+          quarterTurns: quarterTurns,
+          child: Container(
+            width: 46,
+            height: 46,
+            decoration: const BoxDecoration(
+              border: Border(
+                top: BorderSide(color: gold, width: 2.5),
+                right: BorderSide(color: gold, width: 2.5),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    Widget labelUnder(String label, String value, {Color? valueColor}) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label,
+              style: const TextStyle(color: Color(0xFF8A94A6), fontSize: 10.5)),
+          const SizedBox(height: 2),
+          Text(value,
+              style: TextStyle(
+                  color: valueColor ?? navy,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold)),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ---- The certificate surface ----
-        Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF0F2A43),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFD4AF37), width: 4),
-            boxShadow: [
-              BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.25),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8)),
-            ],
-          ),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const Text('أكاديمية لمحة',
-                  style: TextStyle(
-                      fontSize: 26,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white)),
-              const Text('تعلّم اليوم… واصنع مستقبلك',
-                  style: TextStyle(color: Color(0xFFD4AF37), fontSize: 12)),
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFD4AF37)),
-                  borderRadius: BorderRadius.circular(8),
+        // ---- The certificate surface (locked to canonical Landscape layout
+        //      and scaled cleanly with FittedBox so mobile & desktop match 100%) ----
+        FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: 842,
+            child: RepaintBoundary(
+              key: _certBoundaryKey,
+              child: Container(
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFFDF6E3), ivory, Color(0xFFF7EFD9)],
                 ),
-                child: Text(
-                  revoked ? 'شهادة مُلغاة' : 'شهادة إتمام دورة تدريبية',
-                  style: TextStyle(
-                      color: revoked ? Colors.red.shade200 : Colors.white,
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold),
-                ),
-              ),
-              const SizedBox(height: 18),
-              const Text('تشهد أكاديمية لمحة بأن المتدرب(ة)',
-                  style: TextStyle(color: Colors.white70, fontSize: 13)),
-              Text(
-                d['student_name']?.toString() ?? '',
-                style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 22,
-                    fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'قد أتمّ(ت) بنجاح متطلبات الدورة',
-                style: const TextStyle(color: Colors.white70, fontSize: 13),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                d['course_title']?.toString() ?? '',
-                style: const TextStyle(
-                    color: Color(0xFF7EB3FF),
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold),
-                textAlign: TextAlign.center,
-              ),
-              if ((d['credit_hours'] as num?) != null && (d['credit_hours'] as num) > 0)
-                Text(
-                  'بعدد (${gen.fmtHours((d['credit_hours'] as num).toDouble())}) ساعات تدريبية موثقة',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
-                ),
-              const SizedBox(height: 18),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _whiteLabel('رقم الشهادة', d['certificate_number']),
-                      const SizedBox(height: 4),
-                      _whiteLabel('تاريخ الإصدار', formatDateAr(d['issued_at'])),
-                    ],
-                  ),
-                  Column(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD4AF37),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: QrImageView(
-                          data: gen.publicVerifyUrl(verifyCode),
-                          size: 108,
-                          backgroundColor: const Color(0xFFD4AF37),
-                          eyeStyle: const QrEyeStyle(
-                            eyeShape: QrEyeShape.square,
-                            color: Color(0xFF0F2A43),
-                          ),
-                          dataModuleStyle: const QrDataModuleStyle(
-                              color: Color(0xFF0F2A43)),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text('امسح للتحقق المباشر',
-                          style: TextStyle(color: Colors.white, fontSize: 11)),
-                    ],
-                  ),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(width: 120, height: 1, color: Colors.white),
-                      const SizedBox(height: 4),
-                      Text(
-                        d['signatory_name']?.toString() ?? 'إدارة أكاديمية لمحة',
-                        style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 13),
-                      ),
-                      Text(
-                        d['signatory_role']?.toString() ?? 'المدير المسؤول',
-                        style:
-                            const TextStyle(color: Colors.white70, fontSize: 11),
-                      ),
-                    ],
-                  ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: gold, width: 3),
+                boxShadow: [
+                  BoxShadow(
+                      color: navy.withValues(alpha: 0.28),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10)),
                 ],
               ),
-              const SizedBox(height: 12),
-              const Text(
-                'شهادة إتمام ذاتي قابلة للتحقق برمز فريد — ليست ترخيصاً مهنياً أو اعتماداً حكومياً.',
-                style: TextStyle(color: Colors.white54, fontSize: 10),
-                textAlign: TextAlign.center,
-              ),
-            ],
+              child: Container(
+            margin: const EdgeInsets.all(5),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: navy.withValues(alpha: 0.55), width: 1),
+            ),
+            child: Stack(
+              children: [
+                corner(Alignment.topRight, 0),
+                corner(Alignment.bottomRight, 3),
+                corner(Alignment.bottomLeft, 2),
+                corner(Alignment.topLeft, 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 26, 20, 22),
+                  child: Column(
+                    children: [
+                      if (revoked)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(vertical: 8),
+                          margin: const EdgeInsets.only(bottom: 14),
+                          color: Colors.red.shade700,
+                          child: const Text(
+                            '⚠ هذه الشهادة مُلغاة من إدارة الأكاديمية',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.bold),
+                          ),
+                        ),
+                      // Header
+                      const Icon(Icons.workspace_premium_rounded,
+                          color: gold, size: 34),
+                      const SizedBox(height: 4),
+                      const Text('أكاديمية لمحة',
+                          style: TextStyle(
+                              fontSize: 30,
+                              fontWeight: FontWeight.w900,
+                              color: navy,
+                              letterSpacing: 0.5)),
+                      const Text('تعلّم اليوم… واصنع مستقبلك',
+                          style: TextStyle(
+                              color: goldDark,
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w600)),
+                      const SizedBox(height: 12),
+                      // Ornamental divider: line — diamond — line
+                      Row(children: [
+                        const Expanded(child: Divider(color: gold, thickness: 1.4)),
+                        Transform.rotate(
+                          angle: 3.14159 / 4,
+                          child: Container(
+                            width: 9,
+                            height: 9,
+                            decoration: BoxDecoration(
+                              color: gold,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        const Expanded(child: Divider(color: gold, thickness: 1.4)),
+                      ]),
+                      const SizedBox(height: 14),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 22, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: navy,
+                          borderRadius: BorderRadius.circular(30),
+                          border: Border.all(color: gold, width: 1.6),
+                          boxShadow: [
+                            BoxShadow(
+                                color: gold.withValues(alpha: 0.35),
+                                blurRadius: 8,
+                                offset: const Offset(0, 3)),
+                          ],
+                        ),
+                        child: Text(
+                          revoked ? 'شهادة مُلغاة' : 'شهادة إتمام دورة تدريبية',
+                          style: TextStyle(
+                              color: revoked ? Colors.red.shade100 : Colors.white,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.bold),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text('تشهد أكاديمية لمحة بأن المتدرب(ة)',
+                          style: TextStyle(color: Color(0xFF5A6B82), fontSize: 13)),
+                      const SizedBox(height: 6),
+                      Text(
+                        d['student_name']?.toString() ?? '',
+                        style: const TextStyle(
+                            color: navy,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900),
+                        textAlign: TextAlign.center,
+                      ),
+                      Container(
+                        margin: const EdgeInsets.only(top: 6, bottom: 10),
+                        width: 190,
+                        height: 2,
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(colors: [
+                            Colors.transparent,
+                            gold,
+                            Colors.transparent,
+                          ]),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                      const Text('قد أتمّ(ت) بنجاح متطلبات الدورة التدريبية',
+                          style:
+                              TextStyle(color: Color(0xFF5A6B82), fontSize: 13)),
+                      const SizedBox(height: 4),
+                      Text(
+                        d['course_title']?.toString() ?? '',
+                        style: const TextStyle(
+                            color: courseBlue,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold),
+                        textAlign: TextAlign.center,
+                      ),
+                      if ((d['credit_hours'] as num?) != null &&
+                          (d['credit_hours'] as num) > 0)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 5),
+                          child: Text(
+                            'بعدد (${gen.fmtHours((d['credit_hours'] as num).toDouble())}) ساعات تدريبية موثقة',
+                            style: const TextStyle(
+                                color: Color(0xFF5A6B82), fontSize: 12.5),
+                          ),
+                        ),
+                      const SizedBox(height: 20),
+                      // Verification + identity band (stacks on narrow screens)
+                      LayoutBuilder(builder: (context, constraints) {
+                        final wide = constraints.maxWidth >= 520;
+                        final qrBlock = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: gold, width: 2),
+                              ),
+                              child: QrImageView(
+                                data: gen.publicVerifyUrl(verifyCode),
+                                size: 104,
+                                backgroundColor: Colors.white,
+                                eyeStyle: const QrEyeStyle(
+                                    eyeShape: QrEyeShape.square, color: navy),
+                                dataModuleStyle:
+                                    const QrDataModuleStyle(color: navy),
+                              ),
+                            ),
+                            const SizedBox(height: 5),
+                            const Text('امسح للتحقق المباشر',
+                                style: TextStyle(
+                                    color: navy,
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600)),
+                          ],
+                        );
+                        final signBlock = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            const SizedBox(height: 26),
+                            Container(width: 130, height: 1.4, color: navy),
+                            const SizedBox(height: 6),
+                            Text(
+                              d['signatory_name']?.toString() ??
+                                  'إدارة أكاديمية لمحة',
+                              style: const TextStyle(
+                                  color: navy,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5),
+                              textAlign: TextAlign.center,
+                            ),
+                            Text(
+                              d['signatory_role']?.toString() ??
+                                  'المدير المسؤول',
+                              style: const TextStyle(
+                                  color: Color(0xFF5A6B82), fontSize: 11),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        );
+                        final numBlock = Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.center,
+                          children: [
+                            labelUnder('رقم الشهادة',
+                                d['certificate_number']?.toString() ?? '-'),
+                            const SizedBox(height: 10),
+                            labelUnder('تاريخ الإصدار',
+                                formatDateAr(d['issued_at'])),
+                          ],
+                        );
+                        if (wide) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: Center(child: numBlock)),
+                              qrBlock,
+                              Expanded(child: Center(child: signBlock)),
+                            ],
+                          );
+                        }
+                        return Column(
+                          children: [
+                            qrBlock,
+                            const SizedBox(height: 16),
+                            numBlock,
+                            const SizedBox(height: 6),
+                            signBlock,
+                          ],
+                        );
+                      }),
+                      const SizedBox(height: 18),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.verified_rounded,
+                              size: 14, color: goldDark),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              'رمز التحقق: $verifyCode',
+                              style: const TextStyle(
+                                  color: Color(0xFF5A6B82),
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600),
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'شهادة إتمام ذاتي قابلة للتحقق برمز فريد — ليست ترخيصاً مهنياً أو اعتماداً حكومياً.',
+                        style: TextStyle(
+                            color: Color(0xFF9AA5B5),
+                            fontSize: 9.5,
+                            fontStyle: FontStyle.italic),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+            ),
           ),
         ),
         const SizedBox(height: 16),
@@ -378,9 +640,30 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                       label: const Text('تحميل PDF'),
                     ),
                     OutlinedButton.icon(
-                      onPressed: _copyVerifyLink,
+                      onPressed: () => _copyToClipboard(
+                          data?['certificate_number']?.toString() ?? '',
+                          'تم نسخ رقم الشهادة ✓'),
+                      icon: const Icon(Icons.numbers_rounded),
+                      label: const Text('نسخ رقم الشهادة'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _copyToClipboard(
+                          data?['verification_code']?.toString() ?? '',
+                          'تم نسخ رمز التحقق ✓'),
+                      icon: const Icon(Icons.copy, size: 18),
+                      label: const Text('نسخ رمز التحقق'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () => _copyToClipboard(
+                          gen.publicVerifyUrl(data?['verification_code']?.toString() ?? widget.code),
+                          'تم نسخ رابط التحقق العام ✓'),
                       icon: const Icon(Icons.link_rounded),
                       label: const Text('نسخ رابط التحقق'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: _shareCertificate,
+                      icon: const Icon(Icons.share_rounded),
+                      label: const Text('مشاركة'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.push(
@@ -423,21 +706,6 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
             ),
           ),
         ),
-      ],
-    );
-  }
-
-  Widget _whiteLabel(String label, dynamic value) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(label,
-            style: const TextStyle(color: Colors.white60, fontSize: 10.5)),
-        Text('${value ?? '-'}',
-            style: const TextStyle(
-                color: Colors.white,
-                fontSize: 13,
-                fontWeight: FontWeight.bold)),
       ],
     );
   }

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:file_picker/file_picker.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:video_player/video_player.dart';
@@ -12,6 +13,9 @@ import '../certificates/certificate_view_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
+import 'web_media_platform.dart' show WebMediaHandle;
+import 'web_media_platform.dart'
+    if (dart.library.html) 'web_media_platform_web.dart' as web_media;
 
 String lessonTypeLabelAr(String? type) {
   switch (type) {
@@ -1491,9 +1495,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
     final isOwner =
         widget.course['instructor_id'] == supabase.auth.currentUser?.id;
     final accessibleList = flatLessons.where((l) {
-      final lid = l['id'].toString();
-      final isLocked = lockedLessonIds.contains(lid);
-      return !isLocked && (isEnrolled || isOwner || isAdmin || l['is_preview'] == true);
+      return isEnrolled || isOwner || isAdmin || l['is_preview'] == true;
     }).toList();
 
     final targetId = flatLessons[index]['id'].toString();
@@ -1513,6 +1515,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           initialIndex: accessibleIndex,
           isEnrolled: isEnrolled,
           preventSeek: preventSeek,
+          sequentialLock: sequentialLock && !isOwner && !isAdmin,
           completedIds: completedLessonIds,
           progressMap: lessonProgressMap,
         ),
@@ -2692,6 +2695,7 @@ class LessonViewerPage extends StatefulWidget {
   final int initialIndex;
   final bool isEnrolled;
   final bool preventSeek;
+  final bool sequentialLock;
   final Set<String> completedIds;
   final Map<String, Map<String, dynamic>> progressMap;
 
@@ -2702,6 +2706,7 @@ class LessonViewerPage extends StatefulWidget {
     required this.isEnrolled,
     required this.completedIds,
     this.preventSeek = false,
+    this.sequentialLock = false,
     this.progressMap = const {},
   });
 
@@ -2729,6 +2734,25 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   int _maxAllowedPosition = 0;
   bool _progressMarkedComplete = false;
 
+  // ── Real-watch tracking (anti-fake-progress) ──
+  // Progress for video/audio lessons is computed from ACCUMULATED PLAYBACK
+  // TIME, not from the current position. Seeking cannot advance progress:
+  // only seconds actually spent playing count, and each tick is capped so
+  // freezing/tampering the clock cannot fast-forward the percentage.
+  double _watchedSeconds = 0;
+  DateTime? _lastWatchTick;
+
+  // Web (Flutter Web) YouTube iframe player handle.
+  WebMediaHandle? _webYtHandle;
+  bool _webYtResumed = false;
+  int _webYtResumeAt = 0;
+  bool _wasPlayingVideo = false;
+  bool _hasPlayedCurrentLesson = false;
+
+  // Honest completion gates for non-media lessons.
+  bool _pdfOpened = false;
+  bool _linkOpened = false;
+
   final AudioPlayer _audioPlayer = AudioPlayer();
   bool _audioPlaying = false;
   Duration _audioPosition = Duration.zero;
@@ -2744,6 +2768,25 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   double _textReadPercent = 0;
   DateTime? _lessonOpenedAt;
   Timer? _textReadTimer;
+
+  /// Accumulate real playback seconds. Only advances while actually playing,
+  /// each tick capped at 5s so clock tampering cannot fast-forward progress.
+  void _tickWatching(bool playing) {
+    final now = DateTime.now();
+    if (playing && _lastWatchTick != null) {
+      final delta = now.difference(_lastWatchTick!).inMilliseconds / 1000.0;
+      if (delta > 0 && delta <= 5) _watchedSeconds += delta;
+    }
+    _lastWatchTick = playing ? now : null;
+  }
+
+  /// REAL watched percentage for media lessons: accumulated playback seconds
+  /// over the duration. Never decreases; seeking has no effect on it.
+  double get _realWatchPct {
+    if (_currentDuration <= 0) return 0;
+    final pct = (_watchedSeconds / _currentDuration) * 100;
+    return pct.clamp(0.0, 100.0).toDouble();
+  }
 
   Map<String, dynamic> get lesson => widget.lessons[currentIndex];
 
@@ -2767,23 +2810,44 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       final v = _videoController!.value;
       dur = v.duration.inSeconds;
       pos = v.position.inSeconds;
-      if (dur > 0) pct = (pos / dur) * 100;
       _currentPosition = pos;
       _currentDuration = dur;
+      pct = _realWatchPct;
       _currentWatchPercent = pct;
     } else if (cType == 'audio') {
       dur = _audioDuration.inSeconds;
       pos = _audioPosition.inSeconds;
-      if (dur > 0) pct = (pos / dur) * 100;
       _currentPosition = pos;
       _currentDuration = dur;
+      pct = _realWatchPct;
       _currentWatchPercent = pct;
+    }
+
+    // Monotonic on the server too: never send less than what's already saved.
+    final lid2 = lesson['id']?.toString();
+    final savedMap = lid2 != null ? widget.progressMap[lid2] : null;
+    final savedPct = (savedMap?['watch_percent'] as num?)?.toDouble() ?? 0;
+    final savedPos = (savedMap?['last_position_seconds'] as num?)?.toInt() ?? 0;
+    if (pct < savedPct) pct = savedPct;
+    // Never clobber a saved resume position with 0 before the user plays the lesson.
+    if (pos == 0 && savedPos > 0 && !_hasPlayedCurrentLesson) {
+      pos = savedPos;
     }
 
     // Save if forced, or if media has duration, or if text lesson has progress > 0
     final shouldSave = force || dur > 0 || (cType == 'text' && pct > 0);
 
     if (shouldSave) {
+      // Keep in-memory progressMap in sync so switching lessons preserves resume state.
+      if (lid2 != null) {
+        widget.progressMap[lid2] = {
+          ...?savedMap,
+          'watch_percent': pct,
+          'last_position_seconds': pos,
+          if (dur > 0) 'total_duration_seconds': dur,
+          'completed': _progressMarkedComplete || (savedMap?['completed'] == true),
+        };
+      }
       try {
         final res = await supabase.rpc('update_lesson_progress', params: {
           'p_lesson_id': lid,
@@ -2794,6 +2858,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final m = Map<String, dynamic>.from(res as Map);
         if (m['completed'] == true && !doneIds.contains(lid)) {
           if (mounted) setState(() => doneIds.add(lid));
+          if (lid2 != null && widget.progressMap[lid2] != null) {
+            widget.progressMap[lid2]!['completed'] = true;
+          }
           if (force || m['auto_completed_now'] == true) {
             if (mounted) showMessage(context, '✅ تم تسجيل إكمال الدرس تلقائياً بعد المشاهدة', isError: false);
           }
@@ -2812,9 +2879,19 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     if (prog == null) return;
     final resumePos = (prog['last_position_seconds'] as num?)?.toInt() ?? 0;
     final pct = (prog['watch_percent'] as num?)?.toDouble() ?? 0;
+    final dur = (prog['total_duration_seconds'] as num?)?.toInt() ?? 0;
     _currentPosition = resumePos;
     _currentWatchPercent = pct;
+    _currentDuration = dur;
     _progressMarkedComplete = prog['completed'] == true;
+    // Restore accumulated watched seconds so live tracking continues from
+    // the saved progress (prevents resetting to 0% on resume).
+    if (dur > 0) {
+      _watchedSeconds = (pct / 100.0) * dur;
+    } else {
+      _watchedSeconds = 0;
+    }
+    _lastWatchTick = null; // reset tick so first play starts accumulation correctly
     if (_progressMarkedComplete && !doneIds.contains(lid)) {
       doneIds.add(lid);
     }
@@ -2829,6 +2906,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _audioPlayer.onPlayerStateChanged.listen((state) {
       if (mounted) {
         setState(() => _audioPlaying = state == PlayerState.playing);
+        // Reset the real-watch tick on pause so the paused wall-clock time is
+        // never counted as watched time when playback resumes.
+        _tickWatching(state == PlayerState.playing);
       }
     });
     _audioPlayer.onDurationChanged.listen((d) {
@@ -2839,23 +2919,30 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         setState(() => _audioPosition = p);
         _currentPosition = p.inSeconds;
         if (p.inSeconds > _maxAllowedPosition) _maxAllowedPosition = p.inSeconds;
-        if (_audioDuration.inSeconds > 0) {
-          _currentWatchPercent = (_currentPosition / _audioDuration.inSeconds) * 100;
-        }
-        if (_audioDuration.inSeconds > 0 && !_progressMarkedComplete && p >= _audioDuration - const Duration(seconds: 3)) {
+        // REAL progress: seconds actually played, not the current position.
+        _tickWatching(_audioPlaying);
+        _currentWatchPercent = _realWatchPct;
+        if (_audioDuration.inSeconds > 0 &&
+            !_progressMarkedComplete &&
+            _realWatchPct >= 95) {
           _currentWatchPercent = 100;
           _progressMarkedComplete = true;
           _saveWatchProgress(force: true);
         } else {
           _saveWatchProgress();
-          _checkPeriodicQuiz();
+          if (_audioPlaying) _checkPeriodicQuiz();
         }
       }
     });
     _audioPlayer.onPlayerComplete.listen((_) {
-      _currentWatchPercent = 100;
-      if (!_progressMarkedComplete) {
-        _progressMarkedComplete = true;
+      // Reaching the end counts ONLY if the real watched percentage qualifies.
+      if (_realWatchPct >= 95) {
+        _currentWatchPercent = 100;
+        if (!_progressMarkedComplete) {
+          _progressMarkedComplete = true;
+          _saveWatchProgress(force: true);
+        }
+      } else {
         _saveWatchProgress(force: true);
       }
     });
@@ -2871,6 +2958,46 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _textReadTimer?.cancel();
     _scrollController.dispose();
     super.dispose();
+  }
+
+  /// Shared YouTube player-state handler (Android WebView channel + Web iframe
+  /// postMessage). Updates position/duration, accumulates REAL watched seconds
+  /// while state == 1 (playing), and auto-completes only at >= 95% REAL watch.
+  void _handleYtState(int pos, int dur, int state) {
+    if (!mounted) return;
+    if (dur > 0) {
+      _currentDuration = dur;
+      if (state == 1) _hasPlayedCurrentLesson = true;
+      if (pos > 0 || _hasPlayedCurrentLesson) {
+        _currentPosition = pos;
+      }
+      _tickWatching(state == 1);
+      _currentWatchPercent = _realWatchPct;
+      // Web iframe: the player is considered ready once we receive real data.
+      if (kIsWeb && !_videoReady) setState(() => _videoReady = true);
+      // One-shot resume seek fallback (web iframe only; start param also set in playerVars).
+      if (kIsWeb && !_webYtResumed && _webYtResumeAt > 5 && _webYtResumeAt < dur - 3) {
+        if (state == 1 || state == 2 || state == 5) {
+          _webYtResumed = true;
+          if (pos < _webYtResumeAt - 3) {
+            web_media.ytSeekTo(_webYtHandle, _webYtResumeAt);
+          }
+        }
+      }
+      final justPaused = _wasPlayingVideo && state == 2;
+      _wasPlayingVideo = state == 1;
+      if (!_progressMarkedComplete && _realWatchPct >= 95) {
+        _currentWatchPercent = 100;
+        _progressMarkedComplete = true;
+        _saveWatchProgress(force: true);
+      } else if (justPaused) {
+        _saveWatchProgress(force: true);
+      } else {
+        _saveWatchProgress();
+        if (state == 1) _checkPeriodicQuiz();
+      }
+      if (mounted) setState(() {});
+    }
   }
 
   // Text lesson reading tracking: estimate progress via scroll position + time
@@ -2923,6 +3050,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     if (_ytController != null) {
       _ytController!.runJavaScript('if(player)player.pauseVideo();');
     }
+    if (kIsWeb) web_media.ytPause(_webYtHandle);
     await _audioPlayer.pause();
     if (!mounted) return;
     await _showPeriodicQuizDialog();
@@ -2981,6 +3109,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         if (_ytController != null) {
           _ytController!.runJavaScript('if(player)player.playVideo();');
         }
+        if (kIsWeb) web_media.ytPlay(_webYtHandle);
         await _audioPlayer.resume();
       }
     } catch (_) {
@@ -2997,6 +3126,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _videoError = null;
     _ytVideoId = null;
     _ytController = null;
+    web_media.disposeYoutubePlayer(_webYtHandle);
+    _webYtHandle = null;
+    _webYtResumed = false;
+    _watchedSeconds = 0;
+    _lastWatchTick = null;
   }
 
   String? _extractYoutubeId(String url) {
@@ -3035,6 +3169,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       _currentWatchPercent = 0;
       _progressMarkedComplete = false;
       _videoInitialized = false;
+      _watchedSeconds = 0;
+      _lastWatchTick = null;
+      _wasPlayingVideo = false;
+      _hasPlayedCurrentLesson = false;
+      _pdfOpened = false;
+      _linkOpened = false;
     });
 
     final storagePath = (lesson['storage_path'] ?? '').toString();
@@ -3044,9 +3184,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     String? mediaUrl;
     if (storagePath.isNotEmpty) {
       try {
+        // Short-lived signed URL (5 min) for PDFs to limit link sharing/extraction;
+        // longer duration (2h) preserved for streaming video/audio playback.
+        final ttlSeconds = cType == 'pdf' ? 300 : 7200;
         mediaUrl = await supabase.storage
             .from('lesson-content')
-            .createSignedUrl(storagePath, 7200);
+            .createSignedUrl(storagePath, ttlSeconds);
       } catch (_) {}
     }
     mediaUrl ??= extUrl.isNotEmpty ? extUrl : null;
@@ -3077,16 +3220,22 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final vid = _extractYoutubeId(mediaUrl);
         if (vid != null && vid.isNotEmpty) {
           _ytVideoId = vid;
-          // Self-contained HTML page that uses YouTube IFrame Player API.
-          // Key fixes for error 153:
-          //  1. Desktop Chrome User-Agent (no "; wv" WebView marker)
-          //  2. setMediaPlaybackRequiresUserGesture(false) on Android
-          //  3. DOM storage enabled by default in webview_flutter 4.x
-          //  4. Privacy-enhanced youtube-nocookie.com
-          //  5. Block all navigation away from the player
-          // controls=0 hides ALL YouTube chrome (share/settings/title/channel/logo).
-          // We inject CSS to hide residual elements that YouTube renders outside controls.
-          // Desktop UA + IFrame API + blocking navigation = no exit links, no branding.
+          final lid = lesson['id']?.toString();
+          final prog = lid != null ? widget.progressMap[lid] : null;
+          _webYtResumeAt = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
+          if (kIsWeb) {
+            // ── Flutter Web: real iframe player (webview_flutter does NOT
+            //    support web). Same YouTube IFrame API, state via postMessage.
+            _webYtHandle = web_media.registerYoutubePlayer(
+              videoId: vid,
+              onState: _handleYtState,
+              resumeAt: _webYtResumeAt,
+            );
+            _restoreResumePosition();
+            if (mounted) setState(() {});
+            return;
+          }
+          // ── Android/iOS: WebView with mobile Chrome UA (bypasses error 153) ──
           final html = '<!DOCTYPE html><html><head>'
               '<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">'
               '<style>'
@@ -3143,22 +3292,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 final pos = (data['t'] as num?)?.toInt() ?? 0;
                 final dur = (data['d'] as num?)?.toInt() ?? 0;
                 final state = (data['s'] as num?)?.toInt() ?? -1;
-                // YT states: -1=unstarted, 0=ended, 1=playing, 2=paused, 3=buffering
-                if (dur > 0) {
-                  _currentDuration = dur;
-                  _currentPosition = pos;
-                  _currentWatchPercent = dur > 0 ? (pos / dur) * 100 : 0;
-                  if (state == 0 || pos >= dur - 3) {
-                    _currentWatchPercent = 100;
-                    if (!_progressMarkedComplete) {
-                      _progressMarkedComplete = true;
-                      _saveWatchProgress(force: true);
-                    }
-                  } else {
-                    _saveWatchProgress();
-                  }
-                  if (mounted) setState(() {});
-                }
+                _handleYtState(pos, dur, state);
               } catch (_) {}
             })
             ..setUserAgent(
@@ -3207,11 +3341,36 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           final ctrl = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
           _videoController = ctrl;
           await ctrl.initialize();
+          // Restore saved resume position & watched seconds BEFORE attaching
+          // listener so initial position=0 never overwrites saved progress.
+          _restoreResumePosition();
+          final lid = lesson['id']?.toString();
+          final prog = widget.progressMap[lid];
+          final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
+          final dur = ctrl.value.duration.inSeconds;
+          if (dur > 0) {
+            _currentDuration = dur;
+            final savedPct = (prog?['watch_percent'] as num?)?.toDouble() ?? 0;
+            if (savedPct > 0 && _watchedSeconds <= 0) {
+              _watchedSeconds = (savedPct / 100.0) * dur;
+            }
+          }
+          _maxAllowedPosition = resumePos;
+          if (resumePos > 0 && dur > 0 && resumePos < dur - 5) {
+            try {
+              await ctrl.seekTo(Duration(seconds: resumePos));
+              _currentPosition = resumePos;
+            } catch (_) {}
+          }
           ctrl.addListener(() {
             if (!mounted) return;
             final v = ctrl.value;
             if (v.isInitialized) {
-              _currentPosition = v.position.inSeconds;
+              final curPos = v.position.inSeconds;
+              if (v.isPlaying) _hasPlayedCurrentLesson = true;
+              if (curPos > 0 || _hasPlayedCurrentLesson) {
+                _currentPosition = curPos;
+              }
               _currentDuration = v.duration.inSeconds;
               // Seek prevention: don't allow jumping past max viewed position + 5s
               if (widget.preventSeek && _currentPosition > _maxAllowedPosition + 5) {
@@ -3222,13 +3381,17 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               if (_currentPosition > _maxAllowedPosition) {
                 _maxAllowedPosition = _currentPosition;
               }
-              if (_currentDuration > 0) {
-                _currentWatchPercent = (_currentPosition / _currentDuration) * 100;
-              }
-              // Auto-complete when watched >= 95% and near end
-              if (_currentDuration > 0 && !_progressMarkedComplete && _currentPosition >= _currentDuration - 3 && v.position >= v.duration - const Duration(seconds: 3)) {
-                _currentWatchPercent = 100;
+              // REAL progress: accumulate playback seconds only while playing.
+              // Seeking cannot advance progress — completion needs >= 95% REAL
+              // watched time, not a position near the end.
+              _tickWatching(v.isPlaying);
+              _currentWatchPercent = _realWatchPct;
+              final justPaused = _wasPlayingVideo && !v.isPlaying;
+              _wasPlayingVideo = v.isPlaying;
+              if (!_progressMarkedComplete && _realWatchPct >= 95) {
                 _progressMarkedComplete = true;
+                _saveWatchProgress(force: true);
+              } else if (justPaused) {
                 _saveWatchProgress(force: true);
               } else {
                 _saveWatchProgress();
@@ -3240,15 +3403,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           });
           _videoInitialized = true;
           if (mounted) {
-            // Restore resume position after first frame
-            final lid = lesson['id']?.toString();
-            final prog = widget.progressMap[lid];
-            final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
-            final dur = ctrl.value.duration.inSeconds;
-            _maxAllowedPosition = resumePos;
-            if (resumePos > 0 && dur > 0 && resumePos < dur - 5) {
-              ctrl.seekTo(Duration(seconds: resumePos));
-            }
             setState(() => _videoReady = true);
           }
         } catch (_) {
@@ -3263,8 +3417,19 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _restoreResumePosition();
   }
 
+  bool _isIndexUnlocked(int idx) {
+    if (idx < 0 || idx >= widget.lessons.length) return false;
+    if (!widget.sequentialLock || idx <= 0) return true;
+    final prevId = widget.lessons[idx - 1]['id']?.toString();
+    return prevId != null && doneIds.contains(prevId);
+  }
+
   Future<void> _switchToIndex(int newIdx) async {
     if (newIdx < 0 || newIdx >= widget.lessons.length) return;
+    if (newIdx > currentIndex && !_isIndexUnlocked(newIdx)) {
+      showMessage(context, 'أكمل الدرس الحالي أولاً لفتح الدرس التالي', isError: true);
+      return;
+    }
     setState(() => currentIndex = newIdx);
     await _prepareLessonMedia();
   }
@@ -3272,9 +3437,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   /// Whether the complete button should be enabled for this lesson type
   bool get _canManuallyComplete {
     final cType = (lesson['content_type'] ?? 'text').toString();
-    // For video/audio, must watch ≥ 95% first (auto-complete will fire)
-    // For text/pdf/image/link, allow manual completion after user has seen content
-    return cType != 'video' && cType != 'audio';
+    // For video/audio, must watch >= 95% first (auto-complete will fire)
+    // For text/image, allow manual completion after the content is shown
+    // For pdf/external_link, the content must actually be opened first —
+    // opening is the minimum evidence of engagement (Lamhah 2.1).
+    if (cType == 'video' || cType == 'audio') return false;
+    if (cType == 'pdf') return _pdfOpened;
+    if (cType == 'external_link') return _linkOpened;
+    return true;
   }
 
   /// The watch progress percentage (0-100) to show in UI
@@ -3283,6 +3453,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     final lid = lesson['id']?.toString();
     final prog = lid != null ? widget.progressMap[lid] : null;
     final savedPct = (prog?['watch_percent'] as num?)?.toDouble() ?? 0;
+    if (cType == 'video' || cType == 'audio') {
+      // REAL watched percent only — the position is meaningless after seeking.
+      final real = _realWatchPct;
+      return real > savedPct ? real : savedPct;
+    }
     return _currentWatchPercent > 0 ? _currentWatchPercent : savedPct;
   }
 
@@ -3294,9 +3469,18 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
     // For media lessons (video/audio), enforce watch requirement
     if (!completed && !_canManuallyComplete) {
-      final pct = _watchProgressPct;
-      if (pct < 95) {
-        showMessage(context, 'يجب مشاهدة ${cType == 'video' ? 'الفيديو' : 'المقطع الصوتي'} بنسبة 95% على الأقل قبل إكمال الدرس (أنت الآن عند ${pct.toStringAsFixed(0)}%)', isError: true);
+      final cType2 = (lesson['content_type'] ?? 'text').toString();
+      if (cType2 == 'video' || cType2 == 'audio') {
+        final pct = _watchProgressPct;
+        if (pct < 95) {
+          showMessage(context, 'يجب مشاهدة ${cType2 == 'video' ? 'الفيديو' : 'المقطع الصوتي'} بنسبة 95% على الأقل قبل إكمال الدرس (مشاهدتك الفعلية الآن ${pct.toStringAsFixed(0)}%)', isError: true);
+          return;
+        }
+      } else if (cType2 == 'pdf') {
+        showMessage(context, 'افتح ملف PDF واقرأه أولاً ثم أكمل الدرس', isError: true);
+        return;
+      } else if (cType2 == 'external_link') {
+        showMessage(context, 'افتح المرجع الخارجي أولاً ثم أكمل الدرس', isError: true);
         return;
       }
     }
@@ -3597,10 +3781,16 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   style: FilledButton.styleFrom(
                     backgroundColor: LamhahColors.blue,
                   ),
-                  onPressed: currentIndex < widget.lessons.length - 1
+                  onPressed: (currentIndex < widget.lessons.length - 1 &&
+                          _isIndexUnlocked(currentIndex + 1))
                       ? () => _switchToIndex(currentIndex + 1)
                       : null,
-                  icon: const Icon(Icons.arrow_forward_rounded),
+                  icon: Icon(
+                    (currentIndex < widget.lessons.length - 1 &&
+                            !_isIndexUnlocked(currentIndex + 1))
+                        ? Icons.lock_outline_rounded
+                        : Icons.arrow_forward_rounded,
+                  ),
                   label: const Text('الدرس التالي'),
                 ),
               ),
@@ -3796,9 +3986,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             ),
             FilledButton.icon(
               style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(
-                builder: (_) => _InlinePdfViewer(url: url, title: lesson['title']?.toString() ?? 'ملف PDF'),
-              )),
+              onPressed: () {
+                // Mark engagement — completion for PDF lessons requires the
+                // file to have been opened at least once.
+                setState(() => _pdfOpened = true);
+                Navigator.push(context, MaterialPageRoute(
+                  builder: (_) => _InlinePdfViewer(url: url, title: lesson['title']?.toString() ?? 'ملف PDF'),
+                ));
+              },
               icon: const Icon(Icons.visibility_rounded),
               label: const Text('فتح الـ PDF'),
             ),
@@ -3825,6 +4020,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         subtitle: const Text('اضغط لفتح المرفق داخل التطبيق'),
         trailing: FilledButton(
           onPressed: () {
+            // Mark engagement — completion for external_link lessons requires
+            // the reference to have been opened at least once.
+            setState(() => _linkOpened = true);
             if (isHttp) {
               Navigator.push(context, MaterialPageRoute(builder: (_) => _InlineWebViewer(url: url)));
             } else {
@@ -3839,7 +4037,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
   /// YouTube stage: WebView with mobile Chrome UA + Android media settings
   Widget _buildYoutubeStage() {
-    if (_ytController == null) {
+    if (kIsWeb && _webYtHandle == null) {
+      return Container(
+        height: 220,
+        decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
+        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+      );
+    }
+    if (!_webSafeAndroidReady()) {
       return Container(
         height: 220,
         decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
@@ -3859,6 +4064,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         ),
       );
     }
+    final playing = kIsWeb ? _ytPlayingFromTick : _ytAndroidPlaying;
+    final pct = _realWatchPct;
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
@@ -3870,26 +4077,113 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             child: Stack(
               alignment: Alignment.center,
               children: [
-                WebViewWidget(controller: _ytController!),
+                if (kIsWeb)
+                  HtmlElementView(viewType: _webYtHandle!.viewType)
+                else
+                  WebViewWidget(controller: _ytController!),
                 if (!_videoReady)
                   const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
+                if (_videoReady && !playing)
+                  IconButton(
+                    iconSize: 64,
+                    onPressed: () {
+                      if (kIsWeb) {
+                        web_media.ytPlay(_webYtHandle);
+                      } else {
+                        _ytController?.runJavaScript('if(typeof ytPlay==="function")ytPlay();');
+                      }
+                    },
+                    icon: const Icon(
+                      Icons.play_circle_fill_rounded,
+                      color: Colors.white,
+                    ),
+                  ),
               ],
             ),
           ),
           Container(
-            width: double.infinity,
             color: LamhahColors.navy,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            child: const Row(children: [
-              Icon(Icons.smart_display_rounded, color: LamhahColors.gold, size: 18),
-              SizedBox(width: 8),
-              Expanded(child: Text('مشغل فيديو مدمج', style: TextStyle(color: Colors.white70, fontSize: 11.5))),
-            ]),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // REAL watched-percentage bar (position-based bar invites cheating)
+                LinearProgressIndicator(
+                  value: (pct / 100).clamp(0.0, 1.0),
+                  minHeight: 5,
+                  backgroundColor: Colors.white12,
+                  valueColor: const AlwaysStoppedAnimation<Color>(LamhahColors.gold),
+                ),
+                Row(children: [
+                  IconButton(
+                    onPressed: () {
+                      if (kIsWeb) {
+                        web_media.ytPause(_webYtHandle);
+                      } else {
+                        _ytController?.runJavaScript('if(player&&player.pauseVideo)player.pauseVideo();');
+                      }
+                    },
+                    icon: Icon(
+                      Icons.pause_rounded,
+                      color: playing ? Colors.white : Colors.white24,
+                    ),
+                    tooltip: 'إيقاف مؤقت',
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      if (kIsWeb) {
+                        web_media.ytPlay(_webYtHandle);
+                      } else {
+                        _ytController?.runJavaScript('if(typeof ytPlay==="function")ytPlay();');
+                      }
+                    },
+                    icon: Icon(
+                      Icons.play_arrow_rounded,
+                      color: playing ? Colors.white24 : Colors.white,
+                    ),
+                    tooltip: 'تشغيل',
+                  ),
+                  IconButton(
+                    onPressed: () {
+                      final target = (_currentPosition - 10 < 0) ? 0 : _currentPosition - 10;
+                      if (kIsWeb) {
+                        web_media.ytSeekTo(_webYtHandle, target);
+                      } else {
+                        _ytController?.runJavaScript('ytSeekTo($target)');
+                      }
+                    },
+                    icon: const Icon(Icons.replay_10_rounded, color: Colors.white70),
+                    tooltip: 'رجوع 10 ثوان',
+                  ),
+                  const Spacer(),
+                  Text(
+                    '${_fmtClock(Duration(seconds: _currentPosition))} / ${_fmtClock(Duration(seconds: _currentDuration))}',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                  Text(
+                    '  مشاهدة فعلية ${pct.toStringAsFixed(0)}%',
+                    style: const TextStyle(color: LamhahColors.gold, fontSize: 11, fontWeight: FontWeight.bold),
+                  ),
+                ]),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
+
+  /// Android WebView readiness guard (web iframe branch is handled above).
+  bool _webSafeAndroidReady() {
+    if (kIsWeb) return true;
+    return _ytController != null;
+  }
+
+  /// Best-effort "is the YouTube player currently playing" flag.
+  /// The web iframe reports state via _handleYtState; on Android we infer
+  /// from the last tick time (playing keeps ticking, paused stops it).
+  bool get _ytPlayingFromTick => _lastWatchTick != null;
+  bool get _ytAndroidPlaying => _ytPlayingFromTick;
 
   Widget _buildAudioStage(String url) {
     final maxSec = _audioDuration.inSeconds > 0
@@ -3987,13 +4281,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             activeColor: LamhahColors.gold,
             inactiveColor: Colors.white24,
             onChanged: (v) {
-              // Lamhah 2.0: enforce prevent_seek on audio too (video already
-              // guards; audio previously allowed arbitrary jumps).
+              // Anti-cheat: seeking is clamped when the course/lesson enables
+              // prevent_seek. Even when allowed, progress only comes from real
+              // watched seconds — seeking can never inflate completion.
               final limit = _maxAllowedPosition.toDouble();
-              final target =
-                  (lesson['prevent_seek'] == true && limit > 0 && v > limit + 5)
-                      ? limit
-                      : v;
+              final seekGuard = widget.preventSeek || lesson['prevent_seek'] == true;
+              final target = (seekGuard && limit > 0 && v > limit + 5)
+                  ? limit
+                  : v;
               _audioPlayer.seek(Duration(seconds: target.round()));
             },
           ),
@@ -4079,6 +4374,7 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
   WebViewController? _ctrl;
   bool _loading = true;
   bool _error = false;
+  WebMediaHandle? _webHandle;
 
   @override
   void initState() {
@@ -4086,8 +4382,28 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
     _init();
   }
 
+  @override
+  void dispose() {
+    web_media.disposePdfViewer(_webHandle);
+    _webHandle = null;
+    super.dispose();
+  }
+
   Future<void> _init() async {
     try {
+      if (kIsWeb) {
+        // ── Flutter Web: browser-native PDF rendering inside the page.
+        // Google Docs viewer + webview_flutter never worked here — this was
+        // the root cause of "تعذر عرض ملف PDF داخل التطبيق" on the website.
+        _webHandle = web_media.registerPdfViewer(url: widget.url);
+        if (mounted) {
+          setState(() {
+            _loading = false;
+            _error = false;
+          });
+        }
+        return;
+      }
       // Encode PDF URL into Google Docs viewer for in-app rendering
       final encoded = Uri.encodeComponent(widget.url);
       final viewerUrl = 'https://docs.google.com/gview?embedded=true&url=$encoded';
@@ -4111,19 +4427,14 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
     return Scaffold(
       appBar: AppBar(
         title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        actions: [
-          IconButton(
-            tooltip: 'تحميل PDF',
-            icon: const Icon(Icons.download_rounded),
-            onPressed: () => openExternalLink(context, widget.url),
-          ),
-        ],
       ),
       body: Stack(
         children: [
-          if (_ctrl != null && !_error)
+          if (kIsWeb && _webHandle != null)
+            HtmlElementView(viewType: _webHandle!.viewType)
+          else if (_ctrl != null && !_error)
             WebViewWidget(controller: _ctrl!),
-          if (_loading && _ctrl != null)
+          if (_loading && (kIsWeb ? _webHandle == null : _ctrl != null))
             const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
           if (_error)
             Center(child: Padding(
@@ -4135,13 +4446,16 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
                   const SizedBox(height: 12),
                   const Text('تعذر عرض ملف PDF داخل التطبيق', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
-                  const Text('يمكنك تحميل الملف وفتحه من مدير الملفات', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
+                  const Text('قد تكون صلاحية الرابط انتهت — أعد المحاولة أو ارجع للدرس وأعد فتحه', textAlign: TextAlign.center, style: TextStyle(color: Colors.black54)),
                   const SizedBox(height: 16),
                   FilledButton.icon(
-                    style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
-                    onPressed: () => openExternalLink(context, widget.url),
-                    icon: const Icon(Icons.download_rounded),
-                    label: const Text('تحميل PDF'),
+                    style: FilledButton.styleFrom(backgroundColor: LamhahColors.navy),
+                    onPressed: () {
+                      setState(() { _error = false; _loading = true; });
+                      _init();
+                    },
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('إعادة المحاولة'),
                   ),
                 ],
               ),
@@ -4889,6 +5203,11 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
   late final TextEditingController academyCommissionCtrl;
   String? categoryId;
   String level = 'beginner';
+  // Learning-integrity settings (server-enforced via get_course_lesson_state
+  // and start_quiz_attempt; surfaced here so instructors can actually enable
+  // them — before this, the fields existed only in the database).
+  bool sequentialLock = false;
+  bool preventSeek = false;
   PlatformFile? coverFile;
   bool saving = false;
 
@@ -4921,6 +5240,8 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
             ? widget.categories.first['id'].toString()
             : null);
     level = c?['level']?.toString() ?? 'beginner';
+    sequentialLock = c?['sequential_lock'] == true;
+    preventSeek = c?['prevent_seek'] == true;
 
     // Live preview refresh for discount & revenue-share calculator
     priceCtrl.addListener(() => setState(() {}));
@@ -4988,6 +5309,8 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
       if (widget.isAdmin) {
         payload['academy_commission_rate'] = academyRate.clamp(0, 100);
       }
+      payload['sequential_lock'] = sequentialLock;
+      payload['prevent_seek'] = preventSeek;
 
       if (widget.course == null) {
         // Slug is auto-generated in code (and by DB trigger as fallback)
@@ -5054,6 +5377,32 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                       decoration: appInput('عنوان الدورة *', Icons.title),
                     ),
                     const SizedBox(height: 12),
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: LamhahColors.softBlue.withValues(alpha: 0.35),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
+                      ),
+                      child: Column(children: [
+                        SwitchListTile(
+                          secondary: const Icon(Icons.lock_outline_rounded, color: LamhahColors.navy),
+                          title: const Text('القفل التسلسلي للدروس', style: TextStyle(fontWeight: FontWeight.bold)),
+                          subtitle: const Text('الطالب يجب أن يكمل كل درس مطلوب لفتح ما بعده — مفروضة من الخادم', style: TextStyle(fontSize: 11.5)),
+                          value: sequentialLock,
+                          activeColor: LamhahColors.gold,
+                          onChanged: (v) => setState(() => sequentialLock = v),
+                        ),
+                        SwitchListTile(
+                          secondary: const Icon(Icons.fast_forward_rounded, color: LamhahColors.navy),
+                          title: const Text('منع التخطي في الفيديو والصوت', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                          subtitle: const Text('يمنع سحب شريط التقدم إلى ما بعد آخر موضع تمت مشاهدته فعلاً', style: TextStyle(fontSize: 11.5)),
+                          value: preventSeek,
+                          activeColor: LamhahColors.gold,
+                          onChanged: (v) => setState(() => preventSeek = v),
+                        ),
+                      ]),
+                    ),
                     if (widget.categories.isNotEmpty) ...[
                       DropdownButtonFormField<String>(
                         value: categoryId,

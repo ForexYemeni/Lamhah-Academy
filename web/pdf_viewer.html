@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lamhah PDF Viewer</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  html,body{width:100%;height:100%;background:#1c2333;font-family:sans-serif}
+  #bar{position:sticky;top:0;z-index:10;display:flex;gap:8px;align-items:center;
+       background:#0F2A43;color:#fff;padding:8px 12px;font-size:12px}
+  #bar b{color:#D4AF37}
+  #bar button{background:#D4AF37;border:0;color:#0F2A43;font-weight:bold;border-radius:8px;
+       padding:6px 12px;font-size:12px;cursor:pointer}
+  #bar span{flex:1;text-align:center;color:#cfd8ea}
+  #wrap{overflow:auto;-webkit-overflow-scrolling:touch;position:absolute;top:37px;bottom:0;left:0;right:0}
+  #viewer{display:block;margin:0 auto;padding:8px}
+  #viewer canvas{display:block;margin:6px auto;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+  #load{position:absolute;inset:37px 0 0 0;display:flex;flex-direction:column;gap:10px;
+        align-items:center;justify-content:center;color:#cfd8ea;font-size:13px;text-align:center;padding:20px}
+  #load .spin{width:34px;height:34px;border:3px solid #D4AF37;border-top-color:transparent;
+        border-radius:50%;animation:sp 1s linear infinite}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  #load button{padding:8px 18px;border:0;border-radius:10px;background:#D4AF37;color:#0F2A43;
+        font-weight:bold;font-size:13px;cursor:pointer;display:none}
+</style>
+</head>
+<body>
+<div id="bar">
+  <button id="prev" title="الصفحة السابقة">◀</button>
+  <button id="next" title="الصفحة التالية">▶</button>
+  <span id="pos">جاري التحضير…</span>
+  <button id="zout" title="تصغير">−</button>
+  <button id="zin" title="تكبير">+</button>
+</div>
+<div id="wrap"><div id="viewer"></div></div>
+<div id="load"><div class="spin"></div><div id="loadmsg">جاري فتح ملف PDF داخل الأكاديمية…</div>
+<button id="retry">إعادة المحاولة</button></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+/*
+  Lamhah Academy — in-app PDF viewer (pdf.js, same-origin wrapper page).
+  ?src=<encodeURIComponent(fileUrl)>
+  Reports to Flutter parent: {type:'pdf', page, pages, scrollPct} every second,
+  {type:'pdf-error', msg} on failure. Download button streams the file as a
+  blob download (no third-party preview service is used).
+*/
+var SRC = '';
+try { SRC = decodeURIComponent(new URLSearchParams(location.search).get('src') || ''); } catch(e) { SRC = ''; }
+// Scrub signed URL from iframe URL/history immediately after reading it
+try { if (history && history.replaceState) history.replaceState(null, '', location.pathname); } catch(e) {}
+// Deter casual saving/printing/context-menu extraction inside the protected viewer
+document.addEventListener('contextmenu', function(e){ e.preventDefault(); });
+document.addEventListener('keydown', function(e){
+  if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S' || e.key === 'p' || e.key === 'P')) {
+    e.preventDefault();
+  }
+});
+var pdfDoc = null, currentPage = 1, zoomFactor = 1.0, canvases = [];
+var wrap = document.getElementById('wrap');
+var posEl = document.getElementById('pos');
+var loadBox = document.getElementById('load');
+var loadMsg = document.getElementById('loadmsg');
+var retryBtn = document.getElementById('retry');
+pdfjsLib.GlobalWorkerOptions.workerSrc =
+  'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+function hideLoad(){ loadBox.style.display = 'none'; }
+function showLoad(msg, withRetry){
+  loadMsg.textContent = msg || 'جاري فتح ملف PDF داخل الأكاديمية…';
+  retryBtn.style.display = withRetry ? 'inline-block' : 'none';
+  loadBox.style.display = 'flex';
+}
+
+function updatePageLabel(){
+  if (!pdfDoc) return;
+  posEl.textContent = 'صفحة ' + currentPage + ' / ' + pdfDoc.numPages + ' (' + Math.round(zoomFactor * 100) + '%)';
+}
+
+function scrollToPage(n){
+  if (!pdfDoc) return;
+  currentPage = Math.max(1, Math.min(pdfDoc.numPages, n));
+  var el = canvases[currentPage - 1];
+  if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  updatePageLabel();
+}
+
+wrap.addEventListener('scroll', function(){
+  if (!pdfDoc || !canvases.length) return;
+  var top = wrap.scrollTop + 40;
+  for (var i = 0; i < canvases.length; i++) {
+    var c = canvases[i];
+    if (c && c.offsetTop + c.offsetHeight > top) {
+      currentPage = i + 1;
+      updatePageLabel();
+      break;
+    }
+  }
+});
+
+function report(){
+  try {
+    var pct = wrap.scrollHeight > 0
+      ? Math.min(100, Math.round((wrap.scrollTop + wrap.clientHeight) / wrap.scrollHeight * 100))
+      : 0;
+    parent.postMessage({type:'pdf', page: currentPage, pages: pdfDoc ? pdfDoc.numPages : 0, scrollPct: pct}, '*');
+  } catch(e) {}
+}
+
+function renderAll(){
+  hideLoad();
+  var viewer = document.getElementById('viewer');
+  viewer.innerHTML = '';
+  canvases = new Array(pdfDoc.numPages);
+  var baseWidth = Math.min(wrap.clientWidth - 20, 900);
+  var targetWidth = Math.max(220, baseWidth * zoomFactor);
+  for (var i = 1; i <= pdfDoc.numPages; i++) {
+    var slot = document.createElement('canvas');
+    canvases[i - 1] = slot;
+    viewer.appendChild(slot);
+    (function(n, c){
+      pdfDoc.getPage(n).then(function(page){
+        var scale = targetWidth / page.getViewport({scale:1}).width;
+        var vp = page.getViewport({scale: scale});
+        c.width = vp.width; c.height = vp.height;
+        page.render({canvasContext: c.getContext('2d'), viewport: vp});
+      });
+    })(i, slot);
+  }
+  updatePageLabel();
+}
+
+document.getElementById('prev').onclick = function(){ scrollToPage(currentPage - 1); };
+document.getElementById('next').onclick = function(){ scrollToPage(currentPage + 1); };
+document.getElementById('zin').onclick = function(){
+  if (!pdfDoc) return;
+  zoomFactor = Math.min(2.5, +(zoomFactor + 0.25).toFixed(2));
+  renderAll();
+};
+document.getElementById('zout').onclick = function(){
+  if (!pdfDoc) return;
+  zoomFactor = Math.max(0.5, +(zoomFactor - 0.25).toFixed(2));
+  renderAll();
+};
+
+function loadPdf(){
+  if (!SRC) { showError('لا يوجد ملف لعرضه'); return; }
+  showLoad('جاري فتح ملف PDF داخل الأكاديمية…', false);
+  pdfjsLib.getDocument({url: SRC, withCredentials: false}).promise.then(function(doc){
+    pdfDoc = doc;
+    renderAll();
+  }).catch(function(err){
+    var msg = 'تعذر فتح ملف PDF';
+    if (err && (err.status === 404)) msg = 'الملف غير موجود';
+    else if (err && err.status === 403) msg = 'انتهت صلاحية رابط الملف — أعد فتح الدرس للحصول على رابط جديد';
+    showError(msg);
+  });
+}
+
+function showError(msg){
+  showLoad(msg, true);
+  parent.postMessage({type:'pdf-error', msg: msg}, '*');
+}
+
+retryBtn.onclick = function(){ loadPdf(); };
+setInterval(report, 1000);
+
+loadPdf();
+</script>
+</body>
+</html>
