@@ -2746,6 +2746,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   WebMediaHandle? _webYtHandle;
   bool _webYtResumed = false;
   int _webYtResumeAt = 0;
+  bool _wasPlayingVideo = false;
+  bool _hasPlayedCurrentLesson = false;
 
   // Honest completion gates for non-media lessons.
   bool _pdfOpened = false;
@@ -2823,16 +2825,29 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
     // Monotonic on the server too: never send less than what's already saved.
     final lid2 = lesson['id']?.toString();
-    final savedPct = (lid2 != null
-            ? (widget.progressMap[lid2]?['watch_percent'] as num?)?.toDouble()
-            : null) ??
-        0;
+    final savedMap = lid2 != null ? widget.progressMap[lid2] : null;
+    final savedPct = (savedMap?['watch_percent'] as num?)?.toDouble() ?? 0;
+    final savedPos = (savedMap?['last_position_seconds'] as num?)?.toInt() ?? 0;
     if (pct < savedPct) pct = savedPct;
+    // Never clobber a saved resume position with 0 before the user plays the lesson.
+    if (pos == 0 && savedPos > 0 && !_hasPlayedCurrentLesson) {
+      pos = savedPos;
+    }
 
     // Save if forced, or if media has duration, or if text lesson has progress > 0
     final shouldSave = force || dur > 0 || (cType == 'text' && pct > 0);
 
     if (shouldSave) {
+      // Keep in-memory progressMap in sync so switching lessons preserves resume state.
+      if (lid2 != null) {
+        widget.progressMap[lid2] = {
+          ...?savedMap,
+          'watch_percent': pct,
+          'last_position_seconds': pos,
+          if (dur > 0) 'total_duration_seconds': dur,
+          'completed': _progressMarkedComplete || (savedMap?['completed'] == true),
+        };
+      }
       try {
         final res = await supabase.rpc('update_lesson_progress', params: {
           'p_lesson_id': lid,
@@ -2843,6 +2858,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         final m = Map<String, dynamic>.from(res as Map);
         if (m['completed'] == true && !doneIds.contains(lid)) {
           if (mounted) setState(() => doneIds.add(lid));
+          if (lid2 != null && widget.progressMap[lid2] != null) {
+            widget.progressMap[lid2]!['completed'] = true;
+          }
           if (force || m['auto_completed_now'] == true) {
             if (mounted) showMessage(context, '✅ تم تسجيل إكمال الدرس تلقائياً بعد المشاهدة', isError: false);
           }
@@ -2949,19 +2967,30 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     if (!mounted) return;
     if (dur > 0) {
       _currentDuration = dur;
-      _currentPosition = pos;
+      if (state == 1) _hasPlayedCurrentLesson = true;
+      if (pos > 0 || _hasPlayedCurrentLesson) {
+        _currentPosition = pos;
+      }
       _tickWatching(state == 1);
       _currentWatchPercent = _realWatchPct;
       // Web iframe: the player is considered ready once we receive real data.
       if (kIsWeb && !_videoReady) setState(() => _videoReady = true);
-      // One-shot resume seek (web iframe only; Android seeks from onPageFinished).
+      // One-shot resume seek fallback (web iframe only; start param also set in playerVars).
       if (kIsWeb && !_webYtResumed && _webYtResumeAt > 5 && _webYtResumeAt < dur - 3) {
-        _webYtResumed = true;
-        web_media.ytSeekTo(_webYtHandle, _webYtResumeAt);
+        if (state == 1 || state == 2 || state == 5) {
+          _webYtResumed = true;
+          if (pos < _webYtResumeAt - 3) {
+            web_media.ytSeekTo(_webYtHandle, _webYtResumeAt);
+          }
+        }
       }
+      final justPaused = _wasPlayingVideo && state == 2;
+      _wasPlayingVideo = state == 1;
       if (!_progressMarkedComplete && _realWatchPct >= 95) {
         _currentWatchPercent = 100;
         _progressMarkedComplete = true;
+        _saveWatchProgress(force: true);
+      } else if (justPaused) {
         _saveWatchProgress(force: true);
       } else {
         _saveWatchProgress();
@@ -3142,6 +3171,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       _videoInitialized = false;
       _watchedSeconds = 0;
       _lastWatchTick = null;
+      _wasPlayingVideo = false;
+      _hasPlayedCurrentLesson = false;
       _pdfOpened = false;
       _linkOpened = false;
     });
@@ -3307,11 +3338,36 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           final ctrl = VideoPlayerController.networkUrl(Uri.parse(mediaUrl));
           _videoController = ctrl;
           await ctrl.initialize();
+          // Restore saved resume position & watched seconds BEFORE attaching
+          // listener so initial position=0 never overwrites saved progress.
+          _restoreResumePosition();
+          final lid = lesson['id']?.toString();
+          final prog = widget.progressMap[lid];
+          final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
+          final dur = ctrl.value.duration.inSeconds;
+          if (dur > 0) {
+            _currentDuration = dur;
+            final savedPct = (prog?['watch_percent'] as num?)?.toDouble() ?? 0;
+            if (savedPct > 0 && _watchedSeconds <= 0) {
+              _watchedSeconds = (savedPct / 100.0) * dur;
+            }
+          }
+          _maxAllowedPosition = resumePos;
+          if (resumePos > 0 && dur > 0 && resumePos < dur - 5) {
+            try {
+              await ctrl.seekTo(Duration(seconds: resumePos));
+              _currentPosition = resumePos;
+            } catch (_) {}
+          }
           ctrl.addListener(() {
             if (!mounted) return;
             final v = ctrl.value;
             if (v.isInitialized) {
-              _currentPosition = v.position.inSeconds;
+              final curPos = v.position.inSeconds;
+              if (v.isPlaying) _hasPlayedCurrentLesson = true;
+              if (curPos > 0 || _hasPlayedCurrentLesson) {
+                _currentPosition = curPos;
+              }
               _currentDuration = v.duration.inSeconds;
               // Seek prevention: don't allow jumping past max viewed position + 5s
               if (widget.preventSeek && _currentPosition > _maxAllowedPosition + 5) {
@@ -3327,8 +3383,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               // watched time, not a position near the end.
               _tickWatching(v.isPlaying);
               _currentWatchPercent = _realWatchPct;
+              final justPaused = _wasPlayingVideo && !v.isPlaying;
+              _wasPlayingVideo = v.isPlaying;
               if (!_progressMarkedComplete && _realWatchPct >= 95) {
                 _progressMarkedComplete = true;
+                _saveWatchProgress(force: true);
+              } else if (justPaused) {
                 _saveWatchProgress(force: true);
               } else {
                 _saveWatchProgress();
@@ -3340,15 +3400,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           });
           _videoInitialized = true;
           if (mounted) {
-            // Restore resume position after first frame
-            final lid = lesson['id']?.toString();
-            final prog = widget.progressMap[lid];
-            final resumePos = (prog?['last_position_seconds'] as num?)?.toInt() ?? 0;
-            final dur = ctrl.value.duration.inSeconds;
-            _maxAllowedPosition = resumePos;
-            if (resumePos > 0 && dur > 0 && resumePos < dur - 5) {
-              ctrl.seekTo(Duration(seconds: resumePos));
-            }
             setState(() => _videoReady = true);
           }
         } catch (_) {

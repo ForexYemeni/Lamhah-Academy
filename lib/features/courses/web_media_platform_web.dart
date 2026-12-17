@@ -36,7 +36,7 @@ void _ensureMessageListener() {
   });
 }
 
-String _buildYtHtml(String videoId, String viewId, String origin) {
+String _buildYtHtml(String videoId, String viewId, String origin, int resumeAt) {
   return '<!DOCTYPE html><html><head>'
       '<meta name="viewport" content="width=device-width,initial-scale=1">'
       '<style>*{margin:0;padding:0;border:0;overflow:hidden}'
@@ -52,6 +52,7 @@ String _buildYtHtml(String videoId, String viewId, String origin) {
       'var pv={autoplay:0,rel:0,modestbranding:1,controls:0,fs:0,'
       'iv_load_policy:3,cc_load_policy:0,playsinline:1,disablekb:1,'
       'color:"white",enablejsapi:1,widget_referrer:"$origin"};'
+      'if($resumeAt>0){pv.start=$resumeAt;}'
       'if(window.location&&window.location.origin&&window.location.origin!=="null"){'
       'pv.origin=window.location.origin;}'
       'p=new YT.Player("player",{videoId:"$videoId",'
@@ -86,7 +87,7 @@ WebMediaHandle registerYoutubePlayer({
       'lamha-yt-${DateTime.now().microsecondsSinceEpoch}-$videoId';
   final origin = Uri.base.origin;
   final el = html.IFrameElement()
-    ..srcdoc = _buildYtHtml(videoId, id, origin)
+    ..srcdoc = _buildYtHtml(videoId, id, origin, resumeAt)
     ..style.border = 'none'
     ..style.width = '100%'
     ..style.height = '100%'
