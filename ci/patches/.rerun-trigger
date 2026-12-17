@@ -1,15 +1,1 @@
-# ROOT CAUSE FOUND (2026-12-16 UTC evening):
-# The surgical workflow NEVER ran — not rate limiting, not concurrency.
-# GitHub Actions only registers workflows under .github/workflows/;
-# ci/apply-preview-fix.yml sits outside it, so it was never a workflow.
-# Meanwhile deploy-web.yml kept building the UNPATCHED branch (build 71)
-# and overwriting the preview-ci channel.
-#
-# Fix requires writing .github/workflows/surgical.yml (full pipeline is
-# prepared and verified locally), but the GitHub App integration returns
-# 403 "Resource not accessible by integration" for anything under
-# .github/workflows/ — the App installation lacks the Workflows permission
-# (contents alone cannot create/modify workflow files).
-#
-# This marker file is a write-probe on ci/** (non-workflow path) to
-# distinguish "workflow-scope missing" from "repo access lost".
+retrigger token 2026-12-17: diagnostic probe of repo write access on a NON-workflow path after 403 (Resource not accessible by integration) when the tree included .github/workflows/apply-preview-fix.yml. This push is a no-op ([skip ci]) — no workflow runs. The real surgical trigger happens only after .github/workflows/apply-preview-fix.yml is registered on the branch.
