@@ -122,12 +122,13 @@ void disposeYoutubePlayer(WebMediaHandle? handle) {
 
 WebMediaHandle registerPdfViewer({required String url}) {
   final id = 'lamha-pdf-${DateTime.now().microsecondsSinceEpoch}';
+  final viewerSrc = 'pdf_viewer.html?src=${Uri.encodeComponent(url)}';
   final el = html.IFrameElement()
-    ..src = url
+    ..src = viewerSrc
     ..style.border = 'none'
     ..style.width = '100%'
     ..style.height = '100%'
-    ..style.backgroundColor = '#fff'
+    ..style.backgroundColor = '#1c2333'
     ..allow = 'fullscreen; autoplay; clipboard-read; clipboard-write'
     ..setAttribute('allowfullscreen', '');
   _pdfFrames[id] = el;

@@ -1495,9 +1495,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
     final isOwner =
         widget.course['instructor_id'] == supabase.auth.currentUser?.id;
     final accessibleList = flatLessons.where((l) {
-      final lid = l['id'].toString();
-      final isLocked = lockedLessonIds.contains(lid);
-      return !isLocked && (isEnrolled || isOwner || isAdmin || l['is_preview'] == true);
+      return isEnrolled || isOwner || isAdmin || l['is_preview'] == true;
     }).toList();
 
     final targetId = flatLessons[index]['id'].toString();
@@ -1517,6 +1515,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
           initialIndex: accessibleIndex,
           isEnrolled: isEnrolled,
           preventSeek: preventSeek,
+          sequentialLock: sequentialLock && !isOwner && !isAdmin,
           completedIds: completedLessonIds,
           progressMap: lessonProgressMap,
         ),
@@ -2696,6 +2695,7 @@ class LessonViewerPage extends StatefulWidget {
   final int initialIndex;
   final bool isEnrolled;
   final bool preventSeek;
+  final bool sequentialLock;
   final Set<String> completedIds;
   final Map<String, Map<String, dynamic>> progressMap;
 
@@ -2706,6 +2706,7 @@ class LessonViewerPage extends StatefulWidget {
     required this.isEnrolled,
     required this.completedIds,
     this.preventSeek = false,
+    this.sequentialLock = false,
     this.progressMap = const {},
   });
 
@@ -3362,8 +3363,19 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     _restoreResumePosition();
   }
 
+  bool _isIndexUnlocked(int idx) {
+    if (idx < 0 || idx >= widget.lessons.length) return false;
+    if (!widget.sequentialLock || idx <= 0) return true;
+    final prevId = widget.lessons[idx - 1]['id']?.toString();
+    return prevId != null && doneIds.contains(prevId);
+  }
+
   Future<void> _switchToIndex(int newIdx) async {
     if (newIdx < 0 || newIdx >= widget.lessons.length) return;
+    if (newIdx > currentIndex && !_isIndexUnlocked(newIdx)) {
+      showMessage(context, 'أكمل الدرس الحالي أولاً لفتح الدرس التالي', isError: true);
+      return;
+    }
     setState(() => currentIndex = newIdx);
     await _prepareLessonMedia();
   }
@@ -3715,10 +3727,16 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   style: FilledButton.styleFrom(
                     backgroundColor: LamhahColors.blue,
                   ),
-                  onPressed: currentIndex < widget.lessons.length - 1
+                  onPressed: (currentIndex < widget.lessons.length - 1 &&
+                          _isIndexUnlocked(currentIndex + 1))
                       ? () => _switchToIndex(currentIndex + 1)
                       : null,
-                  icon: const Icon(Icons.arrow_forward_rounded),
+                  icon: Icon(
+                    (currentIndex < widget.lessons.length - 1 &&
+                            !_isIndexUnlocked(currentIndex + 1))
+                        ? Icons.lock_outline_rounded
+                        : Icons.arrow_forward_rounded,
+                  ),
                   label: const Text('الدرس التالي'),
                 ),
               ),

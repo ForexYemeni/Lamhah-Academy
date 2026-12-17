@@ -27,8 +27,12 @@
 </head>
 <body>
 <div id="bar">
-  <button id="dl">تحميل الملف</button>
+  <button id="prev" title="الصفحة السابقة">◀</button>
+  <button id="next" title="الصفحة التالية">▶</button>
   <span id="pos">جاري التحضير…</span>
+  <button id="zout" title="تصغير">−</button>
+  <button id="zin" title="تكبير">+</button>
+  <button id="dl">تحميل</button>
 </div>
 <div id="wrap"><div id="viewer"></div></div>
 <div id="load"><div class="spin"></div><div id="loadmsg">جاري فتح ملف PDF داخل الأكاديمية…</div>
@@ -44,7 +48,7 @@
 */
 var SRC = '';
 try { SRC = decodeURIComponent(new URLSearchParams(location.search).get('src') || ''); } catch(e) { SRC = ''; }
-var pdfDoc = null, currentPage = 0;
+var pdfDoc = null, currentPage = 1, zoomFactor = 1.0, canvases = [];
 var wrap = document.getElementById('wrap');
 var posEl = document.getElementById('pos');
 var loadBox = document.getElementById('load');
@@ -60,12 +64,38 @@ function showLoad(msg, withRetry){
   loadBox.style.display = 'flex';
 }
 
+function updatePageLabel(){
+  if (!pdfDoc) return;
+  posEl.textContent = 'صفحة ' + currentPage + ' / ' + pdfDoc.numPages + ' (' + Math.round(zoomFactor * 100) + '%)';
+}
+
+function scrollToPage(n){
+  if (!pdfDoc) return;
+  currentPage = Math.max(1, Math.min(pdfDoc.numPages, n));
+  var el = canvases[currentPage - 1];
+  if (el) el.scrollIntoView({behavior: 'smooth', block: 'start'});
+  updatePageLabel();
+}
+
+wrap.addEventListener('scroll', function(){
+  if (!pdfDoc || !canvases.length) return;
+  var top = wrap.scrollTop + 40;
+  for (var i = 0; i < canvases.length; i++) {
+    var c = canvases[i];
+    if (c && c.offsetTop + c.offsetHeight > top) {
+      currentPage = i + 1;
+      updatePageLabel();
+      break;
+    }
+  }
+});
+
 function report(){
   try {
     var pct = wrap.scrollHeight > 0
       ? Math.min(100, Math.round((wrap.scrollTop + wrap.clientHeight) / wrap.scrollHeight * 100))
       : 0;
-    parent.postMessage({type:'pdf', page: currentPage, scrollPct: pct}, '*');
+    parent.postMessage({type:'pdf', page: currentPage, pages: pdfDoc ? pdfDoc.numPages : 0, scrollPct: pct}, '*');
   } catch(e) {}
 }
 
@@ -73,21 +103,37 @@ function renderAll(){
   hideLoad();
   var viewer = document.getElementById('viewer');
   viewer.innerHTML = '';
-  var width = Math.min(wrap.clientWidth - 24, 900);
+  canvases = new Array(pdfDoc.numPages);
+  var baseWidth = Math.min(wrap.clientWidth - 20, 900);
+  var targetWidth = Math.max(220, baseWidth * zoomFactor);
   for (var i = 1; i <= pdfDoc.numPages; i++) {
-    (function(n){
+    var slot = document.createElement('canvas');
+    canvases[i - 1] = slot;
+    viewer.appendChild(slot);
+    (function(n, c){
       pdfDoc.getPage(n).then(function(page){
-        var scale = width / page.getViewport({scale:1}).width;
+        var scale = targetWidth / page.getViewport({scale:1}).width;
         var vp = page.getViewport({scale: scale});
-        var c = document.createElement('canvas');
         c.width = vp.width; c.height = vp.height;
-        viewer.appendChild(c);
         page.render({canvasContext: c.getContext('2d'), viewport: vp});
-        if (n === 1) posEl.textContent = 'صفحة 1 من ' + pdfDoc.numPages;
       });
-    })(i);
+    })(i, slot);
   }
+  updatePageLabel();
 }
+
+document.getElementById('prev').onclick = function(){ scrollToPage(currentPage - 1); };
+document.getElementById('next').onclick = function(){ scrollToPage(currentPage + 1); };
+document.getElementById('zin').onclick = function(){
+  if (!pdfDoc) return;
+  zoomFactor = Math.min(2.5, +(zoomFactor + 0.25).toFixed(2));
+  renderAll();
+};
+document.getElementById('zout').onclick = function(){
+  if (!pdfDoc) return;
+  zoomFactor = Math.max(0.5, +(zoomFactor - 0.25).toFixed(2));
+  renderAll();
+};
 
 function loadPdf(){
   if (!SRC) { showError('لا يوجد ملف لعرضه'); return; }
