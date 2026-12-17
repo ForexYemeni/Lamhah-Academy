@@ -3650,9 +3650,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             if (_diagnosticMode)
               Container(
                 padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: Colors.red.withOpacity(0.1), border: Border.all(color: Colors.red), borderRadius: BorderRadius.circular(8)),
+                decoration: BoxDecoration(color: Colors.yellow.shade300, border: Border.all(color: Colors.black, width: 2), borderRadius: BorderRadius.circular(8)),
                 child: Text(
-                  'DIAG [TEMP]: state=$_diagLastState msgs=$_diagMsgCount last="$_diagLastMsg" watch=${_watchedSeconds.toStringAsFixed(1)}s pct=${_currentWatchPercent.toStringAsFixed(1)}% save=$_diagSaveCalled res=$_diagSaveResult dur=$_currentDuration pos=$_currentPosition',
+                  'DIAG: state=$_diagLastState msgs=$_diagMsgCount last="$_diagLastMsg" watch=${_watchedSeconds.toStringAsFixed(1)}s pct=${_currentWatchPercent.toStringAsFixed(1)}% save=$_diagSaveCalled res=$_diagSaveResult dur=$_currentDuration pos=$_currentPosition',
                   style: const TextStyle(fontSize: 11, color: Colors.red, fontWeight: FontWeight.bold),
                 ),
               ),
