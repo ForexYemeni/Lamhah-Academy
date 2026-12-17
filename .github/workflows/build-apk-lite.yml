@@ -1,0 +1,47 @@
+name: Build Lamhah Academy Lite APK (~1-2 MB)
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "android-lite/**"
+      - ".github/workflows/build-apk-lite.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-lite-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Build Lite Release APK
+        working-directory: android-lite
+        run: |
+          gradle assembleRelease --no-daemon
+          APK="app/build/outputs/apk/release/app-release.apk"
+          ls -lh "$APK"
+          SIZE=$(stat -c%s "$APK")
+          echo "APK_BYTES=$SIZE"
+          echo "APK_KB=$((SIZE / 1024))"
+          cp "$APK" lamhah-academy-lite.apk
+
+      - name: Upload Lite APK Artifact (for owner review)
+        uses: actions/upload-artifact@v4
+        with:
+          name: lamhah-academy-lite-apk
+          path: android-lite/lamhah-academy-lite.apk
+          retention-days: 30

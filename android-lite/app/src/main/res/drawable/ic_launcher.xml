@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Deep Navy Background -->
+    <path
+        android:fillColor="#0F172A"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Outer Gold Ring -->
+    <path
+        android:strokeColor="#D4AF37"
+        android:strokeWidth="3"
+        android:fillColor="#00000000"
+        android:pathData="M54,16 A38,38 0 1,1 53.99,16 Z" />
+    <!-- Graduation Cap / Spark Emblem in Gold -->
+    <path
+        android:fillColor="#D4AF37"
+        android:pathData="M54,30 L80,43 L54,56 L28,43 Z" />
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M36,51 L36,65 C36,70 44,74 54,74 C64,74 72,70 72,65 L72,51 L54,60 Z" />
+</vector>
