@@ -2860,9 +2860,19 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     if (prog == null) return;
     final resumePos = (prog['last_position_seconds'] as num?)?.toInt() ?? 0;
     final pct = (prog['watch_percent'] as num?)?.toDouble() ?? 0;
+    final dur = (prog['total_duration_seconds'] as num?)?.toInt() ?? 0;
     _currentPosition = resumePos;
     _currentWatchPercent = pct;
+    _currentDuration = dur;
     _progressMarkedComplete = prog['completed'] == true;
+    // Restore accumulated watched seconds so live tracking continues from
+    // the saved progress (prevents resetting to 0% on resume).
+    if (dur > 0) {
+      _watchedSeconds = (pct / 100.0) * dur;
+    } else {
+      _watchedSeconds = 0;
+    }
+    _lastWatchTick = null; // reset tick so first play starts accumulation correctly
     if (_progressMarkedComplete && !doneIds.contains(lid)) {
       doneIds.add(lid);
     }
