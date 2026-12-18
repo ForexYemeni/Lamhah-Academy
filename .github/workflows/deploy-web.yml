@@ -650,13 +650,17 @@ jobs:
         id: verify-firebase
         env:
           DEPLOY_MODE: ${{ steps.target.outputs.mode }}
-          BASE_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
+          BASE_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app/' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
+          EXPECTED_VERSION: ${{ steps.meta.outputs.version }}
+          EXPECTED_BUILD: ${{ steps.meta.outputs.buildnum }}
         run: |
+          BASE_URL="${BASE_URL%/}/"
           TARGET_LABEL=$([ "$DEPLOY_MODE" = "production" ] && echo "PRODUCTION" || echo "PREVIEW")
           echo "=========================================="
           echo " Verifying Firebase ${TARGET_LABEL} Site..."
           echo " Mode: ${DEPLOY_MODE}"
           echo " URL: ${BASE_URL}"
+          echo " Expected: v${EXPECTED_VERSION} (build ${EXPECTED_BUILD})"
           echo "=========================================="
           FAIL=0
           check_http() {
@@ -692,57 +696,59 @@ jobs:
               return
             fi
             local vb vbuild vapk vmb vweb vdl
-            vb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).version)" 2>/dev/null)
-            vbuild=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).build_number)" 2>/dev/null)
+            vb=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.version??'')" 2>/dev/null)
+            vbuild=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.build_number??'')" 2>/dev/null)
             vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
             vweb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).web_url||'')" 2>/dev/null)
             vdl=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).download_page||'')" 2>/dev/null)
             vmb=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.apk_size_mb||'MISSING')" 2>/dev/null)
-            echo "PASS $label -> HTTP $code (version=$vb, build=$vbuild, apk_size_mb=$vmb)"
-            echo "  web_url=$vweb"
-            echo "  download_page=$vdl"
+            if [ -z "$vb" ] || [ "$vb" != "$EXPECTED_VERSION" ]; then
+              echo "::error::FAIL $label -> version mismatch (expected='$EXPECTED_VERSION', actual='$vb')"
+              FAIL=1
+            fi
+            if [ -z "$vbuild" ] || [ "$vbuild" != "$EXPECTED_BUILD" ]; then
+              echo "::error::FAIL $label -> build_number mismatch (expected='$EXPECTED_BUILD', actual='$vbuild')"
+              FAIL=1
+            fi
             if [ -z "$vapk" ]; then
               echo "::error::FAIL $label -> apk_url is missing/empty"
               FAIL=1
             fi
+            if [ "$FAIL" -eq 0 ]; then
+              echo "PASS $label -> HTTP $code (version=$vb, build=$vbuild, apk_size_mb=$vmb)"
+            fi
+            echo "  web_url=$vweb"
+            echo "  download_page=$vdl"
             if [ "$vweb" != "https://lamhaacademy.web.app/" ]; then
               echo "::warning::$label web_url is '$vweb' (expected https://lamhaacademy.web.app/)"
             fi
           }
           echo "Waiting 8s for Firebase CDN propagation..."
           sleep 8
-          check_http "Production GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
-          check_json "Production GET /version.json"       "${BASE_URL}version.json"
-          check_http "Production GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
-          check_http "Production GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
+          check_http "${TARGET_LABEL} GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
+          check_json "${TARGET_LABEL} GET /version.json"       "${BASE_URL}version.json"
+          check_http "${TARGET_LABEL} GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
+          check_http "${TARGET_LABEL} GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
           FB_CODE=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}flutter_bootstrap.js" || echo "000")
           if [ "$FB_CODE" = "200" ]; then
-            echo "PASS Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
+            echo "PASS ${TARGET_LABEL} GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
           else
-            echo "INFO Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
+            echo "INFO ${TARGET_LABEL} GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
           fi
           # SPA rewrite: a non-root path must return index.html (not 404)
           dl_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}download" || echo "000")
           if [ "$dl_code" != "200" ]; then
-            echo "::error::FAIL Production GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
+            echo "::error::FAIL ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
             FAIL=1
           else
-            echo "PASS Production GET /download (SPA rewrite) -> HTTP $dl_code"
-          fi
-          # version.json apk_url must be present and non-empty
-          vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
-          if [ -z "$vapk" ]; then
-            echo "::error::FAIL version.json apk_url is missing/empty"
-            FAIL=1
-          else
-            echo "PASS version.json apk_url present: $vapk"
+            echo "PASS ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
           if [ "$FAIL" -ne 0 ]; then
-            echo "::error::One or more Firebase production verification checks FAILED."
+            echo "::error::One or more Firebase ${TARGET_LABEL} verification checks FAILED."
             exit 1
           fi
           echo ""
-          echo "All Firebase production verification checks PASSED."
+          echo "All Firebase ${TARGET_LABEL} verification checks PASSED."
 
       # ============================================================
       # GITHUB PAGES BACKWARD-COMPAT LAYER (main branch only)
