@@ -54,8 +54,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val PRIVACY_URL = "https://lamhaacademy.web.app/#/privacy"
-        private const val SUPPORT_URL = "https://lamhaacademy.web.app/#/support"
         private const val FILE_CHOOSER_REQUEST = 1001
 
         // Official Lamhah Academy Brand Palette
@@ -66,12 +64,6 @@ class MainActivity : Activity() {
         private val COLOR_GOLD_SOFT = Color.parseColor("#F5E2AE")
         private val COLOR_WHITE = Color.WHITE
         private val COLOR_MUTED = Color.parseColor("#CBD5E1")
-
-        private val LOADING_MESSAGES = arrayOf(
-            "نجهّز لك تجربة تعليمية مميزة…",
-            "نحمّل أحدث الدروس والمحتوى…",
-            "لحظات قليلة ونكون جاهزين…"
-        )
 
         private val ALLOWED_WEBVIEW_HOSTS = arrayOf(
             "lamhaacademy.web.app",
@@ -86,38 +78,25 @@ class MainActivity : Activity() {
     }
 
     private lateinit var rootLayout: FrameLayout
+    private lateinit var mainColumn: LinearLayout
     private lateinit var webView: WebView
     private lateinit var topProgressBar: ProgressBar
+    private lateinit var bottomNavBar: LinearLayout
     private lateinit var splashOverlay: LinearLayout
-    private lateinit var smartLoaderOverlay: LinearLayout
-    private lateinit var smartLoaderText: TextView
     private lateinit var offlineOverlay: LinearLayout
     private lateinit var offlineStatusBadge: TextView
-    private lateinit var quickMenuFab: TextView
 
     private var customFullscreenView: View? = null
     private var customViewCallback: WebChromeClient.CustomViewCallback? = null
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
 
     private val uiHandler = Handler(Looper.getMainLooper())
-    private var loadingMsgIndex = 0
     private var splashDismissed = false
-    private var pageReady = false
     private var isOfflineVisible = false
     private var lastBackPressMs = 0L
 
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-
-    private val loadingMessageRotator = object : Runnable {
-        override fun run() {
-            if (!pageReady && smartLoaderOverlay.visibility == View.VISIBLE) {
-                loadingMsgIndex = (loadingMsgIndex + 1) % LOADING_MESSAGES.size
-                smartLoaderText.text = LOADING_MESSAGES[loadingMsgIndex]
-                uiHandler.postDelayed(this, 3200L)
-            }
-        }
-    }
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -128,37 +107,47 @@ class MainActivity : Activity() {
             layoutDirection = View.LAYOUT_DIRECTION_RTL
         }
 
-        // 1. Hardened WebView
-        webView = WebView(this).apply {
+        // Main vertical container: WebView (flex 1) + Luxury Bottom Bar (56dp)
+        mainColumn = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(COLOR_NAVY)
         }
+
+        // 1. Pre-warmed Hardened WebView (loads immediately behind splash — zero white flash)
+        webView = WebView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                0,
+                1f
+            )
+            setBackgroundColor(COLOR_NAVY)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        }
         configureWebView(webView)
 
-        // 2. Sleek 3dp Top Gold Progress Bar
+        // 2. Luxury Native Bottom Navigation Bar
+        bottomNavBar = buildLuxuryBottomBar()
+
+        mainColumn.addView(webView)
+        mainColumn.addView(bottomNavBar)
+
+        // 3. Ultra-thin 3dp Top Gold Progress Hairline (non-blocking, no spinners!)
         topProgressBar = buildGoldProgressBar()
+        topProgressBar.visibility = View.GONE
 
-        // 3. Subtle Floating Quick-Menu Button (Bottom-Start, unobtrusive)
-        quickMenuFab = buildQuickMenuFab()
-
-        // 4. Smart Loading Overlay
-        smartLoaderOverlay = buildSmartLoaderOverlay()
-        smartLoaderOverlay.visibility = View.GONE
-
-        // 5. Luxury Offline Screen
+        // 4. Luxury Offline Screen (auto-reconnects without losing session)
         offlineOverlay = buildLuxuryOfflineView()
         offlineOverlay.visibility = View.GONE
 
-        // 6. Cinematic Splash Screen (cold start only)
+        // 5. Preserved Cinematic Splash Screen (cold start only)
         splashOverlay = buildCinematicSplash()
 
-        rootLayout.addView(webView)
+        rootLayout.addView(mainColumn)
         rootLayout.addView(topProgressBar)
-        rootLayout.addView(quickMenuFab)
-        rootLayout.addView(smartLoaderOverlay)
         rootLayout.addView(offlineOverlay)
         rootLayout.addView(splashOverlay)
         setContentView(rootLayout)
@@ -169,15 +158,11 @@ class MainActivity : Activity() {
             webView.restoreState(savedInstanceState)
             splashDismissed = true
             splashOverlay.visibility = View.GONE
-            pageReady = true
         } else {
+            // Start loading the real academy immediately behind the cinematic splash
             webView.loadUrl(ACADEMY_URL)
-            // Transition smoothly from cinematic splash to smart loader if network is slow
-            uiHandler.postDelayed({
-                if (!pageReady && !splashDismissed) {
-                    dismissSplashSmoothly(showSmartLoader = true)
-                }
-            }, 1900L)
+            // Safety cap: fade out splash smoothly once site is ready (or max 2.4s)
+            uiHandler.postDelayed({ dismissSplashSmoothly() }, 2400L)
         }
     }
 
@@ -219,7 +204,6 @@ class MainActivity : Activity() {
                     return false
                 }
 
-                // External apps (WhatsApp, Telegram, tel, mailto, external websites)
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, uri))
                 } catch (_: ActivityNotFoundException) {
@@ -229,10 +213,8 @@ class MainActivity : Activity() {
             }
 
             override fun onPageFinished(view: WebView, url: String) {
-                pageReady = true
                 topProgressBar.visibility = View.GONE
-                hideSmartLoader()
-                dismissSplashSmoothly(showSmartLoader = false)
+                dismissSplashSmoothly()
                 CookieManager.getInstance().flush()
             }
 
@@ -243,8 +225,7 @@ class MainActivity : Activity() {
             ) {
                 if (request.isForMainFrame) {
                     topProgressBar.visibility = View.GONE
-                    hideSmartLoader()
-                    dismissSplashSmoothly(showSmartLoader = false)
+                    dismissSplashSmoothly()
                     showOfflineScreen()
                 }
             }
@@ -252,14 +233,12 @@ class MainActivity : Activity() {
 
         wv.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
-                if (newProgress < 100) {
+                if (newProgress in 1..99 && splashDismissed) {
                     topProgressBar.visibility = View.VISIBLE
                     topProgressBar.progress = newProgress
-                } else {
-                    pageReady = true
+                } else if (newProgress >= 100) {
                     topProgressBar.visibility = View.GONE
-                    hideSmartLoader()
-                    dismissSplashSmoothly(showSmartLoader = false)
+                    dismissSplashSmoothly()
                 }
             }
 
@@ -270,8 +249,7 @@ class MainActivity : Activity() {
                 }
                 customFullscreenView = view
                 customViewCallback = callback
-                webView.visibility = View.GONE
-                quickMenuFab.visibility = View.GONE
+                mainColumn.visibility = View.GONE
                 rootLayout.keepScreenOn = true
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                 @Suppress("DEPRECATION")
@@ -299,8 +277,7 @@ class MainActivity : Activity() {
                 window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
                 customViewCallback?.onCustomViewHidden()
                 customViewCallback = null
-                webView.visibility = View.VISIBLE
-                quickMenuFab.visibility = View.VISIBLE
+                mainColumn.visibility = View.VISIBLE
             }
 
             override fun onShowFileChooser(
@@ -344,6 +321,78 @@ class MainActivity : Activity() {
 
     private fun dp(value: Float): Int = Math.round(value * resources.displayMetrics.density)
 
+    private fun buildLuxuryBottomBar(): LinearLayout {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(58f)
+            )
+            setBackgroundColor(COLOR_NAVY_DEEP)
+            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
+            elevation = dp(8f).toFloat()
+        }
+
+        fun makeNavItem(icon: String, label: String, onClick: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = Gravity.CENTER
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener { onClick() }
+
+                addView(TextView(this@MainActivity).apply {
+                    text = icon
+                    textSize = 17f
+                    gravity = Gravity.CENTER
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    setTextColor(COLOR_MUTED)
+                    textSize = 10.5f
+                    gravity = Gravity.CENTER
+                })
+            }
+        }
+
+        // Central glowing gold Lamhah emblem button
+        val centerBtn = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f)
+            setOnClickListener { showQuickMenuSheet() }
+
+            val badge = ImageView(this@MainActivity).apply {
+                setImageResource(R.drawable.ic_launcher)
+                layoutParams = FrameLayout.LayoutParams(dp(44f), dp(44f), Gravity.CENTER)
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setStroke(dp(1.5f), COLOR_GOLD)
+                }
+                elevation = dp(4f).toFloat()
+            }
+            addView(badge)
+        }
+
+        bar.addView(makeNavItem("🏠", "الرئيسية") {
+            val current = webView.url ?: ""
+            if (current != ACADEMY_URL && current != "${ACADEMY_URL}#/") {
+                webView.loadUrl(ACADEMY_URL)
+            }
+        })
+        bar.addView(makeNavItem("↩️", "رجوع") {
+            if (webView.canGoBack()) webView.goBack()
+        })
+        bar.addView(centerBtn)
+        bar.addView(makeNavItem("🔄", "تحديث") {
+            webView.reload()
+        })
+        bar.addView(makeNavItem("ℹ️", "التطبيق") {
+            showAboutDialog()
+        })
+
+        return bar
+    }
+
     private fun buildGoldProgressBar(): ProgressBar {
         return ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -364,6 +413,7 @@ class MainActivity : Activity() {
         }
     }
 
+    // PRESERVED CINEMATIC SPLASH SCREEN (100% untouched luxury design & animations)
     private fun buildCinematicSplash(): LinearLayout {
         val splash = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -374,7 +424,6 @@ class MainActivity : Activity() {
             )
         }
 
-        // Logo container with subtle rotating golden halo ring
         val logoBox = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(136f), dp(136f)).apply {
                 bottomMargin = dp(20f)
@@ -455,14 +504,11 @@ class MainActivity : Activity() {
         return splash
     }
 
-    private fun dismissSplashSmoothly(showSmartLoader: Boolean) {
+    private fun dismissSplashSmoothly() {
         if (splashDismissed) return
         splashDismissed = true
-        if (showSmartLoader && !pageReady) {
-            showSmartLoader()
-        }
         val fadeOut = AlphaAnimation(1f, 0f).apply {
-            duration = 400L
+            duration = 380L
             fillAfter = true
             setAnimationListener(object : Animation.AnimationListener {
                 override fun onAnimationStart(a: Animation?) {}
@@ -473,75 +519,6 @@ class MainActivity : Activity() {
             })
         }
         splashOverlay.startAnimation(fadeOut)
-    }
-
-    private fun buildSmartLoaderOverlay(): LinearLayout {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(Color.parseColor("#E6123B70"))
-            setPadding(dp(32f), dp(32f), dp(32f), dp(32f))
-        }
-
-        val smallLogo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
-            layoutParams = LinearLayout.LayoutParams(dp(64f), dp(64f)).apply {
-                bottomMargin = dp(16f)
-            }
-        }
-
-        val spinner = ProgressBar(this).apply {
-            isIndeterminate = true
-            layoutParams = LinearLayout.LayoutParams(dp(36f), dp(36f)).apply {
-                bottomMargin = dp(14f)
-            }
-        }
-
-        smartLoaderText = TextView(this).apply {
-            text = LOADING_MESSAGES[0]
-            setTextColor(COLOR_GOLD_SOFT)
-            textSize = 15f
-            gravity = Gravity.CENTER
-        }
-
-        box.addView(smallLogo)
-        box.addView(spinner)
-        box.addView(smartLoaderText)
-        return box
-    }
-
-    private fun showSmartLoader() {
-        if (pageReady) return
-        smartLoaderOverlay.visibility = View.VISIBLE
-        uiHandler.removeCallbacks(loadingMessageRotator)
-        uiHandler.postDelayed(loadingMessageRotator, 3000L)
-    }
-
-    private fun hideSmartLoader() {
-        uiHandler.removeCallbacks(loadingMessageRotator)
-        if (smartLoaderOverlay.visibility == View.VISIBLE) {
-            smartLoaderOverlay.visibility = View.GONE
-        }
-    }
-
-    private fun buildQuickMenuFab(): TextView {
-        return TextView(this).apply {
-            text = "⋮"
-            setTextColor(COLOR_GOLD)
-            textSize = 20f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.parseColor("#CC0D2C54"))
-                setStroke(dp(1.2f), COLOR_GOLD)
-            }
-            elevation = dp(6f).toFloat()
-            layoutParams = FrameLayout.LayoutParams(dp(40f), dp(40f), Gravity.BOTTOM or Gravity.START).apply {
-                setMargins(dp(14f), 0, dp(14f), dp(18f))
-            }
-            setOnClickListener { showQuickMenuSheet() }
-        }
     }
 
     private fun showQuickMenuSheet() {
@@ -596,7 +573,6 @@ class MainActivity : Activity() {
         addItem("🔄  إعادة تحميل الصفحة") { webView.reload() }
         addItem("📤  مشاركة الأكاديمية") { shareAcademy() }
         addItem("🌐  فتح الموقع في المتصفح") { openExternalUrl(ACADEMY_URL) }
-        addItem("💬  الدعم الفني") { webView.loadUrl(SUPPORT_URL) }
         addItem("ℹ️  معلومات التطبيق") { showAboutDialog() }
 
         dialog.setContentView(sheet)
@@ -645,7 +621,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(4f), 0, dp(12f))
         }
         val versionInfo = TextView(this).apply {
-            text = "الإصدار: 1.8.2-lite  •  البناء: 2"
+            text = "الإصدار: 1.8.2-lite  •  البناء: 3"
             setTextColor(COLOR_MUTED)
             textSize = 13f
             gravity = Gravity.CENTER
@@ -678,8 +654,7 @@ class MainActivity : Activity() {
         card.addView(tagline)
         card.addView(versionInfo)
         card.addView(makeActionBtn("مشاركة التطبيق", true) { shareAcademy() })
-        card.addView(makeActionBtn("التواصل مع الدعم الفني", false) { webView.loadUrl(SUPPORT_URL) })
-        card.addView(makeActionBtn("سياسة الخصوصية", false) { webView.loadUrl(PRIVACY_URL) })
+        card.addView(makeActionBtn("فتح الموقع في المتصفح", false) { openExternalUrl(ACADEMY_URL) })
 
         dialog.setContentView(card)
         dialog.window?.setLayout(
@@ -768,9 +743,7 @@ class MainActivity : Activity() {
                 cornerRadius = dp(12f).toFloat()
             }
             setPadding(dp(34f), dp(12f), dp(34f), dp(12f))
-            setOnClickListener {
-                hideOfflineAndReload()
-            }
+            setOnClickListener { hideOfflineAndReload() }
         }
 
         card.addView(icon)
@@ -791,7 +764,6 @@ class MainActivity : Activity() {
     private fun hideOfflineAndReload() {
         isOfflineVisible = false
         offlineOverlay.visibility = View.GONE
-        topProgressBar.visibility = View.VISIBLE
         if (webView.url.isNullOrBlank()) {
             webView.loadUrl(ACADEMY_URL)
         } else {
@@ -826,7 +798,6 @@ class MainActivity : Activity() {
             try {
                 cm.registerDefaultNetworkCallback(cb)
             } catch (_: Exception) {
-                // Safe fallback: manual Retry button still works
             }
         }
     }
