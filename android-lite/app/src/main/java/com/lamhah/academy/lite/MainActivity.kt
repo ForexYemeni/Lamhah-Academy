@@ -5,11 +5,13 @@ import android.app.DownloadManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.webkit.*
 import android.widget.FrameLayout
 import android.widget.Toast
@@ -24,13 +26,12 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.LightMode
-import androidx.compose.material.icons.rounded.Logout
-import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -51,9 +52,13 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
 private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
+private const val APP_VERSION_NAME = "5.1.0-lite"
+private const val APP_VERSION_CODE = 15
 
 private val ObsidianNavy = Color(0xFF040D1A)
 private val DeepNavy = Color(0xFF0A1D38)
@@ -61,13 +66,33 @@ private val RoyalBlue = Color(0xFF133A70)
 private val LuxuryGold = Color(0xFFE6B84C)
 private val SoftGold = Color(0xFFF6DE9D)
 
+/**
+ * Central admin-controlled configuration for Lamhah Lite.
+ * Safe defaults apply automatically when offline or before Supabase columns are added.
+ */
+data class LiteAdminConfig(
+    val blockScreenshots: Boolean = true,
+    val blockCopy: Boolean = false,
+    val allowExternalLinks: Boolean = true,
+    val forcedTheme: String = "none", // "none" | "light" | "dark"
+    val maintenanceMode: Boolean = false,
+    val maintenanceMessage: String = "الأكاديمية في وضع الصيانة حالياً، نعود قريباً.",
+    val minVersionCode: Int = 1,
+    val allowOldVersions: Boolean = true,
+    val updateMessage: String = "يتوفر إصدار أحدث من تطبيق أكاديمية لمحة."
+)
+
 class MainActivity : ComponentActivity() {
 
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var fullscreenView: View? = null
     private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
     private lateinit var webView: WebView
+
     private var onPageReadyCallback: (() -> Unit)? = null
+    private var onOfflineErrorCallback: ((Boolean) -> Unit)? = null
+    private var onFullscreenChangedCallback: ((Boolean) -> Unit)? = null
+    private var currentAdminConfig = LiteAdminConfig()
 
     companion object {
         private const val FILE_CHOOSER_REQ = 3001
@@ -78,9 +103,54 @@ class MainActivity : ComponentActivity() {
         )
     }
 
+    private fun applyScreenshotProtection(enabled: Boolean) {
+        if (enabled) {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    private fun applySystemBarTheme(isDark: Boolean) {
+        window.statusBarColor = if (isDark) AndroidColor.parseColor("#040D1A") else AndroidColor.parseColor("#FFFFFF")
+        window.navigationBarColor = if (isDark) AndroidColor.parseColor("#040D1A") else AndroidColor.parseColor("#FFFFFF")
+        val controller = WindowCompat.getInsetsController(window, window.decorView)
+        controller.isAppearanceLightStatusBars = !isDark
+        controller.isAppearanceLightNavigationBars = !isDark
+    }
+
+    private fun syncThemeAndSecurityToWebView(isDark: Boolean, blockCopy: Boolean) {
+        val scheme = if (isDark) "dark" else "light"
+        val copyCss = if (blockCopy) "none" else "auto"
+        val js = """
+            (function(){
+              try {
+                document.documentElement.style.colorScheme = '$scheme';
+                document.documentElement.dataset.theme = '$scheme';
+                localStorage.setItem('theme_mode', '$scheme');
+                document.documentElement.style.userSelect = '$copyCss';
+                document.documentElement.style.webkitUserSelect = '$copyCss';
+              } catch(e) {}
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js, null)
+    }
+
+    private fun exitFullscreenVideo() {
+        fullscreenView?.let { (window.decorView as FrameLayout).removeView(it) }
+        fullscreenView = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        onFullscreenChangedCallback?.invoke(false)
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        // Apply default FLAG_SECURE immediately before first frame
+        applyScreenshotProtection(currentAdminConfig.blockScreenshots)
 
         webView = WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
@@ -123,10 +193,26 @@ class MainActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
                     val host = req.url.host?.lowercase() ?: return false
                     if (ALLOWED_HOSTS.any { host == it || host.endsWith(".$it") }) return false
+                    if (!currentAdminConfig.allowExternalLinks) {
+                        Toast.makeText(this@MainActivity, "فتح الروابط الخارجية معطّل من الإدارة", Toast.LENGTH_SHORT).show()
+                        return true
+                    }
                     return try {
                         startActivity(Intent(Intent.ACTION_VIEW, req.url))
                         true
                     } catch (_: Exception) { false }
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError
+                ) {
+                    super.onReceivedError(view, request, error)
+                    if (request.isForMainFrame) {
+                        onOfflineErrorCallback?.invoke(true)
+                        onPageReadyCallback?.invoke()
+                    }
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
@@ -140,14 +226,11 @@ class MainActivity : ComponentActivity() {
                     fullscreenCallback = callback
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     (window.decorView as FrameLayout).addView(view)
+                    onFullscreenChangedCallback?.invoke(true)
                 }
 
                 override fun onHideCustomView() {
-                    fullscreenView?.let { (window.decorView as FrameLayout).removeView(it) }
-                    fullscreenView = null
-                    fullscreenCallback?.onCustomViewHidden()
-                    fullscreenCallback = null
-                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    exitFullscreenVideo()
                 }
 
                 override fun onShowFileChooser(
@@ -175,16 +258,47 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val prefs = remember { getSharedPreferences("lamhah_lite_v5", Context.MODE_PRIVATE) }
-            var isDark by remember { mutableStateOf(prefs.getBoolean("dark_mode", false)) }
+            val systemDark = isSystemInDarkTheme()
+            var adminConfig by remember { mutableStateOf(currentAdminConfig) }
+            var userThemePref by remember { mutableStateOf(prefs.getString("theme_mode", "system") ?: "system") }
             var showSplash by remember { mutableStateOf(savedInstanceState == null) }
             var showQuickSheet by remember { mutableStateOf(false) }
+            var showExitDialog by remember { mutableStateOf(false) }
+            var isOffline by remember { mutableStateOf(false) }
+            var isFullscreenVideo by remember { mutableStateOf(false) }
 
-            DisposableEffect(Unit) {
-                onPageReadyCallback = { showSplash = false }
-                onDispose { onPageReadyCallback = null }
+            val effectiveDark = when (adminConfig.forcedTheme) {
+                "dark" -> true
+                "light" -> false
+                else -> when (userThemePref) {
+                    "dark" -> true
+                    "light" -> false
+                    else -> systemDark
+                }
             }
 
-            // Safety cap in case of slow connection so splash never blocks forever
+            LaunchedEffect(effectiveDark, adminConfig.blockCopy, adminConfig.blockScreenshots) {
+                currentAdminConfig = adminConfig
+                applyScreenshotProtection(adminConfig.blockScreenshots)
+                applySystemBarTheme(effectiveDark)
+                syncThemeAndSecurityToWebView(effectiveDark, adminConfig.blockCopy)
+            }
+
+            DisposableEffect(Unit) {
+                onPageReadyCallback = {
+                    showSplash = false
+                    syncThemeAndSecurityToWebView(effectiveDark, adminConfig.blockCopy)
+                }
+                onOfflineErrorCallback = { offline -> isOffline = offline }
+                onFullscreenChangedCallback = { fs -> isFullscreenVideo = fs }
+                onDispose {
+                    onPageReadyCallback = null
+                    onOfflineErrorCallback = null
+                    onFullscreenChangedCallback = null
+                }
+            }
+
+            // Safety cap so splash never blocks forever on very slow networks
             LaunchedEffect(Unit) {
                 delay(6000L)
                 showSplash = false
@@ -192,7 +306,7 @@ class MainActivity : ComponentActivity() {
 
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 MaterialTheme(
-                    colorScheme = if (isDark) darkColorScheme(primary = LuxuryGold, surface = DeepNavy)
+                    colorScheme = if (effectiveDark) darkColorScheme(primary = LuxuryGold, surface = DeepNavy)
                     else lightColorScheme(primary = RoyalBlue)
                 ) {
                     Box(Modifier.fillMaxSize()) {
@@ -202,11 +316,41 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize()
                         )
 
-                        // Minimal floating button for ONLY the 2 allowed options (Theme + Logout)
-                        if (!showSplash) {
+                        // Maintenance Overlay (Admin-controlled)
+                        if (adminConfig.maintenanceMode) {
+                            LuxuryStatusOverlay(
+                                icon = Icons.Rounded.Build,
+                                title = "وضع الصيانة",
+                                message = adminConfig.maintenanceMessage,
+                                actionLabel = "إعادة المحاولة",
+                                onAction = { webView.reload() }
+                            )
+                        } else if (!adminConfig.allowOldVersions && APP_VERSION_CODE < adminConfig.minVersionCode) {
+                            LuxuryStatusOverlay(
+                                icon = Icons.Rounded.SystemUpdate,
+                                title = "تحديث مطلوب",
+                                message = adminConfig.updateMessage,
+                                actionLabel = "إغلاق",
+                                onAction = { finish() }
+                            )
+                        } else if (isOffline) {
+                            LuxuryStatusOverlay(
+                                icon = Icons.Rounded.WifiOff,
+                                title = "تعذّر الاتصال بالإنترنت",
+                                message = "تحقّق من اتصالك بالشبكة ثم أعد المحاولة للعودة إلى أكاديمية لمحة.",
+                                actionLabel = "إعادة المحاولة",
+                                onAction = {
+                                    isOffline = false
+                                    webView.loadUrl(ACADEMY_URL)
+                                }
+                            )
+                        }
+
+                        // Minimal floating button for ONLY the 3 allowed user options
+                        if (!showSplash && !isFullscreenVideo && !isOffline) {
                             SmallFloatingActionButton(
                                 onClick = { showQuickSheet = true },
-                                containerColor = DeepNavy.copy(alpha = 0.82f),
+                                containerColor = DeepNavy.copy(alpha = 0.85f),
                                 contentColor = LuxuryGold,
                                 modifier = Modifier
                                     .align(Alignment.BottomEnd)
@@ -217,19 +361,25 @@ class MainActivity : ComponentActivity() {
                         }
 
                         if (showQuickSheet) {
-                            MinimalQuickOptionsSheet(
-                                isDark = isDark,
+                            UserSettingsSheet(
+                                userThemePref = userThemePref,
+                                forcedTheme = adminConfig.forcedTheme,
                                 webView = webView,
-                                onToggleTheme = { dark ->
-                                    isDark = dark
-                                    prefs.edit().putBoolean("dark_mode", dark).apply()
-                                    val scheme = if (dark) "dark" else "light"
-                                    webView.evaluateJavascript(
-                                        "try{document.documentElement.style.colorScheme='$scheme';localStorage.setItem('theme_mode','$scheme');}catch(e){}",
-                                        null
-                                    )
+                                onSelectTheme = { mode ->
+                                    userThemePref = mode
+                                    prefs.edit().putString("theme_mode", mode).apply()
                                 },
                                 onDismiss = { showQuickSheet = false }
+                            )
+                        }
+
+                        if (showExitDialog) {
+                            LuxuryExitConfirmationDialog(
+                                onStay = { showExitDialog = false },
+                                onExit = {
+                                    showExitDialog = false
+                                    finish()
+                                }
                             )
                         }
 
@@ -244,8 +394,15 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
+            // Full priority Back Button handling
             BackHandler(enabled = true) {
-                if (webView.canGoBack()) webView.goBack() else finish()
+                when {
+                    isFullscreenVideo || fullscreenView != null -> exitFullscreenVideo()
+                    showQuickSheet -> showQuickSheet = false
+                    showExitDialog -> showExitDialog = false
+                    webView.canGoBack() -> webView.goBack()
+                    else -> showExitDialog = true
+                }
             }
         }
     }
@@ -266,39 +423,169 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@Composable
+private fun LuxuryExitConfirmationDialog(
+    onStay: () -> Unit,
+    onExit: () -> Unit
+) {
+    Dialog(onDismissRequest = onStay) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.verticalGradient(listOf(DeepNavy, ObsidianNavy)))
+                .border(1.5.dp, LuxuryGold.copy(alpha = 0.7f), RoundedCornerShape(24.dp))
+                .padding(24.dp)
+        ) {
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, LuxuryGold, CircleShape)
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.ic_launcher),
+                    contentDescription = "شعار لمحة",
+                    modifier = Modifier.size(52.dp).clip(CircleShape)
+                )
+            }
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "هل ترغب في مغادرة الأكاديمية؟",
+                color = Color.White,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.Bold,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "نتمنى رؤيتك مجدداً في أكاديمية لمحة",
+                color = SoftGold,
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(22.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Button(
+                    onClick = onStay,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = LuxuryGold,
+                        contentColor = ObsidianNavy
+                    ),
+                    modifier = Modifier.weight(1.4f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("البقاء في الأكاديمية", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+                OutlinedButton(
+                    onClick = onExit,
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = Color(0xFFFCA5A5)),
+                    modifier = Modifier.weight(0.9f).height(46.dp),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("خروج", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LuxuryStatusOverlay(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    message: String,
+    actionLabel: String,
+    onAction: () -> Unit
+) {
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Brush.verticalGradient(listOf(ObsidianNavy, DeepNavy)))
+            .padding(28.dp)
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Icon(icon, contentDescription = null, tint = LuxuryGold, modifier = Modifier.size(56.dp))
+            Spacer(Modifier.height(16.dp))
+            Text(title, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(8.dp))
+            Text(message, color = SoftGold, fontSize = 14.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = onAction,
+                colors = ButtonDefaults.buttonColors(containerColor = LuxuryGold, contentColor = ObsidianNavy),
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Text(actionLabel, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun MinimalQuickOptionsSheet(
-    isDark: Boolean,
+private fun UserSettingsSheet(
+    userThemePref: String,
+    forcedTheme: String,
     webView: WebView,
-    onToggleTheme: (Boolean) -> Unit,
+    onSelectTheme: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val ctx = LocalContext.current
+    val isForced = forcedTheme != "none"
+
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
+            Text("المظهر", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            if (isForced) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "الوضع مفروض من إدارة الأكاديمية",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.primary
+                )
+            }
+            Spacer(Modifier.height(10.dp))
             Row(
-                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(
-                        if (isDark) Icons.Rounded.DarkMode else Icons.Rounded.LightMode,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary
+                listOf("system" to "تلقائي", "light" to "فاتح", "dark" to "داكن").forEach { (key, label) ->
+                    val selected = if (isForced) forcedTheme == key else userThemePref == key
+                    FilterChip(
+                        selected = selected,
+                        enabled = !isForced,
+                        onClick = { onSelectTheme(key) },
+                        label = { Text(label, modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center) },
+                        modifier = Modifier.weight(1f)
                     )
-                    Spacer(Modifier.width(10.dp))
-                    Text("الوضع الداكن / الفاتح", fontSize = 15.sp, fontWeight = FontWeight.Medium)
                 }
-                Switch(checked = isDark, onCheckedChange = onToggleTheme)
             }
 
+            Spacer(Modifier.height(16.dp))
+            HorizontalDivider()
             Spacer(Modifier.height(12.dp))
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("إصدار التطبيق", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("$APP_VERSION_NAME (Build $APP_VERSION_CODE)", fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            }
+
+            Spacer(Modifier.height(16.dp))
 
             Button(
                 onClick = {
