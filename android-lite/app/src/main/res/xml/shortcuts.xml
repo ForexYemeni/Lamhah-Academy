@@ -4,8 +4,8 @@
         android:shortcutId="my_courses"
         android:enabled="true"
         android:icon="@drawable/ic_launcher"
-        android:shortcutShortLabel="دوراتي"
-        android:shortcutLongLabel="دوراتي الطبية">
+        android:shortcutShortLabel="@string/shortcut_courses_short"
+        android:shortcutLongLabel="@string/shortcut_courses_long">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.lamhah.academy.lite"
@@ -16,8 +16,8 @@
         android:shortcutId="medical_atlas"
         android:enabled="true"
         android:icon="@drawable/ic_launcher"
-        android:shortcutShortLabel="الأطلس الطبي"
-        android:shortcutLongLabel="الأطلس الطبي التفاعلي">
+        android:shortcutShortLabel="@string/shortcut_atlas_short"
+        android:shortcutLongLabel="@string/shortcut_atlas_long">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.lamhah.academy.lite"
@@ -28,8 +28,8 @@
         android:shortcutId="ai_assistant"
         android:enabled="true"
         android:icon="@drawable/ic_launcher"
-        android:shortcutShortLabel="المساعد الذكي"
-        android:shortcutLongLabel="المساعد الطبي الذكي">
+        android:shortcutShortLabel="@string/shortcut_ai_short"
+        android:shortcutLongLabel="@string/shortcut_ai_long">
         <intent
             android:action="android.intent.action.VIEW"
             android:targetPackage="com.lamhah.academy.lite"
