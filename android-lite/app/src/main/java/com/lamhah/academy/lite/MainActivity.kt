@@ -66,7 +66,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val CURRENT_VERSION_CODE = 22
+        private const val CURRENT_VERSION_CODE = 23
         private const val PREFS_NAME = "lamhah_lite_v6"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
@@ -387,15 +387,17 @@ class MainActivity : Activity() {
     }
 
     private fun pollUntilFlutterPainted(attempt: Int) {
-        if (splashDismissed || attempt > 30) {
+        if (splashDismissed || attempt > 45) {
             dismissSplashSmoothly()
             return
         }
+        // Wait until Flutter Web actually creates its non-zero <canvas> / semantics tree (NOT just empty flutter-view)
         webView.evaluateJavascript(
-            "(function(){return !!(document.querySelector('flutter-view,flt-glass-pane') && document.querySelector('flutter-view,flt-glass-pane').getBoundingClientRect().height > 100);})();"
+            "(function(){var c=document.querySelector('canvas');var s=document.querySelector('flt-semantics');return !!((c && c.width > 50 && c.height > 50) || s);})();"
         ) { res ->
             if (res == "true") {
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 400L)
+                // Give CanvasKit 1400ms after canvas creation to paint the first real Academy frame behind the splash
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 1400L)
             } else {
                 mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
