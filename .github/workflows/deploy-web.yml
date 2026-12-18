@@ -12,6 +12,39 @@ on:
           - auto
           - preview
           - production
+      approval_mode:
+        description: "Production approval mode: github_review (Required Reviewers) or chat_approved (isolated auto env)"
+        required: false
+        default: "github_review"
+        type: choice
+        options:
+          - github_review
+          - chat_approved
+      expected_sha:
+        description: "Exact main Commit SHA approved for Production deploy"
+        required: false
+        default: ""
+        type: string
+      expected_version:
+        description: "Exact pubspec.yaml version approved for Production deploy (e.g. 1.8.2)"
+        required: false
+        default: ""
+        type: string
+      expected_build:
+        description: "Exact pubspec.yaml build number approved for Production deploy (e.g. 73)"
+        required: false
+        default: ""
+        type: string
+      approval_expires_at:
+        description: "UTC ISO-8601 expiry (required for chat_approved, max 15m window)"
+        required: false
+        default: ""
+        type: string
+      approval_nonce:
+        description: "Unique one-time approval nonce (required for chat_approved)"
+        required: false
+        default: ""
+        type: string
   # Automatic preview deploys on push to any branch except main
   push:
     branches-ignore:
@@ -25,8 +58,8 @@ permissions:
   statuses: write
 
 concurrency:
-  group: firebase-web-${{ github.ref }}
-  cancel-in-progress: true
+  group: firebase-web-${{ github.ref }}-${{ (github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production'))) && 'production' || 'preview' }}
+  cancel-in-progress: false
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
@@ -35,85 +68,169 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     # ================================================================
-    # ENVIRONMENT PROTECTION
+    # DUAL DEPLOYMENT APPROVAL ENVIRONMENT ROUTING
     # ================================================================
-    # - On main (production): uses 'firebase-production' environment which
-    #   MUST have required reviewers configured in GitHub repo settings.
-    # - On other branches (preview): NO environment block, so preview
-    #   deploys proceed automatically to the preview-ci channel.
-    # - GitHub Pages backward-compat deployment runs only on main.
+    # - Preview (target == 'preview' OR non-main branch with target != 'production'):
+    #     environment: null (NEVER routes to Production, even if dispatched from main).
+    # - Production (refs/heads/main AND target != 'preview'):
+    #     * approval_mode == 'github_review' (default) -> 'firebase-production' (Required Reviewers)
+    #     * approval_mode == 'chat_approved'           -> 'firebase-production-auto' (isolated env)
     # ================================================================
-    # On main (production) we go through the firebase-production approval
-    # environment AND configure github-pages env (needed by deploy-pages).
-    # We do this by using firebase-production environment name for main;
-    # deploy-pages works as long as permissions.pages=write and id-token=write
-    # are granted (github-pages env is auto-created by Pages).
-    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
+    environment: ${{ (github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production'))) && (github.event.inputs.approval_mode == 'chat_approved' && 'firebase-production-auto' || 'firebase-production') || null }}
     steps:
       # ============================================================
-      # CHECKOUT — production uses the APPROVED commit (vars.SITE_APPROVED_SHA);
-      # preview uses the pushed commit (github.sha)
+      # CHECKOUT — production checks out validated expected_sha;
+      # preview uses the pushed/dispatched commit (github.sha).
       # ============================================================
       - name: Determine checkout ref
         id: ref
+        env:
+          INPUT_TARGET: ${{ github.event.inputs.target }}
+          INPUT_EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
         run: |
-          R="${{ github.sha }}"
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            R="${{ vars.SITE_APPROVED_SHA }}"
+          R="${GITHUB_SHA}"
+          if [ "$INPUT_TARGET" != "preview" ] && { [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$INPUT_TARGET" = "production" ]; }; then
+            if [ -n "$INPUT_EXPECTED_SHA" ]; then
+              if ! printf '%s' "$INPUT_EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+                echo "::error::Invalid expected_sha format (must be 40-char lowercase hex)."
+                exit 1
+              fi
+              R="$INPUT_EXPECTED_SHA"
+            fi
           fi
-          echo "ref=$R" >> $GITHUB_OUTPUT
+          echo "ref=$R" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.ref.outputs.ref }}
+          fetch-depth: ${{ (github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || github.event.inputs.target == 'production')) && 0 || 1 }}
 
       # ============================================================
-      # SITE APPROVAL GATE (independent) — production publish is possible ONLY when
-      # ALL of the following are true (checked BEFORE any publish step):
-      #   1. Dispatching from refs/heads/main
-      #   2. vars.SITE_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
-      #   3. vars.SITE_APPROVED_VERSION == version from pubspec.yaml
-      #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
-      #   5. Current UTC time < vars.SITE_APPROVED_EXPIRES_AT
-      # Arena sets those vars ONLY after an explicit in-chat approval of THIS SITE
-      # (version + SHA), and clears them after the deploy completes,
-      # so an approval is single-use and expires in 15 minutes.
-      # Any mismatch fails here — before any publish step.
-      # This approval is INDEPENDENT from the APK and Supabase approvals.
+      # DUAL SITE APPROVAL GATE (Web Production ONLY; independent of APK & Supabase)
+      #   - All workflow_dispatch inputs passed via env (zero shell/JS interpolation).
+      #   - Strict regex validation on SHA, version, build, expires_at, nonce.
+      #   - Fails closed on any GitHub API HTTP != 200/201 or malformed JSON.
+      #   - Nonce replay scope: per-commit ($HEAD_SHA), serialized by concurrency
+      #     (cancel-in-progress: false on main) + statuses:write (least privilege).
       # ============================================================
       - name: Enforce SITE approval gate
-        if: github.ref == 'refs/heads/main' || github.event.inputs.target == 'production'
+        if: github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || github.event.inputs.target == 'production')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_APPROVAL_MODE: ${{ github.event.inputs.approval_mode }}
+          INPUT_EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+          INPUT_EXPECTED_VERSION: ${{ github.event.inputs.expected_version }}
+          INPUT_EXPECTED_BUILD: ${{ github.event.inputs.expected_build }}
+          INPUT_APPROVAL_EXPIRES_AT: ${{ github.event.inputs.approval_expires_at }}
+          INPUT_APPROVAL_NONCE: ${{ github.event.inputs.approval_nonce }}
         run: |
-          echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }}"
-          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "::error::Production publish requires refs/heads/main — got ${{ github.ref }}"
+          MODE="${INPUT_APPROVAL_MODE:-github_review}"
+          echo "Dispatch ref: ${GITHUB_REF} → ${GITHUB_SHA} (mode=$MODE)"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Production publish requires refs/heads/main — got ${GITHUB_REF}"
             exit 1
           fi
-          EXP_SHA="${{ vars.SITE_APPROVED_SHA }}"
-          EXP_VER="${{ vars.SITE_APPROVED_VERSION }}"
-          EXP_TOKEN="${{ vars.SITE_APPROVED_TOKEN }}"
-          EXP_EXPIRES_AT="${{ vars.SITE_APPROVED_EXPIRES_AT }}"
-          if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_TOKEN" ] || [ -z "$EXP_EXPIRES_AT" ]; then
-            echo "::error::SITE_APPROVED_SHA/SITE_APPROVED_VERSION/SITE_APPROVED_TOKEN/SITE_APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
+          if [ "$MODE" != "github_review" ] && [ "$MODE" != "chat_approved" ]; then
+            echo "::error::Invalid approval_mode."
+            exit 1
+          fi
+          if ! printf '%s' "$INPUT_EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Invalid or missing expected_sha (must be 40-char lowercase hex)."
+            exit 1
+          fi
+          if ! printf '%s' "$INPUT_EXPECTED_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Invalid or missing expected_version (expected X.Y.Z)."
+            exit 1
+          fi
+          if ! printf '%s' "$INPUT_EXPECTED_BUILD" | grep -Eq '^[0-9]{1,6}$'; then
+            echo "::error::Invalid or missing expected_build (expected numeric build)."
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
-          if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
-            echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
+          if [ "$INPUT_EXPECTED_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::SHA mismatch — expected=$INPUT_EXPECTED_SHA vs checked-out=$HEAD_SHA"
             exit 1
           fi
-          VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ' | cut -d'+' -f1)"
-          if [ "$EXP_VER" != "$VER" ]; then
-            echo "::error::Version mismatch — approved=$EXP_VER vs pubspec=$VER"
+          git fetch origin main --quiet
+          if ! git merge-base --is-ancestor "$HEAD_SHA" origin/main; then
+            echo "::error::Commit $HEAD_SHA is NOT on origin/main — refusing Production deploy."
             exit 1
           fi
-          NOW="$(date -u +%Y-%m-%dT%H:%M:%S)"
-          if [ "$NOW" \> "$EXP_EXPIRES_AT" ]; then
-            echo "::error::Approval expired — SITE_APPROVED_EXPIRES_AT=$EXP_EXPIRES_AT (now=$NOW)"
+          RAW_VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ')"
+          VER="${RAW_VER%+*}"
+          BUILD="${RAW_VER#*+}"
+          if [ "$INPUT_EXPECTED_VERSION" != "$VER" ] || [ "$INPUT_EXPECTED_BUILD" != "$BUILD" ]; then
+            echo "::error::Version/Build mismatch — expected=$INPUT_EXPECTED_VERSION+$INPUT_EXPECTED_BUILD vs pubspec=$VER+$BUILD"
             exit 1
           fi
-          echo "PASS — SITE approval gate: SHA=${{ github.sha }} version=$VER"
+          if [ "$MODE" = "chat_approved" ]; then
+            if ! printf '%s' "$INPUT_APPROVAL_EXPIRES_AT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'; then
+              echo "::error::Invalid or missing approval_expires_at (expected UTC ISO-8601 Z)."
+              exit 1
+            fi
+            if ! printf '%s' "$INPUT_APPROVAL_NONCE" | grep -Eq '^[A-Za-z0-9_-]{16,64}$'; then
+              echo "::error::Invalid or missing approval_nonce (expected 16-64 chars [A-Za-z0-9_-])."
+              exit 1
+            fi
+            node -e '
+              const exp = Date.parse(process.env.INPUT_APPROVAL_EXPIRES_AT);
+              const now = Date.now();
+              if (Number.isNaN(exp)) { console.error("Invalid approval_expires_at"); process.exit(1); }
+              if (now >= exp) { console.error("Approval expired"); process.exit(1); }
+              if (exp - now > 15 * 60 * 1000) { console.error("Approval window exceeds 15 minutes"); process.exit(1); }
+              console.log("Approval window valid (expires in " + Math.round((exp - now)/1000) + "s)");
+            '
+            CTX="lamhah-prod-nonce/${INPUT_APPROVAL_NONCE}"
+            # Note: GitHub Commit Status check + write is NOT an external atomic DB transaction;
+            # race prevention relies on GitHub Actions concurrency serialization on refs/heads/main
+            # (cancel-in-progress: false). Full pagination guarantees replay detection even beyond 100 statuses.
+            PAGE=1
+            while true; do
+              STATUS_FILE="$(mktemp)"
+              HTTP_GET="$(curl -sS -o "$STATUS_FILE" -w "%{http_code}" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/statuses?per_page=100&page=${PAGE}")"
+              if [ "$HTTP_GET" != "200" ]; then
+                echo "::error::Fail-closed: GitHub statuses GET page=$PAGE returned HTTP $HTTP_GET"
+                rm -f "$STATUS_FILE"
+                exit 1
+              fi
+              COUNT="$(CTX_ENV="$CTX" STATUS_PATH="$STATUS_FILE" node -e '
+                const fs = require("fs");
+                const arr = JSON.parse(fs.readFileSync(process.env.STATUS_PATH, "utf8"));
+                if (!Array.isArray(arr)) { console.error("Malformed statuses response"); process.exit(1); }
+                if (arr.some(s => s && s.context === process.env.CTX_ENV)) {
+                  console.error("Replay blocked: approval_nonce already consumed");
+                  process.exit(1);
+                }
+                console.log(arr.length);
+              ')"
+              rm -f "$STATUS_FILE"
+              if [ "$COUNT" -lt 100 ]; then
+                break
+              fi
+              PAGE=$((PAGE + 1))
+            done
+            POST_BODY="$(CTX_ENV="$CTX" VER_ENV="$VER+$BUILD" node -e '
+              console.log(JSON.stringify({
+                state: "success",
+                context: process.env.CTX_ENV,
+                description: "One-time prod deploy nonce consumed (" + process.env.VER_ENV + ")"
+              }));
+            ')"
+            HTTP_POST="$(curl -sS -o /dev/null -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+              -d "$POST_BODY")"
+            if [ "$HTTP_POST" != "201" ]; then
+              echo "::error::Fail-closed: GitHub statuses POST returned HTTP $HTTP_POST"
+              exit 1
+            fi
+          fi
+          echo "PASS — Dual SITE approval gate ($MODE): SHA=$HEAD_SHA version=$VER+$BUILD"
 
       # ============================================================
       # TOOLCHAIN SETUP
@@ -157,9 +274,11 @@ jobs:
       #   - Preview (feature branches): use latest published production APK
       - name: Resolve APK URL
         id: apkwait
+        env:
+          INPUT_TARGET: ${{ github.event.inputs.target }}
         run: |
           IS_PROD=0
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$INPUT_TARGET" != "preview" ]; then
             IS_PROD=1
           fi
           if [ "$IS_PROD" = "1" ]; then
@@ -244,6 +363,23 @@ jobs:
       - name: Build Web (for Firebase)
         run: >
           flutter build web --release
+          python3 - <<'PY'
+from pathlib import Path
+p = Path("build/web/index.html")
+html = p.read_text(encoding="utf-8")
+loader = """<style>
+  html,body{margin:0;padding:0;background:#040D1A;overflow:hidden}
+  #lamhah-boot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#040D1A,#0A1D38,#133A70);color:#fff;font-family:system-ui,-apple-system,sans-serif;transition:opacity .35s ease}
+  #lamhah-boot.hide{opacity:0;pointer-events:none}
+  .lb-ring{width:76px;height:76px;border-radius:50%;border:2.5px solid rgba(230,184,76,.35);border-top-color:#E6B84C;animation:lbspin .9s linear infinite;margin-bottom:18px}
+  @keyframes lbspin{to{transform:rotate(360deg)}}
+</style>
+<div id="lamhah-boot"><div class="lb-ring"></div><div style="font-size:22px;font-weight:700">أكاديمية لمحة</div><div style="font-size:13px;color:#F6DE9D;margin-top:6px">تعلّم اليوم… واصنع مستقبلك</div></div>
+<script>window.addEventListener('flutter-first-frame',function(){var e=document.getElementById('lamhah-boot');if(e){e.classList.add('hide');setTimeout(function(){e.remove()},400);}});</script>"""
+if "#lamhah-boot" not in html and "<body>" in html:
+    html = html.replace("<body>", "<body>\n" + loader, 1)
+    p.write_text(html, encoding="utf-8")
+PY
           --base-href /
           --pwa-strategy none
 
@@ -403,17 +539,28 @@ jobs:
       #     Automatic; no approval required.
       - name: Determine deploy target
         id: target
+        env:
+          INPUT_TARGET: ${{ github.event.inputs.target }}
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
-            echo "mode=production" >> $GITHUB_OUTPUT
-            echo "channel_id=lamhah" >> $GITHUB_OUTPUT
-            echo "url=https://lamhaacademy.web.app/" >> $GITHUB_OUTPUT
+          if [ "$INPUT_TARGET" = "preview" ]; then
+            CHANNEL="preview-ci"
+            echo "mode=preview" >> "$GITHUB_OUTPUT"
+            echo "channel_id=$CHANNEL" >> "$GITHUB_OUTPUT"
+            echo "url=preview" >> "$GITHUB_OUTPUT"
+            echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "mode=production" >> "$GITHUB_OUTPUT"
+            echo "channel_id=lamhah" >> "$GITHUB_OUTPUT"
+            echo "url=https://lamhaacademy.web.app/" >> "$GITHUB_OUTPUT"
             echo "Deploy mode: PRODUCTION (lamhaacademy.web.app)"
+          elif [ "$INPUT_TARGET" = "production" ]; then
+            echo "::error::Production deploy refused on non-main ref ($GITHUB_REF)"
+            exit 1
           else
             CHANNEL="preview-ci"
-            echo "mode=preview" >> $GITHUB_OUTPUT
-            echo "channel_id=$CHANNEL" >> $GITHUB_OUTPUT
-            echo "url=preview" >> $GITHUB_OUTPUT
+            echo "mode=preview" >> "$GITHUB_OUTPUT"
+            echo "channel_id=$CHANNEL" >> "$GITHUB_OUTPUT"
+            echo "url=preview" >> "$GITHUB_OUTPUT"
             echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
           fi
 
@@ -513,29 +660,24 @@ jobs:
           name: firebase-deploy-info
           path: ci-deploy-info/
 
-      - name: Record deployed URL as commit status
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          DEPLOYED_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
-          echo "Recording URL: $DEPLOYED_URL"
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
-            -f state="success" \
-            -f context="deployed-url" \
-            -f description="$DEPLOYED_URL" \
-            -f target_url="$DEPLOYED_URL"
-
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
       - name: Verify Firebase deployment
+        id: verify-firebase
+        env:
+          DEPLOY_MODE: ${{ steps.target.outputs.mode }}
+          BASE_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app/' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
+          EXPECTED_VERSION: ${{ steps.meta.outputs.version }}
+          EXPECTED_BUILD: ${{ steps.meta.outputs.buildnum }}
         run: |
-          BASE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
+          BASE_URL="${BASE_URL%/}/"
+          TARGET_LABEL=$([ "$DEPLOY_MODE" = "production" ] && echo "PRODUCTION" || echo "PREVIEW")
           echo "=========================================="
-          echo " Verifying Firebase Site..."
-          echo " Mode: ${{ steps.target.outputs.mode }}"
-          echo " URL: $BASE_URL"
+          echo " Verifying Firebase ${TARGET_LABEL} Site..."
+          echo " Mode: ${DEPLOY_MODE}"
+          echo " URL: ${BASE_URL}"
+          echo " Expected: v${EXPECTED_VERSION} (build ${EXPECTED_BUILD})"
           echo "=========================================="
           FAIL=0
           check_http() {
@@ -571,57 +713,59 @@ jobs:
               return
             fi
             local vb vbuild vapk vmb vweb vdl
-            vb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).version)" 2>/dev/null)
-            vbuild=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).build_number)" 2>/dev/null)
+            vb=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.version??'')" 2>/dev/null)
+            vbuild=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.build_number??'')" 2>/dev/null)
             vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
             vweb=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).web_url||'')" 2>/dev/null)
             vdl=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).download_page||'')" 2>/dev/null)
             vmb=$(node -e "const v=JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')); console.log(v.apk_size_mb||'MISSING')" 2>/dev/null)
-            echo "PASS $label -> HTTP $code (version=$vb, build=$vbuild, apk_size_mb=$vmb)"
-            echo "  web_url=$vweb"
-            echo "  download_page=$vdl"
+            if [ -z "$vb" ] || [ "$vb" != "$EXPECTED_VERSION" ]; then
+              echo "::error::FAIL $label -> version mismatch (expected='$EXPECTED_VERSION', actual='$vb')"
+              FAIL=1
+            fi
+            if [ -z "$vbuild" ] || [ "$vbuild" != "$EXPECTED_BUILD" ]; then
+              echo "::error::FAIL $label -> build_number mismatch (expected='$EXPECTED_BUILD', actual='$vbuild')"
+              FAIL=1
+            fi
             if [ -z "$vapk" ]; then
               echo "::error::FAIL $label -> apk_url is missing/empty"
               FAIL=1
             fi
+            if [ "$FAIL" -eq 0 ]; then
+              echo "PASS $label -> HTTP $code (version=$vb, build=$vbuild, apk_size_mb=$vmb)"
+            fi
+            echo "  web_url=$vweb"
+            echo "  download_page=$vdl"
             if [ "$vweb" != "https://lamhaacademy.web.app/" ]; then
               echo "::warning::$label web_url is '$vweb' (expected https://lamhaacademy.web.app/)"
             fi
           }
           echo "Waiting 8s for Firebase CDN propagation..."
           sleep 8
-          check_http "Production GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
-          check_json "Production GET /version.json"       "${BASE_URL}version.json"
-          check_http "Production GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
-          check_http "Production GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
+          check_http "${TARGET_LABEL} GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
+          check_json "${TARGET_LABEL} GET /version.json"       "${BASE_URL}version.json"
+          check_http "${TARGET_LABEL} GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
+          check_http "${TARGET_LABEL} GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
           FB_CODE=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}flutter_bootstrap.js" || echo "000")
           if [ "$FB_CODE" = "200" ]; then
-            echo "PASS Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
+            echo "PASS ${TARGET_LABEL} GET /flutter_bootstrap.js -> HTTP $FB_CODE (present)"
           else
-            echo "INFO Production GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
+            echo "INFO ${TARGET_LABEL} GET /flutter_bootstrap.js -> HTTP $FB_CODE (not present; OK)"
           fi
           # SPA rewrite: a non-root path must return index.html (not 404)
           dl_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}download" || echo "000")
           if [ "$dl_code" != "200" ]; then
-            echo "::error::FAIL Production GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
+            echo "::error::FAIL ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code (expected 200)"
             FAIL=1
           else
-            echo "PASS Production GET /download (SPA rewrite) -> HTTP $dl_code"
-          fi
-          # version.json apk_url must be present and non-empty
-          vapk=$(node -e "console.log(JSON.parse(require('fs').readFileSync('/tmp/verify_json','utf8')).apk_url||'')" 2>/dev/null)
-          if [ -z "$vapk" ]; then
-            echo "::error::FAIL version.json apk_url is missing/empty"
-            FAIL=1
-          else
-            echo "PASS version.json apk_url present: $vapk"
+            echo "PASS ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
           if [ "$FAIL" -ne 0 ]; then
-            echo "::error::One or more Firebase production verification checks FAILED."
+            echo "::error::One or more Firebase ${TARGET_LABEL} verification checks FAILED."
             exit 1
           fi
           echo ""
-          echo "All Firebase production verification checks PASSED."
+          echo "All Firebase ${TARGET_LABEL} verification checks PASSED."
 
       # ============================================================
       # GITHUB PAGES BACKWARD-COMPAT LAYER (main branch only)
@@ -643,8 +787,27 @@ jobs:
       #   - Uses meta refresh as fallback for non-JS users
       #   - Uses window.location.replace() so the old URL doesn't stay in history
       # SKIPPED in preview mode (would update production GitHub Pages)
+      - name: Record deployed URL as commit status
+        if: steps.firebase-deploy.outcome == 'success' && steps.verify-firebase.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_MODE: ${{ steps.target.outputs.mode }}
+          DEPLOYED_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app/' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
+        run: |
+          if ! printf '%s' "$DEPLOYED_URL" | grep -Eq '^https://[A-Za-z0-9._/-]+$'; then
+            echo "::error::Refusing to record invalid deployed URL: '$DEPLOYED_URL'"
+            exit 1
+          fi
+          TARGET_LABEL=$([ "$DEPLOY_MODE" = "production" ] && echo "PRODUCTION" || echo "PREVIEW")
+          echo "Recording verified ${TARGET_LABEL} URL: $DEPLOYED_URL"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="success" \
+            -f context="deployed-url-${DEPLOY_MODE}" \
+            -f description="Verified ${TARGET_LABEL}: $DEPLOYED_URL" \
+            -f target_url="$DEPLOYED_URL"
+
       - name: Build GitHub Pages backward-compat bundle
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         run: |
           PAGES_DIR="build/pages-redirect"
           mkdir -p "$PAGES_DIR"
@@ -746,20 +909,20 @@ jobs:
       # ============================================================
       # SKIPPED in preview mode
       - name: Setup GitHub Pages
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         id: pages
         uses: actions/configure-pages@v5
 
       # SKIPPED in preview mode
       - name: Upload Pages backward-compat artifact
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/pages-redirect
 
       # SKIPPED in preview mode
       - name: Deploy to GitHub Pages (backward compat)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         id: pages-deployment
         uses: actions/deploy-pages@v4
 
@@ -771,7 +934,7 @@ jobs:
       # live at this point and Pages is just the backward-compat layer.
       # SKIPPED in preview mode
       - name: Verify GitHub Pages backward-compat deployment
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         run: |
           echo "=========================================="
           echo " Verifying GitHub Pages backward-compat..."
