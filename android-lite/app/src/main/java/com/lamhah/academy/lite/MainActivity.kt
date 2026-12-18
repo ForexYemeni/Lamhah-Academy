@@ -50,11 +50,6 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var splashOverlay: FrameLayout
     private lateinit var offlineOverlay: FrameLayout
-    private lateinit var maintenanceOverlay: FrameLayout
-    private lateinit var maintenanceMessageView: TextView
-    private lateinit var updateBanner: LinearLayout
-    private lateinit var updateMessageView: TextView
-    private var latestUpdateUrl: String = ""
     private var ecgAnimator: ValueAnimator? = null
     private var splashDismissed = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -66,11 +61,11 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val CURRENT_VERSION_CODE = 27
         private const val PREFS_NAME = "lamhah_lite_v6"
+        private const val KEY_LAST_URL = "last_url"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
-            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots,lite_maintenance_mode,lite_maintenance_message,lite_latest_version_code,lite_update_url,lite_update_message"
+            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots"
         private const val SUPABASE_ANON_KEY =
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
         private const val FILE_CHOOSER_REQ = 3001
@@ -104,24 +99,8 @@ class MainActivity : Activity() {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val arr = JSONArray(body)
                     if (arr.length() > 0) {
-                        val obj = arr.getJSONObject(0)
-                        val block = obj.optBoolean("block_screenshots", false)
-                        val maint = obj.optBoolean("lite_maintenance_mode", false)
-                        val maintMsg = obj.optString("lite_maintenance_message", "الأكاديمية في وضع الصيانة حالياً، نعود قريباً.")
-                        val latestVer = obj.optInt("lite_latest_version_code", 1)
-                        val updUrl = obj.optString("lite_update_url", "")
-                        val updMsg = obj.optString("lite_update_message", "يتوفر إصدار أحدث من تطبيق أكاديمية لمحة.")
-                        runOnUiThread {
-                            // #14: Dynamic FLAG_SECURE
-                            applyScreenshotProtection(block)
-                            // #16: Central Maintenance Screen
-                            maintenanceMessageView.text = maintMsg
-                            maintenanceOverlay.visibility = if (maint) View.VISIBLE else View.GONE
-                            // #17: Central In-App Update Banner
-                            latestUpdateUrl = updUrl
-                            updateMessageView.text = updMsg
-                            updateBanner.visibility = if (latestVer > CURRENT_VERSION_CODE) View.VISIBLE else View.GONE
-                        }
+                        val block = arr.getJSONObject(0).optBoolean("block_screenshots", false)
+                        runOnUiThread { applyScreenshotProtection(block) }
                     }
                 }
                 conn.disconnect()
@@ -152,6 +131,25 @@ class MainActivity : Activity() {
             }
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+            // Feature #2: Pull-to-Refresh at top of page (disabled during fullscreen video)
+            setOnTouchListener { v, event ->
+                if (fullscreenView == null && scrollY == 0) {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> pullStartY = event.y
+                        MotionEvent.ACTION_UP -> {
+                            val dy = event.y - pullStartY
+                            if (pullStartY in 1f..dp(180).toFloat() && dy > dp(130)) {
+                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                Toast.makeText(this@MainActivity, "جاري تحديث الصفحة…", Toast.LENGTH_SHORT).show()
+                                reload()
+                            }
+                            pullStartY = 0f
+                        }
+                    }
+                }
+                false
+            }
 
             // Feature #11: PDF & Certificate Downloads with tap-to-open completion notification
             setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
@@ -204,11 +202,13 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    // Feature #7: Save last visited Academy page
+                    if (url.startsWith(ACADEMY_URL)) {
+                        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                            .edit().putString(KEY_LAST_URL, url).apply()
+                    }
                     offlineOverlay.visibility = View.GONE
-                    CookieManager.getInstance().flush()
-                    // On slow mobile connections, Flutter Web (main.dart.js + canvaskit.wasm) is still downloading after index.html finishes.
-                    // Poll gently once per second until Flutter Web finishes runApp() (flt-semantics-placeholder / canvas) so user NEVER sees a white screen!
-                    pollUntilFlutterReady(0)
+                    pollUntilFlutterPainted(0)
                 }
 
                 // Feature #19: Automatic WebView crash recovery (onRenderProcessGone)
@@ -298,14 +298,8 @@ class MainActivity : Activity() {
         webView = createConfiguredWebView()
         rootLayout.addView(webView)
 
-        updateBanner = buildUpdateBanner()
-        rootLayout.addView(updateBanner)
-
         offlineOverlay = buildLuxuryOfflineOverlay()
         rootLayout.addView(offlineOverlay)
-
-        maintenanceOverlay = buildLuxuryMaintenanceOverlay()
-        rootLayout.addView(maintenanceOverlay)
 
         splashOverlay = buildLuxurySplashOverlay()
         rootLayout.addView(splashOverlay)
@@ -314,32 +308,16 @@ class MainActivity : Activity() {
 
         registerNetworkMonitor()
 
+        // Feature #5 & #7 & #13: Handle Deep Link / App Shortcut / Last Visited URL
         val deepLinkUrl = intent?.dataString?.takeIf { it.startsWith(ACADEMY_URL) }
-        val startUrl = deepLinkUrl ?: ACADEMY_URL
+        val startUrl = deepLinkUrl ?: prefs.getString(KEY_LAST_URL, ACADEMY_URL) ?: ACADEMY_URL
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            // Safety cap (35s) for very slow mobile connections
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 35_000L)
-        }
-    }
-
-    private fun pollUntilFlutterReady(attempt: Int) {
-        if (splashDismissed || attempt > 35) {
-            dismissSplashSmoothly()
-            return
-        }
-        webView.evaluateJavascript(
-            "(function(){return !!(document.querySelector('flt-semantics-placeholder') || (document.querySelector('canvas') && document.querySelector('canvas').width > 100));})();"
-        ) { res ->
-            if (res == "true") {
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 800L)
-            } else {
-                mainHandler.postDelayed({ pollUntilFlutterReady(attempt + 1) }, 1000L)
-            }
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 12_000L)
         }
     }
 
@@ -388,17 +366,15 @@ class MainActivity : Activity() {
     }
 
     private fun pollUntilFlutterPainted(attempt: Int) {
-        if (splashDismissed || attempt > 50) {
+        if (splashDismissed || attempt > 30) {
             dismissSplashSmoothly()
             return
         }
-        // Wait until Flutter Web creates its non-zero <canvas> AND finishes bootstrapping
         webView.evaluateJavascript(
-            "(function(){var c=document.querySelector('canvas');return !!(c && c.width > 100 && c.height > 100);})();"
+            "(function(){return !!(document.querySelector('flutter-view,flt-glass-pane') && document.querySelector('flutter-view,flt-glass-pane').getBoundingClientRect().height > 100);})();"
         ) { res ->
             if (res == "true") {
-                // Give Flutter Web 2800ms after canvas creation to finish fonts + Supabase session + first real paint
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 2800L)
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 400L)
             } else {
                 mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
@@ -416,121 +392,6 @@ class MainActivity : Activity() {
                 splashOverlay.visibility = View.GONE
             }
             .start()
-    }
-
-    private fun buildUpdateBanner(): LinearLayout {
-        val bannerBg = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.parseColor("#0D2345"), Color.parseColor("#133A70"))
-        ).apply {
-            setStroke(dp(1), Color.parseColor("#E6B84C"))
-            cornerRadius = dp(14).toFloat()
-        }
-        val row = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            background = bannerBg
-            setPadding(dp(14), dp(10), dp(14), dp(10))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP
-            ).apply { setMargins(dp(12), dp(12), dp(12), 0) }
-            visibility = View.GONE
-            elevation = dp(10).toFloat()
-        }
-        updateMessageView = TextView(this).apply {
-            text = "يتوفر إصدار أحدث من تطبيق أكاديمية لمحة."
-            setTextColor(Color.WHITE)
-            textSize = 13f
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val btnBg = GradientDrawable().apply {
-            setColor(Color.parseColor("#E6B84C"))
-            cornerRadius = dp(10).toFloat()
-        }
-        val dlBtn = TextView(this).apply {
-            text = "تحديث"
-            setTextColor(Color.parseColor("#040D1A"))
-            textSize = 13f
-            setTypeface(typeface, Typeface.BOLD)
-            background = btnBg
-            setPadding(dp(14), dp(6), dp(14), dp(6))
-            setOnClickListener {
-                if (latestUpdateUrl.startsWith("http")) {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestUpdateUrl)))
-                }
-            }
-        }
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            setTextColor(Color.parseColor("#F6DE9D"))
-            textSize = 15f
-            setPadding(dp(10), dp(4), dp(4), dp(4))
-            setOnClickListener { row.visibility = View.GONE }
-        }
-        row.addView(dlBtn)
-        row.addView(updateMessageView)
-        row.addView(closeBtn)
-        return row
-    }
-
-    private fun buildLuxuryMaintenanceOverlay(): FrameLayout {
-        val bg = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#040D1A"), Color.parseColor("#0A1D38"))
-        )
-        val box = FrameLayout(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-            background = bg
-            visibility = View.GONE
-        }
-        val col = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(28), dp(28), dp(28), dp(28))
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-            )
-        }
-        col.addView(TextView(this).apply {
-            text = "صيانة مجدولة — أكاديمية لمحة"
-            setTextColor(Color.WHITE)
-            textSize = 21f
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-        })
-        maintenanceMessageView = TextView(this).apply {
-            text = "الأكاديمية في وضع الصيانة حالياً، نعود قريباً."
-            setTextColor(Color.parseColor("#F6DE9D"))
-            textSize = 14.5f
-            gravity = Gravity.CENTER
-            setPadding(0, dp(12), 0, dp(24))
-        }
-        col.addView(maintenanceMessageView)
-        val retryBg = GradientDrawable(
-            GradientDrawable.Orientation.LEFT_RIGHT,
-            intArrayOf(Color.parseColor("#F3C969"), Color.parseColor("#D49B2A"))
-        ).apply { cornerRadius = dp(14).toFloat() }
-        col.addView(TextView(this).apply {
-            text = "تحديث الحالة"
-            setTextColor(Color.parseColor("#040D1A"))
-            textSize = 15f
-            setTypeface(typeface, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            background = retryBg
-            setPadding(dp(28), dp(12), dp(28), dp(12))
-            setOnClickListener {
-                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                syncCentralSettingsAsync()
-            }
-        })
-        box.addView(col)
-        return box
     }
 
     private fun buildLuxuryOfflineOverlay(): FrameLayout {
