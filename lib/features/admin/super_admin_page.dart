@@ -1027,6 +1027,42 @@ class _SiteManagementTabState extends State<SiteManagementTab> {
             _textSetting('agreement_terms', 'شروط الاستخدام', Icons.description_rounded, lines: 6),
           ]),
           const SizedBox(height: 12),
+          // Android Lite Security — Central Screenshot Protection (Super Admin Only)
+          _sectionCard(Icons.security_rounded, 'حماية تطبيق Android', [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(
+                settings['block_screenshots'] == true
+                    ? Icons.no_photography_rounded
+                    : Icons.photo_camera_outlined,
+                color: settings['block_screenshots'] == true ? Colors.red.shade700 : LamhahColors.emerald,
+              ),
+              title: const Text('منع تصوير الشاشة', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                settings['block_screenshots'] == true
+                    ? 'الحالة الحالية: مفعّل — يُمنع تصوير الشاشة وتسجيلها عبر FLAG_SECURE لجميع المستخدمين'
+                    : 'الحالة الحالية: معطّل — يُسمح بتصوير الشاشة وتسجيلها بشكل طبيعي',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              value: settings['block_screenshots'] == true,
+              onChanged: (val) async {
+                try {
+                  await supabase.from('platform_settings').update({'block_screenshots': val}).eq('id', 1);
+                  if (!mounted) return;
+                  setState(() => settings['block_screenshots'] = val);
+                  showMessage(
+                    context,
+                    val
+                        ? 'تم تفعيل «منع تصوير الشاشة» وحفظه مركزياً ✓'
+                        : 'تم تعطيل «منع تصوير الشاشة» والسماح بالتصوير ✓',
+                  );
+                } catch (e) {
+                  if (mounted) showMessage(context, 'تعذّر حفظ الإعداد: $e', isError: true);
+                }
+              },
+            ),
+          ]),
+          const SizedBox(height: 12),
           // Announcements (moved to Members section in the unified panel — hidden here when embedded)
           if (widget.includeAnnouncements)
           Card(

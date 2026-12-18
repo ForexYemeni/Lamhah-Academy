@@ -57,8 +57,12 @@ import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
 
 private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-private const val APP_VERSION_NAME = "5.1.0-lite"
-private const val APP_VERSION_CODE = 15
+private const val SUPABASE_REST_SETTINGS_URL =
+    "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots"
+private const val SUPABASE_ANON_KEY =
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDczMDgsImV4cCI6MjA4NzAyMzMwOH0.L8kX_u_mG3q7vG5W5S-Z-Z9Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5"
+private const val APP_VERSION_NAME = "5.2.0-lite"
+private const val APP_VERSION_CODE = 16
 
 private val ObsidianNavy = Color(0xFF040D1A)
 private val DeepNavy = Color(0xFF0A1D38)
@@ -68,10 +72,10 @@ private val SoftGold = Color(0xFFF6DE9D)
 
 /**
  * Central admin-controlled configuration for Lamhah Lite.
- * Safe defaults apply automatically when offline or before Supabase columns are added.
+ * blockScreenshots defaults to false — NEVER hardcoded ON. Controlled centrally by Super Admin.
  */
 data class LiteAdminConfig(
-    val blockScreenshots: Boolean = true,
+    val blockScreenshots: Boolean = false,
     val blockCopy: Boolean = false,
     val allowExternalLinks: Boolean = true,
     val forcedTheme: String = "none", // "none" | "light" | "dark"
@@ -92,7 +96,44 @@ class MainActivity : ComponentActivity() {
     private var onPageReadyCallback: (() -> Unit)? = null
     private var onOfflineErrorCallback: ((Boolean) -> Unit)? = null
     private var onFullscreenChangedCallback: ((Boolean) -> Unit)? = null
+    private var onRemoteConfigUpdated: ((LiteAdminConfig) -> Unit)? = null
     private var currentAdminConfig = LiteAdminConfig()
+
+    private fun syncCentralSettingsAsync() {
+        Thread {
+            try {
+                val conn = (URL(SUPABASE_REST_SETTINGS_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("apikey", SUPABASE_ANON_KEY)
+                    setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+                }
+                if (conn.responseCode in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val arr = JSONArray(body)
+                    if (arr.length() > 0) {
+                        val obj = arr.getJSONObject(0)
+                        val block = obj.optBoolean("block_screenshots", false)
+                        val updated = currentAdminConfig.copy(blockScreenshots = block)
+                        currentAdminConfig = updated
+                        runOnUiThread {
+                            applyScreenshotProtection(block)
+                            onRemoteConfigUpdated?.invoke(updated)
+                        }
+                    }
+                }
+                conn.disconnect()
+            } catch (_: Exception) {
+                // Keep last known safe state (default false) if offline
+            }
+        }.start()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncCentralSettingsAsync()
+    }
 
     companion object {
         private const val FILE_CHOOSER_REQ = 3001
@@ -321,24 +362,7 @@ class MainActivity : ComponentActivity() {
                             LuxuryStatusOverlay(
                                 icon = Icons.Rounded.Build,
                                 title = "وضع الصيانة",
-                                message = adminConfig.maintenanceMessage,
-                                actionLabel = "إعادة المحاولة",
-                                onAction = { webView.reload() }
-                            )
-                        } else if (!adminConfig.allowOldVersions && APP_VERSION_CODE < adminConfig.minVersionCode) {
-                            LuxuryStatusOverlay(
-                                icon = Icons.Rounded.SystemUpdate,
-                                title = "تحديث مطلوب",
-                                message = adminConfig.updateMessage,
-                                actionLabel = "إغلاق",
-                                onAction = { finish() }
-                            )
-                        } else if (isOffline) {
-                            LuxuryStatusOverlay(
-                                icon = Icons.Rounded.WifiOff,
-                                title = "تعذّر الاتصال بالإنترنت",
-                                message = "تحقّق من اتصالك بالشبكة ثم أعد المحاولة للعودة إلى أكاديمية لمحة.",
-                                actionLabel = "إعادة المحاولة",
+                        
                                 onAction = {
                                     isOffline = false
                                     webView.loadUrl(ACADEMY_URL)
@@ -651,6 +675,32 @@ private fun CinematicMedicalSplash() {
                     contentDescription = "شعار لمحة",
                     modifier = Modifier.size(104.dp).clip(CircleShape)
                 )
+            }
+            Spacer(Modifier.height(20.dp))
+            Text("أكاديمية لمحة", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            Spacer(Modifier.height(6.dp))
+            Text("تعلّم اليوم… واصنع مستقبلك", color = SoftGold, fontSize = 14.sp, textAlign = TextAlign.Center)
+            Spacer(Modifier.height(20.dp))
+            Canvas(modifier = Modifier.width(220.dp).height(44.dp)) {
+                val mid = size.height * 0.55f
+                val cx = size.width * (0.18f + 0.64f * phase)
+                val p = Path().apply {
+                    moveTo(0f, mid)
+                    lineTo((cx - 75f).coerceAtLeast(0f), mid)
+                    lineTo(cx - 45f, mid - 12f)
+                    lineTo(cx - 25f, mid + 10f)
+                    lineTo(cx - 8f, mid - 40f)
+                    lineTo(cx + 10f, mid + 26f)
+                    lineTo(cx + 28f, mid - 14f)
+                    lineTo(cx + 50f, mid)
+                    lineTo(size.width, mid)
+                }
+                drawPath(p, color = LuxuryGold, style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
+            }
+        }
+    }
+}
+          )
             }
             Spacer(Modifier.height(20.dp))
             Text("أكاديمية لمحة", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
