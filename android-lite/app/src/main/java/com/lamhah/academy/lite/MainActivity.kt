@@ -296,9 +296,9 @@ class MainActivity : ComponentActivity() {
             }
             if (savedInstanceState != null) {
                 restoreState(savedInstanceState)
-            } else {
-                loadUrl(ACADEMY_URL)
             }
+            // IMPORTANT: Do NOT call loadUrl() here while WebView is detached (0x0 viewport breaks Flutter Web CanvasKit!).
+            // loadUrl() is called via webView.post {} right after AndroidView attaches it with full screen dimensions.
         }
 
         setContent {
@@ -362,9 +362,17 @@ class MainActivity : ComponentActivity() {
                     else lightColorScheme(primary = RoyalBlue)
                 ) {
                     Box(Modifier.fillMaxSize()) {
-                        // 100% Full-Screen Official Website — zero extra bars or drawers
+                        // 100% Full-Screen Official Website — loadUrl runs ONLY after WebView is attached with real dimensions
                         AndroidView(
-                            factory = { webView },
+                            factory = {
+                                webView.apply {
+                                    post {
+                                        if (url.isNullOrBlank()) {
+                                            loadUrl(ACADEMY_URL)
+                                        }
+                                    }
+                                }
+                            },
                             modifier = Modifier.fillMaxSize()
                         )
 
