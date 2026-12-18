@@ -118,6 +118,8 @@ data class BentoItem(
     val subtitle: String,
     val icon: ImageVector,
     val accent: Color,
+    val sectionKey: String = "home",
+    val matchKeyword: String = "",
     val openDrawer: Boolean = false
 )
 
@@ -387,6 +389,30 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private fun navigateToAcademySection(webView: WebView, sectionKey: String, keyword: String) {
+    val safeKey = sectionKey.replace("'", "")
+    val safeKw = keyword.replace("'", "")
+    val js = """
+        (function(){
+          try {
+            window.location.hash = '#/section/$safeKey';
+            window.dispatchEvent(new CustomEvent('lamhah-navigate', { detail: { section: '$safeKey', keyword: '$safeKw' } }));
+            if ('$safeKw'.length > 0) {
+              var nodes = document.querySelectorAll('flt-semantics, [role="button"], button, a');
+              for (var i = 0; i < nodes.length; i++) {
+                var txt = (nodes[i].getAttribute('aria-label') || nodes[i].innerText || '').trim();
+                if (txt.indexOf('$safeKw') !== -1) {
+                  nodes[i].click();
+                  break;
+                }
+              }
+            }
+          } catch(e) {}
+        })();
+    """.trimIndent()
+    webView.evaluateJavascript(js, null)
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun LamhahMainScaffold(
@@ -408,9 +434,10 @@ private fun LamhahMainScaffold(
         drawerContent = {
             LamhahDrawerContent(
                 profile = userProfile,
-                onNavigateAcademy = {
+                onNavigateSection = { sectionKey, keyword ->
                     scope.launch { drawerState.close() }
                     onOpenAcademy()
+                    navigateToAcademySection(webView, sectionKey, keyword)
                 },
                 onOpenSettings = {
                     scope.launch { drawerState.close() }
@@ -515,6 +542,10 @@ private fun LamhahMainScaffold(
                     NativeLuxuryMedicalHome(
                         isDark = isDark,
                         onOpenAcademy = onOpenAcademy,
+                        onOpenSection = { sectionKey, keyword ->
+                            onOpenAcademy()
+                            navigateToAcademySection(webView, sectionKey, keyword)
+                        },
                         onOpenDrawer = {
                             onDrawerOpening()
                             scope.launch { drawerState.open() }
@@ -531,18 +562,19 @@ private fun LamhahMainScaffold(
 private fun NativeLuxuryMedicalHome(
     isDark: Boolean,
     onOpenAcademy: () -> Unit,
+    onOpenSection: (String, String) -> Unit,
     onOpenDrawer: () -> Unit
 ) {
     val bentoItems = remember {
         listOf(
-            BentoItem("الدورات الطبية", "تصفح الدورات ودوراتي", Icons.Rounded.School, Color(0xFF3B82F6)),
-            BentoItem("الأطلس الطبي", "التشريح والصور التفاعلية", Icons.Rounded.Biotech, Color(0xFF10B981)),
-            BentoItem("الحالات الطبية", "مناقشة الحالات السريرية", Icons.Rounded.MedicalServices, Color(0xFFEC4899)),
-            BentoItem("مكتبة المعرفة", "ملفات PDF ومراجع طبية", Icons.Rounded.MenuBook, Color(0xFFF59E0B)),
-            BentoItem("المساعد الذكي", "الذكاء الاصطناعي الطبي", Icons.Rounded.AutoAwesome, Color(0xFF8B5CF6)),
-            BentoItem("الجلسات المباشرة", "بث حي مع المدربين", Icons.Rounded.LiveTv, Color(0xFFEF4444)),
-            BentoItem("مجتمع لمحة", "تفاعل الطلاب والأطباء", Icons.Rounded.Forum, Color(0xFF06B6D4)),
-            BentoItem("القائمة الذكية", "حسب دورك وصلاحياتك", Icons.Rounded.AdminPanelSettings, LuxuryGold, openDrawer = true)
+            BentoItem("الدورات الطبية", "تصفح الدورات ودوراتي", Icons.Rounded.School, Color(0xFF3B82F6), "courses", "الدورات"),
+            BentoItem("الأطلس الطبي", "التشريح والصور التفاعلية", Icons.Rounded.Biotech, Color(0xFF10B981), "atlas", "الأطلس"),
+            BentoItem("الحالات الطبية", "مناقشة الحالات السريرية", Icons.Rounded.MedicalServices, Color(0xFFEC4899), "medical_cases", "الحالات الطبية"),
+            BentoItem("مكتبة المعرفة", "ملفات PDF ومراجع طبية", Icons.Rounded.MenuBook, Color(0xFFF59E0B), "library", "المكتبة"),
+            BentoItem("المساعد الذكي", "الذكاء الاصطناعي الطبي", Icons.Rounded.AutoAwesome, Color(0xFF8B5CF6), "ai", "الذكي"),
+            BentoItem("الجلسات المباشرة", "بث حي مع المدربين", Icons.Rounded.LiveTv, Color(0xFFEF4444), "live", "الجلسات المباشرة"),
+            BentoItem("مجتمع لمحة", "تفاعل الطلاب والأطباء", Icons.Rounded.Forum, Color(0xFF06B6D4), "community", "المجتمع"),
+            BentoItem("القائمة الذكية", "حسب دورك وصلاحياتك", Icons.Rounded.AdminPanelSettings, LuxuryGold, "drawer", "", openDrawer = true)
         )
     }
 
@@ -627,7 +659,10 @@ private fun NativeLuxuryMedicalHome(
         ) {
             items(bentoItems) { item ->
                 ElevatedCard(
-                    onClick = { if (item.openDrawer) onOpenDrawer() else onOpenAcademy() },
+                    onClick = {
+                        if (item.openDrawer) onOpenDrawer()
+                        else onOpenSection(item.sectionKey, item.matchKeyword)
+                    },
                     shape = RoundedCornerShape(20.dp),
                     colors = CardDefaults.elevatedCardColors(
                         containerColor = MaterialTheme.colorScheme.surface
@@ -671,7 +706,7 @@ private fun NativeLuxuryMedicalHome(
 @Composable
 private fun LamhahDrawerContent(
     profile: LiveUserProfile,
-    onNavigateAcademy: () -> Unit,
+    onNavigateSection: (String, String) -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val roleLabel = when (profile.role) {
@@ -759,7 +794,7 @@ private fun LamhahDrawerContent(
                 NavigationDrawerItem(
                     label = { Text(title, fontSize = 14.sp) },
                     selected = false,
-                    onClick = onNavigateAcademy,
+                    onClick = { onNavigateSection(title, title.split(" ").firstOrNull() ?: title) },
                     icon = { Icon(icon, contentDescription = title) },
                     modifier = Modifier.padding(vertical = 2.dp)
                 )
