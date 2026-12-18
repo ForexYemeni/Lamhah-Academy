@@ -71,3 +71,25 @@ jobs:
           name: lamhah-academy-lite-apk
           path: android-lite/lamhah-academy-lite.apk
           retention-days: 30
+
+      - name: Publish Official GitHub Release (when requested)
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -oP 'versionName\s+"\K[^"]+' android-lite/app/build.gradle)
+          CODE=$(grep -oP 'versionCode\s+\K[0-9]+' android-lite/app/build.gradle)
+          TAG="v${VER}"
+          FILE="android-lite/lamhah-academy-lite-${TAG}.apk"
+          cp android-lite/lamhah-academy-lite.apk "$FILE"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$FILE" --clobber
+          else
+            gh release create "$TAG" "$FILE" \
+              --target main \
+              --title "Lamhah Academy Lite ${TAG} (Build ${CODE}) — Official Android Release" \
+              --notes "الإصدار الرسمي المعتمد لتطبيق **أكاديمية لمحة Lite** على أندرويد (Build ${CODE}).
+          - **معرّف الحزمة:** \`com.lamhah.academy.lite\`
+          - **التوقيع الرسمي:** موقّع بمفتاح التوقيع الرسمي المعتمد من GitHub Secrets لدعم التحديثات المستقبلية السلسة.
+          - **الموقع الرسمي:** https://lamhaacademy.web.app/"
+          fi
