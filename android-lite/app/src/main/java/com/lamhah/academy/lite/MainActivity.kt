@@ -66,7 +66,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val CURRENT_VERSION_CODE = 25
+        private const val CURRENT_VERSION_CODE = 26
         private const val PREFS_NAME = "lamhah_lite_v6"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
@@ -206,7 +206,8 @@ class MainActivity : Activity() {
                     super.onPageFinished(view, url)
                     offlineOverlay.visibility = View.GONE
                     CookieManager.getInstance().flush()
-                    dismissSplashSmoothly()
+                    // Keep luxury splash visible for 3.2s after HTML finishes so Flutter Web paints its real UI behind it
+                    mainHandler.postDelayed({ dismissSplashSmoothly() }, 3200L)
                 }
 
                 // Feature #19: Automatic WebView crash recovery (onRenderProcessGone)
@@ -320,7 +321,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 2400L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 8000L)
         }
     }
 
