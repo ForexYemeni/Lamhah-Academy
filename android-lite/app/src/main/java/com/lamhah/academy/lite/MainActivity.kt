@@ -679,39 +679,44 @@ class MainActivity : Activity() {
     private fun showSettingsDialog() {
         val prefs = getSharedPreferences("lamhah_lite_prefs", Context.MODE_PRIVATE)
         var hapticsEnabled = prefs.getBoolean("haptics_enabled", true)
+        var darkTheme = prefs.getBoolean("dark_theme", true)
+        var notificationsEnabled = prefs.getBoolean("notifications_enabled", true)
+        val qualities = arrayOf("تلقائي", "عالية (HD)", "توفير البيانات")
+        var qualityIdx = prefs.getInt("media_quality_idx", 0).coerceIn(0, qualities.lastIndex)
 
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
+        val scroll = android.widget.ScrollView(this)
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
             background = GradientDrawable().apply {
                 setColor(COLOR_NAVY_DEEP)
-                cornerRadius = dp(20f).toFloat()
+                cornerRadius = dp(22f).toFloat()
                 setStroke(dp(1.5f), COLOR_GOLD)
             }
-            setPadding(dp(22f), dp(20f), dp(22f), dp(18f))
+            setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
         }
 
         val title = TextView(this).apply {
-            text = "⚙️ إعدادات Lamhah Lite"
+            text = "⚙️ إعدادات أكاديمية لمحة Lite"
             setTextColor(COLOR_GOLD)
-            textSize = 19f
+            textSize = 18.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(10f))
+            setPadding(0, 0, 0, dp(8f))
         }
         card.addView(title)
 
         val connLabel = TextView(this).apply {
             val online = isNetworkConnected()
-            text = if (online) "🟢 حالة الاتصال: متصل بالإنترنت" else "🔴 حالة الاتصال: غير متصل"
+            text = if (online) "🟢 متصل بالإنترنت • الإصدار 1.9.0-lite (Build 5)" else "🔴 غير متصل بالإنترنت • 1.9.0-lite"
             setTextColor(if (online) Color.parseColor("#86EFAC") else Color.parseColor("#FCA5A5"))
-            textSize = 13.5f
+            textSize = 12.5f
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(14f))
+            setPadding(0, 0, 0, dp(12f))
         }
         card.addView(connLabel)
 
@@ -733,11 +738,43 @@ class MainActivity : Activity() {
             }
         }
 
+        lateinit var themeBtn: Button
+        themeBtn = addSettingBtn(
+            if (darkTheme) "🌙 المظهر: داكن (كحلي ملكي)" else "☀️ المظهر: فاتح",
+            COLOR_NAVY, COLOR_WHITE
+        ) {
+            darkTheme = !darkTheme
+            prefs.edit().putBoolean("dark_theme", darkTheme).apply()
+            themeBtn.text = if (darkTheme) "🌙 المظهر: داكن (كحلي ملكي)" else "☀️ المظهر: فاتح"
+            bottomNavBar.setBackgroundColor(if (darkTheme) COLOR_NAVY_DEEP else COLOR_BLUE)
+            Toast.makeText(this, "تم تحديث المظهر بنجاح", Toast.LENGTH_SHORT).show()
+        }
+        card.addView(themeBtn)
+
+        lateinit var notifBtn: Button
+        notifBtn = addSettingBtn(
+            if (notificationsEnabled) "🔔 الإشعارات: مفعّلة" else "🔕 الإشعارات: متوقفة",
+            COLOR_NAVY, COLOR_WHITE
+        ) {
+            notificationsEnabled = !notificationsEnabled
+            prefs.edit().putBoolean("notifications_enabled", notificationsEnabled).apply()
+            notifBtn.text = if (notificationsEnabled) "🔔 الإشعارات: مفعّلة" else "🔕 الإشعارات: متوقفة"
+        }
+        card.addView(notifBtn)
+
+        lateinit var qualityBtn: Button
+        qualityBtn = addSettingBtn("🎬 جودة العرض: ${qualities[qualityIdx]}", COLOR_NAVY, COLOR_WHITE) {
+            qualityIdx = (qualityIdx + 1) % qualities.size
+            prefs.edit().putInt("media_quality_idx", qualityIdx).apply()
+            qualityBtn.text = "🎬 جودة العرض: ${qualities[qualityIdx]}"
+            webView.settings.cacheMode = if (qualityIdx == 2) WebSettings.LOAD_CACHE_ELSE_NETWORK else WebSettings.LOAD_DEFAULT
+        }
+        card.addView(qualityBtn)
+
         lateinit var hapticsBtn: Button
         hapticsBtn = addSettingBtn(
             if (hapticsEnabled) "📳 الاهتزاز والمؤثرات: مفعّل" else "🔕 الاهتزاز والمؤثرات: معطّل",
-            COLOR_NAVY,
-            COLOR_WHITE
+            COLOR_NAVY, COLOR_WHITE
         ) {
             hapticsEnabled = !hapticsEnabled
             prefs.edit().putBoolean("haptics_enabled", hapticsEnabled).apply()
@@ -745,28 +782,45 @@ class MainActivity : Activity() {
         }
         card.addView(hapticsBtn)
 
-        card.addView(addSettingBtn("📡 فحص الاتصال الآن", COLOR_BLUE, COLOR_WHITE) {
-            val online = isNetworkConnected()
-            connLabel.text = if (online) "🟢 حالة الاتصال: متصل بالإنترنت" else "🔴 حالة الاتصال: غير متصل"
-            connLabel.setTextColor(if (online) Color.parseColor("#86EFAC") else Color.parseColor("#FCA5A5"))
-            Toast.makeText(this, if (online) "الاتصال بالإنترنت ممتاز" else "لا يوجد اتصال بالإنترنت", Toast.LENGTH_SHORT).show()
+        card.addView(addSettingBtn("📥 مدير التنزيلات", COLOR_BLUE, COLOR_WHITE) {
+            dialog.dismiss()
+            try {
+                startActivity(Intent(DownloadManager.ACTION_VIEW_DOWNLOADS))
+            } catch (_: Exception) {
+                Toast.makeText(this, "افتح تطبيق الملفات ← التنزيلات", Toast.LENGTH_SHORT).show()
+            }
         })
 
-        card.addView(addSettingBtn("🧹 مسح ذاكرة التخزين المؤقت (Cache)", COLOR_NAVY, COLOR_GOLD) {
+        card.addView(addSettingBtn("🧹 مسح الملفات المؤقتة (دون تسجيل خروج)", COLOR_NAVY, COLOR_GOLD) {
             webView.clearCache(true)
-            Toast.makeText(this, "تم مسح ذاكرة التخزين المؤقت بنجاح", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "تم مسح الملفات المؤقتة بنجاح", Toast.LENGTH_SHORT).show()
             dialog.dismiss()
             webView.reload()
         })
 
-        card.addView(addSettingBtn("🔄 إعادة تحميل التطبيق", COLOR_GOLD, COLOR_NAVY_DEEP) {
+        card.addView(addSettingBtn("🔒 سياسة الخصوصية والدعم", COLOR_NAVY, COLOR_WHITE) {
             dialog.dismiss()
-            webView.reload()
+            webView.loadUrl("${ACADEMY_URL}#/privacy")
         })
 
-        dialog.setContentView(card)
+        card.addView(addSettingBtn("ℹ️ حول أكاديمية لمحة Lite", COLOR_NAVY, COLOR_GOLD_SOFT) {
+            dialog.dismiss()
+            showAboutDialog()
+        })
+
+        card.addView(addSettingBtn("🚪 تسجيل الخروج", Color.parseColor("#7F1D1D"), COLOR_WHITE) {
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            webView.clearCache(true)
+            Toast.makeText(this, "تم تسجيل الخروج بنجاح", Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+            webView.loadUrl(ACADEMY_URL)
+        })
+
+        scroll.addView(card)
+        dialog.setContentView(scroll)
         dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.90).toInt(),
+            (resources.displayMetrics.widthPixels * 0.92).toInt(),
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
         dialog.show()
