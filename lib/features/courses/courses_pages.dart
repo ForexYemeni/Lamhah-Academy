@@ -203,92 +203,196 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     loadCatalog();
   }
 
+  static final Map<String, Map<String, dynamic>> _catalogMemoryCache = {};
+
   Future<void> loadCatalog() async {
-    setState(() => loading = true);
+    final user = supabase.auth.currentUser;
+    final uid = user?.id;
+    final cacheKey = '${uid ?? 'guest'}_${widget.myLibraryOnly}';
+    final cached = _catalogMemoryCache[cacheKey];
+    if (cached != null) {
+      setState(() {
+        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+        courses = List<Map<String, dynamic>>.from(cached['courses'] as List);
+        enrolledCourseIds = Set<String>.from(cached['enrolled'] as Set);
+        favoriteIds = Set<String>.from(cached['favorites'] as Set);
+        instructorNames = Map<String, String>.from(cached['instructors'] as Map);
+        avgRatings = Map<String, double>.from(cached['avgRatings'] as Map);
+        reviewCounts = Map<String, int>.from(cached['reviewCounts'] as Map);
+        progressByCourse = Map<String, double>.from(cached['progress'] as Map);
+        totalLessonsByCourse = Map<String, int>.from(cached['totalLessons'] as Map);
+        loading = false;
+      });
+    } else {
+      setState(() => loading = true);
+    }
+
     try {
-      final user = supabase.auth.currentUser;
-      final uid = user?.id;
-
-      final catRows = await supabase
-          .from('categories')
-          .select('id, name')
-          .eq('is_active', true)
-          .order('sort_order', ascending: true);
-
+      List<dynamic> catRows = [];
       final enrolledSet = <String>{};
       final favSet = <String>{};
-
-      if (uid != null) {
-        final enrollRows = await supabase
-            .from('enrollments')
-            .select('course_id')
-            .eq('student_id', uid)
-            .not('course_id', 'is', null)
-            .inFilter('status', ['active', 'completed']);
-        for (final e in (enrollRows as List)) {
-          final cid = e['course_id']?.toString();
-          if (cid != null && cid.isNotEmpty && cid != 'null') {
-            enrolledSet.add(cid);
-          }
-        }
-
-        final favRows = await supabase
-            .from('course_favorites')
-            .select('course_id')
-            .eq('student_id', uid);
-        favSet.addAll(
-          (favRows as List).map((e) => e['course_id'].toString()),
-        );
-      }
-
       List<Map<String, dynamic>> courseList = [];
-      if (!widget.myLibraryOnly || enrolledSet.isNotEmpty) {
-        var query = supabase
+
+      // Batch 1: run core queries IN PARALLEL (1 round-trip instead of 4!)
+      await Future.wait([
+        () async {
+          catRows = await supabase
+              .from('categories')
+              .select('id, name')
+              .eq('is_active', true)
+              .order('sort_order', ascending: true);
+        }(),
+        if (uid != null)
+          () async {
+            final enrollRows = await supabase
+                .from('enrollments')
+                .select('course_id')
+                .eq('student_id', uid)
+                .not('course_id', 'is', null)
+                .inFilter('status', ['active', 'completed']);
+            for (final e in (enrollRows as List)) {
+              final cid = e['course_id']?.toString();
+              if (cid != null && cid.isNotEmpty && cid != 'null') {
+                enrolledSet.add(cid);
+              }
+            }
+          }(),
+        if (uid != null)
+          () async {
+            final favRows = await supabase
+                .from('course_favorites')
+                .select('course_id')
+                .eq('student_id', uid);
+            favSet.addAll(
+              (favRows as List).map((e) => e['course_id'].toString()),
+            );
+          }(),
+        if (!widget.myLibraryOnly)
+          () async {
+            final cRows = await supabase
+                .from('courses')
+                .select('*, categories(name)')
+                .eq('status', 'published')
+                .order('created_at', ascending: false);
+            courseList = List<Map<String, dynamic>>.from(cRows);
+          }(),
+      ]);
+
+      if (widget.myLibraryOnly && enrolledSet.isNotEmpty) {
+        final cRows = await supabase
             .from('courses')
             .select('*, categories(name)')
-            .eq('status', 'published');
-        if (widget.myLibraryOnly) {
-          query = query.inFilter('id', enrolledSet.toList());
-        }
-        final cRows = await query.order('created_at', ascending: false);
+            .eq('status', 'published')
+            .inFilter('id', enrolledSet.toList())
+            .order('created_at', ascending: false);
         courseList = List<Map<String, dynamic>>.from(cRows);
       }
 
+      // Render courses IMMEDIATELY after Batch 1 — zero waiting for ratings/progress!
+      if (!mounted) return;
+      final catList = List<Map<String, dynamic>>.from(catRows);
+      setState(() {
+        categories = catList;
+        courses = courseList;
+        enrolledCourseIds = enrolledSet;
+        favoriteIds = favSet;
+        loading = false;
+      });
+
+      // Batch 2: enrich instructor names, ratings, and progress IN PARALLEL in the background
       final instIds = courseList
           .where((c) => c['instructor_id'] != null)
           .map((c) => c['instructor_id'].toString())
           .toSet()
           .toList();
       final instMap = <String, String>{};
-      if (instIds.isNotEmpty) {
-        final pRows = await supabase
-            .rpc('get_public_profiles', params: {'p_ids': instIds});
-        if (pRows is List) {
-          for (final p in pRows) {
-            instMap[p['id'].toString()] =
-                (p['full_name'] ?? 'مدرب الأكاديمية').toString();
-          }
-        }
-      }
-
       final ratingSum = <String, double>{};
       final ratingCount = <String, int>{};
-      if (courseList.isNotEmpty) {
-        try {
-          final cids = courseList.map((c) => c['id'].toString()).toList();
-          final rRows = await supabase
-              .from('course_reviews')
-              .select('course_id, rating')
-              .eq('is_visible', true)
-              .inFilter('course_id', cids);
-          for (final r in (rRows as List)) {
-            final cid = r['course_id'].toString();
-            final val = (num.tryParse(r['rating'].toString()) ?? 0).toDouble();
-            ratingSum[cid] = (ratingSum[cid] ?? 0) + val;
-            ratingCount[cid] = (ratingCount[cid] ?? 0) + 1;
-          }
-        } catch (_) {}
-      }
+      final progressMap = <String, double>{};
+      final lessonsCountMap = <String, int>{};
+
+      await Future.wait([
+        if (instIds.isNotEmpty)
+          () async {
+            try {
+              final pRows = await supabase
+                  .rpc('get_public_profiles', params: {'p_ids': instIds});
+              if (pRows is List) {
+                for (final p in pRows) {
+                  instMap[p['id'].toString()] =
+                      (p['full_name'] ?? 'مدرب الأكاديمية').toString();
+                }
+              }
+            } catch (_) {}
+          }(),
+        if (courseList.isNotEmpty)
+          () async {
+            try {
+              final cids = courseList.map((c) => c['id'].toString()).toList();
+              final rRows = await supabase
+                  .from('course_reviews')
+                  .select('course_id, rating')
+                  .eq('is_visible', true)
+                  .inFilter('course_id', cids);
+              for (final r in (rRows as List)) {
+                final cid = r['course_id'].toString();
+                final val = (num.tryParse(r['rating'].toString()) ?? 0).toDouble();
+                ratingSum[cid] = (ratingSum[cid] ?? 0) + val;
+                ratingCount[cid] = (ratingCount[cid] ?? 0) + 1;
+              }
+            } catch (_) {}
+          }(),
+        if (uid != null && enrolledSet.isNotEmpty)
+          () async {
+            try {
+              final secRows = await supabase
+                  .from('course_sections')
+                  .select('id, course_id')
+                  .inFilter('course_id', enrolledSet.toList())
+                  .order('sort_order', ascending: true);
+              final secToCourse = <String, String>{};
+              for (final s in (secRows as List)) {
+                secToCourse[s['id'].toString()] = s['course_id'].toString();
+              }
+              if (secToCourse.isNotEmpty) {
+                final lessonRows = await supabase
+                    .from('lessons')
+                    .select('id, section_id')
+                    .inFilter('section_id', secToCourse.keys.toList())
+                    .order('sort_order', ascending: true);
+                final lessonToCourse = <String, String>{};
+                for (final l in (lessonRows as List)) {
+                  final cid = secToCourse[l['section_id'].toString()];
+                  if (cid != null) {
+                    lessonToCourse[l['id'].toString()] = cid;
+                    lessonsCountMap[cid] = (lessonsCountMap[cid] ?? 0) + 1;
+                  }
+                }
+                if (lessonToCourse.isNotEmpty) {
+                  final progRows = await supabase
+                      .from('lesson_progress')
+                      .select('lesson_id')
+                      .eq('student_id', uid)
+                      .eq('completed', true)
+                      .inFilter('lesson_id', lessonToCourse.keys.toList());
+                  final donePerCourse = <String, int>{};
+                  for (final p in (progRows as List)) {
+                    final cid = lessonToCourse[p['lesson_id'].toString()];
+                    if (cid != null) {
+                      donePerCourse[cid] = (donePerCourse[cid] ?? 0) + 1;
+                    }
+                  }
+                  for (final cid in enrolledSet) {
+                    final total = lessonsCountMap[cid] ?? 0;
+                    final done = donePerCourse[cid] ?? 0;
+                    progressMap[cid] =
+                        total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+                  }
+                }
+              }
+            } catch (_) {}
+          }(),
+      ]);
 
       final avgMap = <String, double>{};
       ratingSum.forEach((cid, sum) {
@@ -296,65 +400,20 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         avgMap[cid] = sum / cnt;
       });
 
-      // Royal progress tracking for enrolled courses (my library)
-      final progressMap = <String, double>{};
-      final lessonsCountMap = <String, int>{};
-      if (uid != null && enrolledSet.isNotEmpty) {
-        try {
-          final secRows = await supabase
-              .from('course_sections')
-              .select('id, course_id')
-              .inFilter('course_id', enrolledSet.toList())
-              .order('sort_order', ascending: true);
-          final secToCourse = <String, String>{};
-          for (final s in (secRows as List)) {
-            secToCourse[s['id'].toString()] = s['course_id'].toString();
-          }
-          if (secToCourse.isNotEmpty) {
-            final lessonRows = await supabase
-                .from('lessons')
-                .select('id, section_id')
-                .inFilter('section_id', secToCourse.keys.toList())
-                .order('sort_order', ascending: true);
-            final lessonToCourse = <String, String>{};
-            for (final l in (lessonRows as List)) {
-              final cid = secToCourse[l['section_id'].toString()];
-              if (cid != null) {
-                lessonToCourse[l['id'].toString()] = cid;
-                lessonsCountMap[cid] = (lessonsCountMap[cid] ?? 0) + 1;
-              }
-            }
-            if (lessonToCourse.isNotEmpty) {
-              final progRows = await supabase
-                  .from('lesson_progress')
-                  .select('lesson_id')
-                  .eq('student_id', uid)
-                  .eq('completed', true)
-                  .inFilter('lesson_id', lessonToCourse.keys.toList());
-              final donePerCourse = <String, int>{};
-              for (final p in (progRows as List)) {
-                final cid = lessonToCourse[p['lesson_id'].toString()];
-                if (cid != null) {
-                  donePerCourse[cid] = (donePerCourse[cid] ?? 0) + 1;
-                }
-              }
-              for (final cid in enrolledSet) {
-                final total = lessonsCountMap[cid] ?? 0;
-                final done = donePerCourse[cid] ?? 0;
-                progressMap[cid] =
-                    total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-              }
-            }
-          }
-        } catch (_) {}
-      }
+      _catalogMemoryCache[cacheKey] = {
+        'categories': catList,
+        'courses': courseList,
+        'enrolled': enrolledSet,
+        'favorites': favSet,
+        'instructors': instMap,
+        'avgRatings': avgMap,
+        'reviewCounts': ratingCount,
+        'progress': progressMap,
+        'totalLessons': lessonsCountMap,
+      };
 
       if (!mounted) return;
       setState(() {
-        categories = List<Map<String, dynamic>>.from(catRows);
-        courses = courseList;
-        enrolledCourseIds = enrolledSet;
-        favoriteIds = favSet;
         instructorNames = instMap;
         avgRatings = avgMap;
         reviewCounts = ratingCount;
@@ -365,7 +424,9 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل الدورات', isError: true);
+      if (courses.isEmpty) {
+        showMessage(context, 'تعذر تحميل الدورات', isError: true);
+      }
     }
   }
 
@@ -1272,8 +1333,9 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       bool admin = false;
       List<dynamic> secRows = [];
       dynamic outlineRows;
+      final fullById = <String, Map<String, dynamic>>{};
 
-      // Run independent queries in parallel so curriculum appears as fast as possible.
+      // Run ALL independent queries (including content bundle) IN PARALLEL so curriculum appears in 1 round-trip.
       await Future.wait([
         if (uid != null)
           () async {
@@ -1312,31 +1374,25 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
             params: {'p_course_id': cid},
           );
         }(),
+        () async {
+          try {
+            final bundleRes = await supabase.rpc(
+              'get_course_content_bundle',
+              params: {'p_course_id': cid},
+            );
+            if (bundleRes is Map) {
+              final bundleMap = Map<String, dynamic>.from(bundleRes);
+              for (final r in (bundleMap['lessons'] as List? ?? [])) {
+                final m = Map<String, dynamic>.from(r);
+                fullById[m['id'].toString()] = m;
+              }
+            }
+          } catch (_) {}
+        }(),
       ]);
 
       final secList = List<Map<String, dynamic>>.from(secRows);
       final secIds = secList.map((s) => s['id'].toString()).toList();
-
-      // Lamhah 2.0: lesson content (body/files/urls) is served through the
-      // content-bundle RPC — full fields for enrolled users, masked outline
-      // for visitors. Direct lessons.select('*') exposure is closed.
-      final fullById = <String, Map<String, dynamic>>{};
-      try {
-        final bundleRes = await supabase.rpc(
-          'get_course_content_bundle',
-          params: {'p_course_id': cid},
-        );
-        if (bundleRes is Map) {
-          final bundleMap = Map<String, dynamic>.from(bundleRes);
-          for (final r in (bundleMap['lessons'] as List? ?? [])) {
-            final m = Map<String, dynamic>.from(r);
-            fullById[m['id'].toString()] = m;
-          }
-        }
-      } catch (_) {
-        // Bundle RPC unavailable (migration not applied yet): fall back to
-        // the outline rows only — never to a wide client-side select.
-      }
 
       final lMap = <String, List<Map<String, dynamic>>>{};
       final orderedLessons = <Map<String, dynamic>>[];
