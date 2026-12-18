@@ -79,6 +79,8 @@ class MainActivity : Activity() {
 
     private lateinit var rootLayout: FrameLayout
     private lateinit var mainColumn: LinearLayout
+    private lateinit var contentFrame: FrameLayout
+    private lateinit var nativeHomeOverlay: android.widget.ScrollView
     private lateinit var webView: WebView
     private lateinit var topProgressBar: ProgressBar
     private lateinit var bottomNavBar: LinearLayout
@@ -120,23 +122,36 @@ class MainActivity : Activity() {
         // 0. Luxury Frosted-Glass Medical Top Header
         val topHeader = buildLuxuryTopHeader()
 
-        // 1. Pre-warmed Hardened WebView (loads immediately behind splash — zero white flash)
-        webView = WebView(this).apply {
+        // 1. Content Frame: Pre-warmed WebView (behind) + Native Luxury Medical Home (front)
+        contentFrame = FrameLayout(this).apply {
             layoutParams = LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 0,
                 1f
+            )
+            setBackgroundColor(Color.parseColor("#040D1A"))
+        }
+
+        webView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
             setBackgroundColor(COLOR_NAVY)
             setLayerType(View.LAYER_TYPE_HARDWARE, null)
         }
         configureWebView(webView)
 
+        nativeHomeOverlay = buildNativeLuxuryHome()
+
+        contentFrame.addView(webView)
+        contentFrame.addView(nativeHomeOverlay)
+
         // 2. Luxury Native Bottom Navigation Bar
         bottomNavBar = buildLuxuryBottomBar()
 
         mainColumn.addView(topHeader)
-        mainColumn.addView(webView)
+        mainColumn.addView(contentFrame)
         mainColumn.addView(bottomNavBar)
 
         // 3. Ultra-thin 3dp Top Gold Progress Hairline (non-blocking, no spinners!)
@@ -415,6 +430,194 @@ class MainActivity : Activity() {
             }
             progressDrawable = layers
         }
+    }
+
+    private fun openAcademyView() {
+        if (nativeHomeOverlay.visibility == View.VISIBLE) {
+            nativeHomeOverlay.visibility = View.GONE
+        }
+    }
+
+    private fun showNativeHome() {
+        nativeHomeOverlay.visibility = View.VISIBLE
+    }
+
+    private fun buildNativeLuxuryHome(): android.widget.ScrollView {
+        val scroll = android.widget.ScrollView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#040D1A"), Color.parseColor("#081B36"), Color.parseColor("#0D264A"))
+            )
+            isVerticalScrollBarEnabled = false
+        }
+
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            setPadding(dp(16f), dp(14f), dp(16f), dp(24f))
+        }
+
+        // 1. Hero Luxury Medical Welcome Card
+        val heroCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#0E2954"), Color.parseColor("#163F7A"), Color.parseColor("#091C3A"))
+            ).apply {
+                cornerRadius = dp(24f).toFloat()
+                setStroke(dp(1.4f), COLOR_GOLD)
+            }
+            setPadding(dp(20f), dp(20f), dp(20f), dp(20f))
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(16f) }
+        }
+
+        val heroTop = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12f) }
+        }
+
+        val heroLogo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(56f), dp(56f)).apply {
+                marginEnd = dp(12f)
+            }
+        }
+
+        val heroTextCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        heroTextCol.addView(TextView(this).apply {
+            text = "مرحباً بك في أكاديمية لمحة"
+            setTextColor(COLOR_WHITE)
+            textSize = 18f
+            typeface = Typeface.DEFAULT_BOLD
+        })
+        heroTextCol.addView(TextView(this).apply {
+            text = "تعلّم اليوم… واصنع مستقبلك الطبي ✦"
+            setTextColor(COLOR_GOLD_SOFT)
+            textSize = 12.5f
+            setPadding(0, dp(3f), 0, 0)
+        })
+        heroTop.addView(heroLogo)
+        heroTop.addView(heroTextCol)
+        heroCard.addView(heroTop)
+
+        val enterBtn = Button(this).apply {
+            text = "🚀  دخول الأكاديمية المباشر"
+            isAllCaps = false
+            setTextColor(Color.parseColor("#040D1A"))
+            textSize = 15f
+            typeface = Typeface.DEFAULT_BOLD
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(COLOR_GOLD, COLOR_GOLD_SOFT, COLOR_GOLD)
+            ).apply {
+                cornerRadius = dp(16f).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48f)
+            )
+            setOnClickListener { openAcademyView() }
+        }
+        heroCard.addView(enterBtn)
+        container.addView(heroCard)
+
+        // Section Label
+        container.addView(TextView(this).apply {
+            text = "✦  أقسام الأكاديمية الطبية"
+            setTextColor(COLOR_GOLD)
+            textSize = 14.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(4f), 0, dp(4f), dp(10f))
+        })
+
+        fun makeBentoCard(icon: String, title: String, subtitle: String, onClick: () -> Unit): LinearLayout {
+            return LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(Color.parseColor("#1A2D4F"), Color.parseColor("#0F203D"))
+                ).apply {
+                    cornerRadius = dp(20f).toFloat()
+                    setStroke(dp(1f), Color.parseColor("#55E7C77A"))
+                }
+                setPadding(dp(14f), dp(16f), dp(14f), dp(16f))
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    setMargins(dp(5f), dp(5f), dp(5f), dp(5f))
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = icon
+                    textSize = 26f
+                    setPadding(0, 0, 0, dp(8f))
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    setTextColor(COLOR_WHITE)
+                    textSize = 14f
+                    typeface = Typeface.DEFAULT_BOLD
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = subtitle
+                    setTextColor(COLOR_MUTED)
+                    textSize = 11f
+                    setPadding(0, dp(3f), 0, 0)
+                })
+                setOnClickListener {
+                    startAnimation(ScaleAnimation(
+                        0.95f, 1f, 0.95f, 1f,
+                        Animation.RELATIVE_TO_SELF, 0.5f,
+                        Animation.RELATIVE_TO_SELF, 0.5f
+                    ).apply { duration = 140L })
+                    onClick()
+                }
+            }
+        }
+
+        fun addGridRow(a: LinearLayout, b: LinearLayout) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(4f) }
+            }
+            row.addView(a)
+            row.addView(b)
+            container.addView(row)
+        }
+
+        addGridRow(
+            makeBentoCard("🎓", "الدورات الطبية", "تصفح الدورات ودوراتي") { openAcademyView() },
+            makeBentoCard("🧬", "الأطلس الطبي", "التشريح والصور التفاعلية") { openAcademyView() }
+        )
+        addGridRow(
+            makeBentoCard("🩺", "الحالات الطبية", "مناقشة الحالات السريرية") { openAcademyView() },
+            makeBentoCard("📚", "مكتبة المعرفة", "ملفات PDF ومراجع طبية") { openAcademyView() }
+        )
+        addGridRow(
+            makeBentoCard("🤖", "المساعد الذكي", "الذكاء الاصطناعي الطبي") { openAcademyView() },
+            makeBentoCard("📡", "الجلسات المباشرة", "بث حي مع المدربين") { openAcademyView() }
+        )
+        addGridRow(
+            makeBentoCard("💬", "مجتمع لمحة", "تفاعل الطلاب والأطباء") { openAcademyView() },
+            makeBentoCard("🛡️", "القائمة الذكية", "حسب دورك وصلاحياتك") { showQuickMenuSheet() }
+        )
+
+        scroll.addView(container)
+        return scroll
     }
 
     // PRESERVED CINEMATIC SPLASH SCREEN (100% untouched luxury design & animations)
@@ -784,7 +987,10 @@ class MainActivity : Activity() {
             sheet.addView(row)
         }
 
-        fun navRoot() { webView.loadUrl(ACADEMY_URL) }
+        fun navRoot() {
+            openAcademyView()
+            if (webView.url.isNullOrBlank()) webView.loadUrl(ACADEMY_URL)
+        }
 
         when (role) {
             "admin" -> {
