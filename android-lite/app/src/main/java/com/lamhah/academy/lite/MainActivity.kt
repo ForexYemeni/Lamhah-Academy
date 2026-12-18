@@ -838,10 +838,17 @@ class MainActivity : Activity() {
 
         scroll.addView(sheet)
         dialog.setContentView(scroll)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.90).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
+        dialog.window?.apply {
+            setGravity(Gravity.END)
+            setLayout(
+                (resources.displayMetrics.widthPixels * 0.84).toInt(),
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        sheet.startAnimation(android.view.animation.TranslateAnimation(
+            Animation.RELATIVE_TO_SELF, 1f, Animation.RELATIVE_TO_SELF, 0f,
+            Animation.RELATIVE_TO_SELF, 0f, Animation.RELATIVE_TO_SELF, 0f
+        ).apply { duration = 260L })
         dialog.show()
     }
 
