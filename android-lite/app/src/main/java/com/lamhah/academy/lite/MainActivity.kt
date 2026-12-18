@@ -50,6 +50,11 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var splashOverlay: FrameLayout
     private lateinit var offlineOverlay: FrameLayout
+    private lateinit var maintenanceOverlay: FrameLayout
+    private lateinit var maintenanceMessageView: TextView
+    private lateinit var updateBanner: LinearLayout
+    private lateinit var updateMessageView: TextView
+    private var latestUpdateUrl: String = ""
     private var ecgAnimator: ValueAnimator? = null
     private var splashDismissed = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -61,11 +66,11 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
+        private const val CURRENT_VERSION_CODE = 22
         private const val PREFS_NAME = "lamhah_lite_v6"
-        private const val KEY_LAST_URL = "last_url"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
-            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots"
+            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots,lite_maintenance_mode,lite_maintenance_message,lite_latest_version_code,lite_update_url,lite_update_message"
         private const val SUPABASE_ANON_KEY =
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
         private const val FILE_CHOOSER_REQ = 3001
@@ -99,8 +104,24 @@ class MainActivity : Activity() {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val arr = JSONArray(body)
                     if (arr.length() > 0) {
-                        val block = arr.getJSONObject(0).optBoolean("block_screenshots", false)
-                        runOnUiThread { applyScreenshotProtection(block) }
+                        val obj = arr.getJSONObject(0)
+                        val block = obj.optBoolean("block_screenshots", false)
+                        val maint = obj.optBoolean("lite_maintenance_mode", false)
+                        val maintMsg = obj.optString("lite_maintenance_message", "الأكاديمية في وضع الصيانة حالياً، نعود قريباً.")
+                        val latestVer = obj.optInt("lite_latest_version_code", 1)
+                        val updUrl = obj.optString("lite_update_url", "")
+                        val updMsg = obj.optString("lite_update_message", "يتوفر إصدار أحدث من تطبيق أكاديمية لمحة.")
+                        runOnUiThread {
+                            // #14: Dynamic FLAG_SECURE
+                            applyScreenshotProtection(block)
+                            // #16: Central Maintenance Screen
+                            maintenanceMessageView.text = maintMsg
+                            maintenanceOverlay.visibility = if (maint) View.VISIBLE else View.GONE
+                            // #17: Central In-App Update Banner
+                            latestUpdateUrl = updUrl
+                            updateMessageView.text = updMsg
+                            updateBanner.visibility = if (latestVer > CURRENT_VERSION_CODE) View.VISIBLE else View.GONE
+                        }
                     }
                 }
                 conn.disconnect()
@@ -202,11 +223,6 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    // Feature #7: Save last visited Academy page
-                    if (url.startsWith(ACADEMY_URL)) {
-                        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                            .edit().putString(KEY_LAST_URL, url).apply()
-                    }
                     offlineOverlay.visibility = View.GONE
                     pollUntilFlutterPainted(0)
                 }
@@ -298,8 +314,14 @@ class MainActivity : Activity() {
         webView = createConfiguredWebView()
         rootLayout.addView(webView)
 
+        updateBanner = buildUpdateBanner()
+        rootLayout.addView(updateBanner)
+
         offlineOverlay = buildLuxuryOfflineOverlay()
         rootLayout.addView(offlineOverlay)
+
+        maintenanceOverlay = buildLuxuryMaintenanceOverlay()
+        rootLayout.addView(maintenanceOverlay)
 
         splashOverlay = buildLuxurySplashOverlay()
         rootLayout.addView(splashOverlay)
@@ -308,9 +330,8 @@ class MainActivity : Activity() {
 
         registerNetworkMonitor()
 
-        // Feature #5 & #7 & #13: Handle Deep Link / App Shortcut / Last Visited URL
         val deepLinkUrl = intent?.dataString?.takeIf { it.startsWith(ACADEMY_URL) }
-        val startUrl = deepLinkUrl ?: prefs.getString(KEY_LAST_URL, ACADEMY_URL) ?: ACADEMY_URL
+        val startUrl = deepLinkUrl ?: ACADEMY_URL
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
@@ -392,6 +413,121 @@ class MainActivity : Activity() {
                 splashOverlay.visibility = View.GONE
             }
             .start()
+    }
+
+    private fun buildUpdateBanner(): LinearLayout {
+        val bannerBg = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor("#0D2345"), Color.parseColor("#133A70"))
+        ).apply {
+            setStroke(dp(1), Color.parseColor("#E6B84C"))
+            cornerRadius = dp(14).toFloat()
+        }
+        val row = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = bannerBg
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP
+            ).apply { setMargins(dp(12), dp(12), dp(12), 0) }
+            visibility = View.GONE
+            elevation = dp(10).toFloat()
+        }
+        updateMessageView = TextView(this).apply {
+            text = "يتوفر إصدار أحدث من تطبيق أكاديمية لمحة."
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val btnBg = GradientDrawable().apply {
+            setColor(Color.parseColor("#E6B84C"))
+            cornerRadius = dp(10).toFloat()
+        }
+        val dlBtn = TextView(this).apply {
+            text = "تحديث"
+            setTextColor(Color.parseColor("#040D1A"))
+            textSize = 13f
+            setTypeface(typeface, Typeface.BOLD)
+            background = btnBg
+            setPadding(dp(14), dp(6), dp(14), dp(6))
+            setOnClickListener {
+                if (latestUpdateUrl.startsWith("http")) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(latestUpdateUrl)))
+                }
+            }
+        }
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            setTextColor(Color.parseColor("#F6DE9D"))
+            textSize = 15f
+            setPadding(dp(10), dp(4), dp(4), dp(4))
+            setOnClickListener { row.visibility = View.GONE }
+        }
+        row.addView(dlBtn)
+        row.addView(updateMessageView)
+        row.addView(closeBtn)
+        return row
+    }
+
+    private fun buildLuxuryMaintenanceOverlay(): FrameLayout {
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#040D1A"), Color.parseColor("#0A1D38"))
+        )
+        val box = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            background = bg
+            visibility = View.GONE
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        col.addView(TextView(this).apply {
+            text = "صيانة مجدولة — أكاديمية لمحة"
+            setTextColor(Color.WHITE)
+            textSize = 21f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        })
+        maintenanceMessageView = TextView(this).apply {
+            text = "الأكاديمية في وضع الصيانة حالياً، نعود قريباً."
+            setTextColor(Color.parseColor("#F6DE9D"))
+            textSize = 14.5f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(12), 0, dp(24))
+        }
+        col.addView(maintenanceMessageView)
+        val retryBg = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor("#F3C969"), Color.parseColor("#D49B2A"))
+        ).apply { cornerRadius = dp(14).toFloat() }
+        col.addView(TextView(this).apply {
+            text = "تحديث الحالة"
+            setTextColor(Color.parseColor("#040D1A"))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = retryBg
+            setPadding(dp(28), dp(12), dp(28), dp(12))
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                syncCentralSettingsAsync()
+            }
+        })
+        box.addView(col)
+        return box
     }
 
     private fun buildLuxuryOfflineOverlay(): FrameLayout {
