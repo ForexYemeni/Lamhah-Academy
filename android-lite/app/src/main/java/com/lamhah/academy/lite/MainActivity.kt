@@ -365,7 +365,24 @@ class MainActivity : ComponentActivity() {
                             LuxuryStatusOverlay(
                                 icon = Icons.Rounded.Build,
                                 title = "وضع الصيانة",
-                        
+                                message = adminConfig.maintenanceMessage,
+                                actionLabel = "إعادة المحاولة",
+                                onAction = { webView.reload() }
+                            )
+                        } else if (!adminConfig.allowOldVersions && APP_VERSION_CODE < adminConfig.minVersionCode) {
+                            LuxuryStatusOverlay(
+                                icon = Icons.Rounded.SystemUpdate,
+                                title = "تحديث مطلوب",
+                                message = adminConfig.updateMessage,
+                                actionLabel = "إغلاق",
+                                onAction = { finish() }
+                            )
+                        } else if (isOffline) {
+                            LuxuryStatusOverlay(
+                                icon = Icons.Rounded.WifiOff,
+                                title = "تعذّر الاتصال بالإنترنت",
+                                message = "تحقّق من اتصالك بالشبكة ثم أعد المحاولة للعودة إلى أكاديمية لمحة.",
+                                actionLabel = "إعادة المحاولة",
                                 onAction = {
                                     isOffline = false
                                     webView.loadUrl(ACADEMY_URL)
@@ -678,32 +695,6 @@ private fun CinematicMedicalSplash() {
                     contentDescription = "شعار لمحة",
                     modifier = Modifier.size(104.dp).clip(CircleShape)
                 )
-            }
-            Spacer(Modifier.height(20.dp))
-            Text("أكاديمية لمحة", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(6.dp))
-            Text("تعلّم اليوم… واصنع مستقبلك", color = SoftGold, fontSize = 14.sp, textAlign = TextAlign.Center)
-            Spacer(Modifier.height(20.dp))
-            Canvas(modifier = Modifier.width(220.dp).height(44.dp)) {
-                val mid = size.height * 0.55f
-                val cx = size.width * (0.18f + 0.64f * phase)
-                val p = Path().apply {
-                    moveTo(0f, mid)
-                    lineTo((cx - 75f).coerceAtLeast(0f), mid)
-                    lineTo(cx - 45f, mid - 12f)
-                    lineTo(cx - 25f, mid + 10f)
-                    lineTo(cx - 8f, mid - 40f)
-                    lineTo(cx + 10f, mid + 26f)
-                    lineTo(cx + 28f, mid - 14f)
-                    lineTo(cx + 50f, mid)
-                    lineTo(size.width, mid)
-                }
-                drawPath(p, color = LuxuryGold, style = Stroke(width = 4.5f, cap = StrokeCap.Round, join = StrokeJoin.Round))
-            }
-        }
-    }
-}
-          )
             }
             Spacer(Modifier.height(20.dp))
             Text("أكاديمية لمحة", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
