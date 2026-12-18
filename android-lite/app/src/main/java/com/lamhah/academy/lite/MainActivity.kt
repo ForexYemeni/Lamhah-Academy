@@ -66,7 +66,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val CURRENT_VERSION_CODE = 23
+        private const val CURRENT_VERSION_CODE = 24
         private const val PREFS_NAME = "lamhah_lite_v6"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
@@ -338,7 +338,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 12_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 18_000L)
         }
     }
 
@@ -387,17 +387,17 @@ class MainActivity : Activity() {
     }
 
     private fun pollUntilFlutterPainted(attempt: Int) {
-        if (splashDismissed || attempt > 45) {
+        if (splashDismissed || attempt > 50) {
             dismissSplashSmoothly()
             return
         }
-        // Wait until Flutter Web actually creates its non-zero <canvas> / semantics tree (NOT just empty flutter-view)
+        // Wait until Flutter Web creates its non-zero <canvas> AND finishes bootstrapping
         webView.evaluateJavascript(
-            "(function(){var c=document.querySelector('canvas');var s=document.querySelector('flt-semantics');return !!((c && c.width > 50 && c.height > 50) || s);})();"
+            "(function(){var c=document.querySelector('canvas');return !!(c && c.width > 100 && c.height > 100);})();"
         ) { res ->
             if (res == "true") {
-                // Give CanvasKit 1400ms after canvas creation to paint the first real Academy frame behind the splash
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 1400L)
+                // Give Flutter Web 2800ms after canvas creation to finish fonts + Supabase session + first real paint
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 2800L)
             } else {
                 mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
