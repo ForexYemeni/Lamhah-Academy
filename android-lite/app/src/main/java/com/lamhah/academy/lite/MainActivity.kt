@@ -571,6 +571,7 @@ class MainActivity : Activity() {
 
         addItem("🏠  الرئيسية") { webView.loadUrl(ACADEMY_URL) }
         addItem("🔄  إعادة تحميل الصفحة") { webView.reload() }
+        addItem("⚙️  إعدادات التطبيق المتقدمة") { showSettingsDialog() }
         addItem("📤  مشاركة الأكاديمية") { shareAcademy() }
         addItem("🌐  فتح الموقع في المتصفح") { openExternalUrl(ACADEMY_URL) }
         addItem("ℹ️  معلومات التطبيق") { showAboutDialog() }
@@ -621,7 +622,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(4f), 0, dp(12f))
         }
         val versionInfo = TextView(this).apply {
-            text = "الإصدار: 1.8.2-lite  •  البناء: 3"
+            text = "الإصدار: 1.8.2-lite  •  البناء: 4"
             setTextColor(COLOR_MUTED)
             textSize = 13f
             gravity = Gravity.CENTER
@@ -659,6 +660,113 @@ class MainActivity : Activity() {
         dialog.setContentView(card)
         dialog.window?.setLayout(
             (resources.displayMetrics.widthPixels * 0.88).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        dialog.show()
+    }
+
+    private fun isNetworkConnected(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } else {
+            @Suppress("DEPRECATION")
+            cm.activeNetworkInfo?.isConnected == true
+        }
+    }
+
+    private fun showSettingsDialog() {
+        val prefs = getSharedPreferences("lamhah_lite_prefs", Context.MODE_PRIVATE)
+        var hapticsEnabled = prefs.getBoolean("haptics_enabled", true)
+
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable().apply {
+                setColor(COLOR_NAVY_DEEP)
+                cornerRadius = dp(20f).toFloat()
+                setStroke(dp(1.5f), COLOR_GOLD)
+            }
+            setPadding(dp(22f), dp(20f), dp(22f), dp(18f))
+        }
+
+        val title = TextView(this).apply {
+            text = "⚙️ إعدادات Lamhah Lite"
+            setTextColor(COLOR_GOLD)
+            textSize = 19f
+            typeface = Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(10f))
+        }
+        card.addView(title)
+
+        val connLabel = TextView(this).apply {
+            val online = isNetworkConnected()
+            text = if (online) "🟢 حالة الاتصال: متصل بالإنترنت" else "🔴 حالة الاتصال: غير متصل"
+            setTextColor(if (online) Color.parseColor("#86EFAC") else Color.parseColor("#FCA5A5"))
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(14f))
+        }
+        card.addView(connLabel)
+
+        fun addSettingBtn(label: String, bgColor: Int, textColor: Int, onClick: () -> Unit): Button {
+            return Button(this).apply {
+                text = label
+                isAllCaps = false
+                setTextColor(textColor)
+                typeface = Typeface.DEFAULT_BOLD
+                background = GradientDrawable().apply {
+                    setColor(bgColor)
+                    cornerRadius = dp(12f).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8f) }
+                setOnClickListener { onClick() }
+            }
+        }
+
+        lateinit var hapticsBtn: Button
+        hapticsBtn = addSettingBtn(
+            if (hapticsEnabled) "📳 الاهتزاز والمؤثرات: مفعّل" else "🔕 الاهتزاز والمؤثرات: معطّل",
+            COLOR_NAVY,
+            COLOR_WHITE
+        ) {
+            hapticsEnabled = !hapticsEnabled
+            prefs.edit().putBoolean("haptics_enabled", hapticsEnabled).apply()
+            hapticsBtn.text = if (hapticsEnabled) "📳 الاهتزاز والمؤثرات: مفعّل" else "🔕 الاهتزاز والمؤثرات: معطّل"
+        }
+        card.addView(hapticsBtn)
+
+        card.addView(addSettingBtn("📡 فحص الاتصال الآن", COLOR_BLUE, COLOR_WHITE) {
+            val online = isNetworkConnected()
+            connLabel.text = if (online) "🟢 حالة الاتصال: متصل بالإنترنت" else "🔴 حالة الاتصال: غير متصل"
+            connLabel.setTextColor(if (online) Color.parseColor("#86EFAC") else Color.parseColor("#FCA5A5"))
+            Toast.makeText(this, if (online) "الاتصال بالإنترنت ممتاز" else "لا يوجد اتصال بالإنترنت", Toast.LENGTH_SHORT).show()
+        })
+
+        card.addView(addSettingBtn("🧹 مسح ذاكرة التخزين المؤقت (Cache)", COLOR_NAVY, COLOR_GOLD) {
+            webView.clearCache(true)
+            Toast.makeText(this, "تم مسح ذاكرة التخزين المؤقت بنجاح", Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+            webView.reload()
+        })
+
+        card.addView(addSettingBtn("🔄 إعادة تحميل التطبيق", COLOR_GOLD, COLOR_NAVY_DEEP) {
+            dialog.dismiss()
+            webView.reload()
+        })
+
+        dialog.setContentView(card)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90).toInt(),
             ViewGroup.LayoutParams.WRAP_CONTENT
         )
         dialog.show()
