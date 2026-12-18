@@ -363,23 +363,7 @@ jobs:
       - name: Build Web (for Firebase)
         run: >
           flutter build web --release
-          python3 - <<'PY'
-from pathlib import Path
-p = Path("build/web/index.html")
-html = p.read_text(encoding="utf-8")
-loader = """<style>
-  html,body{margin:0;padding:0;background:#040D1A;overflow:hidden}
-  #lamhah-boot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#040D1A,#0A1D38,#133A70);color:#fff;font-family:system-ui,-apple-system,sans-serif;transition:opacity .35s ease}
-  #lamhah-boot.hide{opacity:0;pointer-events:none}
-  .lb-ring{width:76px;height:76px;border-radius:50%;border:2.5px solid rgba(230,184,76,.35);border-top-color:#E6B84C;animation:lbspin .9s linear infinite;margin-bottom:18px}
-  @keyframes lbspin{to{transform:rotate(360deg)}}
-</style>
-<div id="lamhah-boot"><div class="lb-ring"></div><div style="font-size:22px;font-weight:700">أكاديمية لمحة</div><div style="font-size:13px;color:#F6DE9D;margin-top:6px">تعلّم اليوم… واصنع مستقبلك</div></div>
-<script>window.addEventListener('flutter-first-frame',function(){var e=document.getElementById('lamhah-boot');if(e){e.classList.add('hide');setTimeout(function(){e.remove()},400);}});</script>"""
-if "#lamhah-boot" not in html and "<body>" in html:
-    html = html.replace("<body>", "<body>\n" + loader, 1)
-    p.write_text(html, encoding="utf-8")
-PY
+          python3 -c "from pathlib import Path; p=Path('build/web/index.html'); h=p.read_text('utf-8'); l='<style>html,body{margin:0;padding:0;background:#040D1A;overflow:hidden}#lamhah-boot{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;background:linear-gradient(180deg,#040D1A,#0A1D38,#133A70);color:#fff;font-family:system-ui,-apple-system,sans-serif;transition:opacity .35s ease}#lamhah-boot.hide{opacity:0;pointer-events:none}.lb-ring{width:76px;height:76px;border-radius:50%;border:2.5px solid rgba(230,184,76,.35);border-top-color:#E6B84C;animation:lbspin .9s linear infinite;margin-bottom:18px}@keyframes lbspin{to{transform:rotate(360deg)}}</style><div id=\"lamhah-boot\"><div class=\"lb-ring\"></div><div style=\"font-size:22px;font-weight:700\">أكاديمية لمحة</div><div style=\"font-size:13px;color:#F6DE9D;margin-top:6px\">تعلّم اليوم… واصنع مستقبلك</div></div><script>window.addEventListener(\"flutter-first-frame\",function(){var e=document.getElementById(\"lamhah-boot\");if(e){e.classList.add(\"hide\");setTimeout(function(){e.remove()},400);}});</script>'; p.write_text(h.replace('<body>','<body>'+l,1),'utf-8') if '#lamhah-boot' not in h and '<body>' in h else None"
           --base-href /
           --pwa-strategy none
 
