@@ -274,9 +274,11 @@ jobs:
       #   - Preview (feature branches): use latest published production APK
       - name: Resolve APK URL
         id: apkwait
+        env:
+          INPUT_TARGET: ${{ github.event.inputs.target }}
         run: |
           IS_PROD=0
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+          if [ "$GITHUB_REF" = "refs/heads/main" ] && [ "$INPUT_TARGET" != "preview" ]; then
             IS_PROD=1
           fi
           if [ "$IS_PROD" = "1" ]; then
@@ -641,23 +643,11 @@ jobs:
           name: firebase-deploy-info
           path: ci-deploy-info/
 
-      - name: Record deployed URL as commit status
-        if: always()
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          DEPLOYED_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
-          echo "Recording URL: $DEPLOYED_URL"
-          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
-            -f state="success" \
-            -f context="deployed-url" \
-            -f description="$DEPLOYED_URL" \
-            -f target_url="$DEPLOYED_URL"
-
       # ============================================================
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
       - name: Verify Firebase deployment
+        id: verify-firebase
         env:
           DEPLOY_MODE: ${{ steps.target.outputs.mode }}
           BASE_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
@@ -774,6 +764,25 @@ jobs:
       #   - Uses meta refresh as fallback for non-JS users
       #   - Uses window.location.replace() so the old URL doesn't stay in history
       # SKIPPED in preview mode (would update production GitHub Pages)
+      - name: Record deployed URL as commit status
+        if: steps.firebase-deploy.outcome == 'success' && steps.verify-firebase.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEPLOY_MODE: ${{ steps.target.outputs.mode }}
+          DEPLOYED_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app/' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
+        run: |
+          if ! printf '%s' "$DEPLOYED_URL" | grep -Eq '^https://[A-Za-z0-9._/-]+$'; then
+            echo "::error::Refusing to record invalid deployed URL: '$DEPLOYED_URL'"
+            exit 1
+          fi
+          TARGET_LABEL=$([ "$DEPLOY_MODE" = "production" ] && echo "PRODUCTION" || echo "PREVIEW")
+          echo "Recording verified ${TARGET_LABEL} URL: $DEPLOYED_URL"
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/statuses/${GITHUB_SHA}" \
+            -f state="success" \
+            -f context="deployed-url-${DEPLOY_MODE}" \
+            -f description="Verified ${TARGET_LABEL}: $DEPLOYED_URL" \
+            -f target_url="$DEPLOYED_URL"
+
       - name: Build GitHub Pages backward-compat bundle
         if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         run: |
