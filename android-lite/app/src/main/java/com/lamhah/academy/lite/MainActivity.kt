@@ -66,7 +66,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val CURRENT_VERSION_CODE = 24
+        private const val CURRENT_VERSION_CODE = 25
         private const val PREFS_NAME = "lamhah_lite_v6"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
@@ -153,25 +153,6 @@ class MainActivity : Activity() {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-            // Feature #2: Pull-to-Refresh at top of page (disabled during fullscreen video)
-            setOnTouchListener { v, event ->
-                if (fullscreenView == null && scrollY == 0) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> pullStartY = event.y
-                        MotionEvent.ACTION_UP -> {
-                            val dy = event.y - pullStartY
-                            if (pullStartY in 1f..dp(180).toFloat() && dy > dp(130)) {
-                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                Toast.makeText(this@MainActivity, "جاري تحديث الصفحة…", Toast.LENGTH_SHORT).show()
-                                reload()
-                            }
-                            pullStartY = 0f
-                        }
-                    }
-                }
-                false
-            }
-
             // Feature #11: PDF & Certificate Downloads with tap-to-open completion notification
             setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
                 try {
@@ -224,7 +205,8 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
                     offlineOverlay.visibility = View.GONE
-                    pollUntilFlutterPainted(0)
+                    CookieManager.getInstance().flush()
+                    dismissSplashSmoothly()
                 }
 
                 // Feature #19: Automatic WebView crash recovery (onRenderProcessGone)
@@ -338,7 +320,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 18_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 2400L)
         }
     }
 
