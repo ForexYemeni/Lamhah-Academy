@@ -418,7 +418,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         actions: const [CurrencySelectorAction()],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? pageLoading()
           : RefreshIndicator(
               onRefresh: loadCatalog,
               child: CustomScrollView(
@@ -1554,7 +1554,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         actions: const [CurrencySelectorAction()],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? pageLoading()
           : ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
               children: [
