@@ -117,6 +117,9 @@ class MainActivity : Activity() {
             setBackgroundColor(COLOR_NAVY)
         }
 
+        // 0. Luxury Frosted-Glass Medical Top Header
+        val topHeader = buildLuxuryTopHeader()
+
         // 1. Pre-warmed Hardened WebView (loads immediately behind splash — zero white flash)
         webView = WebView(this).apply {
             layoutParams = LinearLayout.LayoutParams(
@@ -132,6 +135,7 @@ class MainActivity : Activity() {
         // 2. Luxury Native Bottom Navigation Bar
         bottomNavBar = buildLuxuryBottomBar()
 
+        mainColumn.addView(topHeader)
         mainColumn.addView(webView)
         mainColumn.addView(bottomNavBar)
 
@@ -414,13 +418,112 @@ class MainActivity : Activity() {
     }
 
     // PRESERVED CINEMATIC SPLASH SCREEN (100% untouched luxury design & animations)
+    private fun buildLuxuryTopHeader(): LinearLayout {
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                dp(48f)
+            )
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#040D1A"), COLOR_NAVY_DEEP, Color.parseColor("#0E2952"))
+            )
+            setPadding(dp(12f), dp(4f), dp(12f), dp(4f))
+        }
+
+        val miniLogo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            layoutParams = LinearLayout.LayoutParams(dp(28f), dp(28f)).apply {
+                marginEnd = dp(8f)
+            }
+        }
+
+        val brandCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val brandTitle = TextView(this).apply {
+            text = "أكاديمية لمحة الطبية"
+            setTextColor(COLOR_WHITE)
+            textSize = 13.5f
+            typeface = Typeface.DEFAULT_BOLD
+        }
+        val brandSub = TextView(this).apply {
+            text = "● منصة التعليم الطبي المتقدم"
+            setTextColor(COLOR_GOLD)
+            textSize = 10f
+        }
+        brandCol.addView(brandTitle)
+        brandCol.addView(brandSub)
+
+        val settingsPill = TextView(this).apply {
+            text = "✦ الإعدادات"
+            setTextColor(COLOR_GOLD_SOFT)
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(dp(10f), dp(5f), dp(10f), dp(5f))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1AE7C77A"))
+                cornerRadius = dp(16f).toFloat()
+                setStroke(dp(1f), COLOR_GOLD)
+            }
+            setOnClickListener { showSettingsDialog() }
+        }
+
+        bar.addView(miniLogo)
+        bar.addView(brandCol)
+        bar.addView(settingsPill)
+        return bar
+    }
+
+    private inner class MedicalPulseView(ctx: Context) : View(ctx) {
+        private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+            color = COLOR_GOLD
+            style = android.graphics.Paint.Style.STROKE
+            strokeWidth = dp(2.2f).toFloat()
+            strokeCap = android.graphics.Paint.Cap.ROUND
+            strokeJoin = android.graphics.Paint.Join.ROUND
+        }
+        private val path = android.graphics.Path()
+        private var phase = 0f
+        private val ticker = object : Runnable {
+            override fun run() {
+                phase = (phase + 0.045f) % 1f
+                invalidate()
+                if (visibility == View.VISIBLE) postDelayed(this, 33L)
+            }
+        }
+        init { post(ticker) }
+        override fun onDraw(canvas: android.graphics.Canvas) {
+            super.onDraw(canvas)
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val mid = h * 0.55f
+            path.reset()
+            path.moveTo(0f, mid)
+            val cx = w * (0.2f + 0.6f * phase)
+            path.lineTo((cx - dp(38f)).coerceAtLeast(0f), mid)
+            path.lineTo(cx - dp(24f), mid - dp(6f))
+            path.lineTo(cx - dp(14f), mid + dp(5f))
+            path.lineTo(cx - dp(5f), mid - dp(22f))
+            path.lineTo(cx + dp(5f), mid + dp(14f))
+            path.lineTo(cx + dp(15f), mid - dp(7f))
+            path.lineTo(cx + dp(26f), mid)
+            path.lineTo(w, mid)
+            canvas.drawPath(path, paint)
+        }
+    }
+
     private fun buildCinematicSplash(): LinearLayout {
         val splash = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
             background = GradientDrawable(
                 GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(COLOR_NAVY_DEEP, COLOR_NAVY, COLOR_BLUE)
+                intArrayOf(Color.parseColor("#040D1A"), Color.parseColor("#0A1E3D"), COLOR_NAVY, Color.parseColor("#143B73"))
             )
         }
 
@@ -497,9 +600,16 @@ class MainActivity : Activity() {
             )
         }
 
+        val ecgWave = MedicalPulseView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(220f), dp(46f)).apply {
+                bottomMargin = dp(12f)
+            }
+        }
+
         splash.addView(logoBox)
         splash.addView(title)
         splash.addView(tagline)
+        splash.addView(ecgWave)
         splash.addView(goldDivider)
         return splash
     }
