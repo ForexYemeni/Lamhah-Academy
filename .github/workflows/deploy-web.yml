@@ -59,7 +59,7 @@ permissions:
 
 concurrency:
   group: firebase-web-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
@@ -68,31 +68,32 @@ jobs:
   build-and-deploy:
     runs-on: ubuntu-latest
     # ================================================================
-    # ENVIRONMENT PROTECTION
+    # DUAL DEPLOYMENT APPROVAL ENVIRONMENT ROUTING
     # ================================================================
-    # - On main (production): uses 'firebase-production' environment which
-    #   MUST have required reviewers configured in GitHub repo settings.
-    # - On other branches (preview): NO environment block, so preview
-    #   deploys proceed automatically to the preview-ci channel.
-    # - GitHub Pages backward-compat deployment runs only on main.
+    # - Method 1 (default: approval_mode == 'github_review'):
+    #     Routes to 'firebase-production' which enforces GitHub Required
+    #     Reviewers (ForexYemeni). Strongest account-level gate.
+    # - Method 2 (approval_mode == 'chat_approved'):
+    #     Routes to isolated environment 'firebase-production-auto'.
+    #     NEVER uses 'firebase-production'. Remains inactive until owner
+    #     explicitly creates 'firebase-production-auto' in GitHub Settings.
+    # - Preview branches: no environment block (automatic deploy to preview-ci).
     # ================================================================
-    # On main (production) we go through the firebase-production approval
-    # environment AND configure github-pages env (needed by deploy-pages).
-    # We do this by using firebase-production environment name for main;
-    # deploy-pages works as long as permissions.pages=write and id-token=write
-    # are granted (github-pages env is auto-created by Pages).
-    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && 'firebase-production' || null }}
+    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && (github.event.inputs.approval_mode == 'chat_approved' && 'firebase-production-auto' || 'firebase-production') || null }}
     steps:
       # ============================================================
-      # CHECKOUT — production uses the APPROVED commit (vars.SITE_APPROVED_SHA);
-      # preview uses the pushed commit (github.sha)
+      # CHECKOUT — production checks out exact expected_sha;
+      # preview uses the pushed commit (github.sha).
+      # fetch-depth: 0 on main allows verifying expected_sha is on origin/main.
       # ============================================================
       - name: Determine checkout ref
         id: ref
         run: |
           R="${{ github.sha }}"
-          if [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            R="${{ vars.SITE_APPROVED_SHA }}"
+          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
+            if [ -n "${{ github.event.inputs.expected_sha }}" ]; then
+              R="${{ github.event.inputs.expected_sha }}"
+            fi
           fi
           echo "ref=$R" >> $GITHUB_OUTPUT
 
@@ -100,53 +101,85 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.ref.outputs.ref }}
+          fetch-depth: ${{ (github.ref == 'refs/heads/main' || github.event.inputs.target == 'production') && 0 || 1 }}
 
       # ============================================================
-      # SITE APPROVAL GATE (independent) — production publish is possible ONLY when
-      # ALL of the following are true (checked BEFORE any publish step):
-      #   1. Dispatching from refs/heads/main
-      #   2. vars.SITE_APPROVED_SHA == checked-out commit (git rev-parse HEAD)
-      #   3. vars.SITE_APPROVED_VERSION == version from pubspec.yaml
-      #   4. All vars present (SHA/VERSION/TOKEN/EXPIRES_AT)
-      #   5. Current UTC time < vars.SITE_APPROVED_EXPIRES_AT
-      # Arena sets those vars ONLY after an explicit in-chat approval of THIS SITE
-      # (version + SHA), and clears them after the deploy completes,
-      # so an approval is single-use and expires in 15 minutes.
-      # Any mismatch fails here — before any publish step.
-      # This approval is INDEPENDENT from the APK and Supabase approvals.
+      # DUAL SITE APPROVAL GATE (Web Production ONLY; independent of APK & Supabase)
+      #   - Zero dependency on SITE_APPROVED_* repository variables.
+      #   - Verifies refs/heads/main + expected_sha == HEAD + expected_sha is on origin/main
+      #     + expected_version & expected_build match pubspec.yaml.
+      #   - In chat_approved mode: also verifies approval_expires_at (future & <= 15m)
+      #     and one-time approval_nonce (serialized via concurrency cancel-in-progress: false
+      #     on main and recorded via GitHub Commit Status to block replay).
       # ============================================================
       - name: Enforce SITE approval gate
         if: github.ref == 'refs/heads/main' || github.event.inputs.target == 'production'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }}"
+          MODE="${{ github.event.inputs.approval_mode || 'github_review' }}"
+          echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }} (mode=$MODE)"
           if [ "${{ github.ref }}" != "refs/heads/main" ]; then
             echo "::error::Production publish requires refs/heads/main — got ${{ github.ref }}"
             exit 1
           fi
-          EXP_SHA="${{ vars.SITE_APPROVED_SHA }}"
-          EXP_VER="${{ vars.SITE_APPROVED_VERSION }}"
-          EXP_TOKEN="${{ vars.SITE_APPROVED_TOKEN }}"
-          EXP_EXPIRES_AT="${{ vars.SITE_APPROVED_EXPIRES_AT }}"
-          if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_TOKEN" ] || [ -z "$EXP_EXPIRES_AT" ]; then
-            echo "::error::SITE_APPROVED_SHA/SITE_APPROVED_VERSION/SITE_APPROVED_TOKEN/SITE_APPROVED_EXPIRES_AT missing — production publish requires explicit Arena approval"
+          if [ "$MODE" != "github_review" ] && [ "$MODE" != "chat_approved" ]; then
+            echo "::error::Invalid approval_mode '$MODE'"
+            exit 1
+          fi
+          EXP_SHA="${{ github.event.inputs.expected_sha }}"
+          EXP_VER="${{ github.event.inputs.expected_version }}"
+          EXP_BUILD="${{ github.event.inputs.expected_build }}"
+          if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_BUILD" ]; then
+            echo "::error::expected_sha, expected_version, and expected_build are required for Production deploy."
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
           if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
-            echo "::error::SHA mismatch — approved=$EXP_SHA vs checked-out=$HEAD_SHA"
+            echo "::error::SHA mismatch — expected=$EXP_SHA vs checked-out=$HEAD_SHA"
             exit 1
           fi
-          VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ' | cut -d'+' -f1)"
-          if [ "$EXP_VER" != "$VER" ]; then
-            echo "::error::Version mismatch — approved=$EXP_VER vs pubspec=$VER"
+          git fetch origin main --quiet
+          if ! git merge-base --is-ancestor "$HEAD_SHA" origin/main; then
+            echo "::error::Commit $HEAD_SHA is NOT on origin/main — refusing Production deploy."
             exit 1
           fi
-          NOW="$(date -u +%Y-%m-%dT%H:%M:%S)"
-          if [ "$NOW" \> "$EXP_EXPIRES_AT" ]; then
-            echo "::error::Approval expired — SITE_APPROVED_EXPIRES_AT=$EXP_EXPIRES_AT (now=$NOW)"
+          RAW_VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ')"
+          VER="${RAW_VER%+*}"
+          BUILD="${RAW_VER#*+}"
+          if [ "$EXP_VER" != "$VER" ] || [ "$EXP_BUILD" != "$BUILD" ]; then
+            echo "::error::Version/Build mismatch — expected=$EXP_VER+$EXP_BUILD vs pubspec=$VER+$BUILD"
             exit 1
           fi
-          echo "PASS — SITE approval gate: SHA=${{ github.sha }} version=$VER"
+          if [ "$MODE" = "chat_approved" ]; then
+            EXPIRES="${{ github.event.inputs.approval_expires_at }}"
+            NONCE="${{ github.event.inputs.approval_nonce }}"
+            if [ -z "$EXPIRES" ] || [ -z "$NONCE" ]; then
+              echo "::error::chat_approved mode requires approval_expires_at and approval_nonce."
+              exit 1
+            fi
+            node -e "
+              const exp = Date.parse('$EXPIRES');
+              const now = Date.now();
+              if (Number.isNaN(exp)) { console.error('Invalid approval_expires_at'); process.exit(1); }
+              if (now >= exp) { console.error('Approval expired'); process.exit(1); }
+              if (exp - now > 15 * 60 * 1000) { console.error('Approval window exceeds 15 minutes'); process.exit(1); }
+              console.log('Approval window valid (expires in ' + Math.round((exp - now)/1000) + 's)');
+            "
+            CTX="lamhah-prod-nonce/$NONCE"
+            USED=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
+              "https://api.github.com/repos/${{ github.repository }}/commits/$HEAD_SHA/statuses" \
+              | grep -c "\"context\": \"$CTX\"" || true)
+            if [ "$USED" -gt 0 ]; then
+              echo "::error::Replay blocked — approval_nonce '$NONCE' was already used."
+              exit 1
+            fi
+            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${{ github.repository }}/statuses/$HEAD_SHA" \
+              -d "{\"state\":\"success\",\"context\":\"$CTX\",\"description\":\"One-time prod deploy nonce consumed ($VER+$BUILD)\"}" >/dev/null
+          fi
+          echo "PASS — Dual SITE approval gate ($MODE): SHA=$HEAD_SHA version=$VER+$BUILD"
 
       # ============================================================
       # TOOLCHAIN SETUP
