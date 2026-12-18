@@ -2,13 +2,19 @@ name: Build Lamhah Academy Lite APK (~1-2 MB)
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Create/update official GitHub Release with signed Lite APK"
+        required: false
+        default: false
+        type: boolean
   push:
     paths:
       - "android-lite/**"
       - ".github/workflows/build-apk-lite.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-lite-apk:
