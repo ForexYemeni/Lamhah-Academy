@@ -496,20 +496,14 @@ private fun LamhahMainScaffold(
                     tonalElevation = 8.dp
                 ) {
                     NavigationBarItem(
-                        selected = !showAcademyWeb,
-                        onClick = onOpenHome,
+                        selected = true,
+                        onClick = { webView.loadUrl(ACADEMY_URL) },
                         icon = { Icon(Icons.Rounded.Home, contentDescription = "الرئيسية") },
                         label = { Text("الرئيسية", fontSize = 11.sp) }
                     )
                     NavigationBarItem(
-                        selected = showAcademyWeb,
-                        onClick = onOpenAcademy,
-                        icon = { Icon(Icons.Rounded.School, contentDescription = "الأكاديمية") },
-                        label = { Text("الأكاديمية", fontSize = 11.sp) }
-                    )
-                    NavigationBarItem(
                         selected = false,
-                        onClick = { if (webView.canGoBack()) webView.goBack() else onOpenHome() },
+                        onClick = { if (webView.canGoBack()) webView.goBack() },
                         icon = { Icon(Icons.Rounded.ArrowBack, contentDescription = "رجوع") },
                         label = { Text("رجوع", fontSize = 11.sp) }
                     )
