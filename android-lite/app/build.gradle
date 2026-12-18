@@ -11,8 +11,8 @@ android {
         applicationId "com.lamhah.academy.lite"
         minSdk 23
         targetSdk 34
-        versionCode 20
-        versionName "6.1.0-lite"
+        versionCode 21
+        versionName "6.2.0-lite"
     }
 
     buildTypes {
