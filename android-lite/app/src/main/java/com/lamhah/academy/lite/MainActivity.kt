@@ -197,11 +197,11 @@ class MainActivity : ComponentActivity() {
         applyScreenshotProtection(currentAdminConfig.blockScreenshots)
 
         webView = WebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(
+            layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            setBackgroundColor(AndroidColor.parseColor("#040D1A"))
             settings.apply {
                 javaScriptEnabled = true
                 domStorageEnabled = true
@@ -211,6 +211,7 @@ class MainActivity : ComponentActivity() {
                 allowContentAccess = true
                 useWideViewPort = true
                 loadWithOverviewMode = true
+                javaScriptCanOpenWindowsAutomatically = true
                 cacheMode = WebSettings.LOAD_DEFAULT
                 mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             }
@@ -330,7 +331,6 @@ class MainActivity : ComponentActivity() {
 
             DisposableEffect(Unit) {
                 onPageReadyCallback = {
-                    showSplash = false
                     syncThemeAndSecurityToWebView(effectiveDark, adminConfig.blockCopy)
                 }
                 onOfflineErrorCallback = { offline -> isOffline = offline }
@@ -342,9 +342,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Safety cap so splash never blocks forever on very slow networks
+            // Wait until Flutter Web actually paints (flt-glass-pane / flutter-view) so user NEVER sees a blank white screen
             LaunchedEffect(Unit) {
-                delay(6000L)
+                repeat(30) {
+                    if (!showSplash) return@LaunchedEffect
+                    delay(350L)
+                    webView.evaluateJavascript(
+                        "(function(){return !!(document.querySelector('flutter-view,flt-glass-pane') || (document.body && document.body.innerText && document.body.innerText.trim().length > 20));})();"
+                    ) { result ->
+                        if (result == "true") showSplash = false
+                    }
+                }
                 showSplash = false
             }
 
