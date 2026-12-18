@@ -526,6 +526,7 @@ private fun LamhahMainScaffold(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NativeLuxuryMedicalHome(
     isDark: Boolean,
