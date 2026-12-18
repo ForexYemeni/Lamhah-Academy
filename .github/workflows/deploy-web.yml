@@ -182,26 +182,37 @@ jobs:
               console.log("Approval window valid (expires in " + Math.round((exp - now)/1000) + "s)");
             '
             CTX="lamhah-prod-nonce/${INPUT_APPROVAL_NONCE}"
-            STATUS_FILE="$(mktemp)"
-            HTTP_GET="$(curl -sS -o "$STATUS_FILE" -w "%{http_code}" \
-              -H "Authorization: Bearer $GH_TOKEN" \
-              -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/statuses?per_page=100")"
-            if [ "$HTTP_GET" != "200" ]; then
-              echo "::error::Fail-closed: GitHub statuses GET returned HTTP $HTTP_GET"
+            # Note: GitHub Commit Status check + write is NOT an external atomic DB transaction;
+            # race prevention relies on GitHub Actions concurrency serialization on refs/heads/main
+            # (cancel-in-progress: false). Full pagination guarantees replay detection even beyond 100 statuses.
+            PAGE=1
+            while true; do
+              STATUS_FILE="$(mktemp)"
+              HTTP_GET="$(curl -sS -o "$STATUS_FILE" -w "%{http_code}" \
+                -H "Authorization: Bearer $GH_TOKEN" \
+                -H "Accept: application/vnd.github+json" \
+                "https://api.github.com/repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/statuses?per_page=100&page=${PAGE}")"
+              if [ "$HTTP_GET" != "200" ]; then
+                echo "::error::Fail-closed: GitHub statuses GET page=$PAGE returned HTTP $HTTP_GET"
+                rm -f "$STATUS_FILE"
+                exit 1
+              fi
+              COUNT="$(CTX_ENV="$CTX" STATUS_PATH="$STATUS_FILE" node -e '
+                const fs = require("fs");
+                const arr = JSON.parse(fs.readFileSync(process.env.STATUS_PATH, "utf8"));
+                if (!Array.isArray(arr)) { console.error("Malformed statuses response"); process.exit(1); }
+                if (arr.some(s => s && s.context === process.env.CTX_ENV)) {
+                  console.error("Replay blocked: approval_nonce already consumed");
+                  process.exit(1);
+                }
+                console.log(arr.length);
+              ')"
               rm -f "$STATUS_FILE"
-              exit 1
-            fi
-            CTX_ENV="$CTX" STATUS_PATH="$STATUS_FILE" node -e '
-              const fs = require("fs");
-              const arr = JSON.parse(fs.readFileSync(process.env.STATUS_PATH, "utf8"));
-              if (!Array.isArray(arr)) { console.error("Malformed statuses response"); process.exit(1); }
-              if (arr.some(s => s && s.context === process.env.CTX_ENV)) {
-                console.error("Replay blocked: approval_nonce already consumed");
-                process.exit(1);
-              }
-            '
-            rm -f "$STATUS_FILE"
+              if [ "$COUNT" -lt 100 ]; then
+                break
+              fi
+              PAGE=$((PAGE + 1))
+            done
             POST_BODY="$(CTX_ENV="$CTX" VER_ENV="$VER+$BUILD" node -e '
               console.log(JSON.stringify({
                 state: "success",
@@ -647,12 +658,15 @@ jobs:
       # POST-DEPLOY VERIFICATION (Firebase — preview or production)
       # ============================================================
       - name: Verify Firebase deployment
+        env:
+          DEPLOY_MODE: ${{ steps.target.outputs.mode }}
+          BASE_URL: ${{ steps.target.outputs.mode == 'production' && 'https://lamhaacademy.web.app' || (steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url) }}
         run: |
-          BASE_URL="${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}"
+          TARGET_LABEL=$([ "$DEPLOY_MODE" = "production" ] && echo "PRODUCTION" || echo "PREVIEW")
           echo "=========================================="
-          echo " Verifying Firebase Site..."
-          echo " Mode: ${{ steps.target.outputs.mode }}"
-          echo " URL: $BASE_URL"
+          echo " Verifying Firebase ${TARGET_LABEL} Site..."
+          echo " Mode: ${DEPLOY_MODE}"
+          echo " URL: ${BASE_URL}"
           echo "=========================================="
           FAIL=0
           check_http() {
@@ -761,7 +775,7 @@ jobs:
       #   - Uses window.location.replace() so the old URL doesn't stay in history
       # SKIPPED in preview mode (would update production GitHub Pages)
       - name: Build GitHub Pages backward-compat bundle
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         run: |
           PAGES_DIR="build/pages-redirect"
           mkdir -p "$PAGES_DIR"
@@ -863,20 +877,20 @@ jobs:
       # ============================================================
       # SKIPPED in preview mode
       - name: Setup GitHub Pages
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         id: pages
         uses: actions/configure-pages@v5
 
       # SKIPPED in preview mode
       - name: Upload Pages backward-compat artifact
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         uses: actions/upload-pages-artifact@v3
         with:
           path: build/pages-redirect
 
       # SKIPPED in preview mode
       - name: Deploy to GitHub Pages (backward compat)
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         id: pages-deployment
         uses: actions/deploy-pages@v4
 
@@ -888,7 +902,7 @@ jobs:
       # live at this point and Pages is just the backward-compat layer.
       # SKIPPED in preview mode
       - name: Verify GitHub Pages backward-compat deployment
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && steps.target.outputs.mode == 'production'
         run: |
           echo "=========================================="
           echo " Verifying GitHub Pages backward-compat..."
