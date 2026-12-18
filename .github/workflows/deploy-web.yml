@@ -58,8 +58,8 @@ permissions:
   statuses: write
 
 concurrency:
-  group: firebase-web-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  group: firebase-web-${{ github.ref }}-${{ (github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production'))) && 'production' || 'preview' }}
+  cancel-in-progress: ${{ !(github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production'))) }}
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
