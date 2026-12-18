@@ -12,6 +12,39 @@ on:
           - auto
           - preview
           - production
+      approval_mode:
+        description: "Production approval mode: github_review (Required Reviewers) or chat_approved (isolated auto env)"
+        required: false
+        default: "github_review"
+        type: choice
+        options:
+          - github_review
+          - chat_approved
+      expected_sha:
+        description: "Exact main Commit SHA approved for Production deploy"
+        required: false
+        default: ""
+        type: string
+      expected_version:
+        description: "Exact pubspec.yaml version approved for Production deploy (e.g. 1.8.2)"
+        required: false
+        default: ""
+        type: string
+      expected_build:
+        description: "Exact pubspec.yaml build number approved for Production deploy (e.g. 73)"
+        required: false
+        default: ""
+        type: string
+      approval_expires_at:
+        description: "UTC ISO-8601 expiry (required for chat_approved, max 15m window)"
+        required: false
+        default: ""
+        type: string
+      approval_nonce:
+        description: "Unique one-time approval nonce (required for chat_approved)"
+        required: false
+        default: ""
+        type: string
   # Automatic preview deploys on push to any branch except main
   push:
     branches-ignore:
