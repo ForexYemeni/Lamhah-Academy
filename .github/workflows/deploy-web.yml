@@ -70,73 +70,86 @@ jobs:
     # ================================================================
     # DUAL DEPLOYMENT APPROVAL ENVIRONMENT ROUTING
     # ================================================================
-    # - Method 1 (default: approval_mode == 'github_review'):
-    #     Routes to 'firebase-production' which enforces GitHub Required
-    #     Reviewers (ForexYemeni). Strongest account-level gate.
-    # - Method 2 (approval_mode == 'chat_approved'):
-    #     Routes to isolated environment 'firebase-production-auto'.
-    #     NEVER uses 'firebase-production'. Remains inactive until owner
-    #     explicitly creates 'firebase-production-auto' in GitHub Settings.
-    # - Preview branches: no environment block (automatic deploy to preview-ci).
+    # - Preview (target == 'preview' OR non-main branch with target != 'production'):
+    #     environment: null (NEVER routes to Production, even if dispatched from main).
+    # - Production (refs/heads/main AND target != 'preview'):
+    #     * approval_mode == 'github_review' (default) -> 'firebase-production' (Required Reviewers)
+    #     * approval_mode == 'chat_approved'           -> 'firebase-production-auto' (isolated env)
     # ================================================================
-    environment: ${{ (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production')) && (github.event.inputs.approval_mode == 'chat_approved' && 'firebase-production-auto' || 'firebase-production') || null }}
+    environment: ${{ (github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || (github.event_name == 'workflow_dispatch' && github.event.inputs.target == 'production'))) && (github.event.inputs.approval_mode == 'chat_approved' && 'firebase-production-auto' || 'firebase-production') || null }}
     steps:
       # ============================================================
-      # CHECKOUT — production checks out exact expected_sha;
-      # preview uses the pushed commit (github.sha).
-      # fetch-depth: 0 on main allows verifying expected_sha is on origin/main.
+      # CHECKOUT — production checks out validated expected_sha;
+      # preview uses the pushed/dispatched commit (github.sha).
       # ============================================================
       - name: Determine checkout ref
         id: ref
+        env:
+          INPUT_TARGET: ${{ github.event.inputs.target }}
+          INPUT_EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
         run: |
-          R="${{ github.sha }}"
-          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
-            if [ -n "${{ github.event.inputs.expected_sha }}" ]; then
-              R="${{ github.event.inputs.expected_sha }}"
+          R="${GITHUB_SHA}"
+          if [ "$INPUT_TARGET" != "preview" ] && { [ "$GITHUB_REF" = "refs/heads/main" ] || [ "$INPUT_TARGET" = "production" ]; }; then
+            if [ -n "$INPUT_EXPECTED_SHA" ]; then
+              if ! printf '%s' "$INPUT_EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+                echo "::error::Invalid expected_sha format (must be 40-char lowercase hex)."
+                exit 1
+              fi
+              R="$INPUT_EXPECTED_SHA"
             fi
           fi
-          echo "ref=$R" >> $GITHUB_OUTPUT
+          echo "ref=$R" >> "$GITHUB_OUTPUT"
 
       - name: Checkout
         uses: actions/checkout@v4
         with:
           ref: ${{ steps.ref.outputs.ref }}
-          fetch-depth: ${{ (github.ref == 'refs/heads/main' || github.event.inputs.target == 'production') && 0 || 1 }}
+          fetch-depth: ${{ (github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || github.event.inputs.target == 'production')) && 0 || 1 }}
 
       # ============================================================
       # DUAL SITE APPROVAL GATE (Web Production ONLY; independent of APK & Supabase)
-      #   - Zero dependency on SITE_APPROVED_* repository variables.
-      #   - Verifies refs/heads/main + expected_sha == HEAD + expected_sha is on origin/main
-      #     + expected_version & expected_build match pubspec.yaml.
-      #   - In chat_approved mode: also verifies approval_expires_at (future & <= 15m)
-      #     and one-time approval_nonce (serialized via concurrency cancel-in-progress: false
-      #     on main and recorded via GitHub Commit Status to block replay).
+      #   - All workflow_dispatch inputs passed via env (zero shell/JS interpolation).
+      #   - Strict regex validation on SHA, version, build, expires_at, nonce.
+      #   - Fails closed on any GitHub API HTTP != 200/201 or malformed JSON.
+      #   - Nonce replay scope: per-commit ($HEAD_SHA), serialized by concurrency
+      #     (cancel-in-progress: false on main) + statuses:write (least privilege).
       # ============================================================
       - name: Enforce SITE approval gate
-        if: github.ref == 'refs/heads/main' || github.event.inputs.target == 'production'
+        if: github.event.inputs.target != 'preview' && (github.ref == 'refs/heads/main' || github.event.inputs.target == 'production')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          INPUT_APPROVAL_MODE: ${{ github.event.inputs.approval_mode }}
+          INPUT_EXPECTED_SHA: ${{ github.event.inputs.expected_sha }}
+          INPUT_EXPECTED_VERSION: ${{ github.event.inputs.expected_version }}
+          INPUT_EXPECTED_BUILD: ${{ github.event.inputs.expected_build }}
+          INPUT_APPROVAL_EXPIRES_AT: ${{ github.event.inputs.approval_expires_at }}
+          INPUT_APPROVAL_NONCE: ${{ github.event.inputs.approval_nonce }}
         run: |
-          MODE="${{ github.event.inputs.approval_mode || 'github_review' }}"
-          echo "Dispatch ref: ${{ github.ref }} → ${{ github.sha }} (mode=$MODE)"
-          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
-            echo "::error::Production publish requires refs/heads/main — got ${{ github.ref }}"
+          MODE="${INPUT_APPROVAL_MODE:-github_review}"
+          echo "Dispatch ref: ${GITHUB_REF} → ${GITHUB_SHA} (mode=$MODE)"
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Production publish requires refs/heads/main — got ${GITHUB_REF}"
             exit 1
           fi
           if [ "$MODE" != "github_review" ] && [ "$MODE" != "chat_approved" ]; then
-            echo "::error::Invalid approval_mode '$MODE'"
+            echo "::error::Invalid approval_mode."
             exit 1
           fi
-          EXP_SHA="${{ github.event.inputs.expected_sha }}"
-          EXP_VER="${{ github.event.inputs.expected_version }}"
-          EXP_BUILD="${{ github.event.inputs.expected_build }}"
-          if [ -z "$EXP_SHA" ] || [ -z "$EXP_VER" ] || [ -z "$EXP_BUILD" ]; then
-            echo "::error::expected_sha, expected_version, and expected_build are required for Production deploy."
+          if ! printf '%s' "$INPUT_EXPECTED_SHA" | grep -Eq '^[0-9a-f]{40}$'; then
+            echo "::error::Invalid or missing expected_sha (must be 40-char lowercase hex)."
+            exit 1
+          fi
+          if ! printf '%s' "$INPUT_EXPECTED_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Invalid or missing expected_version (expected X.Y.Z)."
+            exit 1
+          fi
+          if ! printf '%s' "$INPUT_EXPECTED_BUILD" | grep -Eq '^[0-9]{1,6}$'; then
+            echo "::error::Invalid or missing expected_build (expected numeric build)."
             exit 1
           fi
           HEAD_SHA="$(git rev-parse HEAD)"
-          if [ "$EXP_SHA" != "$HEAD_SHA" ]; then
-            echo "::error::SHA mismatch — expected=$EXP_SHA vs checked-out=$HEAD_SHA"
+          if [ "$INPUT_EXPECTED_SHA" != "$HEAD_SHA" ]; then
+            echo "::error::SHA mismatch — expected=$INPUT_EXPECTED_SHA vs checked-out=$HEAD_SHA"
             exit 1
           fi
           git fetch origin main --quiet
@@ -147,37 +160,64 @@ jobs:
           RAW_VER="$(grep '^version:' pubspec.yaml | sed 's/version: *//' | tr -d ' ')"
           VER="${RAW_VER%+*}"
           BUILD="${RAW_VER#*+}"
-          if [ "$EXP_VER" != "$VER" ] || [ "$EXP_BUILD" != "$BUILD" ]; then
-            echo "::error::Version/Build mismatch — expected=$EXP_VER+$EXP_BUILD vs pubspec=$VER+$BUILD"
+          if [ "$INPUT_EXPECTED_VERSION" != "$VER" ] || [ "$INPUT_EXPECTED_BUILD" != "$BUILD" ]; then
+            echo "::error::Version/Build mismatch — expected=$INPUT_EXPECTED_VERSION+$INPUT_EXPECTED_BUILD vs pubspec=$VER+$BUILD"
             exit 1
           fi
           if [ "$MODE" = "chat_approved" ]; then
-            EXPIRES="${{ github.event.inputs.approval_expires_at }}"
-            NONCE="${{ github.event.inputs.approval_nonce }}"
-            if [ -z "$EXPIRES" ] || [ -z "$NONCE" ]; then
-              echo "::error::chat_approved mode requires approval_expires_at and approval_nonce."
+            if ! printf '%s' "$INPUT_APPROVAL_EXPIRES_AT" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$'; then
+              echo "::error::Invalid or missing approval_expires_at (expected UTC ISO-8601 Z)."
               exit 1
             fi
-            node -e "
-              const exp = Date.parse('$EXPIRES');
+            if ! printf '%s' "$INPUT_APPROVAL_NONCE" | grep -Eq '^[A-Za-z0-9_-]{16,64}$'; then
+              echo "::error::Invalid or missing approval_nonce (expected 16-64 chars [A-Za-z0-9_-])."
+              exit 1
+            fi
+            node -e '
+              const exp = Date.parse(process.env.INPUT_APPROVAL_EXPIRES_AT);
               const now = Date.now();
-              if (Number.isNaN(exp)) { console.error('Invalid approval_expires_at'); process.exit(1); }
-              if (now >= exp) { console.error('Approval expired'); process.exit(1); }
-              if (exp - now > 15 * 60 * 1000) { console.error('Approval window exceeds 15 minutes'); process.exit(1); }
-              console.log('Approval window valid (expires in ' + Math.round((exp - now)/1000) + 's)');
-            "
-            CTX="lamhah-prod-nonce/$NONCE"
-            USED=$(curl -sS -H "Authorization: Bearer $GH_TOKEN" \
-              "https://api.github.com/repos/${{ github.repository }}/commits/$HEAD_SHA/statuses" \
-              | grep -c "\"context\": \"$CTX\"" || true)
-            if [ "$USED" -gt 0 ]; then
-              echo "::error::Replay blocked — approval_nonce '$NONCE' was already used."
+              if (Number.isNaN(exp)) { console.error("Invalid approval_expires_at"); process.exit(1); }
+              if (now >= exp) { console.error("Approval expired"); process.exit(1); }
+              if (exp - now > 15 * 60 * 1000) { console.error("Approval window exceeds 15 minutes"); process.exit(1); }
+              console.log("Approval window valid (expires in " + Math.round((exp - now)/1000) + "s)");
+            '
+            CTX="lamhah-prod-nonce/${INPUT_APPROVAL_NONCE}"
+            STATUS_FILE="$(mktemp)"
+            HTTP_GET="$(curl -sS -o "$STATUS_FILE" -w "%{http_code}" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/statuses?per_page=100")"
+            if [ "$HTTP_GET" != "200" ]; then
+              echo "::error::Fail-closed: GitHub statuses GET returned HTTP $HTTP_GET"
+              rm -f "$STATUS_FILE"
               exit 1
             fi
-            curl -sS -X POST -H "Authorization: Bearer $GH_TOKEN" \
+            CTX_ENV="$CTX" STATUS_PATH="$STATUS_FILE" node -e '
+              const fs = require("fs");
+              const arr = JSON.parse(fs.readFileSync(process.env.STATUS_PATH, "utf8"));
+              if (!Array.isArray(arr)) { console.error("Malformed statuses response"); process.exit(1); }
+              if (arr.some(s => s && s.context === process.env.CTX_ENV)) {
+                console.error("Replay blocked: approval_nonce already consumed");
+                process.exit(1);
+              }
+            '
+            rm -f "$STATUS_FILE"
+            POST_BODY="$(CTX_ENV="$CTX" VER_ENV="$VER+$BUILD" node -e '
+              console.log(JSON.stringify({
+                state: "success",
+                context: process.env.CTX_ENV,
+                description: "One-time prod deploy nonce consumed (" + process.env.VER_ENV + ")"
+              }));
+            ')"
+            HTTP_POST="$(curl -sS -o /dev/null -w "%{http_code}" -X POST \
+              -H "Authorization: Bearer $GH_TOKEN" \
               -H "Accept: application/vnd.github+json" \
-              "https://api.github.com/repos/${{ github.repository }}/statuses/$HEAD_SHA" \
-              -d "{\"state\":\"success\",\"context\":\"$CTX\",\"description\":\"One-time prod deploy nonce consumed ($VER+$BUILD)\"}" >/dev/null
+              "https://api.github.com/repos/${GITHUB_REPOSITORY}/statuses/${HEAD_SHA}" \
+              -d "$POST_BODY")"
+            if [ "$HTTP_POST" != "201" ]; then
+              echo "::error::Fail-closed: GitHub statuses POST returned HTTP $HTTP_POST"
+              exit 1
+            fi
           fi
           echo "PASS — Dual SITE approval gate ($MODE): SHA=$HEAD_SHA version=$VER+$BUILD"
 
@@ -469,17 +509,28 @@ jobs:
       #     Automatic; no approval required.
       - name: Determine deploy target
         id: target
+        env:
+          INPUT_TARGET: ${{ github.event.inputs.target }}
         run: |
-          if [ "${{ github.ref }}" = "refs/heads/main" ] || [ "${{ github.event.inputs.target }}" = "production" ]; then
-            echo "mode=production" >> $GITHUB_OUTPUT
-            echo "channel_id=lamhah" >> $GITHUB_OUTPUT
-            echo "url=https://lamhaacademy.web.app/" >> $GITHUB_OUTPUT
+          if [ "$INPUT_TARGET" = "preview" ]; then
+            CHANNEL="preview-ci"
+            echo "mode=preview" >> "$GITHUB_OUTPUT"
+            echo "channel_id=$CHANNEL" >> "$GITHUB_OUTPUT"
+            echo "url=preview" >> "$GITHUB_OUTPUT"
+            echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            echo "mode=production" >> "$GITHUB_OUTPUT"
+            echo "channel_id=lamhah" >> "$GITHUB_OUTPUT"
+            echo "url=https://lamhaacademy.web.app/" >> "$GITHUB_OUTPUT"
             echo "Deploy mode: PRODUCTION (lamhaacademy.web.app)"
+          elif [ "$INPUT_TARGET" = "production" ]; then
+            echo "::error::Production deploy refused on non-main ref ($GITHUB_REF)"
+            exit 1
           else
             CHANNEL="preview-ci"
-            echo "mode=preview" >> $GITHUB_OUTPUT
-            echo "channel_id=$CHANNEL" >> $GITHUB_OUTPUT
-            echo "url=preview" >> $GITHUB_OUTPUT
+            echo "mode=preview" >> "$GITHUB_OUTPUT"
+            echo "channel_id=$CHANNEL" >> "$GITHUB_OUTPUT"
+            echo "url=preview" >> "$GITHUB_OUTPUT"
             echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
           fi
 
