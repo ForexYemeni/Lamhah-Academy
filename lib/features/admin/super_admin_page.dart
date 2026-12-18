@@ -1027,6 +1027,68 @@ class _SiteManagementTabState extends State<SiteManagementTab> {
             _textSetting('agreement_terms', 'شروط الاستخدام', Icons.description_rounded, lines: 6),
           ]),
           const SizedBox(height: 12),
+          // Android Lite Central Settings — #14 Screenshot Protection, #16 Maintenance, #17 Update Banner (Super Admin Only)
+          _sectionCard(Icons.security_rounded, 'إعدادات تطبيق Android Lite', [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(
+                settings['block_screenshots'] == true
+                    ? Icons.no_photography_rounded
+                    : Icons.photo_camera_outlined,
+                color: settings['block_screenshots'] == true ? Colors.red.shade700 : LamhahColors.emerald,
+              ),
+              title: const Text('منع تصوير الشاشة', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                settings['block_screenshots'] == true
+                    ? 'مفعّل — يُمنع تصوير الشاشة وتسجيلها عبر FLAG_SECURE لجميع المستخدمين'
+                    : 'معطّل — يُسمح بتصوير الشاشة وتسجيلها بشكل طبيعي',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              value: settings['block_screenshots'] == true,
+              onChanged: (val) async {
+                try {
+                  await supabase.from('platform_settings').update({'block_screenshots': val}).eq('id', 1);
+                  if (!mounted) return;
+                  setState(() => settings['block_screenshots'] = val);
+                  showMessage(context, val ? 'تم تفعيل «منع تصوير الشاشة» مركزياً ✓' : 'تم تعطيل «منع تصوير الشاشة» ✓');
+                } catch (e) {
+                  if (mounted) showMessage(context, 'تعذّر حفظ الإعداد: $e', isError: true);
+                }
+              },
+            ),
+            const Divider(),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(
+                settings['lite_maintenance_mode'] == true ? Icons.build_circle_rounded : Icons.check_circle_outline,
+                color: settings['lite_maintenance_mode'] == true ? Colors.orange.shade800 : LamhahColors.emerald,
+              ),
+              title: const Text('وضع الصيانة لتطبيق Lite', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                settings['lite_maintenance_mode'] == true
+                    ? 'مفعّل — تظهر شاشة الصيانة الفاخرة لجميع مستخدمي التطبيق'
+                    : 'معطّل — التطبيق يعمل بشكل طبيعي',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              value: settings['lite_maintenance_mode'] == true,
+              onChanged: (val) async {
+                try {
+                  await supabase.from('platform_settings').update({'lite_maintenance_mode': val}).eq('id', 1);
+                  if (!mounted) return;
+                  setState(() => settings['lite_maintenance_mode'] = val);
+                  showMessage(context, val ? 'تم تفعيل وضع الصيانة ✓' : 'تم إيقاف وضع الصيانة ✓');
+                } catch (e) {
+                  if (mounted) showMessage(context, 'تعذّر حفظ الإعداد: $e', isError: true);
+                }
+              },
+            ),
+            _textSetting('lite_maintenance_message', 'رسالة الصيانة المخصصة', Icons.announcement_outlined, lines: 2),
+            const Divider(),
+            _textSetting('lite_latest_version_code', 'أحدث رقم بناء للتحديث (مثال: 23)', Icons.system_update_rounded),
+            _textSetting('lite_update_message', 'رسالة إشعار التحديث الجديد', Icons.new_releases_outlined),
+            _textSetting('lite_update_url', 'رابط تحميل التحديث المباشر (APK)', Icons.link_rounded),
+          ]),
+          const SizedBox(height: 12),
           // Announcements (moved to Members section in the unified panel — hidden here when embedded)
           if (widget.includeAnnouncements)
           Card(

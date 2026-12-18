@@ -1,945 +1,720 @@
 package com.lamhah.academy.lite
 
+import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.Dialog
 import android.app.DownloadManager
-import android.content.ActivityNotFoundException
+import android.app.KeyguardManager
+import android.app.PictureInPictureParams
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ActivityInfo
-import android.graphics.Color
-import android.graphics.Typeface
-import android.graphics.drawable.ClipDrawable
+import android.graphics.*
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
-import android.graphics.drawable.LayerDrawable
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
+import android.util.Rational
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.ViewOutlineProvider
 import android.view.Window
-import android.view.animation.AlphaAnimation
-import android.view.animation.Animation
+import android.view.WindowManager
 import android.view.animation.LinearInterpolator
-import android.view.animation.RotateAnimation
-import android.view.animation.ScaleAnimation
-import android.webkit.CookieManager
-import android.webkit.DownloadListener
-import android.webkit.URLUtil
-import android.webkit.ValueCallback
-import android.webkit.WebChromeClient
-import android.webkit.WebResourceError
-import android.webkit.WebResourceRequest
-import android.webkit.WebSettings
-import android.webkit.WebView
-import android.webkit.WebViewClient
-import android.widget.Button
+import android.webkit.*
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 
 class MainActivity : Activity() {
 
+    private lateinit var rootLayout: FrameLayout
+    private lateinit var webView: WebView
+    private lateinit var splashOverlay: FrameLayout
+    private lateinit var offlineOverlay: FrameLayout
+    private var ecgAnimator: ValueAnimator? = null
+    private var splashDismissed = false
+    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var pullStartY = 0f
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     companion object {
         private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
-        private const val FILE_CHOOSER_REQUEST = 1001
-
-        // Official Lamhah Academy Brand Palette
-        private val COLOR_NAVY = Color.parseColor("#123B70")
-        private val COLOR_NAVY_DEEP = Color.parseColor("#0D2C54")
-        private val COLOR_BLUE = Color.parseColor("#2475B9")
-        private val COLOR_GOLD = Color.parseColor("#E7C77A")
-        private val COLOR_GOLD_SOFT = Color.parseColor("#F5E2AE")
-        private val COLOR_WHITE = Color.WHITE
-        private val COLOR_MUTED = Color.parseColor("#CBD5E1")
-
-        private val ALLOWED_WEBVIEW_HOSTS = arrayOf(
-            "lamhaacademy.web.app",
-            "firebaseapp.com",
-            "supabase.co",
-            "youtube.com",
-            "youtu.be",
-            "youtube-nocookie.com",
-            "gstatic.com",
-            "googleapis.com"
+        private const val PREFS_NAME = "lamhah_lite_v6"
+        private const val KEY_LAST_URL = "last_url"
+        private const val KEY_APP_LOCK = "app_lock_enabled"
+        private const val SUPABASE_REST_SETTINGS_URL =
+            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots"
+        private const val SUPABASE_ANON_KEY =
+            "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
+        private const val FILE_CHOOSER_REQ = 3001
+        private const val APP_LOCK_REQ = 3002
+        private val ALLOWED_HOSTS = listOf(
+            "lamhaacademy.web.app", "firebaseapp.com", "supabase.co",
+            "youtube.com", "youtu.be", "youtube-nocookie.com",
+            "gstatic.com", "googleapis.com"
         )
+        private val EXTERNAL_SCHEMES = listOf("whatsapp:", "tel:", "mailto:", "tg:", "sms:", "intent:")
     }
 
-    private lateinit var rootLayout: FrameLayout
-    private lateinit var mainColumn: LinearLayout
-    private lateinit var webView: WebView
-    private lateinit var topProgressBar: ProgressBar
-    private lateinit var bottomNavBar: LinearLayout
-    private lateinit var splashOverlay: LinearLayout
-    private lateinit var offlineOverlay: LinearLayout
-    private lateinit var offlineStatusBadge: TextView
+    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
 
-    private var customFullscreenView: View? = null
-    private var customViewCallback: WebChromeClient.CustomViewCallback? = null
-    private var filePathCallback: ValueCallback<Array<Uri>>? = null
+    private fun applyScreenshotProtection(enabled: Boolean) {
+        if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
 
-    private val uiHandler = Handler(Looper.getMainLooper())
-    private var splashDismissed = false
-    private var isOfflineVisible = false
-    private var lastBackPressMs = 0L
+    private fun syncCentralSettingsAsync() {
+        Thread {
+            try {
+                val conn = (URL(SUPABASE_REST_SETTINGS_URL).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("apikey", SUPABASE_ANON_KEY)
+                    setRequestProperty("Authorization", "Bearer $SUPABASE_ANON_KEY")
+                }
+                if (conn.responseCode in 200..299) {
+                    val body = conn.inputStream.bufferedReader().use { it.readText() }
+                    val arr = JSONArray(body)
+                    if (arr.length() > 0) {
+                        val block = arr.getJSONObject(0).optBoolean("block_screenshots", false)
+                        runOnUiThread { applyScreenshotProtection(block) }
+                    }
+                }
+                conn.disconnect()
+            } catch (_: Exception) {
+            }
+        }.start()
+    }
 
-    private var connectivityManager: ConnectivityManager? = null
-    private var networkCallback: ConnectivityManager.NetworkCallback? = null
-
-    @SuppressLint("SetJavaScriptEnabled")
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(COLOR_NAVY)
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-
-        // Main vertical container: WebView (flex 1) + Luxury Bottom Bar (56dp)
-        mainColumn = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+    @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
+    private fun createConfiguredWebView(): WebView {
+        return WebView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(COLOR_NAVY)
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                databaseEnabled = true
+                mediaPlaybackRequiresUserGesture = false
+                allowFileAccess = true
+                allowContentAccess = true
+                useWideViewPort = true
+                loadWithOverviewMode = true
+                javaScriptCanOpenWindowsAutomatically = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            }
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+            // Feature #2: Pull-to-Refresh at top of page (disabled during fullscreen video)
+            setOnTouchListener { v, event ->
+                if (fullscreenView == null && scrollY == 0) {
+                    when (event.actionMasked) {
+                        MotionEvent.ACTION_DOWN -> pullStartY = event.y
+                        MotionEvent.ACTION_UP -> {
+                            val dy = event.y - pullStartY
+                            if (pullStartY in 1f..dp(180).toFloat() && dy > dp(130)) {
+                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                                Toast.makeText(this@MainActivity, "جاري تحديث الصفحة…", Toast.LENGTH_SHORT).show()
+                                reload()
+                            }
+                            pullStartY = 0f
+                        }
+                    }
+                }
+                false
+            }
+
+            // Feature #11: PDF & Certificate Downloads with tap-to-open completion notification
+            setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
+                try {
+                    val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
+                    val req = DownloadManager.Request(Uri.parse(url)).apply {
+                        setTitle(fileName)
+                        setDescription("أكاديمية لمحة — تنزيل الملف")
+                        setMimeType(mimetype)
+                        addRequestHeader("User-Agent", userAgent)
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                    }
+                    (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                    Toast.makeText(this@MainActivity, "بدأ تنزيل: $fileName", Toast.LENGTH_SHORT).show()
+                } catch (_: Exception) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                }
+            }
+
+            webViewClient = object : WebViewClient() {
+                // Feature #6: Native handling of WhatsApp, Tel, Mailto, Telegram + external links
+                override fun shouldOverrideUrlLoading(view: WebView, req: WebResourceRequest): Boolean {
+                    val raw = req.url.toString()
+                    val lower = raw.lowercase()
+                    if (EXTERNAL_SCHEMES.any { lower.startsWith(it) }) {
+                        return try {
+                            startActivity(Intent(Intent.ACTION_VIEW, req.url))
+                            true
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "لا يوجد تطبيق مناسب لفتح الرابط", Toast.LENGTH_SHORT).show()
+                            true
+                        }
+                    }
+                    val host = req.url.host?.lowercase() ?: return false
+                    if (ALLOWED_HOSTS.any { host == it || host.endsWith(".$it") }) return false
+                    return try {
+                        startActivity(Intent(Intent.ACTION_VIEW, req.url))
+                        true
+                    } catch (_: Exception) { false }
+                }
+
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    super.onReceivedError(view, request, error)
+                    if (request.isForMainFrame) {
+                        offlineOverlay.visibility = View.VISIBLE
+                        dismissSplashSmoothly()
+                    }
+                }
+
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    // Feature #7: Save last visited Academy page
+                    if (url.startsWith(ACADEMY_URL)) {
+                        getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                            .edit().putString(KEY_LAST_URL, url).apply()
+                    }
+                    offlineOverlay.visibility = View.GONE
+                    pollUntilFlutterPainted(0)
+                }
+
+                // Feature #19: Automatic WebView crash recovery (onRenderProcessGone)
+                override fun onRenderProcessGone(view: WebView, detail: RenderProcessGoneDetail): Boolean {
+                    val lastUrl = view.url ?: ACADEMY_URL
+                    rootLayout.removeView(view)
+                    view.destroy()
+                    webView = createConfiguredWebView()
+                    rootLayout.addView(webView, 0)
+                    webView.loadUrl(lastUrl)
+                    return true
+                }
+            }
+
+            webChromeClient = object : WebChromeClient() {
+                override fun onShowCustomView(view: View, callback: CustomViewCallback) {
+                    fullscreenView = view
+                    fullscreenCallback = callback
+                    window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    rootLayout.addView(view)
+                }
+
+                override fun onHideCustomView() {
+                    fullscreenView?.let { rootLayout.removeView(it) }
+                    fullscreenView = null
+                    fullscreenCallback?.onCustomViewHidden()
+                    fullscreenCallback = null
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                }
+
+                // Feature #10: Camera + Gallery chooser for payment receipts & uploads
+                override fun onShowFileChooser(
+                    webView: WebView,
+                    callback: ValueCallback<Array<Uri>>,
+                    params: FileChooserParams
+                ): Boolean {
+                    filePathCallback?.onReceiveValue(null)
+                    filePathCallback = callback
+                    return try {
+                        val contentIntent = params.createIntent()
+                        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+                        val chooser = Intent.createChooser(contentIntent, "اختر ملفاً أو التقط صورة").apply {
+                            putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
+                        }
+                        startActivityForResult(chooser, FILE_CHOOSER_REQ)
+                        true
+                    } catch (_: Exception) {
+                        filePathCallback = null
+                        false
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+
+        window.statusBarColor = Color.parseColor("#040D1A")
+        window.navigationBarColor = Color.parseColor("#040D1A")
+        applyScreenshotProtection(false)
+
+        // Feature #15: Optional Device / Biometric Lock on launch
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_APP_LOCK, false)) {
+            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
+            if (km.isDeviceSecure) {
+                @Suppress("DEPRECATION")
+                val lockIntent = km.createConfirmDeviceCredentialIntent(
+                    "أكاديمية لمحة",
+                    "تأكيد الهوية للدخول إلى الأكاديمية"
+                )
+                if (lockIntent != null) startActivityForResult(lockIntent, APP_LOCK_REQ)
+            }
         }
 
-        // 1. Pre-warmed Hardened WebView (loads immediately behind splash — zero white flash)
-        webView = WebView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(
+        rootLayout = FrameLayout(this).apply {
+            layoutParams = ViewGroup.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
-                0,
-                1f
+                ViewGroup.LayoutParams.MATCH_PARENT
             )
-            setBackgroundColor(COLOR_NAVY)
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            setBackgroundColor(Color.parseColor("#040D1A"))
         }
-        configureWebView(webView)
 
-        // 2. Luxury Native Bottom Navigation Bar
-        bottomNavBar = buildLuxuryBottomBar()
+        webView = createConfiguredWebView()
+        rootLayout.addView(webView)
 
-        mainColumn.addView(webView)
-        mainColumn.addView(bottomNavBar)
-
-        // 3. Ultra-thin 3dp Top Gold Progress Hairline (non-blocking, no spinners!)
-        topProgressBar = buildGoldProgressBar()
-        topProgressBar.visibility = View.GONE
-
-        // 4. Luxury Offline Screen (auto-reconnects without losing session)
-        offlineOverlay = buildLuxuryOfflineView()
-        offlineOverlay.visibility = View.GONE
-
-        // 5. Preserved Cinematic Splash Screen (cold start only)
-        splashOverlay = buildCinematicSplash()
-
-        rootLayout.addView(mainColumn)
-        rootLayout.addView(topProgressBar)
+        offlineOverlay = buildLuxuryOfflineOverlay()
         rootLayout.addView(offlineOverlay)
+
+        splashOverlay = buildLuxurySplashOverlay()
         rootLayout.addView(splashOverlay)
+
         setContentView(rootLayout)
 
-        registerNetworkObserver()
+        registerNetworkMonitor()
+
+        // Feature #5 & #7 & #13: Handle Deep Link / App Shortcut / Last Visited URL
+        val deepLinkUrl = intent?.dataString?.takeIf { it.startsWith(ACADEMY_URL) }
+        val startUrl = deepLinkUrl ?: prefs.getString(KEY_LAST_URL, ACADEMY_URL) ?: ACADEMY_URL
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
-            splashDismissed = true
-            splashOverlay.visibility = View.GONE
+            dismissSplashSmoothly()
         } else {
-            // Start loading the real academy immediately behind the cinematic splash
-            webView.loadUrl(ACADEMY_URL)
-            // Safety cap: fade out splash smoothly once site is ready (or max 2.4s)
-            uiHandler.postDelayed({ dismissSplashSmoothly() }, 2400L)
+            webView.loadUrl(startUrl)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 12_000L)
         }
     }
 
-    @SuppressLint("SetJavaScriptEnabled")
-    private fun configureWebView(wv: WebView) {
-        val s = wv.settings
-        s.javaScriptEnabled = true
-        s.domStorageEnabled = true
-        s.databaseEnabled = true
-        s.mediaPlaybackRequiresUserGesture = false
-        s.javaScriptCanOpenWindowsAutomatically = true
-        s.setSupportMultipleWindows(false)
-        s.allowFileAccess = false
-        s.allowContentAccess = true
-        @Suppress("DEPRECATION")
-        s.allowFileAccessFromFileURLs = false
-        @Suppress("DEPRECATION")
-        s.allowUniversalAccessFromFileURLs = false
-        s.loadWithOverviewMode = true
-        s.useWideViewPort = true
-        s.cacheMode = WebSettings.LOAD_DEFAULT
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            s.safeBrowsingEnabled = true
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        val url = intent?.dataString
+        if (!url.isNullOrBlank() && url.startsWith(ACADEMY_URL)) {
+            webView.loadUrl(url)
         }
+    }
 
-        val cm = CookieManager.getInstance()
-        cm.setAcceptCookie(true)
-        cm.setAcceptThirdPartyCookies(wv, true)
-
-        wv.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                val scheme = uri.scheme?.lowercase() ?: ""
-                val host = uri.host?.lowercase() ?: ""
-
-                if ((scheme == "https" || scheme == "http") &&
-                    ALLOWED_WEBVIEW_HOSTS.any { host == it || host.endsWith(".$it") }
-                ) {
-                    return false
-                }
-
-                try {
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                } catch (_: ActivityNotFoundException) {
-                    Toast.makeText(this@MainActivity, "لا يوجد تطبيق لفتح هذا الرابط", Toast.LENGTH_SHORT).show()
-                }
-                return true
-            }
-
-            override fun onPageFinished(view: WebView, url: String) {
-                topProgressBar.visibility = View.GONE
-                dismissSplashSmoothly()
-                CookieManager.getInstance().flush()
-            }
-
-            override fun onReceivedError(
-                view: WebView,
-                request: WebResourceRequest,
-                error: WebResourceError
-            ) {
-                if (request.isForMainFrame) {
-                    topProgressBar.visibility = View.GONE
-                    dismissSplashSmoothly()
-                    showOfflineScreen()
+    // Feature #4: Auto-reconnect when internet returns
+    private fun registerNetworkMonitor() {
+        try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val req = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            networkCallback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    runOnUiThread {
+                        if (offlineOverlay.visibility == View.VISIBLE) {
+                            offlineOverlay.visibility = View.GONE
+                            webView.reload()
+                        }
+                    }
                 }
             }
+            cm.registerNetworkCallback(req, networkCallback!!)
+        } catch (_: Exception) {
         }
+    }
 
-        wv.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, newProgress: Int) {
-                if (newProgress in 1..99 && splashDismissed) {
-                    topProgressBar.visibility = View.VISIBLE
-                    topProgressBar.progress = newProgress
-                } else if (newProgress >= 100) {
-                    topProgressBar.visibility = View.GONE
-                    dismissSplashSmoothly()
-                }
-            }
-
-            override fun onShowCustomView(view: View, callback: CustomViewCallback) {
-                if (customFullscreenView != null) {
-                    callback.onCustomViewHidden()
-                    return
-                }
-                customFullscreenView = view
-                customViewCallback = callback
-                mainColumn.visibility = View.GONE
-                rootLayout.keepScreenOn = true
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = (
-                    View.SYSTEM_UI_FLAG_FULLSCREEN
-                        or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
-                        or View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                )
-                rootLayout.addView(
-                    customFullscreenView,
-                    FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                )
-            }
-
-            override fun onHideCustomView() {
-                val fsView = customFullscreenView ?: return
-                rootLayout.removeView(fsView)
-                customFullscreenView = null
-                rootLayout.keepScreenOn = false
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                @Suppress("DEPRECATION")
-                window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
-                customViewCallback?.onCustomViewHidden()
-                customViewCallback = null
-                mainColumn.visibility = View.VISIBLE
-            }
-
-            override fun onShowFileChooser(
-                webView: WebView,
-                filePathCallback: ValueCallback<Array<Uri>>,
-                fileChooserParams: FileChooserParams
-            ): Boolean {
-                this@MainActivity.filePathCallback?.onReceiveValue(null)
-                this@MainActivity.filePathCallback = filePathCallback
-                return try {
-                    startActivityForResult(fileChooserParams.createIntent(), FILE_CHOOSER_REQUEST)
-                    true
-                } catch (_: ActivityNotFoundException) {
-                    this@MainActivity.filePathCallback = null
-                    false
-                }
-            }
-        }
-
-        wv.setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
-            if (url.isNullOrBlank() || url.startsWith("blob:") || url.startsWith("data:")) {
-                return@DownloadListener
-            }
+    // Feature #9: Picture-in-Picture (PiP) when pressing Home during fullscreen video
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        if (fullscreenView != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             try {
-                val req = DownloadManager.Request(Uri.parse(url)).apply {
-                    setMimeType(mimeType)
-                    addRequestHeader("User-Agent", userAgent)
-                    val filename = URLUtil.guessFileName(url, contentDisposition, mimeType)
-                    setTitle(filename)
-                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, filename)
-                }
-                val dm = getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
-                dm?.enqueue(req)
-                Toast.makeText(this, "جاري التنزيل…", Toast.LENGTH_SHORT).show()
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
             } catch (_: Exception) {
-                Toast.makeText(this, "تعذر بدء التنزيل", Toast.LENGTH_SHORT).show()
             }
-        })
-    }
-
-    private fun dp(value: Float): Int = Math.round(value * resources.displayMetrics.density)
-
-    private fun buildLuxuryBottomBar(): LinearLayout {
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                dp(58f)
-            )
-            setBackgroundColor(COLOR_NAVY_DEEP)
-            setPadding(dp(6f), dp(4f), dp(6f), dp(4f))
-            elevation = dp(8f).toFloat()
-        }
-
-        fun makeNavItem(icon: String, label: String, onClick: () -> Unit): LinearLayout {
-            return LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-                setOnClickListener { onClick() }
-
-                addView(TextView(this@MainActivity).apply {
-                    text = icon
-                    textSize = 17f
-                    gravity = Gravity.CENTER
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = label
-                    setTextColor(COLOR_MUTED)
-                    textSize = 10.5f
-                    gravity = Gravity.CENTER
-                })
-            }
-        }
-
-        // Central glowing gold Lamhah emblem button
-        val centerBtn = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1.1f)
-            setOnClickListener { showQuickMenuSheet() }
-
-            val badge = ImageView(this@MainActivity).apply {
-                setImageResource(R.drawable.ic_launcher)
-                layoutParams = FrameLayout.LayoutParams(dp(44f), dp(44f), Gravity.CENTER)
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.OVAL
-                    setStroke(dp(1.5f), COLOR_GOLD)
-                }
-                elevation = dp(4f).toFloat()
-            }
-            addView(badge)
-        }
-
-        bar.addView(makeNavItem("🏠", "الرئيسية") {
-            val current = webView.url ?: ""
-            if (current != ACADEMY_URL && current != "${ACADEMY_URL}#/") {
-                webView.loadUrl(ACADEMY_URL)
-            }
-        })
-        bar.addView(makeNavItem("↩️", "رجوع") {
-            if (webView.canGoBack()) webView.goBack()
-        })
-        bar.addView(centerBtn)
-        bar.addView(makeNavItem("🔄", "تحديث") {
-            webView.reload()
-        })
-        bar.addView(makeNavItem("ℹ️", "التطبيق") {
-            showAboutDialog()
-        })
-
-        return bar
-    }
-
-    private fun buildGoldProgressBar(): ProgressBar {
-        return ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            layoutParams = FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(3f), Gravity.TOP
-            )
-            max = 100
-            val bg = GradientDrawable().apply { setColor(COLOR_NAVY_DEEP) }
-            val fg = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(COLOR_BLUE, COLOR_GOLD, COLOR_GOLD_SOFT)
-            )
-            val clip = ClipDrawable(fg, Gravity.START, ClipDrawable.HORIZONTAL)
-            val layers = LayerDrawable(arrayOf(bg, clip)).apply {
-                setId(0, android.R.id.background)
-                setId(1, android.R.id.progress)
-            }
-            progressDrawable = layers
         }
     }
 
-    // PRESERVED CINEMATIC SPLASH SCREEN (100% untouched luxury design & animations)
-    private fun buildCinematicSplash(): LinearLayout {
-        val splash = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable(
-                GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(COLOR_NAVY_DEEP, COLOR_NAVY, COLOR_BLUE)
-            )
+    private fun pollUntilFlutterPainted(attempt: Int) {
+        if (splashDismissed || attempt > 30) {
+            dismissSplashSmoothly()
+            return
         }
-
-        val logoBox = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(136f), dp(136f)).apply {
-                bottomMargin = dp(20f)
+        webView.evaluateJavascript(
+            "(function(){return !!(document.querySelector('flutter-view,flt-glass-pane') && document.querySelector('flutter-view,flt-glass-pane').getBoundingClientRect().height > 100);})();"
+        ) { res ->
+            if (res == "true") {
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 400L)
+            } else {
+                mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
         }
-
-        val haloRing = View(this).apply {
-            layoutParams = FrameLayout.LayoutParams(dp(136f), dp(136f), Gravity.CENTER)
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(Color.TRANSPARENT)
-                setStroke(dp(2f), COLOR_GOLD, dp(10f).toFloat(), dp(6f).toFloat())
-            }
-        }
-        val rotateAnim = RotateAnimation(
-            0f, 360f,
-            Animation.RELATIVE_TO_SELF, 0.5f,
-            Animation.RELATIVE_TO_SELF, 0.5f
-        ).apply {
-            duration = 9000L
-            repeatCount = Animation.INFINITE
-            interpolator = LinearInterpolator()
-        }
-        haloRing.startAnimation(rotateAnim)
-
-        val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
-            layoutParams = FrameLayout.LayoutParams(dp(112f), dp(112f), Gravity.CENTER)
-        }
-        val scaleIn = ScaleAnimation(
-            0.84f, 1.0f, 0.84f, 1.0f,
-            Animation.RELATIVE_TO_SELF, 0.5f,
-            Animation.RELATIVE_TO_SELF, 0.5f
-        ).apply {
-            duration = 650L
-            fillAfter = true
-        }
-        logo.startAnimation(scaleIn)
-
-        logoBox.addView(haloRing)
-        logoBox.addView(logo)
-
-        val title = TextView(this).apply {
-            text = "أكاديمية لمحة"
-            setTextColor(COLOR_WHITE)
-            textSize = 27f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-        }
-
-        val tagline = TextView(this).apply {
-            text = "تعلّم اليوم… واصنع مستقبلك."
-            setTextColor(COLOR_GOLD)
-            textSize = 15f
-            gravity = Gravity.CENTER
-            setPadding(dp(24f), dp(10f), dp(24f), dp(28f))
-            startAnimation(AlphaAnimation(0f, 1f).apply {
-                duration = 800L
-                startOffset = 250L
-                fillAfter = true
-            })
-        }
-
-        val goldDivider = View(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(64f), dp(2f)).apply {
-                bottomMargin = dp(20f)
-            }
-            background = GradientDrawable(
-                GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.TRANSPARENT, COLOR_GOLD, Color.TRANSPARENT)
-            )
-        }
-
-        splash.addView(logoBox)
-        splash.addView(title)
-        splash.addView(tagline)
-        splash.addView(goldDivider)
-        return splash
     }
 
     private fun dismissSplashSmoothly() {
         if (splashDismissed) return
         splashDismissed = true
-        val fadeOut = AlphaAnimation(1f, 0f).apply {
-            duration = 380L
-            fillAfter = true
-            setAnimationListener(object : Animation.AnimationListener {
-                override fun onAnimationStart(a: Animation?) {}
-                override fun onAnimationRepeat(a: Animation?) {}
-                override fun onAnimationEnd(a: Animation?) {
-                    splashOverlay.visibility = View.GONE
-                }
-            })
-        }
-        splashOverlay.startAnimation(fadeOut)
+        splashOverlay.animate()
+            .alpha(0f)
+            .setDuration(450L)
+            .withEndAction {
+                ecgAnimator?.cancel()
+                splashOverlay.visibility = View.GONE
+            }
+            .start()
     }
 
-    private fun showQuickMenuSheet() {
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val sheet = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = GradientDrawable().apply {
-                setColor(COLOR_NAVY_DEEP)
-                cornerRadius = dp(20f).toFloat()
-                setStroke(dp(1.2f), COLOR_GOLD)
-            }
-            setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
-        }
-
-        val header = TextView(this).apply {
-            text = "أكاديمية لمحة"
-            setTextColor(COLOR_GOLD)
-            textSize = 18f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(12f))
-        }
-        sheet.addView(header)
-
-        fun addItem(label: String, action: () -> Unit) {
-            val row = TextView(this).apply {
-                text = label
-                setTextColor(COLOR_WHITE)
-                textSize = 15f
-                setPadding(dp(14f), dp(13f), dp(14f), dp(13f))
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1AFFFFFF"))
-                    cornerRadius = dp(12f).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8f) }
-                setOnClickListener {
-                    dialog.dismiss()
-                    action()
-                }
-            }
-            sheet.addView(row)
-        }
-
-        addItem("🏠  الرئيسية") { webView.loadUrl(ACADEMY_URL) }
-        addItem("🔄  إعادة تحميل الصفحة") { webView.reload() }
-        addItem("⚙️  إعدادات التطبيق المتقدمة") { showSettingsDialog() }
-        addItem("📤  مشاركة الأكاديمية") { shareAcademy() }
-        addItem("🌐  فتح الموقع في المتصفح") { openExternalUrl(ACADEMY_URL) }
-        addItem("ℹ️  معلومات التطبيق") { showAboutDialog() }
-
-        dialog.setContentView(sheet)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
+    private fun buildLuxuryOfflineOverlay(): FrameLayout {
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#040D1A"), Color.parseColor("#0A1D38"))
         )
-        dialog.show()
+        val box = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            background = bg
+            visibility = View.GONE
+        }
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(28), dp(28), dp(28), dp(28))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        col.addView(TextView(this).apply {
+            text = "تعذّر الاتصال بالإنترنت"
+            setTextColor(Color.WHITE)
+            textSize = 21f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+        })
+        col.addView(TextView(this).apply {
+            text = "ستعود أكاديمية لمحة تلقائياً فور عودة الاتصال بالشبكة"
+            setTextColor(Color.parseColor("#F6DE9D"))
+            textSize = 14f
+            gravity = Gravity.CENTER
+            setPadding(0, dp(10), 0, dp(24))
+        })
+        val retryBg = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor("#F3C969"), Color.parseColor("#D49B2A"))
+        ).apply { cornerRadius = dp(14).toFloat() }
+        col.addView(TextView(this).apply {
+            text = "إعادة المحاولة الآن"
+            setTextColor(Color.parseColor("#040D1A"))
+            textSize = 15f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            background = retryBg
+            setPadding(dp(28), dp(12), dp(28), dp(12))
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                box.visibility = View.GONE
+                webView.loadUrl(ACADEMY_URL)
+            }
+        })
+        box.addView(col)
+        return box
     }
 
-    private fun showAboutDialog() {
+    private fun buildLuxurySplashOverlay(): FrameLayout {
+        val bg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(
+                Color.parseColor("#040D1A"),
+                Color.parseColor("#0A1D38"),
+                Color.parseColor("#133A70")
+            )
+        )
+        val overlay = FrameLayout(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            background = bg
+        }
+
+        val auraView = LuxuryAuraView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+        overlay.addView(auraView)
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+        }
+
+        val ringBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#0A1D38"))
+            setStroke(dp(2), Color.parseColor("#F0C75E"))
+        }
+        val logoWrap = FrameLayout(this).apply {
+            background = ringBg
+            layoutParams = LinearLayout.LayoutParams(dp(132), dp(132))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            elevation = dp(12).toFloat()
+        }
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.ic_launcher)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
+            }
+            clipToOutline = true
+        }
+        logoWrap.addView(logo)
+        col.addView(logoWrap)
+
+        col.addView(TextView(this).apply {
+            text = "أكاديمية لمحة"
+            setTextColor(Color.WHITE)
+            textSize = 28f
+            setTypeface(typeface, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(22), 0, dp(6))
+        })
+
+        col.addView(TextView(this).apply {
+            text = "تعلّم اليوم… واصنع مستقبلك"
+            setTextColor(Color.parseColor("#F6DE9D"))
+            textSize = 14.5f
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(26))
+        })
+
+        val ecgView = EcgPulseView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(240), dp(52))
+        }
+        ecgAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1600L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                val p = it.animatedValue as Float
+                ecgView.setPhase(p)
+                auraView.setPhase(p)
+            }
+            start()
+        }
+        col.addView(ecgView)
+
+        overlay.addView(col)
+        return overlay
+    }
+
+    private fun showLuxuryExitDialog() {
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val lockEnabled = prefs.getBoolean(KEY_APP_LOCK, false)
+
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val cardBg = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#0D2345"), Color.parseColor("#040D1A"))
+        ).apply {
+            cornerRadius = dp(24).toFloat()
+            setStroke(dp(2), Color.parseColor("#E6B84C"))
+        }
 
         val card = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = GradientDrawable().apply {
-                setColor(COLOR_NAVY_DEEP)
-                cornerRadius = dp(20f).toFloat()
-                setStroke(dp(1.5f), COLOR_GOLD)
-            }
-            setPadding(dp(24f), dp(24f), dp(24f), dp(20f))
+            background = cardBg
+            setPadding(dp(24), dp(26), dp(24), dp(22))
         }
 
+        val ringBg = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.parseColor("#0A1D38"))
+            setStroke(dp(2), Color.parseColor("#E6B84C"))
+        }
+        val logoWrap = FrameLayout(this).apply {
+            background = ringBg
+            layoutParams = LinearLayout.LayoutParams(dp(68), dp(68))
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+        }
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_launcher)
-            layoutParams = LinearLayout.LayoutParams(dp(76f), dp(76f)).apply {
-                bottomMargin = dp(12f)
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT
+            )
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setOval(0, 0, view.width, view.height)
+                }
             }
+            clipToOutline = true
         }
-        val title = TextView(this).apply {
-            text = "أكاديمية لمحة"
-            setTextColor(COLOR_WHITE)
-            textSize = 21f
-            typeface = Typeface.DEFAULT_BOLD
+        logoWrap.addView(logo)
+        card.addView(logoWrap)
+
+        card.addView(TextView(this).apply {
+            text = "هل ترغب في مغادرة الأكاديمية؟"
+            setTextColor(Color.WHITE)
+            textSize = 18.5f
+            setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-        }
-        val tagline = TextView(this).apply {
-            text = "تعلّم اليوم… واصنع مستقبلك."
-            setTextColor(COLOR_GOLD)
+            setPadding(0, dp(16), 0, dp(8))
+        })
+
+        card.addView(TextView(this).apply {
+            text = "نتمنى رؤيتك مجدداً في أكاديمية لمحة"
+            setTextColor(Color.parseColor("#F6DE9D"))
             textSize = 14f
             gravity = Gravity.CENTER
-            setPadding(0, dp(4f), 0, dp(12f))
-        }
-        val versionInfo = TextView(this).apply {
-            text = "الإصدار: 1.8.2-lite  •  البناء: 4"
-            setTextColor(COLOR_MUTED)
-            textSize = 13f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(18f))
-        }
-
-        fun makeActionBtn(label: String, primary: Boolean, onClick: () -> Unit): Button {
-            return Button(this).apply {
-                text = label
-                isAllCaps = false
-                setTextColor(if (primary) COLOR_NAVY_DEEP else COLOR_WHITE)
-                typeface = Typeface.DEFAULT_BOLD
-                background = GradientDrawable().apply {
-                    setColor(if (primary) COLOR_GOLD else COLOR_BLUE)
-                    cornerRadius = dp(12f).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8f) }
-                setOnClickListener {
-                    dialog.dismiss()
-                    onClick()
-                }
-            }
-        }
-
-        card.addView(logo)
-        card.addView(title)
-        card.addView(tagline)
-        card.addView(versionInfo)
-        card.addView(makeActionBtn("مشاركة التطبيق", true) { shareAcademy() })
-        card.addView(makeActionBtn("فتح الموقع في المتصفح", false) { openExternalUrl(ACADEMY_URL) })
-
-        dialog.setContentView(card)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.88).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        dialog.show()
-    }
-
-    private fun isNetworkConnected(): Boolean {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
-        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            val caps = cm.getNetworkCapabilities(cm.activeNetwork) ?: return false
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
-        } else {
-            @Suppress("DEPRECATION")
-            cm.activeNetworkInfo?.isConnected == true
-        }
-    }
-
-    private fun showSettingsDialog() {
-        val prefs = getSharedPreferences("lamhah_lite_prefs", Context.MODE_PRIVATE)
-        var hapticsEnabled = prefs.getBoolean("haptics_enabled", true)
-
-        val dialog = Dialog(this)
-        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
-        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = GradientDrawable().apply {
-                setColor(COLOR_NAVY_DEEP)
-                cornerRadius = dp(20f).toFloat()
-                setStroke(dp(1.5f), COLOR_GOLD)
-            }
-            setPadding(dp(22f), dp(20f), dp(22f), dp(18f))
-        }
-
-        val title = TextView(this).apply {
-            text = "⚙️ إعدادات Lamhah Lite"
-            setTextColor(COLOR_GOLD)
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(10f))
-        }
-        card.addView(title)
-
-        val connLabel = TextView(this).apply {
-            val online = isNetworkConnected()
-            text = if (online) "🟢 حالة الاتصال: متصل بالإنترنت" else "🔴 حالة الاتصال: غير متصل"
-            setTextColor(if (online) Color.parseColor("#86EFAC") else Color.parseColor("#FCA5A5"))
-            textSize = 13.5f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(14f))
-        }
-        card.addView(connLabel)
-
-        fun addSettingBtn(label: String, bgColor: Int, textColor: Int, onClick: () -> Unit): Button {
-            return Button(this).apply {
-                text = label
-                isAllCaps = false
-                setTextColor(textColor)
-                typeface = Typeface.DEFAULT_BOLD
-                background = GradientDrawable().apply {
-                    setColor(bgColor)
-                    cornerRadius = dp(12f).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8f) }
-                setOnClickListener { onClick() }
-            }
-        }
-
-        lateinit var hapticsBtn: Button
-        hapticsBtn = addSettingBtn(
-            if (hapticsEnabled) "📳 الاهتزاز والمؤثرات: مفعّل" else "🔕 الاهتزاز والمؤثرات: معطّل",
-            COLOR_NAVY,
-            COLOR_WHITE
-        ) {
-            hapticsEnabled = !hapticsEnabled
-            prefs.edit().putBoolean("haptics_enabled", hapticsEnabled).apply()
-            hapticsBtn.text = if (hapticsEnabled) "📳 الاهتزاز والمؤثرات: مفعّل" else "🔕 الاهتزاز والمؤثرات: معطّل"
-        }
-        card.addView(hapticsBtn)
-
-        card.addView(addSettingBtn("📡 فحص الاتصال الآن", COLOR_BLUE, COLOR_WHITE) {
-            val online = isNetworkConnected()
-            connLabel.text = if (online) "🟢 حالة الاتصال: متصل بالإنترنت" else "🔴 حالة الاتصال: غير متصل"
-            connLabel.setTextColor(if (online) Color.parseColor("#86EFAC") else Color.parseColor("#FCA5A5"))
-            Toast.makeText(this, if (online) "الاتصال بالإنترنت ممتاز" else "لا يوجد اتصال بالإنترنت", Toast.LENGTH_SHORT).show()
+            setPadding(0, 0, 0, dp(16))
         })
 
-        card.addView(addSettingBtn("🧹 مسح ذاكرة التخزين المؤقت (Cache)", COLOR_NAVY, COLOR_GOLD) {
-            webView.clearCache(true)
-            Toast.makeText(this, "تم مسح ذاكرة التخزين المؤقت بنجاح", Toast.LENGTH_SHORT).show()
-            dialog.dismiss()
-            webView.reload()
-        })
+        // Feature #15 toggle: Optional Biometric / Device Lock
+        val lockToggle = TextView(this).apply {
+            text = if (lockEnabled) "🔒 قفل التطبيق بالبصمة: مفعّل (اضغط للتعطيل)" else "🔓 تفعيل قفل التطبيق بالبصمة / الرمز"
+            setTextColor(Color.parseColor("#93C5FD"))
+            textSize = 12.5f
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(6), dp(8), dp(18))
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                val next = !prefs.getBoolean(KEY_APP_LOCK, false)
+                prefs.edit().putBoolean(KEY_APP_LOCK, next).apply()
+                Toast.makeText(
+                    this@MainActivity,
+                    if (next) "تم تفعيل قفل التطبيق بالبصمة ✓" else "تم تعطيل قفل التطبيق",
+                    Toast.LENGTH_SHORT
+                ).show()
+                dialog.dismiss()
+            }
+        }
+        card.addView(lockToggle)
 
-        card.addView(addSettingBtn("🔄 إعادة تحميل التطبيق", COLOR_GOLD, COLOR_NAVY_DEEP) {
-            dialog.dismiss()
-            webView.reload()
-        })
-
-        dialog.setContentView(card)
-        dialog.window?.setLayout(
-            (resources.displayMetrics.widthPixels * 0.90).toInt(),
-            ViewGroup.LayoutParams.WRAP_CONTENT
-        )
-        dialog.show()
-    }
-
-    private fun shareAcademy() {
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(
-                Intent.EXTRA_TEXT,
-                "أكاديمية لمحة — تعلّم اليوم… واصنع مستقبلك.\n$ACADEMY_URL"
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
             )
         }
-        startActivity(Intent.createChooser(intent, "مشاركة أكاديمية لمحة"))
-    }
 
-    private fun openExternalUrl(url: String) {
-        try {
-            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-        } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, "تعذر فتح المتصفح", Toast.LENGTH_SHORT).show()
-        }
-    }
+        val stayBg = GradientDrawable(
+            GradientDrawable.Orientation.LEFT_RIGHT,
+            intArrayOf(Color.parseColor("#F3C969"), Color.parseColor("#D49B2A"))
+        ).apply { cornerRadius = dp(14).toFloat() }
 
-    private fun buildLuxuryOfflineView(): LinearLayout {
-        val wrapper = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(COLOR_NAVY_DEEP)
-            setPadding(dp(24f), dp(24f), dp(24f), dp(24f))
-        }
-
-        val card = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            background = GradientDrawable().apply {
-                setColor(COLOR_NAVY)
-                cornerRadius = dp(20f).toFloat()
-                setStroke(dp(1.5f), COLOR_GOLD)
-            }
-            setPadding(dp(28f), dp(28f), dp(28f), dp(28f))
-        }
-
-        val icon = TextView(this).apply {
-            text = "📡"
-            textSize = 40f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(10f))
-        }
-
-        val title = TextView(this).apply {
-            text = "يبدو أن اتصال الإنترنت انقطع"
-            setTextColor(COLOR_WHITE)
-            textSize = 19f
-            typeface = Typeface.DEFAULT_BOLD
-            gravity = Gravity.CENTER
-        }
-
-        val subtitle = TextView(this).apply {
-            text = "لا تقلق، جلستك محفوظة. تحقق من الشبكة وسنعود فوراً."
-            setTextColor(COLOR_MUTED)
+        val stayBtn = TextView(this).apply {
+            text = "البقاء في الأكاديمية"
+            setTextColor(Color.parseColor("#040D1A"))
             textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, dp(8f), 0, dp(16f))
+            background = stayBg
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 1.4f).apply {
+                setMargins(dp(6), 0, 0, 0)
+            }
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                dialog.dismiss()
+            }
         }
 
-        offlineStatusBadge = TextView(this).apply {
-            text = "بانتظار عودة الاتصال…"
-            setTextColor(COLOR_GOLD)
-            textSize = 13f
+        val exitBg = GradientDrawable().apply {
+            cornerRadius = dp(14).toFloat()
+            setColor(Color.parseColor("#2A1215"))
+            setStroke(dp(1), Color.parseColor("#EF4444"))
+        }
+
+        val exitBtn = TextView(this).apply {
+            text = "خروج"
+            setTextColor(Color.parseColor("#FCA5A5"))
+            textSize = 14f
+            setTypeface(typeface, Typeface.BOLD)
             gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(18f))
-        }
-
-        val retryBtn = Button(this).apply {
-            text = "إعادة المحاولة"
-            isAllCaps = false
-            setTextColor(COLOR_NAVY_DEEP)
-            typeface = Typeface.DEFAULT_BOLD
-            background = GradientDrawable().apply {
-                setColor(COLOR_GOLD)
-                cornerRadius = dp(12f).toFloat()
+            background = exitBg
+            layoutParams = LinearLayout.LayoutParams(0, dp(46), 0.9f).apply {
+                setMargins(0, 0, dp(6), 0)
             }
-            setPadding(dp(34f), dp(12f), dp(34f), dp(12f))
-            setOnClickListener { hideOfflineAndReload() }
-        }
-
-        card.addView(icon)
-        card.addView(title)
-        card.addView(subtitle)
-        card.addView(offlineStatusBadge)
-        card.addView(retryBtn)
-        wrapper.addView(card)
-        return wrapper
-    }
-
-    private fun showOfflineScreen() {
-        isOfflineVisible = true
-        offlineStatusBadge.text = "بانتظار عودة الاتصال…"
-        offlineOverlay.visibility = View.VISIBLE
-    }
-
-    private fun hideOfflineAndReload() {
-        isOfflineVisible = false
-        offlineOverlay.visibility = View.GONE
-        if (webView.url.isNullOrBlank()) {
-            webView.loadUrl(ACADEMY_URL)
-        } else {
-            webView.reload()
-        }
-    }
-
-    private fun registerNetworkObserver() {
-        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
-        connectivityManager = cm
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            val cb = object : ConnectivityManager.NetworkCallback() {
-                override fun onAvailable(network: Network) {
-                    uiHandler.post {
-                        if (isOfflineVisible) {
-                            offlineStatusBadge.text = "تمت استعادة الاتصال — جاري التحديث…"
-                            uiHandler.postDelayed({ hideOfflineAndReload() }, 700L)
-                        }
-                    }
-                }
-
-                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                    if (caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && isOfflineVisible) {
-                        uiHandler.post {
-                            offlineStatusBadge.text = "تمت استعادة الاتصال — جاري التحديث…"
-                            uiHandler.postDelayed({ hideOfflineAndReload() }, 700L)
-                        }
-                    }
-                }
+            setOnClickListener {
+                it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                dialog.dismiss()
+                finish()
             }
-            networkCallback = cb
+        }
+
+        btnRow.addView(exitBtn)
+        btnRow.addView(stayBtn)
+        card.addView(btnRow)
+
+        dialog.setContentView(card)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncCentralSettingsAsync()
+    }
+
+    override fun onDestroy() {
+        networkCallback?.let {
             try {
-                cm.registerDefaultNetworkCallback(cb)
+                (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)
             } catch (_: Exception) {
             }
         }
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
-        if (requestCode == FILE_CHOOSER_REQUEST && filePathCallback != null) {
-            val results = WebChromeClient.FileChooserParams.parseResult(resultCode, data)
-            filePathCallback?.onReceiveValue(results)
-            filePathCallback = null
-            return
-        }
-        @Suppress("DEPRECATION")
-        super.onActivityResult(requestCode, resultCode, data)
-    }
-
-    @Deprecated("Deprecated in Java")
-    override fun onBackPressed() {
-        if (customFullscreenView != null) {
-            customViewCallback?.onCustomViewHidden()
-            return
-        }
-        if (webView.canGoBack()) {
-            webView.goBack()
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (now - lastBackPressMs < 2000L) {
-            @Suppress("DEPRECATION")
-            super.onBackPressed()
-        } else {
-            lastBackPressMs = now
-            Toast.makeText(this, "اضغط مرة أخرى للخروج", Toast.LENGTH_SHORT).show()
-        }
+        ecgAnimator?.cancel()
+        super.onDestroy()
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -947,16 +722,118 @@ class MainActivity : Activity() {
         webView.saveState(outState)
     }
 
-    override fun onDestroy() {
-        uiHandler.removeCallbacksAndMessages(null)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            networkCallback?.let { cb ->
-                try {
-                    connectivityManager?.unregisterNetworkCallback(cb)
-                } catch (_: Exception) {
-                }
-            }
+    @Deprecated("Deprecated in Java")
+    override fun onBackPressed() {
+        when {
+            fullscreenView != null -> webView.webChromeClient?.onHideCustomView()
+            webView.canGoBack() -> webView.goBack()
+            else -> showLuxuryExitDialog()
         }
-        super.onDestroy()
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == APP_LOCK_REQ && resultCode != RESULT_OK) {
+            finish()
+            return
+        }
+        if (requestCode == FILE_CHOOSER_REQ) {
+            val res = if (resultCode == RESULT_OK && data?.data != null) arrayOf(data.data!!) else null
+            filePathCallback?.onReceiveValue(res)
+            filePathCallback = null
+        }
+    }
+}
+
+private class LuxuryAuraView(ctx: Context) : View(ctx) {
+    private var phase = 0f
+    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val ringPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(70, 230, 184, 76)
+        style = Paint.Style.STROKE
+        strokeWidth = 2.5f
+        pathEffect = DashPathEffect(floatArrayOf(18f, 14f), 0f)
+    }
+    private val starPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(120, 246, 222, 157)
+        style = Paint.Style.FILL
+    }
+
+    fun setPhase(p: Float) {
+        phase = p
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val cx = width / 2f
+        val cy = height * 0.42f
+        val pulse = 1f + 0.08f * kotlin.math.sin(phase * 2.0 * Math.PI).toFloat()
+        val radius = width * 0.42f * pulse
+        glowPaint.shader = RadialGradient(
+            cx, cy, radius,
+            intArrayOf(Color.argb(65, 230, 184, 76), Color.argb(18, 230, 184, 76), Color.TRANSPARENT),
+            floatArrayOf(0f, 0.55f, 1f),
+            Shader.TileMode.CLAMP
+        )
+        canvas.drawCircle(cx, cy, radius, glowPaint)
+
+        canvas.save()
+        canvas.rotate(phase * 360f, cx, cy)
+        canvas.drawCircle(cx, cy, width * 0.25f, ringPaint)
+        canvas.restore()
+
+        for (i in 0 until 14) {
+            val angle = (i * 25.7f + phase * 36f) * (Math.PI / 180.0)
+            val dist = width * (0.28f + (i % 4) * 0.08f)
+            val sx = cx + (kotlin.math.cos(angle) * dist).toFloat()
+            val sy = cy + (kotlin.math.sin(angle) * dist * 1.15).toFloat()
+            canvas.drawCircle(sx, sy, 2.5f + (i % 3), starPaint)
+        }
+    }
+}
+
+private class EcgPulseView(ctx: Context) : View(ctx) {
+    private var phase = 0f
+    private val bloomPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(95, 230, 184, 76)
+        style = Paint.Style.STROKE
+        strokeWidth = 12f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.parseColor("#F6DE9D")
+        style = Paint.Style.STROKE
+        strokeWidth = 4.5f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+    }
+    private val path = Path()
+
+    fun setPhase(p: Float) {
+        phase = p
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        val mid = h * 0.55f
+        val cx = w * (0.18f + 0.64f * phase)
+        path.reset()
+        path.moveTo(0f, mid)
+        path.lineTo((cx - 75f).coerceAtLeast(0f), mid)
+        path.lineTo(cx - 45f, mid - 12f)
+        path.lineTo(cx - 25f, mid + 10f)
+        path.lineTo(cx - 8f, mid - 42f)
+        path.lineTo(cx + 10f, mid + 28f)
+        path.lineTo(cx + 28f, mid - 14f)
+        path.lineTo(cx + 50f, mid)
+        path.lineTo(w, mid)
+        canvas.drawPath(path, bloomPaint)
+        canvas.drawPath(path, paint)
     }
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/perf_cache.dart';
 
 // ======================================================
 // LAMHAH LIVE — الجلسات المباشرة
@@ -31,21 +32,64 @@ class _LiveSessionsPageState extends State<LiveSessionsPage> {
   }
 
   Future<void> loadSessions() async {
-    setState(() => loading = true);
-    try {
-      final uid = supabase.auth.currentUser?.id;
-      final prof = uid != null
-          ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
-          : null;
-      isAdmin = prof?['role'] == 'admin';
+    final uid = supabase.auth.currentUser?.id;
+    LamhahPerfCache.instance.ensureAuthBound(supabase);
+    final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>('live_sessions', uid: uid);
+    if (cached != null) {
+      setState(() {
+        isAdmin = (cached['isAdmin'] as bool?) ?? false;
+        sessions = List<Map<String, dynamic>>.from(cached['sessions'] as List);
+        instructorNames = Map<String, String>.from(cached['names'] as Map);
+        myRegistrations = Set<String>.from(cached['regs'] as Set);
+        loading = false;
+      });
+    } else {
+      setState(() => loading = true);
+    }
 
-      final rows = await supabase
-          .from('live_sessions')
-          .select('*, courses(title)')
-          .eq('approval_status', 'approved')
-          .neq('status', 'cancelled')
-          .order('starts_at');
-      final list = List<Map<String, dynamic>>.from(rows);
+    try {
+      bool adminFlag = isAdmin;
+      List<Map<String, dynamic>> list = [];
+      final regs = <String>{};
+
+      await Future.wait([
+        if (uid != null)
+          () async {
+            try {
+              final prof = await supabase.from('profiles').select('role').eq('id', uid).maybeSingle();
+              adminFlag = prof?['role'] == 'admin';
+            } catch (_) {}
+          }(),
+        () async {
+          final rows = await supabase
+              .from('live_sessions')
+              .select('*, courses(title)')
+              .eq('approval_status', 'approved')
+              .neq('status', 'cancelled')
+              .order('starts_at');
+          list = List<Map<String, dynamic>>.from(rows);
+        }(),
+        if (uid != null)
+          () async {
+            try {
+              final rRows = await supabase
+                  .from('live_registrations')
+                  .select('session_id')
+                  .eq('student_id', uid)
+                  .eq('status', 'registered');
+              regs.addAll((rRows as List).map((e) => e['session_id'].toString()));
+            } catch (_) {}
+          }(),
+      ]);
+
+      // Render sessions immediately
+      if (!mounted) return;
+      setState(() {
+        isAdmin = adminFlag;
+        sessions = list;
+        myRegistrations = regs;
+        loading = false;
+      });
 
       final ids = list.where((s) => s['instructor_id'] != null).map((s) => s['instructor_id'].toString()).toSet().toList();
       final names = <String, String>{};
@@ -60,24 +104,15 @@ class _LiveSessionsPageState extends State<LiveSessionsPage> {
         } catch (_) {}
       }
 
-      final regs = <String>{};
-      if (uid != null && list.isNotEmpty) {
-        try {
-          final rRows = await supabase
-              .from('live_registrations')
-              .select('session_id')
-              .eq('student_id', uid)
-              .eq('status', 'registered')
-              .inFilter('session_id', list.map((s) => s['id'].toString()).toList());
-          regs.addAll((rRows as List).map((e) => e['session_id'].toString()));
-        } catch (_) {}
-      }
+      LamhahPerfCache.instance.set(
+        'live_sessions',
+        {'isAdmin': adminFlag, 'sessions': list, 'names': names, 'regs': regs},
+        uid: uid,
+      );
 
       if (!mounted) return;
       setState(() {
-        sessions = list;
         instructorNames = names;
-        myRegistrations = regs;
         loading = false;
       });
     } catch (_) {

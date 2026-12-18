@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/perf_cache.dart';
 
 // ======================================================
 // LAMHAH KNOWLEDGE LIBRARY — مكتبة المعرفة
@@ -34,46 +35,83 @@ class _LibraryPageState extends State<LibraryPage> {
   }
 
   Future<void> loadLibrary() async {
-    setState(() => loading = true);
+    final uid = supabase.auth.currentUser?.id;
+    LamhahPerfCache.instance.ensureAuthBound(supabase);
+    final cacheKey = 'library_${selectedCategoryId ?? 'all'}';
+    final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(cacheKey, uid: uid);
+    if (cached != null) {
+      setState(() {
+        isAdmin = (cached['isAdmin'] as bool?) ?? false;
+        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+        items = List<Map<String, dynamic>>.from(cached['items'] as List);
+        myPurchases = Set<String>.from(cached['purchases'] as Set);
+        loading = false;
+      });
+    } else {
+      setState(() => loading = true);
+    }
+
     try {
-      final uid = supabase.auth.currentUser?.id;
-      final prof = uid != null
-          ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
-          : null;
-      isAdmin = prof?['role'] == 'admin';
-
-      final catRows = await supabase
-          .from('library_categories')
-          .select('id, name')
-          .eq('is_active', true)
-          .order('sort_order');
-      categories = List<Map<String, dynamic>>.from(catRows);
-
-      var query = supabase
-          .from('library_items')
-          .select('*, library_categories(name)')
-          .eq('status', 'published');
-      if (selectedCategoryId != null) {
-        query = query.eq('category_id', selectedCategoryId!);
-      }
-      final rows = await query.order('created_at', ascending: false);
-      final list = List<Map<String, dynamic>>.from(rows);
-
+      bool adminFlag = isAdmin;
+      List<Map<String, dynamic>> catList = categories;
+      List<Map<String, dynamic>> list = [];
       final purchases = <String>{};
-      if (uid != null && list.isNotEmpty) {
-        try {
-          final pRows = await supabase
-              .from('library_purchases')
-              .select('item_id')
-              .eq('user_id', uid)
-              .eq('status', 'paid')
-              .inFilter('item_id', list.map((i) => i['id'].toString()).toList());
-          purchases.addAll((pRows as List).map((e) => e['item_id'].toString()));
-        } catch (_) {}
-      }
+
+      await Future.wait([
+        if (uid != null)
+          () async {
+            try {
+              final prof = await supabase.from('profiles').select('role').eq('id', uid).maybeSingle();
+              adminFlag = prof?['role'] == 'admin';
+            } catch (_) {}
+          }(),
+        () async {
+          final catRows = await supabase
+              .from('library_categories')
+              .select('id, name')
+              .eq('is_active', true)
+              .order('sort_order');
+          catList = List<Map<String, dynamic>>.from(catRows);
+        }(),
+        () async {
+          var query = supabase
+              .from('library_items')
+              .select('*, library_categories(name)')
+              .eq('status', 'published');
+          if (selectedCategoryId != null) {
+            query = query.eq('category_id', selectedCategoryId!);
+          }
+          final rows = await query.order('created_at', ascending: false);
+          list = List<Map<String, dynamic>>.from(rows);
+        }(),
+        if (uid != null)
+          () async {
+            try {
+              final pRows = await supabase
+                  .from('library_purchases')
+                  .select('item_id')
+                  .eq('user_id', uid)
+                  .eq('status', 'paid');
+              purchases.addAll((pRows as List).map((e) => e['item_id'].toString()));
+            } catch (_) {}
+          }(),
+      ]);
+
+      LamhahPerfCache.instance.set(
+        cacheKey,
+        {
+          'isAdmin': adminFlag,
+          'categories': catList,
+          'items': list,
+          'purchases': purchases,
+        },
+        uid: uid,
+      );
 
       if (!mounted) return;
       setState(() {
+        isAdmin = adminFlag;
+        categories = catList;
         items = list;
         myPurchases = purchases;
         loading = false;
