@@ -55,12 +55,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.core.view.WindowCompat
 import kotlinx.coroutines.delay
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 
 private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
 private const val SUPABASE_REST_SETTINGS_URL =
     "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots"
 private const val SUPABASE_ANON_KEY =
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzE0NDczMDgsImV4cCI6MjA4NzAyMzMwOH0.L8kX_u_mG3q7vG5W5S-Z-Z9Z5Z5Z5Z5Z5Z5Z5Z5Z5Z5"
+    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
 private const val APP_VERSION_NAME = "5.2.0-lite"
 private const val APP_VERSION_CODE = 16
 
