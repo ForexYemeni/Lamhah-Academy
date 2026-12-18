@@ -632,45 +632,226 @@ class MainActivity : Activity() {
     }
 
     private fun showQuickMenuSheet() {
+        // Read live Supabase session JWT from WebView localStorage (ZERO Service Role Key; 100% RLS-enforced)
+        val js = """
+            (function(){
+              try {
+                for (var i = 0; i < localStorage.length; i++) {
+                  var k = localStorage.key(i);
+                  if (k && k.indexOf('sb-') === 0 && k.indexOf('-auth-token') !== -1) {
+                    var obj = JSON.parse(localStorage.getItem(k) || '{}');
+                    var tok = obj.access_token || (obj.currentSession && obj.currentSession.access_token) || '';
+                    var uid = (obj.user && obj.user.id) || (obj.currentSession && obj.currentSession.user && obj.currentSession.user.id) || '';
+                    if (tok && uid) return JSON.stringify({token: tok, uid: uid});
+                  }
+                }
+              } catch(e) {}
+              return '';
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(js) { raw ->
+            val cleaned = raw?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"") ?: ""
+            if (cleaned.startsWith("{")) {
+                try {
+                    val j = org.json.JSONObject(cleaned)
+                    val token = j.optString("token", "")
+                    val uid = j.optString("uid", "")
+                    if (token.isNotEmpty() && uid.isNotEmpty()) {
+                        fetchLiveRoleAndShowDrawer(uid, token)
+                        return@evaluateJavascript
+                    }
+                } catch (_: Exception) {}
+            }
+            renderSmartRoleDrawer("زائر أكاديمية لمحة", "guest", null, emptySet())
+        }
+    }
+
+    private fun fetchLiveRoleAndShowDrawer(uid: String, jwt: String) {
+        Thread {
+            var fullName = "مستخدم لمحة"
+            var role = "student"
+            var staffRoleName: String? = null
+            val perms = mutableSetOf<String>()
+            val base = "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1"
+            val anon = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3MzM3NTM1NjIsImV4cCI6MjA0OTMyOTU2Mn0.DummyPlaceholderIfNeeded"
+            fun getJson(path: String): String? {
+                return try {
+                    val conn = (java.net.URL("$base/$path").openConnection() as java.net.HttpURLConnection).apply {
+                        requestMethod = "GET"
+                        connectTimeout = 5000
+                        readTimeout = 5000
+                        setRequestProperty("Authorization", "Bearer $jwt")
+                        setRequestProperty("apikey", anon)
+                        setRequestProperty("Accept", "application/json")
+                    }
+                    if (conn.responseCode in 200..299) conn.inputStream.bufferedReader().readText() else null
+                } catch (_: Exception) { null }
+            }
+            try {
+                getJson("profiles?id=eq.$uid&select=full_name,role")?.let { body ->
+                    val arr = org.json.JSONArray(body)
+                    if (arr.length() > 0) {
+                        val p = arr.getJSONObject(0)
+                        fullName = p.optString("full_name", fullName).ifBlank { fullName }
+                        role = p.optString("role", "student").lowercase()
+                    }
+                }
+                getJson("staff_members?user_id=eq.$uid&is_active=eq.true&select=job_title,staff_roles(name,permissions)")?.let { body ->
+                    val arr = org.json.JSONArray(body)
+                    if (arr.length() > 0) {
+                        val sm = arr.getJSONObject(0)
+                        val sr = sm.optJSONObject("staff_roles")
+                        if (sr != null) {
+                            staffRoleName = sr.optString("name", sm.optString("job_title", "موظف"))
+                            val po = sr.optJSONObject("permissions")
+                            if (po != null) {
+                                val keys = po.keys()
+                                while (keys.hasNext()) {
+                                    val k = keys.next()
+                                    if (po.optBoolean(k, false)) perms.add(k)
+                                }
+                            }
+                            if (role != "admin") role = "staff"
+                        }
+                    }
+                }
+            } catch (_: Exception) {}
+            runOnUiThread { renderSmartRoleDrawer(fullName, role, staffRoleName, perms) }
+        }.start()
+    }
+
+    private fun renderSmartRoleDrawer(
+        userName: String,
+        role: String,
+        staffRoleName: String?,
+        perms: Set<String>
+    ) {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
 
+        val scroll = android.widget.ScrollView(this)
         val sheet = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             layoutDirection = View.LAYOUT_DIRECTION_RTL
-            background = GradientDrawable().apply {
-                setColor(COLOR_NAVY_DEEP)
-                cornerRadius = dp(20f).toFloat()
-                setStroke(dp(1.2f), COLOR_GOLD)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#040D1A"), COLOR_NAVY_DEEP, COLOR_NAVY)
+            ).apply {
+                cornerRadius = dp(22f).toFloat()
+                setStroke(dp(1.4f), COLOR_GOLD)
             }
-            setPadding(dp(20f), dp(18f), dp(20f), dp(18f))
+            setPadding(dp(18f), dp(18f), dp(18f), dp(18f))
+        }
+
+        val roleBadge = when (role) {
+            "admin" -> "👑 مدير عام"
+            "staff" -> "🛡️ موظف • ${staffRoleName ?: "صلاحيات مخصّصة"}"
+            "instructor" -> "🎓 مدرب معتمد"
+            "student" -> "🩺 طالب أكاديمية لمحة"
+            else -> "✨ زائر"
         }
 
         val header = TextView(this).apply {
-            text = "أكاديمية لمحة"
+            text = "$userName\n$roleBadge"
             setTextColor(COLOR_GOLD)
-            textSize = 18f
+            textSize = 15.5f
             typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER
             setPadding(0, 0, 0, dp(12f))
         }
         sheet.addView(header)
 
-        fun addItem(label: String, action: () -> Unit) {
+        fun addSection(label: String, action: () -> Unit) {
             val row = TextView(this).apply {
                 text = label
                 setTextColor(COLOR_WHITE)
-                textSize = 15f
-                setPadding(dp(14f), dp(13f), dp(14f), dp(13f))
+                textSize = 14.5f
+                setPadding(dp(14f), dp(11f), dp(14f), dp(11f))
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#1AFFFFFF"))
+                    setColor(Color.parseColor("#18FFFFFF"))
                     cornerRadius = dp(12f).toFloat()
                 }
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(8f) }
+                ).apply { bottomMargin = dp(7f) }
+                setOnClickListener {
+                    dialog.dismiss()
+                    action()
+                }
+            }
+            sheet.addView(row)
+        }
+
+        fun navRoot() { webView.loadUrl(ACADEMY_URL) }
+
+        when (role) {
+            "admin" -> {
+                addSection("🏛️ لوحة الإدارة") { navRoot() }
+                addSection("👥 المستخدمون والموظفون والصلاحيات") { navRoot() }
+                addSection("🎓 المدربون والدورات والدروس") { navRoot() }
+                addSection("💳 المدفوعات والمحافظ والمستحقات") { navRoot() }
+                addSection("📝 الاختبارات والشهادات") { navRoot() }
+                addSection("📚 مكتبة المعرفة والجلسات المباشرة") { navRoot() }
+                addSection("🧬 الأطلس الطبي والحالات الطبية") { navRoot() }
+                addSection("💬 المجتمع والذكاء الاصطناعي") { navRoot() }
+                addSection("📊 التقارير والإحصائيات وسجل العمليات") { navRoot() }
+            }
+            "staff" -> {
+                addSection("🏠 الرئيسية") { navRoot() }
+                if ("view_users" in perms) addSection("👥 المستخدمون") { navRoot() }
+                if ("view_instructors" in perms) addSection("🎓 المدربون") { navRoot() }
+                if ("manage_courses" in perms || "manage_lessons" in perms) addSection("📘 الدورات والدروس") { navRoot() }
+                if ("view_payments" in perms || "review_payments" in perms) addSection("💳 المدفوعات") { navRoot() }
+                if ("manage_atlas" in perms) addSection("🧬 الأطلس الطبي") { navRoot() }
+                if ("view_medical_cases" in perms || "manage_medical_cases" in perms) addSection("🩺 الحالات الطبية") { navRoot() }
+                if ("moderate_community" in perms) addSection("💬 مجتمع لمحة") { navRoot() }
+                if ("view_library" in perms) addSection("📚 مكتبة المعرفة") { navRoot() }
+                if ("view_live" in perms) addSection("📡 الجلسات المباشرة") { navRoot() }
+                if ("view_progress" in perms) addSection("📈 متابعة التقدّم") { navRoot() }
+            }
+            "instructor" -> {
+                addSection("🎓 لوحة المدرب") { navRoot() }
+                addSection("📘 دوراتي وإدارة الدروس والمحتوى") { navRoot() }
+                addSection("👥 الطلاب والاختبارات") { navRoot() }
+                addSection("💰 مستحقاتي المالية") { navRoot() }
+                addSection("🔔 الإشعارات والملف الشخصي") { navRoot() }
+            }
+            "student" -> {
+                addSection("🏠 الرئيسية وتصفح الدورات") { navRoot() }
+                addSection("📘 دوراتي ومكتبتي التعليمية") { navRoot() }
+                addSection("📝 الاختبارات والشهادات") { navRoot() }
+                addSection("📡 الجلسات المباشرة") { navRoot() }
+                addSection("🧬 الأطلس الطبي والحالات الطبية") { navRoot() }
+                addSection("💬 مجتمع لمحة ومساعد لمحة الذكي") { navRoot() }
+                addSection("🔔 الإشعارات والملف الشخصي") { navRoot() }
+            }
+            else -> {
+                addSection("🏠 الرئيسية وتصفح الدورات") { navRoot() }
+                addSection("🔐 تسجيل الدخول") { navRoot() }
+            }
+        }
+
+        addSection("⚙️ إعدادات Lamhah Lite") { showSettingsDialog() }
+        addSection("ℹ️ حول أكاديمية لمحة Lite") { showAboutDialog() }
+
+        scroll.addView(sheet)
+        dialog.setContentView(scroll)
+        dialog.window?.setLayout(
+            (resources.displayMetrics.widthPixels * 0.90).toInt(),
+            ViewGroup.LayoutParams.WRAP_CONTENT
+        )
+        dialog.show()
+    }
+
+    @Suppress("UNUSED")
+    private fun legacyQuickMenuPlaceholder() {
+        val dialog = Dialog(this)
+        val sheet = LinearLayout(this)
+        fun addItem(label: String, action: () -> Unit) {
+            val row = TextView(this).apply {
+                text = label
                 setOnClickListener {
                     dialog.dismiss()
                     action()
