@@ -418,7 +418,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         actions: const [CurrencySelectorAction()],
       ),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? pageLoading()
           : RefreshIndicator(
               onRefresh: loadCatalog,
               child: CustomScrollView(
@@ -1263,7 +1263,6 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
   }
 
   Future<void> loadDetails() async {
-    setState(() => loading = true);
     try {
       final user = supabase.auth.currentUser;
       final uid = user?.id;
@@ -1271,38 +1270,52 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
 
       bool enrolled = false;
       bool admin = false;
+      List<dynamic> secRows = [];
+      dynamic outlineRows;
 
-      if (uid != null) {
-        final prof = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', uid)
-            .maybeSingle();
-        admin = prof?['role'] == 'admin';
-
-        final enroll = await supabase
-            .from('enrollments')
-            .select('id, status')
-            .eq('student_id', uid)
-            .eq('course_id', cid)
-            .maybeSingle();
-        enrolled = enroll != null &&
-            (enroll['status'] == 'active' || enroll['status'] == 'completed');
-      }
-
-      final secRows = await supabase
-          .from('course_sections')
-          .select('*')
-          .eq('course_id', cid)
-          .order('sort_order', ascending: true);
+      // Run independent queries in parallel so curriculum appears as fast as possible.
+      await Future.wait([
+        if (uid != null)
+          () async {
+            try {
+              final prof = await supabase
+                  .from('profiles')
+                  .select('role')
+                  .eq('id', uid)
+                  .maybeSingle();
+              admin = prof?['role'] == 'admin';
+            } catch (_) {}
+          }(),
+        if (uid != null)
+          () async {
+            try {
+              final enroll = await supabase
+                  .from('enrollments')
+                  .select('id, status')
+                  .eq('student_id', uid)
+                  .eq('course_id', cid)
+                  .maybeSingle();
+              enrolled = enroll != null &&
+                  (enroll['status'] == 'active' || enroll['status'] == 'completed');
+            } catch (_) {}
+          }(),
+        () async {
+          secRows = await supabase
+              .from('course_sections')
+              .select('*')
+              .eq('course_id', cid)
+              .order('sort_order', ascending: true);
+        }(),
+        () async {
+          outlineRows = await supabase.rpc(
+            'get_course_curriculum_outline',
+            params: {'p_course_id': cid},
+          );
+        }(),
+      ]);
 
       final secList = List<Map<String, dynamic>>.from(secRows);
       final secIds = secList.map((s) => s['id'].toString()).toList();
-
-      final outlineRows = await supabase.rpc(
-        'get_course_curriculum_outline',
-        params: {'p_course_id': cid},
-      );
 
       // Lamhah 2.0: lesson content (body/files/urls) is served through the
       // content-bundle RPC — full fields for enrolled users, masked outline
@@ -1553,9 +1566,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         title: Text(widget.course['title'].toString()),
         actions: const [CurrencySelectorAction()],
       ),
-      body: loading
-          ? const Center(child: CircularProgressIndicator())
-          : ListView(
+      body: ListView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 36),
               children: [
                 // Hero Cover + Summary Card

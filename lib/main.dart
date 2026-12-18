@@ -117,20 +117,16 @@ class _SplashGate extends StatefulWidget {
 }
 
 class _SplashGateState extends State<_SplashGate> {
-  bool _done = false;
+  @override
+  void initState() {
+    super.initState();
+    // Refresh platform config in background without blocking first render.
+    PlatformConfig.instance.refresh().timeout(const Duration(seconds: 6)).catchError((_) {});
+  }
 
   @override
   Widget build(BuildContext context) {
-    if (_done) return const AuthGate();
-    return LamhahSplashScreen(
-      initializer: () async {
-        try {
-          await PlatformConfig.instance.refresh().timeout(const Duration(seconds: 6));
-        } catch (_) {}
-        await Future.delayed(const Duration(milliseconds: 800));
-      },
-      onFinished: () { if (mounted) setState(() => _done = true); },
-    );
+    return const AuthGate();
   }
 }
 

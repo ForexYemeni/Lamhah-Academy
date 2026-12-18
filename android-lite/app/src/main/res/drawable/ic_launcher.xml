@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Official Lamhah Navy Background (#123B70) -->
+    <path
+        android:fillColor="#123B70"
+        android:pathData="M0,0h108v108h-108z" />
+    <!-- Inner Academy Blue Disc (#2475B9) -->
+    <path
+        android:fillColor="#194B8A"
+        android:pathData="M54,12 A42,42 0 1,1 53.99,12 Z" />
+    <!-- Outer Official Gold Ring (#E7C77A) -->
+    <path
+        android:strokeColor="#E7C77A"
+        android:strokeWidth="2.8"
+        android:fillColor="#00000000"
+        android:pathData="M54,14 A40,40 0 1,1 53.99,14 Z" />
+    <!-- Inner Fine Gold Ring -->
+    <path
+        android:strokeColor="#F4DFA8"
+        android:strokeWidth="0.9"
+        android:fillColor="#00000000"
+        android:pathData="M54,19 A35,35 0 1,1 53.99,19 Z" />
+    <!-- Academic Cap Top (#E7C77A) -->
+    <path
+        android:fillColor="#E7C77A"
+        android:pathData="M54,30 L81,43.5 L54,57 L27,43.5 Z" />
+    <!-- Subtle Shine Highlight -->
+    <path
+        android:fillColor="#F7E7B8"
+        android:pathData="M54,30 L81,43.5 L54,43.5 Z" />
+    <!-- Academic Cap Base (#FFFFFF) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M37,51.5 L37,65.5 C37,70.5 44.5,74.5 54,74.5 C63.5,74.5 71,70.5 71,65.5 L71,51.5 L54,60 Z" />
+    <!-- Gold Tassel -->
+    <path
+        android:strokeColor="#E7C77A"
+        android:strokeWidth="2.4"
+        android:pathData="M78,45 L78,61" />
+    <path
+        android:fillColor="#E7C77A"
+        android:pathData="M78,61 m-3,0 a3,3 0 1,0 6,0 a3,3 0 1,0 -6,0" />
+</vector>

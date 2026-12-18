@@ -362,7 +362,8 @@ class _UserDashboardState extends State<UserDashboard> {
           .from('profiles')
           .select('id, full_name, phone, avatar_path, role, account_status')
           .eq('id', user.id)
-          .single();
+          .single()
+          .timeout(const Duration(seconds: 10));
 
       if (result['account_status'] != 'active') {
         final st = result['account_status']?.toString() ?? 'suspended';
@@ -379,85 +380,99 @@ class _UserDashboardState extends State<UserDashboard> {
         return;
       }
 
-      // Check if user is an active staff member
+      // Render dashboard immediately after core profile loads — never block UI on secondary queries.
+      if (!mounted) return;
+      setState(() {
+        profile = result;
+        loading = false;
+        error = null;
+      });
+
+      final roleStr = result['role']?.toString() ?? 'student';
       bool staffActive = false;
-      try {
-        final st = await supabase.from('staff_members')
-            .select('id, is_active')
-            .eq('user_id', user.id)
-            .eq('is_active', true)
-            .maybeSingle();
-        staffActive = st != null;
-      } catch (_) {}
-
       Map<String, dynamic>? app;
-      if (result['role'] == 'student') {
-        app = await supabase
-            .from('instructor_applications')
-            .select(
-              'id,status,admin_note,created_at,'
-              'specialty:expertise,experience_years',
-            )
-            .eq('user_id', user.id)
-            .maybeSingle();
-      }
-
       int unreadCount = 0;
-      try {
-        final unreadRows = await supabase
-            .from('notifications')
-            .select('id')
-            .eq('recipient_id', user.id)
-            .eq('is_read', false);
-        unreadCount = (unreadRows as List).length;
-      } catch (_) {}
-
       List<Map<String, dynamic>> annList = [];
-      try {
-        final annRows = await supabase
-            .from('announcements')
-            .select('id, title, body, created_at')
-            .eq('is_published', true)
-            .order('created_at', ascending: false)
-            .limit(3);
-        annList = List<Map<String, dynamic>>.from(annRows);
-      } catch (_) {}
-
       Map<String, dynamic> loadedStats = {};
-      // Lamhah 2.0: platform-wide stats are admin/staff-only. Students get
-      // their own scoped stats instead of the old unguarded platform RPC.
-      try {
-        final rpcRes = await supabase.rpc('get_dashboard_stats');
-        if (rpcRes is Map) {
-          loadedStats = Map<String, dynamic>.from(rpcRes);
-        }
-      } catch (_) {
-        if (result['role'] == 'student') {
-          try {
-            final own = await supabase.rpc('get_student_dashboard_stats');
-            if (own is Map) loadedStats = Map<String, dynamic>.from(own);
-          } catch (_) {}
-        }
-      }
-
-      // Real per-role stats (only loaded for the active role). These power the
-      // KPI strip and the group counters — no fabricated numbers.
       Map<String, dynamic> loadedInstructorStats = {};
       Map<String, dynamic> loadedStudentStats = {};
-      try {
-        if (result['role'] == 'instructor') {
-          loadedInstructorStats = await _loadInstructorStats(user.id);
-        } else if (result['role'] == 'student') {
-          loadedStudentStats = await _loadStudentStats(user.id);
-        }
-      } catch (_) {
-        // Keep partial data; the UI degrades to zero-safe values.
-      }
+
+      // Run all secondary queries in parallel in the background.
+      await Future.wait([
+        () async {
+          try {
+            final st = await supabase.from('staff_members')
+                .select('id, is_active')
+                .eq('user_id', user.id)
+                .eq('is_active', true)
+                .maybeSingle();
+            staffActive = st != null;
+          } catch (_) {}
+        }(),
+        () async {
+          if (roleStr == 'student') {
+            try {
+              app = await supabase
+                  .from('instructor_applications')
+                  .select(
+                    'id,status,admin_note,created_at,'
+                    'specialty:expertise,experience_years',
+                  )
+                  .eq('user_id', user.id)
+                  .maybeSingle();
+            } catch (_) {}
+          }
+        }(),
+        () async {
+          try {
+            final unreadRows = await supabase
+                .from('notifications')
+                .select('id')
+                .eq('recipient_id', user.id)
+                .eq('is_read', false);
+            unreadCount = (unreadRows as List).length;
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            final annRows = await supabase
+                .from('announcements')
+                .select('id, title, body, created_at')
+                .eq('is_published', true)
+                .order('created_at', ascending: false)
+                .limit(3);
+            annList = List<Map<String, dynamic>>.from(annRows);
+          } catch (_) {}
+        }(),
+        () async {
+          try {
+            final rpcRes = await supabase.rpc('get_dashboard_stats');
+            if (rpcRes is Map) {
+              loadedStats = Map<String, dynamic>.from(rpcRes);
+            }
+          } catch (_) {
+            if (roleStr == 'student') {
+              try {
+                final own = await supabase.rpc('get_student_dashboard_stats');
+                if (own is Map) loadedStats = Map<String, dynamic>.from(own);
+              } catch (_) {}
+            }
+          }
+        }(),
+        () async {
+          try {
+            if (roleStr == 'instructor') {
+              loadedInstructorStats = await _loadInstructorStats(user.id);
+            } else if (roleStr == 'student') {
+              loadedStudentStats = await _loadStudentStats(user.id);
+            }
+          } catch (_) {}
+        }(),
+      ]);
 
       if (!mounted) return;
 
       setState(() {
-        profile = result;
         application = app;
         unreadNotifications = unreadCount;
         announcements = annList;
@@ -465,8 +480,6 @@ class _UserDashboardState extends State<UserDashboard> {
         instructorStats = loadedInstructorStats;
         studentStats = loadedStudentStats;
         isStaff = staffActive;
-        loading = false;
-        error = null;
       });
     } on PostgrestException catch (e) {
       if (mounted) {
