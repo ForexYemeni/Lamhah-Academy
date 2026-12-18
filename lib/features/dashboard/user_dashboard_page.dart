@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
+import '../../core/perf_cache.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
@@ -357,6 +358,29 @@ class _UserDashboardState extends State<UserDashboard> {
     try {
       final user = supabase.auth.currentUser;
       if (user == null) return;
+      LamhahPerfCache.instance.ensureAuthBound(supabase);
+
+      // Instant SWR render from user-scoped cache (0ms on repeat visits)
+      final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
+        'dashboard_bundle',
+        uid: user.id,
+      );
+      if (cached != null && mounted) {
+        setState(() {
+          profile = Map<String, dynamic>.from(cached['profile'] as Map);
+          application = cached['application'] != null
+              ? Map<String, dynamic>.from(cached['application'] as Map)
+              : null;
+          unreadNotifications = (cached['unread'] as int?) ?? 0;
+          announcements = List<Map<String, dynamic>>.from(cached['announcements'] as List? ?? []);
+          stats = Map<String, dynamic>.from(cached['stats'] as Map? ?? {});
+          instructorStats = Map<String, dynamic>.from(cached['instructorStats'] as Map? ?? {});
+          studentStats = Map<String, dynamic>.from(cached['studentStats'] as Map? ?? {});
+          isStaff = (cached['isStaff'] as bool?) ?? false;
+          loading = false;
+          error = null;
+        });
+      }
 
       final result = await supabase
           .from('profiles')
@@ -470,6 +494,21 @@ class _UserDashboardState extends State<UserDashboard> {
         }(),
       ]);
 
+      LamhahPerfCache.instance.set(
+        'dashboard_bundle',
+        {
+          'profile': result,
+          'application': app,
+          'unread': unreadCount,
+          'announcements': annList,
+          'stats': loadedStats,
+          'instructorStats': loadedInstructorStats,
+          'studentStats': loadedStudentStats,
+          'isStaff': staffActive,
+        },
+        uid: user.id,
+      );
+
       if (!mounted) return;
 
       setState(() {
@@ -482,14 +521,14 @@ class _UserDashboardState extends State<UserDashboard> {
         isStaff = staffActive;
       });
     } on PostgrestException catch (e) {
-      if (mounted) {
+      if (mounted && profile == null) {
         setState(() {
           error = 'تعذر تحميل بيانات الحساب (${e.message}).';
           loading = false;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && profile == null) {
         setState(() {
           error = 'تعذر تحميل بيانات الحساب. تحقق من الاتصال والصلاحيات.';
           loading = false;
@@ -499,6 +538,7 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 
   Future<void> logout() async {
+    LamhahPerfCache.instance.clearAll();
     await supabase.auth.signOut();
   }
 

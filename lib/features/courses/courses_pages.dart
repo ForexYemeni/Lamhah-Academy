@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
@@ -203,13 +204,15 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     loadCatalog();
   }
 
-  static final Map<String, Map<String, dynamic>> _catalogMemoryCache = {};
-
   Future<void> loadCatalog() async {
     final user = supabase.auth.currentUser;
     final uid = user?.id;
-    final cacheKey = '${uid ?? 'guest'}_${widget.myLibraryOnly}';
-    final cached = _catalogMemoryCache[cacheKey];
+    LamhahPerfCache.instance.ensureAuthBound(supabase);
+    final cacheKey = 'courses_catalog_${widget.myLibraryOnly}';
+    final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
+      cacheKey,
+      uid: uid,
+    );
     if (cached != null) {
       setState(() {
         categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
@@ -400,17 +403,21 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         avgMap[cid] = sum / cnt;
       });
 
-      _catalogMemoryCache[cacheKey] = {
-        'categories': catList,
-        'courses': courseList,
-        'enrolled': enrolledSet,
-        'favorites': favSet,
-        'instructors': instMap,
-        'avgRatings': avgMap,
-        'reviewCounts': ratingCount,
-        'progress': progressMap,
-        'totalLessons': lessonsCountMap,
-      };
+      LamhahPerfCache.instance.set(
+        cacheKey,
+        {
+          'categories': catList,
+          'courses': courseList,
+          'enrolled': enrolledSet,
+          'favorites': favSet,
+          'instructors': instMap,
+          'avgRatings': avgMap,
+          'reviewCounts': ratingCount,
+          'progress': progressMap,
+          'totalLessons': lessonsCountMap,
+        },
+        uid: uid,
+      );
 
       if (!mounted) return;
       setState(() {
