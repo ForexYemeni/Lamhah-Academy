@@ -523,29 +523,11 @@ private fun LamhahMainScaffold(
             }
         ) { padding ->
             Box(Modifier.fillMaxSize().padding(padding)) {
-                // Keep persistent WebView ALWAYS mounted so zero reloads happen!
+                // Direct full-screen live Academy WebView — zero extra sections screen
                 AndroidView(
                     factory = { webView },
                     modifier = Modifier.fillMaxSize()
                 )
-                AnimatedVisibility(
-                    visible = !showAcademyWeb,
-                    enter = fadeIn(tween(220)),
-                    exit = fadeOut(tween(220))
-                ) {
-                    NativeLuxuryMedicalHome(
-                        isDark = isDark,
-                        onOpenAcademy = onOpenAcademy,
-                        onOpenSection = { sectionKey, keyword ->
-                            onOpenAcademy()
-                            navigateToAcademySection(webView, sectionKey, keyword)
-                        },
-                        onOpenDrawer = {
-                            onDrawerOpening()
-                            scope.launch { drawerState.open() }
-                        }
-                    )
-                }
             }
         }
     }
