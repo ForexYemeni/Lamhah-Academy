@@ -703,18 +703,65 @@ void showMessage(BuildContext context, String text, {bool isError = false}) {
 
 // Luxury medical loading splash — used globally while app boots, data loads, etc.
 /// مؤشر تحميل بسيط داخل الصفحة — لا يعرض Scaffold حتى لا يغطي إطار الصفحة الحالية
+/// Lightweight non-blocking skeleton placeholder replacing jarring full-screen spinners.
 Widget pageLoading({String? label}) => Container(
-  color: Colors.white,
-  child: Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        const CircularProgressIndicator(color: LamhahColors.navy, strokeWidth: 3),
-        if (label != null) ...[
+  color: const Color(0xFFF8FAFC),
+  child: SafeArea(
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            height: 92,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(18),
+            ),
+          ),
           const SizedBox(height: 16),
-          Text(label, style: const TextStyle(color: Colors.black54, fontSize: 13)),
+          Row(
+            children: [
+              Expanded(
+                child: Container(
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Container(
+                  height: 76,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Container(
+            height: 132,
+            decoration: BoxDecoration(
+              color: const Color(0xFFE2E8F0),
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+          if (label != null) ...[
+            const SizedBox(height: 18),
+            Center(
+              child: Text(
+                label,
+                style: const TextStyle(color: Color(0xFF64748B), fontSize: 13, fontWeight: FontWeight.w500),
+              ),
+            ),
+          ],
         ],
-      ],
+      ),
     ),
   ),
 );

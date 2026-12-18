@@ -124,24 +124,17 @@ class AuthGate extends StatefulWidget {
 }
 
 class _AuthGateState extends State<AuthGate> {
-  bool _checked = false;
-
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _checkUpdate());
-  }
-
-  Future<void> _checkUpdate() async {
-    await AppUpdater.guardStartup(context);
-    if (mounted) setState(() => _checked = true);
+    // Run update check non-blocking in background so AuthGate renders immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) AppUpdater.guardStartup(context);
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_checked) {
-      return pageLoading();
-    }
     return StreamBuilder(
       stream: supabase.auth.onAuthStateChange,
       builder: (context, snapshot) {
