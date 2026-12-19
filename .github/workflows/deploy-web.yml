@@ -289,21 +289,20 @@ jobs:
             if [ "$CODE" = "302" ] || [ "$CODE" = "200" ]; then
               echo "Matching APK release asset v$VER found"
             else
-              LATEST=$(curl -sL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+              URL=$(curl -sL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
                        "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
-                       | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/')
-              if [ -z "$LATEST" ]; then
+                       | grep '"browser_download_url"' | grep '\.apk"' | head -1 | sed -E 's/.*"browser_download_url": *"([^"]+)".*/\1/')
+              if [ -z "$URL" ]; then
                 echo "::error::No matching APK v$VER and could not resolve latest production APK release."
                 exit 1
               fi
-              echo "Matching APK v$VER not published yet (HTTP $CODE); falling back to latest published production APK (v$LATEST) for independent web release."
-              URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$LATEST/lamhah-academy-v$LATEST.apk"
+              echo "Matching APK v$VER not published yet (HTTP $CODE); falling back to latest published APK ($URL)."
             fi
           else
-            LATEST=$(curl -sL "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
-                     | grep '"tag_name"' | head -1 | sed -E 's/.*"v?([^"]+)".*/\1/')
-            echo "Preview build: using latest production APK (v$LATEST)"
-            URL="https://github.com/ForexYemeni/Lamhah-Academy/releases/download/v$LATEST/lamhah-academy-v$LATEST.apk"
+            URL=$(curl -sL -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+                     "https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest" \
+                     | grep '"browser_download_url"' | grep '\.apk"' | head -1 | sed -E 's/.*"browser_download_url": *"([^"]+)".*/\1/')
+            echo "Preview build: using latest official APK ($URL)"
           fi
           echo "apk_url=$URL" >> $GITHUB_OUTPUT
 
@@ -314,11 +313,9 @@ jobs:
         run: |
           VER=${{ steps.meta.outputs.version }}
           URL="${{ steps.apkwait.outputs.apk_url }}"
-          # Extract APK version from URL (may differ from this commit's version on preview builds)
-          APK_VER=$(echo "$URL" | sed -E 's/.*v([0-9.]+\+[0-9]+)\.apk/\1/; t; s/.*v([0-9.]+)\.apk/\1/')
-          echo "Downloading APK for verification: $URL (apk version $APK_VER)"
+          echo "Downloading APK for verification: $URL"
           mkdir -p /tmp/apk_release
-          OUT="/tmp/apk_release/lamhah-academy-v$APK_VER.apk"
+          OUT="/tmp/apk_release/latest.apk"
           HTTP_CODE=$(curl -sL -o "$OUT" -w "%{http_code}" "$URL")
           echo "Download HTTP status: $HTTP_CODE"
           if [ "$HTTP_CODE" != "200" ] && [ "$HTTP_CODE" != "302" ]; then
