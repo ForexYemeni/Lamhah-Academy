@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Lamhah Academy Graduation Cap Silhouette (Transparent Background for Android Notification Icon) -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,24 L88,41 L54,58 L20,41 Z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M34,51 L34,68 C34,74 43,79 54,79 C65,79 74,74 74,68 L74,51 L54,61 Z" />
+    <path
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="3.2"
+        android:pathData="M84,43 L84,65" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M84,66 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+</vector>

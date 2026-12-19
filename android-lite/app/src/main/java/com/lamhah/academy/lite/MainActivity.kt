@@ -1,5 +1,6 @@
 package com.lamhah.academy.lite
 
+import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -8,6 +9,8 @@ import android.app.DownloadManager
 import android.app.KeyguardManager
 import android.app.PictureInPictureParams
 import android.content.Context
+import android.content.pm.PackageManager
+import com.google.firebase.messaging.FirebaseMessaging
 import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.graphics.*
@@ -83,6 +86,58 @@ class MainActivity : Activity() {
     private fun applyScreenshotProtection(enabled: Boolean) {
         if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+
+    private fun initPushNotifications() {
+        LamhahFirebaseMessagingService.ensureChannel(this)
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 3003)
+            }
+        }
+        try {
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                if (!token.isNullOrBlank()) {
+                    getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .edit().putString(LamhahFirebaseMessagingService.KEY_FCM_TOKEN, token).apply()
+                    syncPushTokenWithSupabase()
+                }
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun syncPushTokenWithSupabase() {
+        val fcmToken = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString(LamhahFirebaseMessagingService.KEY_FCM_TOKEN, null) ?: return
+        if (!::webView.isInitialized) return
+        val js = "(function(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('auth-token')!==-1){var v=JSON.parse(localStorage.getItem(k)||'{}');if(v&&v.access_token)return v.access_token;}}}catch(e){}return '';})()"
+        mainHandler.post {
+            try {
+                webView.evaluateJavascript(js) { raw ->
+                    val jwt = raw?.trim()?.removeSurrounding("\"") ?: ""
+                    if (jwt.length > 20) {
+                        Thread {
+                            try {
+                                val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/rpc/register_push_token")
+                                val conn = (url.openConnection() as HttpURLConnection).apply {
+                                    requestMethod = "POST"
+                                    doOutput = true
+                                    connectTimeout = 5000
+                                    readTimeout = 5000
+                                    setRequestProperty("Content-Type", "application/json")
+                                    setRequestProperty("apikey", SUPABASE_ANON_KEY)
+                                    setRequestProperty("Authorization", "Bearer $jwt")
+                                }
+                                val payload = "{\"p_fcm_token\":\"$fcmToken\",\"p_platform\":\"android\"}"
+                                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                                conn.responseCode
+                                conn.disconnect()
+                            } catch (_: Exception) {}
+                        }.start()
+                    }
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     private fun syncCentralSettingsAsync() {
@@ -244,6 +299,7 @@ class MainActivity : Activity() {
                     }
                     offlineOverlay.visibility = View.GONE
                     pollUntilFlutterPainted(0)
+                    mainHandler.postDelayed({ syncPushTokenWithSupabase() }, 3500L)
                 }
 
                 // Feature #19: Automatic WebView crash recovery (onRenderProcessGone)
@@ -739,6 +795,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         syncCentralSettingsAsync()
+        initPushNotifications()
     }
 
     override fun onDestroy() {

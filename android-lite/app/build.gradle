@@ -1,6 +1,7 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'com.google.gms.google-services'
 }
 
 android {
@@ -11,8 +12,8 @@ android {
         applicationId "com.lamhah.academy.lite"
         minSdk 23
         targetSdk 34
-        versionCode 29
-        versionName "6.7.0-lite"
+        versionCode 30
+        versionName "6.8.0-lite"
     }
 
     signingConfigs {
@@ -48,5 +49,5 @@ android {
 }
 
 dependencies {
-    // Zero heavy UI libraries — keeps APK ultra-light (~35-50 KB) with instant cold start
+    implementation 'com.google.firebase:firebase-messaging:23.4.1'
 }
