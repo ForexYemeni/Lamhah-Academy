@@ -1,7 +1,6 @@
 package com.lamhah.academy.lite
 
 import android.Manifest
-import android.Manifest
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.app.Activity
@@ -10,8 +9,6 @@ import android.app.DownloadManager
 import android.app.KeyguardManager
 import android.app.PictureInPictureParams
 import android.content.Context
-import android.content.pm.PackageManager
-import com.google.firebase.messaging.FirebaseMessaging
 import android.content.pm.PackageManager
 import com.google.firebase.messaging.FirebaseMessaging
 import android.content.Intent
@@ -324,68 +321,6 @@ class MainActivity : Activity() {
                     window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                     rootLayout.addView(view)
-                }
-
-                override fun onHideCustomView() {
-                    fullscreenView?.let { rootLayout.removeView(it) }
-                    fullscreenView = null
-                    fullscreenCallback?.onCustomViewHidden()
-                    fullscreenCallback = null
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-                }
-
-                // Feature #10: Camera + Gallery chooser for payment receipts & uploads
-                override fun onShowFileChooser(
-                    webView: WebView,
-                    callback: ValueCallback<Array<Uri>>,
-                    params: FileChooserParams
-                ): Boolean {
-                    filePathCallback?.onReceiveValue(null)
-                    filePathCallback = callback
-                    return try {
-                        val contentIntent = params.createIntent()
-                        val cameraIntent = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
-                        val chooser = Intent.createChooser(contentIntent, "اختر ملفاً أو التقط صورة").apply {
-                            putExtra(Intent.EXTRA_INITIAL_INTENTS, arrayOf(cameraIntent))
-                        }
-                        startActivityForResult(chooser, FILE_CHOOSER_REQ)
-                        true
-                    } catch (_: Exception) {
-                        filePathCallback = null
-                        false
-                    }
-                }
-            }
-        }
-    }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-
-        window.statusBarColor = Color.parseColor("#040D1A")
-        window.navigationBarColor = Color.parseColor("#040D1A")
-        applyScreenshotProtection(false)
-
-        // Feature #15: Optional Device / Biometric Lock on launch
-        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-        if (prefs.getBoolean(KEY_APP_LOCK, false)) {
-            val km = getSystemService(Context.KEYGUARD_SERVICE) as KeyguardManager
-            if (km.isDeviceSecure) {
-                @Suppress("DEPRECATION")
-                val lockIntent = km.createConfirmDeviceCredentialIntent(
-                    "أكاديمية لمحة",
-                    "تأكيد الهوية للدخول إلى الأكاديمية"
-                )
-                if (lockIntent != null) startActivityForResult(lockIntent, APP_LOCK_REQ)
-            }
-        }
-
-        rootLayout = FrameLayout(this).apply {
-            layoutParams = ViewGroup.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT
-                             rootLayout.addView(view)
                 }
 
                 override fun onHideCustomView() {
