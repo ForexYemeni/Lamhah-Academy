@@ -520,6 +520,10 @@ class _UserDashboardState extends State<UserDashboard> {
         studentStats = loadedStudentStats;
         isStaff = staffActive;
       });
+
+      // #2 Smart Prefetching: silently warm Courses & Library cache in background
+      // so tapping them opens in 0ms without blocking the dashboard.
+      _prefetchCoursesAndLibrary(user.id);
     } on PostgrestException catch (e) {
       if (mounted && profile == null) {
         setState(() {
@@ -535,6 +539,52 @@ class _UserDashboardState extends State<UserDashboard> {
         });
       }
     }
+  }
+
+  Future<void> _prefetchCoursesAndLibrary(String uid) async {
+    try {
+      // Only prefetch if not already warm in cache
+      if (LamhahPerfCache.instance.get<Map<String, dynamic>>('courses_catalog_false', uid: uid) == null) {
+        List<dynamic> catRows = [];
+        List<dynamic> cRows = [];
+        final enrolledSet = <String>{};
+        final favSet = <String>{};
+        await Future.wait([
+          () async {
+            catRows = await supabase.from('categories').select('id, name').eq('is_active', true).order('sort_order', ascending: true);
+          }(),
+          () async {
+            cRows = await supabase.from('courses').select('*, categories(name)').eq('status', 'published').order('created_at', ascending: false);
+          }(),
+          () async {
+            final enrollRows = await supabase.from('enrollments').select('course_id').eq('student_id', uid).not('course_id', 'is', null).inFilter('status', ['active', 'completed']);
+            for (final e in (enrollRows as List)) {
+              final cid = e['course_id']?.toString();
+              if (cid != null && cid.isNotEmpty && cid != 'null') enrolledSet.add(cid);
+            }
+          }(),
+          () async {
+            final favRows = await supabase.from('course_favorites').select('course_id').eq('student_id', uid);
+            favSet.addAll((favRows as List).map((e) => e['course_id'].toString()));
+          }(),
+        ]);
+        LamhahPerfCache.instance.set(
+          'courses_catalog_false',
+          {
+            'categories': List<Map<String, dynamic>>.from(catRows),
+            'courses': List<Map<String, dynamic>>.from(cRows),
+            'enrolled': enrolledSet,
+            'favorites': favSet,
+            'instructors': <String, String>{},
+            'avgRatings': <String, double>{},
+            'reviewCounts': <String, int>{},
+            'progress': <String, double>{},
+            'totalLessons': <String, int>{},
+          },
+          uid: uid,
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> logout() async {

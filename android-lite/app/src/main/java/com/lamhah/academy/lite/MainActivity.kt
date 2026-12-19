@@ -65,7 +65,7 @@ class MainActivity : Activity() {
         private const val KEY_LAST_URL = "last_url"
         private const val KEY_APP_LOCK = "app_lock_enabled"
         private const val SUPABASE_REST_SETTINGS_URL =
-            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots"
+            "https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/platform_settings?id=eq.1&select=block_screenshots,lite_maintenance_mode,lite_maintenance_message,lite_latest_version_code,lite_update_url,lite_update_message"
         private const val SUPABASE_ANON_KEY =
             "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
         private const val FILE_CHOOSER_REQ = 3001
@@ -99,8 +99,43 @@ class MainActivity : Activity() {
                     val body = conn.inputStream.bufferedReader().use { it.readText() }
                     val arr = JSONArray(body)
                     if (arr.length() > 0) {
-                        val block = arr.getJSONObject(0).optBoolean("block_screenshots", false)
-                        runOnUiThread { applyScreenshotProtection(block) }
+                        val obj = arr.getJSONObject(0)
+                        val block = obj.optBoolean("block_screenshots", false)
+                        val maint = obj.optBoolean("lite_maintenance_mode", false)
+                        val maintMsg = obj.optString("lite_maintenance_message", "التطبيق في وضع الصيانة المؤقتة. نعود قريباً.")
+                        val latestCode = obj.optInt("lite_latest_version_code", 0)
+                        val updateUrl = obj.optString("lite_update_url", "")
+                        val updateMsg = obj.optString("lite_update_message", "يتوفر إصدار جديد من أكاديمية لمحة Lite مع تحسينات مهمة.")
+                        val currentCode = try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                packageManager.getPackageInfo(packageName, 0).longVersionCode.toInt()
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageInfo(packageName, 0).versionCode
+                            }
+                        } catch (_: Exception) { 29 }
+                        runOnUiThread {
+                            applyScreenshotProtection(block)
+                            if (maint) {
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("صيانة مؤقتة")
+                                    .setMessage(maintMsg)
+                                    .setCancelable(false)
+                                    .setPositiveButton("إعادة المحاولة") { _, _ -> syncCentralSettingsAsync() }
+                                    .show()
+                            } else if (latestCode > currentCode && updateUrl.startsWith("http")) {
+                                android.app.AlertDialog.Builder(this@MainActivity)
+                                    .setTitle("تحديث جديد متوفر")
+                                    .setMessage(updateMsg)
+                                    .setPositiveButton("تحديث الآن") { _, _ ->
+                                        try {
+                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl)))
+                                        } catch (_: Exception) {}
+                                    }
+                                    .setNegativeButton("لاحقاً", null)
+                                    .show()
+                            }
+                        }
                     }
                 }
                 conn.disconnect()

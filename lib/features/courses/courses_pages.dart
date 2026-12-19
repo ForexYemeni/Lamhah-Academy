@@ -3194,6 +3194,16 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   void _disposeVideo() {
+    try {
+      final ctrl = _videoController;
+      final lid = _selectedLesson?['id']?.toString();
+      if (ctrl != null && ctrl.value.isInitialized && lid != null) {
+        final pos = ctrl.value.position.inSeconds;
+        if (pos > 2) {
+          LamhahPerfCache.instance.set('video_pos_$lid', pos, uid: supabase.auth.currentUser?.id);
+        }
+      }
+    } catch (_) {}
     _videoController?.dispose();
     _videoController = null;
     _videoReady = false;

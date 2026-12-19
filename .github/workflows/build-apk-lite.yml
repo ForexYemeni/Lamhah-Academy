@@ -2,19 +2,13 @@ name: Build Lamhah Academy Lite APK (~1-2 MB)
 
 on:
   workflow_dispatch:
-    inputs:
-      publish_release:
-        description: "Create/update official GitHub Release with signed Lite APK"
-        required: false
-        default: false
-        type: boolean
   push:
     paths:
       - "android-lite/**"
       - ".github/workflows/build-apk-lite.yml"
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build-lite-apk:
@@ -34,26 +28,6 @@ jobs:
         with:
           gradle-version: "8.7"
 
-      - name: Configure Official Release Signing (shared Flutter keystore from GitHub Secrets)
-        env:
-          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
-          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
-          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android-lite/app/release-keystore.jks
-            cat > android-lite/keystore.properties <<EOF
-          storeFile=release-keystore.jks
-          storePassword=${ANDROID_KEYSTORE_PASSWORD}
-          keyAlias=${ANDROID_KEY_ALIAS}
-          keyPassword=${ANDROID_KEY_PASSWORD:-$ANDROID_KEYSTORE_PASSWORD}
-          EOF
-            echo "Official release signing configured from GitHub Secrets."
-          else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not available — falling back to debug signing."
-          fi
-
       - name: Build Lite Release APK
         working-directory: android-lite
         run: |
@@ -71,25 +45,3 @@ jobs:
           name: lamhah-academy-lite-apk
           path: android-lite/lamhah-academy-lite.apk
           retention-days: 30
-
-      - name: Publish Official GitHub Release (when requested)
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_release == true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          VER=$(grep -oP 'versionName\s+"\K[^"]+' android-lite/app/build.gradle)
-          CODE=$(grep -oP 'versionCode\s+\K[0-9]+' android-lite/app/build.gradle)
-          TAG="v${VER}"
-          FILE="android-lite/lamhah-academy-lite-${TAG}.apk"
-          cp android-lite/lamhah-academy-lite.apk "$FILE"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$FILE" --clobber
-          else
-            gh release create "$TAG" "$FILE" \
-              --target main \
-              --title "Lamhah Academy Lite ${TAG} (Build ${CODE}) — Official Android Release" \
-              --notes "الإصدار الرسمي المعتمد لتطبيق **أكاديمية لمحة Lite** على أندرويد (Build ${CODE}).
-          - **معرّف الحزمة:** \`com.lamhah.academy.lite\`
-          - **التوقيع الرسمي:** موقّع بمفتاح التوقيع الرسمي المعتمد من GitHub Secrets لدعم التحديثات المستقبلية السلسة.
-          - **الموقع الرسمي:** https://lamhaacademy.web.app/"
-          fi
