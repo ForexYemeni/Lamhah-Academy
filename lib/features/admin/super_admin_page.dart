@@ -1371,17 +1371,18 @@ class _AndroidLiteSettingsTabState extends State<AndroidLiteSettingsTab> {
     try {
       final row = await supabase
           .from('platform_settings')
-          .select('block_screenshots, lite_maintenance_mode, lite_maintenance_message, lite_latest_version_code, lite_update_url, lite_update_message')
+          .select('*')
           .eq('id', 1)
-          .single();
+          .maybeSingle();
       if (!mounted) return;
+      final data = row ?? <String, dynamic>{};
       setState(() {
-        blockScreenshots = row['block_screenshots'] == true;
-        maintenanceMode = row['lite_maintenance_mode'] == true;
-        maintenanceMsgCtrl.text = (row['lite_maintenance_message'] ?? '').toString();
-        latestVersionCodeCtrl.text = (row['lite_latest_version_code'] ?? '28').toString();
-        updateUrlCtrl.text = (row['lite_update_url'] ?? '').toString();
-        updateMsgCtrl.text = (row['lite_update_message'] ?? '').toString();
+        blockScreenshots = data['block_screenshots'] == true;
+        maintenanceMode = data['lite_maintenance_mode'] == true;
+        maintenanceMsgCtrl.text = (data['lite_maintenance_message'] ?? '').toString();
+        latestVersionCodeCtrl.text = (data['lite_latest_version_code'] ?? '28').toString();
+        updateUrlCtrl.text = (data['lite_update_url'] ?? '').toString();
+        updateMsgCtrl.text = (data['lite_update_message'] ?? '').toString();
         loading = false;
       });
     } catch (e) {
