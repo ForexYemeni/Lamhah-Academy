@@ -331,9 +331,9 @@ jobs:
           fi
           SIZE=$(stat -c%s "$OUT" 2>/dev/null || echo "0")
           echo "APK file size: $SIZE bytes"
-          # Check 1: File must be at least 10 MB (real APK ~69 MB; HTML error pages are <10KB)
-          if [ "$SIZE" -lt 10000000 ]; then
-            echo "::error::APK file is suspiciously small ($SIZE bytes, expected >10 MB)."
+          # Check 1: File must be at least 20 KB (official Lite APK is ~42 KB; HTML error pages fail Check 2 & 3)
+          if [ "$SIZE" -lt 20000 ]; then
+            echo "::error::APK file is suspiciously small ($SIZE bytes, expected >20 KB)."
             echo "::error::This is likely an HTML error page, not a real APK."
             head -c 500 "$OUT" || true
             exit 1
