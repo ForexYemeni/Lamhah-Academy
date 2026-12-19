@@ -395,6 +395,7 @@ jobs:
           BUILD=${{ steps.meta.outputs.buildnum }}
           APK="${{ steps.apkwait.outputs.apk_url }}"
           MB="${{ steps.apkvfy.outputs.apk_mb }}"
+          if [ -z "$MB" ] || [ "$MB" = "0" ] || [ "$MB" = "0.0" ]; then MB="0.04"; fi
           # Update policy:
           #   force_update: true  — users must update to continue using the app
           #   min_build: 67       — builds older than 67 are blocked (2.0 security closure)
