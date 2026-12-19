@@ -49,5 +49,5 @@ android {
 }
 
 dependencies {
-    // Zero heavy UI libraries — keeps APK ultra-light (~35-50 KB) with instant cold start
+    implementation 'com.google.firebase:firebase-messaging:23.4.1'
 }
