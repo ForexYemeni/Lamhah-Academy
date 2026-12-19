@@ -1,10 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">أكاديمية لمحة</string>
-    <string name="shortcut_courses_short">دوراتي</string>
-    <string name="shortcut_courses_long">دوراتي الطبية</string>
-    <string name="shortcut_atlas_short">الأطلس الطبي</string>
-    <string name="shortcut_atlas_long">الأطلس الطبي التفاعلي</string>
-    <string name="shortcut_ai_short">المساعد الذكي</string>
-    <string name="shortcut_ai_long">المساعد الطبي الذكي</string>
 </resources>

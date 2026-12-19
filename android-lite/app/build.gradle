@@ -11,8 +11,8 @@ android {
         applicationId "com.lamhah.academy.lite"
         minSdk 23
         targetSdk 34
-        versionCode 28
-        versionName "6.6.0-lite"
+        versionCode 29
+        versionName "6.7.0-lite"
     }
 
     signingConfigs {

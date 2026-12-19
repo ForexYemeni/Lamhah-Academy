@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
-import '../../core/perf_cache.dart';
 
 // Asset maps shared across atlas pages
 const Map<String, String> kAtlasSystemImages = {
@@ -76,43 +75,17 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
   }
 
   Future<void> load() async {
-    final uid = supabase.auth.currentUser?.id;
-    LamhahPerfCache.instance.ensureAuthBound(supabase);
-    final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>('medical_atlas', uid: uid);
-    if (cached != null) {
-      setState(() {
-        systems = List<Map<String, dynamic>>.from(cached['systems'] as List);
-        allOrgans = List<Map<String, dynamic>>.from(cached['organs'] as List);
-        organCounts = Map<String, int>.from(cached['counts'] as Map);
-        loading = false;
-      });
-    } else {
-      setState(() => loading = true);
-    }
-
+    setState(() => loading = true);
     try {
-      List<Map<String, dynamic>> sysList = [];
-      List<Map<String, dynamic>> orgList = [];
-      await Future.wait([
-        () async {
-          final sysRows = await supabase.from('atlas_systems').select('id, slug, name_ar, name_en, description, icon').eq('is_active', true).order('sort_order');
-          sysList = List<Map<String, dynamic>>.from(sysRows);
-        }(),
-        () async {
-          final orgRows = await supabase.from('atlas_organs').select('*').eq('is_active', true).order('sort_order');
-          orgList = List<Map<String, dynamic>>.from(orgRows);
-        }(),
-      ]);
+      final sysRows = await supabase.from('atlas_systems').select('id, slug, name_ar, name_en, description, icon').eq('is_active', true).order('sort_order');
+      final sysList = List<Map<String, dynamic>>.from(sysRows);
+      final orgRows = await supabase.from('atlas_organs').select('*').eq('is_active', true).order('sort_order');
+      final orgList = List<Map<String, dynamic>>.from(orgRows);
       final counts = <String, int>{};
       for (final o in orgList) {
         final sid = o['system_id'].toString();
         counts[sid] = (counts[sid] ?? 0) + 1;
       }
-      LamhahPerfCache.instance.set(
-        'medical_atlas',
-        {'systems': sysList, 'organs': orgList, 'counts': counts},
-        uid: uid,
-      );
       if (!mounted) return;
       setState(() {
         systems = sysList;
