@@ -1769,6 +1769,15 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const SystemTogglesTab(),
           ),
           _AdminSection(
+            id: 'android_lite',
+            title: 'إعدادات تطبيق Android Lite',
+            subtitle: 'منع تصوير الشاشة، وضع الصيانة، والتحديث الذكي لتطبيق Lite',
+            icon: Icons.phone_android_rounded,
+            accent: const Color(0xFFB8892B),
+            embedded: true,
+            pageWidget: const GeneralSettingsTab(),
+          ),
+          _AdminSection(
             id: 'settings',
             title: 'الإعدادات العامة',
             subtitle: 'الإعدادات العامة للأكاديمية وهويتها المؤسسية والاتصال',
