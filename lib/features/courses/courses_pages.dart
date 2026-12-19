@@ -3196,7 +3196,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   void _disposeVideo() {
     try {
       final ctrl = _videoController;
-      final lid = _selectedLesson?['id']?.toString();
+      final lid = lesson['id']?.toString();
       if (ctrl != null && ctrl.value.isInitialized && lid != null) {
         final pos = ctrl.value.position.inSeconds;
         if (pos > 2) {
