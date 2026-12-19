@@ -11,7 +11,7 @@ import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
-    show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AuditLogTab, SiteManagementTab;
+    show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AndroidLiteSettingsTab, AuditLogTab, SiteManagementTab;
 import '../admin/user_management_page.dart' show UserManagementPage;
 import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -1775,7 +1775,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.phone_android_rounded,
             accent: const Color(0xFFB8892B),
             embedded: true,
-            pageWidget: const GeneralSettingsTab(),
+            pageWidget: const AndroidLiteSettingsTab(),
           ),
           _AdminSection(
             id: 'settings',

@@ -1027,6 +1027,68 @@ class _SiteManagementTabState extends State<SiteManagementTab> {
             _textSetting('agreement_terms', 'شروط الاستخدام', Icons.description_rounded, lines: 6),
           ]),
           const SizedBox(height: 12),
+          // Android Lite Central Settings — #14 Screenshot Protection, #16 Maintenance, #17 Update Banner (Super Admin Only)
+          _sectionCard(Icons.security_rounded, 'إعدادات تطبيق Android Lite', [
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(
+                settings['block_screenshots'] == true
+                    ? Icons.no_photography_rounded
+                    : Icons.photo_camera_outlined,
+                color: settings['block_screenshots'] == true ? Colors.red.shade700 : LamhahColors.emerald,
+              ),
+              title: const Text('منع تصوير الشاشة', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                settings['block_screenshots'] == true
+                    ? 'مفعّل — يُمنع تصوير الشاشة وتسجيلها عبر FLAG_SECURE لجميع المستخدمين'
+                    : 'معطّل — يُسمح بتصوير الشاشة وتسجيلها بشكل طبيعي',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              value: settings['block_screenshots'] == true,
+              onChanged: (val) async {
+                try {
+                  await supabase.from('platform_settings').update({'block_screenshots': val}).eq('id', 1);
+                  if (!mounted) return;
+                  setState(() => settings['block_screenshots'] = val);
+                  showMessage(context, val ? 'تم تفعيل «منع تصوير الشاشة» مركزياً ✓' : 'تم تعطيل «منع تصوير الشاشة» ✓');
+                } catch (e) {
+                  if (mounted) showMessage(context, 'تعذّر حفظ الإعداد: $e', isError: true);
+                }
+              },
+            ),
+            const Divider(),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              secondary: Icon(
+                settings['lite_maintenance_mode'] == true ? Icons.build_circle_rounded : Icons.check_circle_outline,
+                color: settings['lite_maintenance_mode'] == true ? Colors.orange.shade800 : LamhahColors.emerald,
+              ),
+              title: const Text('وضع الصيانة لتطبيق Lite', style: TextStyle(fontWeight: FontWeight.bold)),
+              subtitle: Text(
+                settings['lite_maintenance_mode'] == true
+                    ? 'مفعّل — تظهر شاشة الصيانة الفاخرة لجميع مستخدمي التطبيق'
+                    : 'معطّل — التطبيق يعمل بشكل طبيعي',
+                style: const TextStyle(fontSize: 12.5),
+              ),
+              value: settings['lite_maintenance_mode'] == true,
+              onChanged: (val) async {
+                try {
+                  await supabase.from('platform_settings').update({'lite_maintenance_mode': val}).eq('id', 1);
+                  if (!mounted) return;
+                  setState(() => settings['lite_maintenance_mode'] = val);
+                  showMessage(context, val ? 'تم تفعيل وضع الصيانة ✓' : 'تم إيقاف وضع الصيانة ✓');
+                } catch (e) {
+                  if (mounted) showMessage(context, 'تعذّر حفظ الإعداد: $e', isError: true);
+                }
+              },
+            ),
+            _textSetting('lite_maintenance_message', 'رسالة الصيانة المخصصة', Icons.announcement_outlined, lines: 2),
+            const Divider(),
+            _textSetting('lite_latest_version_code', 'أحدث رقم بناء للتحديث (مثال: 23)', Icons.system_update_rounded),
+            _textSetting('lite_update_message', 'رسالة إشعار التحديث الجديد', Icons.new_releases_outlined),
+            _textSetting('lite_update_url', 'رابط تحميل التحديث المباشر (APK)', Icons.link_rounded),
+          ]),
+          const SizedBox(height: 12),
           // Announcements (moved to Members section in the unified panel — hidden here when embedded)
           if (widget.includeAnnouncements)
           Card(
@@ -1269,3 +1331,200 @@ class _DangerZoneTabState extends State<_DangerZoneTab> {
     );
   }
 }
+
+// ======================================================
+// DEDICATED ANDROID LITE CENTRAL SETTINGS TAB
+// ======================================================
+class AndroidLiteSettingsTab extends StatefulWidget {
+  const AndroidLiteSettingsTab({super.key});
+  @override
+  State<AndroidLiteSettingsTab> createState() => _AndroidLiteSettingsTabState();
+}
+
+class _AndroidLiteSettingsTabState extends State<AndroidLiteSettingsTab> {
+  bool loading = true;
+  bool saving = false;
+  bool blockScreenshots = false;
+  bool maintenanceMode = false;
+  final maintenanceMsgCtrl = TextEditingController();
+  final latestVersionCodeCtrl = TextEditingController();
+  final updateUrlCtrl = TextEditingController();
+  final updateMsgCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void dispose() {
+    maintenanceMsgCtrl.dispose();
+    latestVersionCodeCtrl.dispose();
+    updateUrlCtrl.dispose();
+    updateMsgCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => loading = true);
+    try {
+      final row = await supabase
+          .from('platform_settings')
+          .select('block_screenshots, lite_maintenance_mode, lite_maintenance_message, lite_latest_version_code, lite_update_url, lite_update_message')
+          .eq('id', 1)
+          .single();
+      if (!mounted) return;
+      setState(() {
+        blockScreenshots = row['block_screenshots'] == true;
+        maintenanceMode = row['lite_maintenance_mode'] == true;
+        maintenanceMsgCtrl.text = (row['lite_maintenance_message'] ?? '').toString();
+        latestVersionCodeCtrl.text = (row['lite_latest_version_code'] ?? '28').toString();
+        updateUrlCtrl.text = (row['lite_update_url'] ?? '').toString();
+        updateMsgCtrl.text = (row['lite_update_message'] ?? '').toString();
+        loading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      showMessage(context, 'تعذر تحميل إعدادات تطبيق Android Lite', isError: true);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => saving = true);
+    try {
+      final vCode = int.tryParse(latestVersionCodeCtrl.text.trim()) ?? 28;
+      await supabase.from('platform_settings').update({
+        'block_screenshots': blockScreenshots,
+        'lite_maintenance_mode': maintenanceMode,
+        'lite_maintenance_message': maintenanceMsgCtrl.text.trim(),
+        'lite_latest_version_code': vCode,
+        'lite_update_url': updateUrlCtrl.text.trim(),
+        'lite_update_message': updateMsgCtrl.text.trim(),
+      }).eq('id', 1);
+      if (!mounted) return;
+      showMessage(context, 'تم حفظ إعدادات تطبيق Android Lite بنجاح');
+    } catch (e) {
+      if (!mounted) return;
+      showMessage(context, 'تعذر الحفظ: $e', isError: true);
+    } finally {
+      if (mounted) setState(() => saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) return const Center(child: CircularProgressIndicator());
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Card(
+          elevation: 2,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Row(
+                  children: [
+                    Icon(Icons.phone_android_rounded, color: LamhahColors.gold),
+                    SizedBox(width: 8),
+                    Text('التحكم المركزي بتطبيق Android Lite',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                  ],
+                ),
+                const Divider(height: 24),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: Icon(
+                    blockScreenshots ? Icons.no_photography_rounded : Icons.screenshot_rounded,
+                    color: blockScreenshots ? Colors.red.shade700 : LamhahColors.emerald,
+                  ),
+                  title: const Text('منع تصوير الشاشة (FLAG_SECURE)', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(blockScreenshots
+                      ? 'مفعّل — يُمنع تصوير الشاشة وتسجيلها وتُخفى في التطبيقات المفتوحة'
+                      : 'معطّل — يُسمح بتصوير الشاشة داخل التطبيق'),
+                  value: blockScreenshots,
+                  onChanged: (v) => setState(() => blockScreenshots = v),
+                ),
+                const Divider(height: 16),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: Icon(
+                    maintenanceMode ? Icons.build_circle_rounded : Icons.check_circle_outline,
+                    color: maintenanceMode ? Colors.orange.shade800 : LamhahColors.emerald,
+                  ),
+                  title: const Text('وضع الصيانة المؤقتة', style: TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Text(maintenanceMode
+                      ? 'مفعّل — التطبيق يعرض رسالة الصيانة للطلاب حالياً'
+                      : 'معطّل — التطبيق يعمل بشكل طبيعي'),
+                  value: maintenanceMode,
+                  onChanged: (v) => setState(() => maintenanceMode = v),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: maintenanceMsgCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'رسالة الصيانة المخصصة',
+                    prefixIcon: Icon(Icons.announcement_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: latestVersionCodeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'أحدث رقم بناء (versionCode — مثال: 29)',
+                    prefixIcon: Icon(Icons.system_update_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: updateUrlCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'رابط تنزيل التحديث المباشر (APK URL)',
+                    prefixIcon: Icon(Icons.link_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: updateMsgCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(
+                    labelText: 'رسالة التحديث للطلاب',
+                    prefixIcon: Icon(Icons.notes_rounded),
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: saving ? null : _save,
+                    icon: saving
+                        ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        : const Icon(Icons.save_rounded),
+                    label: Text(saving ? 'جارٍ الحفظ...' : 'حفظ إعدادات تطبيق Android Lite'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: LamhahColors.navy,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
