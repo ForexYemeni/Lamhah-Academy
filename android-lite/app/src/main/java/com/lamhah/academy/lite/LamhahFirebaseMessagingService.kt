@@ -66,7 +66,8 @@ class LamhahFirebaseMessagingService : FirebaseMessagingService() {
         }
 
         val notif = builder
-            .setSmallIcon(R.drawable.ic_launcher)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setColor(0xFF123B70.toInt())
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(android.app.Notification.BigTextStyle().bigText(body))
