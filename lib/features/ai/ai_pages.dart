@@ -741,6 +741,25 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   onPressed: (selectedMethod < 0 || receiptUrl == null) ? null : () async {
                     final pm = payMethods[selectedMethod];
                     try {
+                      final uid = supabase.auth.currentUser!.id;
+                      final existingAi = await supabase
+                          .from('payment_orders')
+                          .select('id')
+                          .eq('user_id', uid)
+                          .eq('order_type', 'ai_subscription')
+                          .eq('status', 'pending')
+                          .limit(1);
+                      if (existingAi.isNotEmpty) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('لديك بالفعل طلب اشتراك قيد المراجعة. يرجى انتظار موافقة الإدارة.'),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                        }
+                        return;
+                      }
                       await supabase.from('payment_orders').insert({
                         'order_type': 'ai_subscription',
                         'amount': plan['price_yer'] ?? plan['price_usd'] ?? 0,

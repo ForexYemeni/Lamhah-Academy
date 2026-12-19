@@ -115,6 +115,30 @@ class _CoursePaymentCheckoutPageState extends State<CoursePaymentCheckoutPage> {
     try {
       final cfg = PlatformConfig.instance;
       final uid = supabase.auth.currentUser!.id;
+      final courseId = widget.course['id'].toString();
+
+      // Prevent duplicate pending or already-approved payment orders for the same course
+      final existingOrders = await supabase
+          .from('payment_orders')
+          .select('id, status')
+          .eq('student_id', uid)
+          .eq('course_id', courseId)
+          .inFilter('status', ['pending', 'approved'])
+          .limit(1);
+      if (existingOrders.isNotEmpty) {
+        final st = existingOrders.first['status']?.toString() ?? 'pending';
+        if (mounted) {
+          showMessage(
+            context,
+            st == 'approved'
+                ? 'تمت الموافقة على اشتراكك في هذه الدورة مسبقاً.'
+                : 'لديك بالفعل طلب دفع قيد المراجعة لهذه الدورة. يرجى انتظار موافقة الإدارة.',
+            isError: true,
+          );
+        }
+        return;
+      }
+
       String? receiptPath;
 
       if (receiptFile != null && receiptFile!.bytes != null) {
