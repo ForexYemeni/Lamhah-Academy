@@ -2888,6 +2888,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       _currentDuration = dur;
       pct = _realWatchPct;
       _currentWatchPercent = pct;
+    } else if (cType == 'video') {
+      // YouTube / embedded video: ALWAYS compute from real accumulated playback seconds
+      // so _currentWatchPercent from a previous lesson can never leak 100% into a YouTube lesson.
+      pct = _realWatchPct;
+      _currentWatchPercent = pct;
     } else if (cType == 'audio') {
       dur = _audioDuration.inSeconds;
       pos = _audioPosition.inSeconds;
