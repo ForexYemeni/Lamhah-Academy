@@ -2789,6 +2789,7 @@ class LessonViewerPage extends StatefulWidget {
 }
 
 class _LessonViewerPageState extends State<LessonViewerPage> {
+  double _articleFontSize = 16.0;
   late int currentIndex;
   late Set<String> doneIds;
   bool savingProgress = false;
@@ -3731,23 +3732,69 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   ],
                   if (body.isNotEmpty) ...[
                     const Divider(height: 30),
-                    const Text(
-                      'الشرح والمادة العلمية:',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: LamhahColors.navy,
-                      ),
+                    Row(
+                      children: [
+                        const Text(
+                          'الشرح والمادة العلمية:',
+                          style: TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                            color: LamhahColors.navy,
+                          ),
+                        ),
+                        const Spacer(),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: LamhahColors.softBlue,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.schedule_rounded, size: 14, color: LamhahColors.navy),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${((body.trim().split(RegExp(r'\s+')).length) / 160).ceil().clamp(1, 99)} د قراءة',
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: LamhahColors.navy,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => setState(() => _articleFontSize = (_articleFontSize - 1.5).clamp(13.5, 22.0)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.black12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text('أ-', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(8),
+                          onTap: () => setState(() => _articleFontSize = (_articleFontSize + 1.5).clamp(13.5, 22.0)),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                            decoration: BoxDecoration(
+                              border: Border.all(color: Colors.black12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: const Text('أ+', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                          ),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 10),
-                    SelectableText(
-                      body,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.75,
-                        color: Colors.black87,
-                      ),
-                    ),
+                    const SizedBox(height: 14),
+                    _buildFormattedArticleBody(body),
                   ],
                 ],
               ),
@@ -4399,13 +4446,264 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     );
   }
 
+  Widget _buildFormattedArticleBody(String rawText) {
+    final lines = rawText.replaceAll('\r\n', '\n').split('\n');
+    final widgets = <Widget>[];
+
+    TextSpan parseInlineBold(String text, TextStyle base) {
+      final parts = text.split('**');
+      if (parts.length < 3) return TextSpan(text: text, style: base);
+      final spans = <InlineSpan>[];
+      for (int i = 0; i < parts.length; i++) {
+        if (parts[i].isEmpty) continue;
+        spans.add(TextSpan(
+          text: parts[i],
+          style: i.isOdd ? base.copyWith(fontWeight: FontWeight.bold, color: LamhahColors.navy) : base,
+        ));
+      }
+      return TextSpan(children: spans);
+    }
+
+    final baseStyle = TextStyle(
+      fontSize: _articleFontSize,
+      height: 1.8,
+      color: Colors.black87,
+    );
+
+    for (final raw in lines) {
+      final line = raw.trim();
+      if (line.isEmpty) {
+        widgets.add(const SizedBox(height: 10));
+        continue;
+      }
+
+      // Headings (# / ## / ###)
+      if (line.startsWith('### ')) {
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: Text(
+            line.substring(4),
+            style: TextStyle(
+              fontSize: _articleFontSize + 1.5,
+              fontWeight: FontWeight.bold,
+              color: LamhahColors.navy,
+            ),
+          ),
+        ));
+      } else if (line.startsWith('## ') || line.startsWith('# ')) {
+        final clean = line.startsWith('## ') ? line.substring(3) : line.substring(2);
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 6),
+          child: Container(
+            padding: const EdgeInsets.only(bottom: 4),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: LamhahColors.gold, width: 2)),
+            ),
+            child: Text(
+              clean,
+              style: TextStyle(
+                fontSize: _articleFontSize + 3,
+                fontWeight: FontWeight.bold,
+                color: LamhahColors.navy,
+              ),
+            ),
+          ),
+        ));
+      } else if (line.startsWith('> ') ||
+          line.startsWith('ملاحظة:') ||
+          line.startsWith('تنبيه:') ||
+          line.startsWith('معلومة سريرية:')) {
+        final clean = line.startsWith('> ') ? line.substring(2) : line;
+        final isWarning = line.startsWith('تنبيه:');
+        widgets.add(Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isWarning ? Colors.amber.withValues(alpha: 0.12) : LamhahColors.softBlue,
+            borderRadius: BorderRadius.circular(14),
+            border: Border(
+              right: BorderSide(
+                color: isWarning ? Colors.amber.shade700 : LamhahColors.navy,
+                width: 4,
+              ),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isWarning ? Icons.warning_amber_rounded : Icons.lightbulb_outline_rounded,
+                size: 20,
+                color: isWarning ? Colors.amber.shade800 : LamhahColors.navy,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SelectableText.rich(parseInlineBold(clean, baseStyle.copyWith(fontSize: _articleFontSize - 0.5))),
+              ),
+            ],
+          ),
+        ));
+      } else if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('• ')) {
+        final clean = line.substring(2).trim();
+        widgets.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 10, left: 10),
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: LamhahColors.navy,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Expanded(child: SelectableText.rich(parseInlineBold(clean, baseStyle))),
+            ],
+          ),
+        ));
+      } else if (RegExp(r'^\d+[\.\)]\s+').hasMatch(line)) {
+        final match = RegExp(r'^(\d+)[\.\)]\s+(.*)$').firstMatch(line);
+        final numStr = match?.group(1) ?? '1';
+        final clean = match?.group(2) ?? line;
+        widgets.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 4, left: 10),
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: LamhahColors.navy.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  numStr,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: LamhahColors.navy,
+                  ),
+                ),
+              ),
+              Expanded(child: SelectableText.rich(parseInlineBold(clean, baseStyle))),
+            ],
+          ),
+        ));
+      } else {
+        widgets.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: SelectableText.rich(parseInlineBold(line, baseStyle)),
+        ));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widgets,
+    );
+  }
+
+  void _openFullscreenImage(String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+            title: const Text('معاينة الصورة بالتكبير', style: TextStyle(color: Colors.white, fontSize: 15)),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 5.0,
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildImageStage(String url) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: Image.network(
-        url,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _buildExternalStage(url),
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1424),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.2)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 220, maxHeight: 460),
+            child: Center(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 4.0,
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => _buildExternalStage(url),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openFullscreenImage(url),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.fullscreen_rounded, color: Colors.white, size: 18),
+                      SizedBox(width: 5),
+                      Text('ملء الشاشة', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 10,
+            right: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 14),
+                  SizedBox(width: 4),
+                  Text('يمكنك تكبير الصورة بإصبعين', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
