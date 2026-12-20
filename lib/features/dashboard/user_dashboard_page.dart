@@ -10,6 +10,7 @@ import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../drugs/drug_guide_page.dart';
+import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
@@ -58,14 +59,25 @@ class _UserDashboardState extends State<UserDashboard> {
   RealtimeChannel? _profileChannel;
   AppVersionInfo? _updateInfo;
   bool _checkingUpdate = false;
+  AltAccessResult _altAccess = const AltAccessResult(status: 'disabled');
+
+  Future<void> _checkAltSystem() async {
+    final res = await AltSystemService.checkAccess();
+    if (!mounted) return;
+    setState(() => _altAccess = res);
+  }
 
   @override
   void initState() {
     super.initState();
     loadProfile();
     _checkForUpdate();
-    // Periodic check every 20 seconds for account status (in case admin suspends while user is online)
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkAccountStatus());
+    _checkAltSystem();
+    // Periodic check every 20 seconds for account status & Alt System trial/lock
+    _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+      _checkAccountStatus();
+      _checkAltSystem();
+    });
     // Realtime subscription to my own profile for instant logout
     final uid = supabase.auth.currentUser?.id;
     if (uid != null) {
@@ -760,6 +772,59 @@ class _UserDashboardState extends State<UserDashboard> {
   @override
   Widget build(BuildContext context) {
     if (loading) return pageLoading(label: 'جاري تجهيز بوابتك الأكاديمية...');
+
+    // "النظام الآخر" enforcement (Admins are always bypassed 100%)
+    final roleStr = (profile?['role'] ?? 'student').toString();
+    final isAdminRole = roleStr == 'admin' || roleStr == 'super_admin';
+    if (!isAdminRole) {
+      if (_altAccess.status == 'multi_account_blocked' ||
+          _altAccess.status == 'blocked_device' ||
+          _altAccess.status == 'different_device') {
+        return Scaffold(
+          backgroundColor: LamhahColors.scaffoldBg,
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Card(
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.security_rounded, size: 60, color: Colors.red),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'تنبيه أمني — الوصول مقيد',
+                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: LamhahColors.navy),
+                      ),
+                      const SizedBox(height: 10),
+                      Text(
+                        _altAccess.message.isNotEmpty
+                            ? _altAccess.message
+                            : 'لا يمكن الوصول من هذا الجهاز حالياً. يرجى التواصل مع إدارة أكاديمية لمحة.',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(height: 1.5),
+                      ),
+                      const SizedBox(height: 20),
+                      ElevatedButton.icon(
+                        onPressed: () async => await supabase.auth.signOut(),
+                        style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+                        icon: const Icon(Icons.logout),
+                        label: const Text('تسجيل الخروج'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      if (_altAccess.status == 'trial_expired') {
+        return const AltSubscriptionPaywallPage(isBlocking: true);
+      }
+    }
 
     if (error != null || profile == null) {
       return Scaffold(
@@ -1712,6 +1777,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFFB7791F),
             countLabel: 'الباقات والاشتراكات',
             pageWidget: const AdminFeatureControlPage(),
+          ),
+          _AdminSection(
+            id: 'alt_system_admin',
+            title: 'النظام الآخر (الوصول الشامل)',
+            subtitle: 'تجربة مجانية محددة بالدقائق/الساعات، باقات شاملة مستقلة، وحماية الأجهزة والحظر',
+            icon: Icons.shield_rounded,
+            accent: const Color(0xFF7C3AED),
+            countLabel: 'حماية + وصول شامل',
+            pageWidget: const AdminAltSystemPage(),
           ),
           _AdminSection(
             id: 'drug_guide_admin',
