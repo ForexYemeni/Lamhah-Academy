@@ -355,6 +355,12 @@ jobs:
           echo "APK validated successfully - ${MB} MB, valid ZIP/APK signature."
 
       # ============================================================
+      # AUTO-GENERATE SEO SITEMAP & COURSE LANDING PAGES FROM SUPABASE
+      # ============================================================
+      - name: Auto-generate SEO sitemap & course pages
+        run: python3 ci/generate_seo.py
+
+      # ============================================================
       # BUILD FLUTTER WEB
       # ============================================================
       - name: Build Web (for Firebase)
