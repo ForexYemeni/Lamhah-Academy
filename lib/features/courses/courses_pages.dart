@@ -1470,7 +1470,14 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
 
       if (!mounted) return;
       setState(() {
-        isEnrolled = enrolled;
+        bool finalEnrolled = enrolled;
+        if (!finalEnrolled) {
+          try {
+            final alt = await AltSystemService.checkAccess();
+            if (alt.grantsFullAccess) finalEnrolled = true;
+          } catch (_) {}
+        }
+        isEnrolled = finalEnrolled;
         isAdmin = admin;
         sequentialLock = seqLock;
         preventSeek = prevSeek;

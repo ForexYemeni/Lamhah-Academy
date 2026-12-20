@@ -9,6 +9,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../subscriptions/alt_system_page.dart';
 
 // ======================================================
 // LAMHAH AI — مساعد لمحة الذكي + لوحة إدارة الذكاء الاصطناعي
