@@ -2563,6 +2563,14 @@ class _UserDashboardState extends State<UserDashboard> {
         accent: const Color(0xFF0F766E),
         deep: const Color(0xFF0D9488),
         sections: [
+          PremiumSectionData(
+            id: 'drug_guide',
+            title: 'دليل الأدوية السريري',
+            subtitle: 'ابحث عن أي دواء علمي أو تجاري — الاستخدام والجرعات والموانع والأضرار (+10,000 دواء)',
+            icon: Icons.medication_rounded,
+            accent: const Color(0xFF0A224E),
+            onTap: () => _openAndRefreshSync(const DrugGuidePage()),
+          ),
           if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
             PremiumSectionData(
               id: 'medical_cases',
