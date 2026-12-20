@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import 'alt_system_page.dart';
 
 class FeatureAccessState {
   final bool drugGuideEnabled;
@@ -44,6 +45,14 @@ class FeatureAccessService {
     bool hasDrugSub = false;
     bool hasPdfSub = false;
     bool isAdmin = false;
+
+    try {
+      final alt = await AltSystemService.checkAccess();
+      if (alt.grantsFullAccess) {
+        hasDrugSub = true;
+        hasPdfSub = true;
+      }
+    } catch (_) {}
 
     try {
       final ctrl = await supabase
