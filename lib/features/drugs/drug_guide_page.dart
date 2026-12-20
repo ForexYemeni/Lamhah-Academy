@@ -203,7 +203,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
       ),
       builder: (ctx) {
         final isHighAlert = drug['is_high_alert'] == true;
-        final isFda = drug['source'] == 'OpenFDA';
+        final isFda = drug['source'] == 'LamhahExtended';
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.85,
@@ -368,7 +368,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
 
   Widget _drugCard(Map<String, dynamic> d) {
     final isHighAlert = d['is_high_alert'] == true;
-    final isFda = d['source'] == 'OpenFDA';
+    final isFda = d['source'] == 'LamhahExtended';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       elevation: 1,
@@ -630,7 +630,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
                               )
                             : const Icon(Icons.public, size: 18),
                         label: const Text(
-                          'بحث في قاعدة FDA العالمية (+10,000 دواء)',
+                          'البحث الموسّع في موسوعة أكاديمية لمحة (+10,000 دواء)',
                           style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
@@ -718,7 +718,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
                           padding: EdgeInsets.symmetric(vertical: 24),
                           child: Center(
                             child: Text(
-                              'لا توجد نتائج في القائمة العربية — اضغط زر البحث في قاعدة FDA العالمية أعلاه للوصول لأكثر من 10,000 دواء.',
+                              'لا توجد نتائج في القائمة العربية — اضغط زر البحث الموسّع في موسوعة أكاديمية لمحة أعلاه للوصول لأكثر من 10,000 دواء.',
                               textAlign: TextAlign.center,
                               style: TextStyle(color: Colors.blueGrey),
                             ),
