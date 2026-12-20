@@ -9,6 +9,7 @@ import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
+import '../drugs/drug_guide_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
     show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AndroidLiteSettingsTab, AuditLogTab, SiteManagementTab;
@@ -861,6 +862,15 @@ class _UserDashboardState extends State<UserDashboard> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'دليل الأدوية السريري',
+            icon: const Icon(Icons.medication_rounded, color: LamhahColors.gold),
+            onPressed: () {
+              Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => const DrugGuidePage()),
+              );
+            },
+          ),
           const CurrencySelectorAction(darkBackground: true),
           IconButton(
             tooltip: 'مركز الإشعارات',

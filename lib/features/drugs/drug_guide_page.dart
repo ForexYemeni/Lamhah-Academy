@@ -19,6 +19,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
   final TextEditingController _searchCtrl = TextEditingController();
   bool _loadingLocal = true;
   bool _loadingFda = false;
+  bool _isAdmin = false;
   String _selectedCategory = 'الكل';
   String? _fdaError;
 
@@ -28,7 +29,23 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
   @override
   void initState() {
     super.initState();
+    _checkAdmin();
     _loadLocalDrugs();
+  }
+
+  Future<void> _checkAdmin() async {
+    try {
+      final uid = supabase.auth.currentUser?.id;
+      if (uid == null) return;
+      final prof = await supabase
+          .from('profiles')
+          .select('role')
+          .eq('id', uid)
+          .maybeSingle();
+      final role = (prof?['role'] ?? '').toString();
+      if (!mounted) return;
+      setState(() => _isAdmin = role == 'admin' || role == 'super_admin');
+    } catch (_) {}
   }
 
   @override
@@ -43,7 +60,8 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
       final res = await supabase
           .from('medications')
           .select()
-          .order('generic_name', ascending: true);
+          .order('generic_name', ascending: true)
+          .range(0, 1499);
       final list = (res as List)
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
@@ -407,9 +425,132 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
             ),
           ],
         ),
-        trailing: const Icon(Icons.chevron_left, color: LamhahColors.navy),
+        trailing: (_isAdmin && !isFda)
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'تعديل',
+                    icon: const Icon(Icons.edit_outlined, size: 20, color: LamhahColors.navy),
+                    onPressed: () => _showDrugEditor(existing: d),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف',
+                    icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                    onPressed: () => _deleteDrug(d),
+                  ),
+                ],
+              )
+            : const Icon(Icons.chevron_left, color: LamhahColors.navy),
       ),
     );
+  }
+
+  Future<void> _showDrugEditor({Map<String, dynamic>? existing}) async {
+    final genericCtrl = TextEditingController(text: (existing?['generic_name'] ?? '').toString());
+    final arabicCtrl = TextEditingController(text: (existing?['arabic_name'] ?? '').toString());
+    final brandCtrl = TextEditingController(text: (existing?['brand_names'] ?? '').toString());
+    final catCtrl = TextEditingController(text: (existing?['category'] ?? 'أدوية عامة').toString());
+    final indCtrl = TextEditingController(text: (existing?['indications'] ?? '').toString());
+    final doseCtrl = TextEditingController(text: (existing?['dosage'] ?? '').toString());
+    final contraCtrl = TextEditingController(text: (existing?['contraindications'] ?? '').toString());
+    final sideCtrl = TextEditingController(text: (existing?['side_effects'] ?? '').toString());
+    final interCtrl = TextEditingController(text: (existing?['interactions'] ?? '').toString());
+    final pregCtrl = TextEditingController(text: (existing?['pregnancy_lactation'] ?? '').toString());
+    final nursCtrl = TextEditingController(text: (existing?['nursing_considerations'] ?? '').toString());
+    bool isHighAlert = existing?['is_high_alert'] == true;
+
+    final saved = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(existing == null ? 'إضافة دواء جديد' : 'تعديل بيانات الدواء'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(controller: arabicCtrl, decoration: const InputDecoration(labelText: 'الاسم العربي *')),
+                  TextField(controller: genericCtrl, decoration: const InputDecoration(labelText: 'الاسم العلمي (Generic) *')),
+                  TextField(controller: brandCtrl, decoration: const InputDecoration(labelText: 'الأسماء التجارية')),
+                  TextField(controller: catCtrl, decoration: const InputDecoration(labelText: 'التصنيف الدوائي *')),
+                  TextField(controller: indCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'دواعي الاستعمال *')),
+                  TextField(controller: doseCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'الجرعة *')),
+                  TextField(controller: contraCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'موانع الاستعمال *')),
+                  TextField(controller: sideCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'الآثار الجانبية *')),
+                  TextField(controller: interCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'التداخلات الدوائية')),
+                  TextField(controller: pregCtrl, decoration: const InputDecoration(labelText: 'الحمل والرضاعة')),
+                  TextField(controller: nursCtrl, maxLines: 2, decoration: const InputDecoration(labelText: 'الاعتبارات التمريضية')),
+                  SwitchListTile(
+                    title: const Text('دواء عالي الخطورة (High-Alert)'),
+                    value: isHighAlert,
+                    onChanged: (v) => setDlg(() => isHighAlert = v),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: () async {
+                if (genericCtrl.text.trim().isEmpty || arabicCtrl.text.trim().isEmpty) return;
+                final payload = {
+                  'generic_name': genericCtrl.text.trim(),
+                  'arabic_name': arabicCtrl.text.trim(),
+                  'brand_names': brandCtrl.text.trim(),
+                  'category': catCtrl.text.trim().isEmpty ? 'أدوية عامة' : catCtrl.text.trim(),
+                  'indications': indCtrl.text.trim(),
+                  'dosage': doseCtrl.text.trim(),
+                  'contraindications': contraCtrl.text.trim(),
+                  'side_effects': sideCtrl.text.trim(),
+                  'interactions': interCtrl.text.trim(),
+                  'pregnancy_lactation': pregCtrl.text.trim(),
+                  'nursing_considerations': nursCtrl.text.trim(),
+                  'is_high_alert': isHighAlert,
+                };
+                try {
+                  if (existing == null) {
+                    await supabase.from('medications').insert(payload);
+                  } else {
+                    await supabase.from('medications').update(payload).eq('id', existing['id']);
+                  }
+                  if (ctx.mounted) Navigator.pop(ctx, true);
+                } catch (_) {}
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+              child: const Text('حفظ'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (saved == true) _loadLocalDrugs();
+  }
+
+  Future<void> _deleteDrug(Map<String, dynamic> drug) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('حذف الدواء'),
+        content: Text('هل تريد حذف "${drug['arabic_name']}" نهائياً من الدليل؟'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red, foregroundColor: Colors.white),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) {
+      try {
+        await supabase.from('medications').delete().eq('id', drug['id']);
+        _loadLocalDrugs();
+      } catch (_) {}
+    }
   }
 
   @override
@@ -421,6 +562,14 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
         title: const Text('دليل الأدوية السريري'),
         backgroundColor: LamhahColors.navy,
         foregroundColor: Colors.white,
+        actions: [
+          if (_isAdmin)
+            IconButton(
+              tooltip: 'إضافة دواء جديد',
+              icon: const Icon(Icons.add_circle_outline, color: LamhahColors.gold),
+              onPressed: () => _showDrugEditor(),
+            ),
+        ],
       ),
       body: Column(
         children: [
