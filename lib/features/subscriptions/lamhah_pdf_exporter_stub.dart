@@ -1,16 +1,22 @@
 import 'dart:io';
 
+import 'package:flutter/material.dart';
+
 import 'lamhah_pdf_builder.dart';
 
 /// Generates a real Arabic-branded Lamhah Academy PDF on Android/Mobile
 /// and saves it directly to the Downloads folder (with temp fallback).
 Future<bool> exportLamhahPrintablePdf({
+  required BuildContext context,
   required String title,
   required String subtitle,
   required List<MapEntry<String, String>> sections,
   String footerNote = 'مرجع تعليمي سريري من أكاديمية لمحة — للتعليم والتدريب الطبي',
 }) async {
   try {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('جاري تجهيز وحفظ ملف PDF بهوية أكاديمية لمحة...')),
+    );
     final bytes = await buildLamhahCardPdf(
       title: title,
       subtitle: subtitle,
@@ -28,8 +34,18 @@ Future<bool> exportLamhahPrintablePdf({
     }
     final file = File('${targetDir.path}/$fileName');
     await file.writeAsBytes(bytes, flush: true);
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تم حفظ ملف PDF في التنزيلات: $fileName ✓')),
+      );
+    }
     return true;
-  } catch (_) {
+  } catch (e) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('تعذر حفظ ملف PDF: $e')),
+      );
+    }
     return false;
   }
 }
