@@ -9,6 +9,7 @@ import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
 import 'features/certificates/verify_certificate_page.dart';
 import 'features/courses/course_deep_link_page.dart';
+import 'features/drugs/drug_guide_page.dart';
 
 /// Extracts <slug> from a `/course/<slug>` deep link (path or hash form).
 String? _extractCourseSlug(String name) {
@@ -119,6 +120,14 @@ class LamhahApp extends StatelessWidget {
         if (verifyCode != null && verifyCode.isNotEmpty) {
           return MaterialPageRoute(
             builder: (_) => VerifyCertificatePage(initialCode: verifyCode),
+            settings: settings,
+          );
+        }
+        // Public Clinical Drug Guide (Arabic Supabase DB + OpenFDA +10,000 drugs) —
+        // https://lamhaacademy.web.app/drugs
+        if (name == '/drugs' || name.endsWith('/drugs') || name.contains('#/drugs')) {
+          return MaterialPageRoute(
+            builder: (_) => const DrugGuidePage(),
             settings: settings,
           );
         }
