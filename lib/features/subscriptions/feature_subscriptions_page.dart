@@ -1,6 +1,8 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 
@@ -107,6 +109,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _paymentMethods = [];
   List<Map<String, dynamic>> _myRequests = [];
+  double _sarRate = 3.75;
+  double _yerRate = 530.0;
   FeatureAccessState _access = const FeatureAccessState();
 
   @override
@@ -121,6 +125,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     List<Map<String, dynamic>> plans = [];
     List<Map<String, dynamic>> methods = [];
     List<Map<String, dynamic>> reqs = [];
+    double sar = 3.75;
+    double yer = 530.0;
     try {
       final res = await supabase
           .from('subscription_plans')
@@ -135,6 +141,17 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           .eq('is_active', true)
           .order('sort_order', ascending: true);
       methods = (mRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+      try {
+        final cRes = await supabase.from('supported_currencies').select('code, exchange_rate');
+        for (final row in (cRes as List)) {
+          final m = Map<String, dynamic>.from(row as Map);
+          final code = (m['code'] ?? '').toString().toUpperCase();
+          final rate = double.tryParse((m['exchange_rate'] ?? '').toString());
+          if (code == 'SAR' && rate != null && rate > 0) sar = rate;
+          if (code == 'YER' && rate != null && rate > 0) yer = rate;
+        }
+      } catch (_) {}
 
       final uid = supabase.auth.currentUser?.id;
       if (uid != null) {
@@ -153,6 +170,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       _plans = plans;
       _paymentMethods = methods;
       _myRequests = reqs;
+      _sarRate = sar;
+      _yerRate = yer;
       _loading = false;
     });
   }
@@ -166,6 +185,10 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       return;
     }
 
+    final usd = double.tryParse((plan['price_usd'] ?? '0').toString()) ?? 0;
+    final sarAmount = (usd * _sarRate).toStringAsFixed(1);
+    final yerAmount = (usd * _yerRate).round();
+
     String selectedMethod = _paymentMethods.isNotEmpty
         ? '${_paymentMethods.first['name']} — ${_paymentMethods.first['account_details']}'
         : 'تحويل بنكي / محفظة';
@@ -174,145 +197,334 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     String? receiptName;
     bool submitting = false;
 
-    final sent = await showDialog<bool>(
+    final sent = await showModalBottomSheet<bool>(
       context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
-          title: Text('الاشتراك في ${plan['title']}'),
-          content: SizedBox(
-            width: 480,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'القيمة: \$${plan['price_usd']} • المدة: ${plan['duration_days']} يوم',
-                    style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy),
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'طرق الدفع المعتمدة لإدارة أكاديمية لمحة:',
-                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
-                  ),
-                  const SizedBox(height: 8),
-                  if (_paymentMethods.isEmpty)
-                    const Text('يرجى التحويل لحساب الإدارة وإرفاق صورة الإيصال.')
-                  else
-                    ..._paymentMethods.map((m) {
-                      final label = '${m['name']} — ${m['account_details']}';
-                      return RadioListTile<String>(
-                        contentPadding: EdgeInsets.zero,
-                        dense: true,
-                        title: Text('${m['name']} (${m['currency'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-                        subtitle: Text('الحساب: ${m['account_details']}\n${m['instructions'] ?? ''}', style: const TextStyle(fontSize: 12.5)),
-                        value: label,
-                        groupValue: selectedMethod,
-                        onChanged: (v) {
-                          if (v != null) setDlg(() => selectedMethod = v);
-                        },
-                      );
-                    }),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: refCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'رقم الحوالة أو اسم المحوّل (اختياري)',
-                      border: OutlineInputBorder(),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: submitting
-                        ? null
-                        : () async {
-                            final picked = await FilePicker.platform.pickFiles(
-                              type: FileType.image,
-                              withData: true,
-                            );
-                            if (picked != null && picked.files.single.bytes != null) {
-                              setDlg(() {
-                                receiptBytes = picked.files.single.bytes;
-                                receiptName = picked.files.single.name;
-                              });
-                            }
-                          },
-                    icon: Icon(
-                      receiptBytes != null ? Icons.check_circle : Icons.upload_file,
-                      color: receiptBytes != null ? Colors.green : LamhahColors.navy,
-                    ),
-                    label: Text(
-                      receiptBytes != null
-                          ? 'تم اختيار الإيصال: $receiptName'
-                          : 'إرفاق صورة إيصال التحويل *',
-                    ),
-                  ),
-                ],
-              ),
-            ),
+        builder: (ctx, setDlg) => Container(
+          constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.90),
+          decoration: const BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
           ),
-          actions: [
-            TextButton(
-              onPressed: submitting ? null : () => Navigator.pop(ctx, false),
-              child: const Text('إلغاء'),
-            ),
-            ElevatedButton(
-              onPressed: submitting
-                  ? null
-                  : () async {
-                      if (receiptBytes == null) {
-                        ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(content: Text('يرجى إرفاق صورة إيصال التحويل أولاً')),
-                        );
-                        return;
-                      }
-                      setDlg(() => submitting = true);
-                      try {
-                        final ext = (receiptName ?? 'jpg').split('.').last;
-                        final path = 'sub_receipts/${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
-                        await supabase.storage.from('receipts').uploadBinary(path, receiptBytes!);
-
-                        String fullName = '';
-                        try {
-                          final prof = await supabase
-                              .from('profiles')
-                              .select('full_name')
-                              .eq('id', user.id)
-                              .maybeSingle();
-                          fullName = (prof?['full_name'] ?? '').toString();
-                        } catch (_) {}
-
-                        await supabase.from('subscription_requests').insert({
-                          'user_id': user.id,
-                          'user_name': fullName.isNotEmpty ? fullName : (user.email ?? 'طالب'),
-                          'user_email': user.email ?? '',
-                          'plan_id': plan['id'],
-                          'plan_title': (plan['title'] ?? '').toString(),
-                          'duration_days': (plan['duration_days'] as int?) ?? 30,
-                          'price_usd': plan['price_usd'] ?? 0,
-                          'includes_drug_guide': plan['includes_drug_guide'] != false,
-                          'includes_pdf_export': plan['includes_pdf_export'] != false,
-                          'payment_method': selectedMethod,
-                          'reference_note': refCtrl.text.trim(),
-                          'receipt_url': path,
-                          'status': 'pending',
-                        });
-                        if (ctx.mounted) Navigator.pop(ctx, true);
-                      } catch (_) {
-                        setDlg(() => submitting = false);
-                        if (ctx.mounted) {
-                          ScaffoldMessenger.of(ctx).showSnackBar(
-                            const SnackBar(content: Text('تعذر إرسال الطلب، يرجى المحاولة مرة أخرى.')),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const SizedBox(height: 10),
+              Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade300,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: EdgeInsets.fromLTRB(
+                    18,
+                    14,
+                    18,
+                    MediaQuery.of(ctx).viewInsets.bottom + 20,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // Header summary card with multi-currency pricing
+                      Container(
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [LamhahColors.navy, Color(0xFF1D3557)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                const Icon(Icons.workspace_premium, color: LamhahColors.gold, size: 24),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    (plan['title'] ?? '').toString(),
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'مدة الاشتراك: ${plan['duration_days']} يوماً',
+                              style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                _priceChip('\$${usd.toStringAsFixed(0)} USD', LamhahColors.gold, LamhahColors.navy),
+                                _priceChip('$sarAmount ر.س (SAR)', Colors.white.withOpacity(0.16), Colors.white),
+                                _priceChip('$yerAmount ر.ي (YER)', Colors.white.withOpacity(0.16), Colors.white),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      const Text(
+                        '1. اختر طريقة الدفع وانسخ رقم الحساب:',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: LamhahColors.navy),
+                      ),
+                      const SizedBox(height: 8),
+                      if (_paymentMethods.isEmpty)
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade100,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Text('يرجى التحويل لحساب الإدارة وإرفاق صورة الإيصال.'),
+                        )
+                      else
+                        ..._paymentMethods.map((m) {
+                          final acc = (m['account_details'] ?? '').toString();
+                          final label = '${m['name']} — $acc';
+                          final isSelected = selectedMethod == label;
+                          return InkWell(
+                            onTap: () => setDlg(() => selectedMethod = label),
+                            borderRadius: BorderRadius.circular(14),
+                            child: Container(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: isSelected ? LamhahColors.navy.withOpacity(0.05) : Colors.grey.shade50,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(
+                                  color: isSelected ? LamhahColors.navy : Colors.grey.shade300,
+                                  width: isSelected ? 1.6 : 1,
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    isSelected ? Icons.radio_button_checked : Icons.radio_button_off,
+                                    color: isSelected ? LamhahColors.navy : Colors.grey,
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          '${m['name']} (${m['currency'] ?? ''})',
+                                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+                                        ),
+                                        const SizedBox(height: 2),
+                                        Text(
+                                          'رقم الحساب: $acc',
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w700,
+                                            color: LamhahColors.navy,
+                                            fontSize: 13.5,
+                                          ),
+                                        ),
+                                        if ((m['instructions'] ?? '').toString().isNotEmpty)
+                                          Text(
+                                            (m['instructions'] ?? '').toString(),
+                                            style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  OutlinedButton.icon(
+                                    onPressed: () async {
+                                      await Clipboard.setData(ClipboardData(text: acc));
+                                      if (ctx.mounted) {
+                                        ScaffoldMessenger.of(ctx).showSnackBar(
+                                          SnackBar(content: Text('تم نسخ رقم الحساب: $acc ✓')),
+                                        );
+                                      }
+                                    },
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                      side: const BorderSide(color: LamhahColors.navy),
+                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    ),
+                                    icon: const Icon(Icons.copy, size: 15, color: LamhahColors.navy),
+                                    label: const Text('نسخ', style: TextStyle(fontSize: 12, color: LamhahColors.navy)),
+                                  ),
+                                ],
+                              ),
+                            ),
                           );
-                        }
-                      }
-                    },
-              style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
-              child: submitting
-                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Text('إرسال طلب الاشتراك'),
-            ),
-          ],
+                        }),
+                      const SizedBox(height: 12),
+                      const Text(
+                        '2. أرفق صورة إيصال التحويل:',
+                        style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: LamhahColors.navy),
+                      ),
+                      const SizedBox(height: 8),
+                      InkWell(
+                        onTap: submitting
+                            ? null
+                            : () async {
+                                final picked = await FilePicker.platform.pickFiles(
+                                  type: FileType.image,
+                                  withData: true,
+                                );
+                                if (picked != null && picked.files.single.bytes != null) {
+                                  setDlg(() {
+                                    receiptBytes = picked.files.single.bytes;
+                                    receiptName = picked.files.single.name;
+                                  });
+                                }
+                              },
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: receiptBytes != null ? Colors.green.shade50 : Colors.grey.shade50,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: receiptBytes != null ? Colors.green : Colors.grey.shade300,
+                              width: 1.3,
+                            ),
+                          ),
+                          child: Column(
+                            children: [
+                              if (receiptBytes != null) ...[
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: Image.memory(receiptBytes!, height: 130, fit: BoxFit.cover),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Icon(Icons.check_circle, color: Colors.green, size: 18),
+                                    const SizedBox(width: 6),
+                                    Flexible(
+                                      child: Text(
+                                        'تم اختيار الإيصال ($receiptName) — اضغط للتغيير',
+                                        style: const TextStyle(color: Colors.green, fontWeight: FontWeight.w700, fontSize: 12.5),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ] else ...[
+                                const Icon(Icons.cloud_upload_outlined, size: 34, color: LamhahColors.navy),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'اضغط هنا لاختيار صورة إيصال التحويل *',
+                                  style: TextStyle(fontWeight: FontWeight.w700, color: LamhahColors.navy),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextField(
+                        controller: refCtrl,
+                        decoration: InputDecoration(
+                          labelText: 'رقم الحوالة أو اسم المحوّل (اختياري)',
+                          prefixIcon: const Icon(Icons.receipt_long_outlined),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                      ),
+                      const SizedBox(height: 18),
+                      SizedBox(
+                        height: 48,
+                        child: ElevatedButton.icon(
+                          onPressed: submitting
+                              ? null
+                              : () async {
+                                  if (receiptBytes == null) {
+                                    ScaffoldMessenger.of(ctx).showSnackBar(
+                                      const SnackBar(content: Text('يرجى إرفاق صورة إيصال التحويل أولاً')),
+                                    );
+                                    return;
+                                  }
+                                  setDlg(() => submitting = true);
+                                  try {
+                                    final ext = (receiptName ?? 'jpg').split('.').last.toLowerCase();
+                                    final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+                                    await supabase.storage.from('receipts').uploadBinary(
+                                          path,
+                                          receiptBytes!,
+                                          fileOptions: const FileOptions(upsert: true),
+                                        );
+
+                                    String fullName = '';
+                                    try {
+                                      final prof = await supabase
+                                          .from('profiles')
+                                          .select('full_name')
+                                          .eq('id', user.id)
+                                          .maybeSingle();
+                                      fullName = (prof?['full_name'] ?? '').toString();
+                                    } catch (_) {}
+
+                                    await supabase.from('subscription_requests').insert({
+                                      'user_id': user.id,
+                                      'user_name': fullName.isNotEmpty ? fullName : (user.email ?? 'طالب'),
+                                      'user_email': user.email ?? '',
+                                      'plan_id': plan['id'],
+                                      'plan_title': (plan['title'] ?? '').toString(),
+                                      'duration_days': (plan['duration_days'] as int?) ?? 30,
+                                      'price_usd': plan['price_usd'] ?? 0,
+                                      'includes_drug_guide': plan['includes_drug_guide'] != false,
+                                      'includes_pdf_export': plan['includes_pdf_export'] != false,
+                                      'payment_method': selectedMethod,
+                                      'reference_note': refCtrl.text.trim(),
+                                      'receipt_url': path,
+                                      'status': 'pending',
+                                    });
+                                    if (ctx.mounted) Navigator.pop(ctx, true);
+                                  } catch (e) {
+                                    setDlg(() => submitting = false);
+                                    if (ctx.mounted) {
+                                      ScaffoldMessenger.of(ctx).showSnackBar(
+                                        SnackBar(content: Text('تعذر إرسال الطلب: $e')),
+                                      );
+                                    }
+                                  }
+                                },
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: LamhahColors.navy,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: submitting
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                )
+                              : const Icon(Icons.send_rounded, color: LamhahColors.gold),
+                          label: Text(
+                            submitting ? 'جاري إرسال الإيصال...' : 'إرسال طلب الاشتراك والتفعيل',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -324,6 +536,20 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
       );
       _load();
     }
+  }
+
+  Widget _priceChip(String label, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 12.5),
+      ),
+    );
   }
 
   @override
