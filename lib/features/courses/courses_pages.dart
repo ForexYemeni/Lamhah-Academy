@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../subscriptions/alt_system_page.dart';
 import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
 import '../instructor_application/instructor_application_page.dart';
