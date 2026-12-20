@@ -449,7 +449,7 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
             mainAxisSize: MainAxisSize.min,
             children: [
               TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'اسم الباقة')),
-              TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر بالدولار ($)')),
+              TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر بالدولار (USD)')),
               TextField(controller: daysCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'المدة بالأيام')),
               SwitchListTile(
                 title: const Text('الباقة مفعّلة'),
