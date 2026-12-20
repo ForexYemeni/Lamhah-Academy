@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/app_core.dart';
@@ -103,6 +105,8 @@ class SubscriptionPlansPage extends StatefulWidget {
 class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
   bool _loading = true;
   List<Map<String, dynamic>> _plans = [];
+  List<Map<String, dynamic>> _paymentMethods = [];
+  List<Map<String, dynamic>> _myRequests = [];
   FeatureAccessState _access = const FeatureAccessState();
 
   @override
@@ -115,6 +119,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
     setState(() => _loading = true);
     final access = await FeatureAccessService.load();
     List<Map<String, dynamic>> plans = [];
+    List<Map<String, dynamic>> methods = [];
+    List<Map<String, dynamic>> reqs = [];
     try {
       final res = await supabase
           .from('subscription_plans')
@@ -122,13 +128,202 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
           .eq('is_active', true)
           .order('sort_order', ascending: true);
       plans = (res as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+      final mRes = await supabase
+          .from('payment_methods')
+          .select()
+          .eq('is_active', true)
+          .order('sort_order', ascending: true);
+      methods = (mRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+      final uid = supabase.auth.currentUser?.id;
+      if (uid != null) {
+        final rRes = await supabase
+            .from('subscription_requests')
+            .select()
+            .eq('user_id', uid)
+            .order('created_at', ascending: false)
+            .limit(10);
+        reqs = (rRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
     } catch (_) {}
     if (!mounted) return;
     setState(() {
       _access = access;
       _plans = plans;
+      _paymentMethods = methods;
+      _myRequests = reqs;
       _loading = false;
     });
+  }
+
+  Future<void> _openSubscribeDialog(Map<String, dynamic> plan) async {
+    final user = supabase.auth.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى تسجيل الدخول أولاً للاشتراك في الباقة.')),
+      );
+      return;
+    }
+
+    String selectedMethod = _paymentMethods.isNotEmpty
+        ? '${_paymentMethods.first['name']} — ${_paymentMethods.first['account_details']}'
+        : 'تحويل بنكي / محفظة';
+    final refCtrl = TextEditingController();
+    Uint8List? receiptBytes;
+    String? receiptName;
+    bool submitting = false;
+
+    final sent = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text('الاشتراك في ${plan['title']}'),
+          content: SizedBox(
+            width: 480,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'القيمة: \$${plan['price_usd']} • المدة: ${plan['duration_days']} يوم',
+                    style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'طرق الدفع المعتمدة لإدارة أكاديمية لمحة:',
+                    style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 8),
+                  if (_paymentMethods.isEmpty)
+                    const Text('يرجى التحويل لحساب الإدارة وإرفاق صورة الإيصال.')
+                  else
+                    ..._paymentMethods.map((m) {
+                      final label = '${m['name']} — ${m['account_details']}';
+                      return RadioListTile<String>(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: Text('${m['name']} (${m['currency'] ?? ''})', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        subtitle: Text('الحساب: ${m['account_details']}\n${m['instructions'] ?? ''}', style: const TextStyle(fontSize: 12.5)),
+                        value: label,
+                        groupValue: selectedMethod,
+                        onChanged: (v) {
+                          if (v != null) setDlg(() => selectedMethod = v);
+                        },
+                      );
+                    }),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: refCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'رقم الحوالة أو اسم المحوّل (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  OutlinedButton.icon(
+                    onPressed: submitting
+                        ? null
+                        : () async {
+                            final picked = await FilePicker.platform.pickFiles(
+                              type: FileType.image,
+                              withData: true,
+                            );
+                            if (picked != null && picked.files.single.bytes != null) {
+                              setDlg(() {
+                                receiptBytes = picked.files.single.bytes;
+                                receiptName = picked.files.single.name;
+                              });
+                            }
+                          },
+                    icon: Icon(
+                      receiptBytes != null ? Icons.check_circle : Icons.upload_file,
+                      color: receiptBytes != null ? Colors.green : LamhahColors.navy,
+                    ),
+                    label: Text(
+                      receiptBytes != null
+                          ? 'تم اختيار الإيصال: $receiptName'
+                          : 'إرفاق صورة إيصال التحويل *',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: submitting ? null : () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton(
+              onPressed: submitting
+                  ? null
+                  : () async {
+                      if (receiptBytes == null) {
+                        ScaffoldMessenger.of(ctx).showSnackBar(
+                          const SnackBar(content: Text('يرجى إرفاق صورة إيصال التحويل أولاً')),
+                        );
+                        return;
+                      }
+                      setDlg(() => submitting = true);
+                      try {
+                        final ext = (receiptName ?? 'jpg').split('.').last;
+                        final path = 'sub_receipts/${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+                        await supabase.storage.from('receipts').uploadBinary(path, receiptBytes!);
+
+                        String fullName = '';
+                        try {
+                          final prof = await supabase
+                              .from('profiles')
+                              .select('full_name')
+                              .eq('id', user.id)
+                              .maybeSingle();
+                          fullName = (prof?['full_name'] ?? '').toString();
+                        } catch (_) {}
+
+                        await supabase.from('subscription_requests').insert({
+                          'user_id': user.id,
+                          'user_name': fullName.isNotEmpty ? fullName : (user.email ?? 'طالب'),
+                          'user_email': user.email ?? '',
+                          'plan_id': plan['id'],
+                          'plan_title': (plan['title'] ?? '').toString(),
+                          'duration_days': (plan['duration_days'] as int?) ?? 30,
+                          'price_usd': plan['price_usd'] ?? 0,
+                          'includes_drug_guide': plan['includes_drug_guide'] != false,
+                          'includes_pdf_export': plan['includes_pdf_export'] != false,
+                          'payment_method': selectedMethod,
+                          'reference_note': refCtrl.text.trim(),
+                          'receipt_url': path,
+                          'status': 'pending',
+                        });
+                        if (ctx.mounted) Navigator.pop(ctx, true);
+                      } catch (_) {
+                        setDlg(() => submitting = false);
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(content: Text('تعذر إرسال الطلب، يرجى المحاولة مرة أخرى.')),
+                          );
+                        }
+                      }
+                    },
+              style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+              child: submitting
+                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                  : const Text('إرسال طلب الاشتراك'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (sent == true) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تم إرسال إيصال الاشتراك بنجاح ✓ سيتم التفعيل فور موافقة الإدارة!')),
+      );
+      _load();
+    }
   }
 
   @override
@@ -236,23 +431,7 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (ctx) => AlertDialog(
-                                    title: Text('تفعيل ${p['title']}'),
-                                    content: Text(
-                                      'قيمة الباقة: \$$price لمدة $days يوماً.\n\nلتفعيل اشتراكك فوراً، يرجى التواصل مع إدارة أكاديمية لمحة وتزويدها ببريدك الإلكتروني المسجل وسيتم التفعيل خلال دقائق.',
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        onPressed: () => Navigator.pop(ctx),
-                                        child: const Text('حسناً'),
-                                      ),
-                                    ],
-                                  ),
-                                );
-                              },
+                              onPressed: () => _openSubscribeDialog(p),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: LamhahColors.navy,
                                 foregroundColor: Colors.white,
@@ -294,6 +473,7 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
 
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _subs = [];
+  List<Map<String, dynamic>> _pendingRequests = [];
 
   @override
   void initState() {
@@ -328,6 +508,14 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
           .order('created_at', ascending: false)
           .limit(50);
       _subs = (sRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+      final rRes = await supabase
+          .from('subscription_requests')
+          .select()
+          .eq('status', 'pending')
+          .order('created_at', ascending: false)
+          .limit(50);
+      _pendingRequests = (rRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
     } catch (_) {}
     if (!mounted) return;
     setState(() => _loading = false);
@@ -482,6 +670,67 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
     if (ok == true) _loadAll();
   }
 
+  Future<void> _viewReceipt(String path) async {
+    try {
+      final signed = await supabase.storage.from('receipts').createSignedUrl(path, 600);
+      if (!mounted) return;
+      showDialog(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('صورة إيصال التحويل'),
+          content: SizedBox(
+            width: 420,
+            child: Image.network(signed, fit: BoxFit.contain),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إغلاق')),
+          ],
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تعذر فتح صورة الإيصال.')),
+      );
+    }
+  }
+
+  Future<void> _approveRequest(Map<String, dynamic> req) async {
+    try {
+      final days = (req['duration_days'] as int?) ?? 30;
+      final exp = DateTime.now().toUtc().add(Duration(days: days)).toIso8601String();
+      await supabase.from('user_feature_subscriptions').insert({
+        'user_id': req['user_id'],
+        'plan_id': req['plan_id'],
+        'plan_title': '${req['plan_title']} — ${req['user_name']}',
+        'includes_drug_guide': req['includes_drug_guide'] != false,
+        'includes_pdf_export': req['includes_pdf_export'] != false,
+        'status': 'active',
+        'expires_at': exp,
+        'notes': req['user_email'] ?? '',
+      });
+      await supabase
+          .from('subscription_requests')
+          .update({'status': 'approved'})
+          .eq('id', req['id']);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('تمت الموافقة وتفعيل اشتراك الطالب فوراً ✓')),
+      );
+      _loadAll();
+    } catch (_) {}
+  }
+
+  Future<void> _rejectRequest(Map<String, dynamic> req) async {
+    try {
+      await supabase
+          .from('subscription_requests')
+          .update({'status': 'rejected'})
+          .eq('id', req['id']);
+      _loadAll();
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -496,6 +745,62 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (_pendingRequests.isNotEmpty) ...[
+                  Text(
+                    'طلبات الاشتراك بانتظار الموافقة (${_pendingRequests.length})',
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.deepOrange),
+                  ),
+                  const SizedBox(height: 8),
+                  ..._pendingRequests.map((r) => Card(
+                        margin: const EdgeInsets.only(bottom: 10),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                          side: BorderSide(color: Colors.orange.shade300),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${r['user_name']} (${r['user_email']})',
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy),
+                              ),
+                              const SizedBox(height: 4),
+                              Text('${r['plan_title']} • \$${r['price_usd']} • ${r['duration_days']} يوم'),
+                              Text('طريقة الدفع: ${r['payment_method']}', style: const TextStyle(fontSize: 12.5)),
+                              if ((r['reference_note'] ?? '').toString().isNotEmpty)
+                                Text('ملاحظة/حوالة: ${r['reference_note']}', style: const TextStyle(fontSize: 12.5)),
+                              const SizedBox(height: 10),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: [
+                                  if ((r['receipt_url'] ?? '').toString().isNotEmpty)
+                                    OutlinedButton.icon(
+                                      onPressed: () => _viewReceipt(r['receipt_url'].toString()),
+                                      icon: const Icon(Icons.image_outlined, size: 18),
+                                      label: const Text('عرض الإيصال'),
+                                    ),
+                                  ElevatedButton.icon(
+                                    onPressed: () => _approveRequest(r),
+                                    style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white),
+                                    icon: const Icon(Icons.check, size: 18),
+                                    label: const Text('موافقة وتفعيل فوري'),
+                                  ),
+                                  TextButton.icon(
+                                    onPressed: () => _rejectRequest(r),
+                                    icon: const Icon(Icons.close, color: Colors.red, size: 18),
+                                    label: const Text('رفض', style: TextStyle(color: Colors.red)),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      )),
+                  const SizedBox(height: 14),
+                ],
                 Card(
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   child: Column(
