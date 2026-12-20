@@ -140,7 +140,7 @@ class _CourseDeepLinkPageState extends State<CourseDeepLinkPage> {
     }
 
     return Scaffold(
-      backgroundColor: LamhahColors.surface,
+      backgroundColor: LamhahColors.scaffoldBg,
       appBar: AppBar(
         title: const Text('أكاديمية لمحة'),
         backgroundColor: LamhahColors.navy,
