@@ -952,7 +952,6 @@ class _AltTrialCountdownBannerState extends State<AltTrialCountdownBanner> {
                 color: LamhahColors.navy,
                 fontWeight: FontWeight.w900,
                 fontSize: 14,
-                fontFeatures: [FontFeature.tabularFigures()],
               ),
             ),
           ),
