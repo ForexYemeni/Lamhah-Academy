@@ -997,6 +997,12 @@ class _UserDashboardState extends State<UserDashboard> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
+                  if (!isAdminRole && _altAccess.status == 'trial_active')
+                    AltTrialCountdownBanner(
+                      trialEndsAt: _altAccess.trialEndsAt,
+                      fallbackMinutes: _altAccess.remainingMinutes,
+                      onExpired: _checkAltSystem,
+                    ),
                   // Royal Executive Hero Header
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),

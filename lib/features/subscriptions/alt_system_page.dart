@@ -64,11 +64,13 @@ class AltSystemService {
         'p_ip': ip,
       });
       if (raw is Map) {
+        final endRaw = raw['trial_ends_at']?.toString();
         return AltAccessResult(
           status: (raw['status'] ?? 'disabled').toString(),
           message: (raw['message'] ?? '').toString(),
           remainingMinutes: (raw['remaining_minutes'] as num?)?.toInt() ?? 0,
           planTitle: (raw['plan_title'] ?? '').toString(),
+          trialEndsAt: endRaw != null ? DateTime.tryParse(endRaw)?.toLocal() : null,
         );
       }
     } catch (_) {}
@@ -843,6 +845,132 @@ class _AdminAltSystemPageState extends State<AdminAltSystemPage> {
                 }),
               ],
             ),
+    );
+  }
+}
+
+/// Live digital countdown banner (HH:MM:SS) shown at the top of the home dashboard
+/// when the student is inside the "النظام الآخر" free full-access trial window.
+class AltTrialCountdownBanner extends StatefulWidget {
+  final DateTime? trialEndsAt;
+  final int fallbackMinutes;
+  final VoidCallback? onExpired;
+
+  const AltTrialCountdownBanner({
+    super.key,
+    required this.trialEndsAt,
+    required this.fallbackMinutes,
+    this.onExpired,
+  });
+
+  @override
+  State<AltTrialCountdownBanner> createState() => _AltTrialCountdownBannerState();
+}
+
+class _AltTrialCountdownBannerState extends State<AltTrialCountdownBanner> {
+  Timer? _ticker;
+  late DateTime _endTime;
+  Duration _remaining = Duration.zero;
+  bool _expiredFired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _endTime = widget.trialEndsAt ?? DateTime.now().add(Duration(minutes: widget.fallbackMinutes));
+    _tick();
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _tick());
+  }
+
+  @override
+  void didUpdateWidget(covariant AltTrialCountdownBanner oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.trialEndsAt != null && widget.trialEndsAt != oldWidget.trialEndsAt) {
+      _endTime = widget.trialEndsAt!;
+      _expiredFired = false;
+      _tick();
+    }
+  }
+
+  void _tick() {
+    final diff = _endTime.difference(DateTime.now());
+    if (diff.isNegative || diff.inSeconds <= 0) {
+      if (mounted) setState(() => _remaining = Duration.zero);
+      if (!_expiredFired) {
+        _expiredFired = true;
+        widget.onExpired?.call();
+      }
+      return;
+    }
+    if (mounted) setState(() => _remaining = diff);
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    super.dispose();
+  }
+
+  String _two(int n) => n.toString().padLeft(2, '0');
+
+  @override
+  Widget build(BuildContext context) {
+    final h = _remaining.inHours;
+    final m = _remaining.inMinutes.remainder(60);
+    final s = _remaining.inSeconds.remainder(60);
+    final clock = '${_two(h)}:${_two(m)}:${_two(s)}';
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          colors: [LamhahColors.navy, Color(0xFF1E3A5F)],
+          begin: Alignment.centerRight,
+          end: Alignment.centerLeft,
+        ),
+        border: Border(bottom: BorderSide(color: LamhahColors.gold, width: 1.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.timer_rounded, color: LamhahColors.gold, size: 22),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text(
+              'التجربة المجانية الشاملة مفتوحة 100% — المتبقي:',
+              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12.5),
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: LamhahColors.gold,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              clock,
+              style: const TextStyle(
+                color: LamhahColors.navy,
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                fontFeatures: [FontFeature.tabularFigures()],
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AltSubscriptionPaywallPage(isBlocking: false)),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: LamhahColors.gold,
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            child: const Text('الباقات', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+          ),
+        ],
+      ),
     );
   }
 }
