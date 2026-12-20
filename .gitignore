@@ -23,5 +23,10 @@ web/*
 !web/robots.txt
 !web/sitemap.xml
 !web/google2e55d7f5507a4fc3.html
+!web/paths.html
+!web/about.html
+!web/privacy.html
 !web/courses/
 !web/courses/*.html
+!web/guides/
+!web/guides/*.html
