@@ -1468,15 +1468,16 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         debugPrint('course lock settings unavailable: $e');
       }
 
+      bool finalEnrolled = enrolled;
+      if (!finalEnrolled) {
+        try {
+          final alt = await AltSystemService.checkAccess();
+          if (alt.grantsFullAccess) finalEnrolled = true;
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
-        bool finalEnrolled = enrolled;
-        if (!finalEnrolled) {
-          try {
-            final alt = await AltSystemService.checkAccess();
-            if (alt.grantsFullAccess) finalEnrolled = true;
-          } catch (_) {}
-        }
         isEnrolled = finalEnrolled;
         isAdmin = admin;
         sequentialLock = seqLock;
