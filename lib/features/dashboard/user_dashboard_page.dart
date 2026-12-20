@@ -1710,7 +1710,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.medication_rounded,
             accent: const Color(0xFF0A224E),
             countLabel: 'موسوعة الأدوية',
-            pageWidget: const DrugGuidePage(),
+            pageWidget: const DrugGuidePage(adminMode: true),
           ),
           _AdminSection(
             id: 'medical_cases',
