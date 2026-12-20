@@ -313,7 +313,7 @@ class MainActivity : Activity() {
                                 setMimeType(safeMime)
                                 addRequestHeader("User-Agent", userAgent)
                                 setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "أكاديمية لمحة/$fileName")
                             }
                             (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
                             Toast.makeText(this@MainActivity, "بدأ تنزيل: $fileName", Toast.LENGTH_SHORT).show()
@@ -996,6 +996,10 @@ private class EcgPulseView(ctx: Context) : View(ctx) {
         path.lineTo(cx + 50f, mid)
         path.lineTo(w, mid)
         canvas.drawPath(path, bloomPaint)
+        canvas.drawPath(path, paint)
+    }
+}
+th(path, bloomPaint)
         canvas.drawPath(path, paint)
     }
 }
