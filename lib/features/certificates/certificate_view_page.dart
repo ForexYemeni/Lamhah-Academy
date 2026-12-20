@@ -391,17 +391,38 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 fontWeight: FontWeight.bold),
                           ),
                         ),
-                      // Header
-                      const Icon(Icons.workspace_premium_rounded,
-                          color: gold, size: 34),
-                      const SizedBox(height: 4),
+                      // Header — Official Royal Lamhah Emblem
+                      Container(
+                        width: 78,
+                        height: 78,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: gold, width: 2.5),
+                          boxShadow: [
+                            BoxShadow(
+                              color: gold.withValues(alpha: 0.35),
+                              blurRadius: 14,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/images/lamhah_logo.jpg',
+                            fit: BoxFit.cover,
+                            width: 78,
+                            height: 78,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       const Text('أكاديمية لمحة',
                           style: TextStyle(
                               fontSize: 30,
                               fontWeight: FontWeight.w900,
                               color: navy,
                               letterSpacing: 0.5)),
-                      const Text('تعلّم اليوم… واصنع مستقبلك',
+                      const Text('كل معرفة تبدأ بلمحة',
                           style: TextStyle(
                               color: goldDark,
                               fontSize: 12.5,

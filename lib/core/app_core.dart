@@ -39,13 +39,13 @@ Future<Map<String, dynamic>> invokeEdgeFunction(
 }
 
 class LamhahColors {
-  static const royalDark = Color(0xFF0A1F3D);
-  static const navy = Color(0xFF123B70);
-  static const navyLight = Color(0xFF283593);
-  static const navyLighter = Color(0xFF3949AB);
-  static const blue = Color(0xFF2475B9);
-  static const gold = Color(0xFFE7C77A);
-  static const goldDeep = Color(0xFFC9972C);
+  static const royalDark = Color(0xFF041026);
+  static const navy = Color(0xFF0A224E);
+  static const navyLight = Color(0xFF153878);
+  static const navyLighter = Color(0xFF1E4C9A);
+  static const blue = Color(0xFF1E6BFF);
+  static const gold = Color(0xFFE6B84D);
+  static const goldDeep = Color(0xFFC89226);
   static const emerald = Color(0xFF0D9488);
   static const successGreen = Color(0xFF2E7D32);
   static const successGreenBg = Color(0x1FE8F5E9);

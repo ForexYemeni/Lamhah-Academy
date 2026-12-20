@@ -73,18 +73,23 @@ Widget _ecgBg(Widget child, AnimationController ecg) {
 }
 
 Widget _medicalLogo() => Container(
-  width: 100, height: 100,
-  decoration: BoxDecoration(shape: BoxShape.circle,
-    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_kTeal, _kLifeGreen, Color(0xFF0D9488)]),
+  width: 126, height: 126,
+  decoration: BoxDecoration(
+    shape: BoxShape.circle,
+    border: Border.all(color: LamhahColors.gold, width: 3),
     boxShadow: [
-      BoxShadow(color: _kTeal.withValues(alpha:0.4), blurRadius: 40, offset: const Offset(0,14)),
-      BoxShadow(color: _kPulseRed.withValues(alpha:0.2), blurRadius: 50, offset: const Offset(0,6)),
-    ]),
-  child: Stack(alignment: Alignment.center, children: [
-    Container(width: 84, height: 84, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha:0.25), width: 1.5))),
-    const Icon(Icons.medical_services_rounded, color: Colors.white, size: 46),
-    const Positioned(bottom: 8, right: 10, child: Icon(Icons.favorite_rounded, color: _kPulseRed, size: 18)),
-  ]),
+      BoxShadow(color: LamhahColors.gold.withValues(alpha: 0.45), blurRadius: 32, spreadRadius: 2),
+      BoxShadow(color: LamhahColors.blue.withValues(alpha: 0.35), blurRadius: 48, offset: const Offset(0, 10)),
+    ],
+  ),
+  child: ClipOval(
+    child: Image.asset(
+      'assets/images/lamhah_logo.jpg',
+      fit: BoxFit.cover,
+      width: 126,
+      height: 126,
+    ),
+  ),
 );
 
 Widget _glassCard({required List<Widget> children}) => Container(
