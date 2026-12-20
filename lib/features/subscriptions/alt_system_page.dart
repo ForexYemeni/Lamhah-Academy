@@ -17,13 +17,18 @@ class AltAccessResult {
   final String message;
   final int remainingMinutes;
   final String planTitle;
+  final DateTime? trialEndsAt;
 
   const AltAccessResult({
     this.status = 'disabled',
     this.message = '',
     this.remainingMinutes = 0,
     this.planTitle = '',
+    this.trialEndsAt,
   });
+
+  bool get grantsFullAccess =>
+      status == 'admin_bypass' || status == 'trial_active' || status == 'active_sub';
 }
 
 class AltSystemService {
