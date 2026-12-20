@@ -11,7 +11,9 @@ import '../subscriptions/lamhah_pdf_exporter.dart';
 /// 2. Live search in OpenFDA API (+10,000 official FDA drug labels) for any
 ///    brand or generic drug worldwide.
 class DrugGuidePage extends StatefulWidget {
-  const DrugGuidePage({super.key});
+  final bool adminMode;
+
+  const DrugGuidePage({super.key, this.adminMode = false});
 
   @override
   State<DrugGuidePage> createState() => _DrugGuidePageState();
