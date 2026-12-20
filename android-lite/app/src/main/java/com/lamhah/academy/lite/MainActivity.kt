@@ -8,8 +8,11 @@ import android.app.Dialog
 import android.app.DownloadManager
 import android.app.KeyguardManager
 import android.app.PictureInPictureParams
+import android.content.ContentValues
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Base64
+import android.webkit.JavascriptInterface
 import com.google.firebase.messaging.FirebaseMessaging
 import android.content.Intent
 import android.content.pm.ActivityInfo
@@ -82,6 +85,40 @@ class MainActivity : Activity() {
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
+
+    private fun saveBase64ToDownloads(dataUrl: String, fileName: String, mimeType: String) {
+        Thread {
+            try {
+                val base64Part = if (dataUrl.contains(",")) dataUrl.substringAfter(",") else dataUrl
+                val bytes = Base64.decode(base64Part, Base64.DEFAULT)
+                val finalName = if (fileName.contains(".")) fileName else "$fileName.pdf"
+
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val values = ContentValues().apply {
+                        put(MediaStore.Downloads.DISPLAY_NAME, finalName)
+                        put(MediaStore.Downloads.MIME_TYPE, mimeType)
+                        put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
+                    }
+                    val uri = contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+                    if (uri != null) {
+                        contentResolver.openOutputStream(uri)?.use { it.write(bytes) }
+                    }
+                } else {
+                    val dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS)
+                    if (!dir.exists()) dir.mkdirs()
+                    java.io.File(dir, finalName).writeBytes(bytes)
+                }
+
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "✅ تم حفظ الملف في التنزيلات: $finalName", Toast.LENGTH_LONG).show()
+                }
+            } catch (_: Exception) {
+                runOnUiThread {
+                    Toast.makeText(this@MainActivity, "تعذر حفظ الملف في التنزيلات", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }.start()
+    }
 
     private fun applyScreenshotProtection(enabled: Boolean) {
         if (enabled) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -241,22 +278,55 @@ class MainActivity : Activity() {
                 false
             }
 
-            // Feature #11: PDF & Certificate Downloads with tap-to-open completion notification
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun saveBase64File(dataUrl: String, fileName: String, mimeType: String) {
+                    saveBase64ToDownloads(dataUrl, fileName, mimeType)
+                }
+            }, "LamhahBlobDownloader")
+
+            // Feature #11: PDF & Certificate Downloads (supports HTTP/HTTPS + blob: + data: without crashing!)
             setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
                 try {
-                    val fileName = URLUtil.guessFileName(url, contentDisposition, mimetype)
-                    val req = DownloadManager.Request(Uri.parse(url)).apply {
-                        setTitle(fileName)
-                        setDescription("أكاديمية لمحة — تنزيل الملف")
-                        setMimeType(mimetype)
-                        addRequestHeader("User-Agent", userAgent)
-                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                    val safeMime = if (mimetype.isNullOrBlank()) "application/pdf" else mimetype
+                    val guessed = URLUtil.guessFileName(url, contentDisposition, safeMime)
+                    val fileName = if (guessed.endsWith(".bin") || guessed == "downloadfile") {
+                        "Lamhah_Certificate_${System.currentTimeMillis()}.pdf"
+                    } else guessed
+
+                    when {
+                        url.startsWith("blob:") -> {
+                            val escapedUrl = url.replace("'", "\\'")
+                            val escapedName = fileName.replace("'", "\\'")
+                            val escapedMime = safeMime.replace("'", "\\'")
+                            val js = "(function(){fetch('$escapedUrl').then(function(r){return r.blob();}).then(function(b){var fr=new FileReader();fr.onloadend=function(){if(window.LamhahBlobDownloader){window.LamhahBlobDownloader.saveBase64File(fr.result,'$escapedName','$escapedMime');}};fr.readAsDataURL(b);}).catch(function(){});})();"
+                            webView.evaluateJavascript(js, null)
+                            Toast.makeText(this@MainActivity, "جاري حفظ الشهادة: $fileName...", Toast.LENGTH_SHORT).show()
+                        }
+                        url.startsWith("data:") -> {
+                            saveBase64ToDownloads(url, fileName, safeMime)
+                        }
+                        else -> {
+                            val req = DownloadManager.Request(Uri.parse(url)).apply {
+                                setTitle(fileName)
+                                setDescription("أكاديمية لمحة — تنزيل الملف")
+                                setMimeType(safeMime)
+                                addRequestHeader("User-Agent", userAgent)
+                                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, fileName)
+                            }
+                            (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                            Toast.makeText(this@MainActivity, "بدأ تنزيل: $fileName", Toast.LENGTH_SHORT).show()
+                        }
                     }
-                    (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                    Toast.makeText(this@MainActivity, "بدأ تنزيل: $fileName", Toast.LENGTH_SHORT).show()
                 } catch (_: Exception) {
-                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    try {
+                        if (url.startsWith("http://") || url.startsWith("https://")) {
+                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        } else {
+                            Toast.makeText(this@MainActivity, "تعذر تنزيل الملف، يرجى المحاولة مجدداً", Toast.LENGTH_SHORT).show()
+                        }
+                    } catch (_: Exception) {}
                 }
             }
 
@@ -589,7 +659,7 @@ class MainActivity : Activity() {
             elevation = dp(12).toFloat()
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
+            setImageResource(R.drawable.lamhah_logo)
             scaleType = ImageView.ScaleType.CENTER_CROP
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
@@ -676,7 +746,7 @@ class MainActivity : Activity() {
             setPadding(dp(5), dp(5), dp(5), dp(5))
         }
         val logo = ImageView(this).apply {
-            setImageResource(R.drawable.ic_launcher)
+            setImageResource(R.drawable.lamhah_logo)
             scaleType = ImageView.ScaleType.CENTER_CROP
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT,
