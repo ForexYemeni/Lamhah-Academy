@@ -1704,6 +1704,15 @@ class _UserDashboardState extends State<UserDashboard> {
         deep: const Color(0xFF0C274C),
         sections: [
           _AdminSection(
+            id: 'drug_guide_admin',
+            title: 'إدارة دليل الأدوية السريري',
+            subtitle: 'تحكم كلي: إضافة وتعديل وحذف الأدوية والجرعات والموانع في موسوعة أكاديمية لمحة',
+            icon: Icons.medication_rounded,
+            accent: const Color(0xFF0A224E),
+            countLabel: 'موسوعة الأدوية',
+            pageWidget: const DrugGuidePage(),
+          ),
+          _AdminSection(
             id: 'medical_cases',
             title: 'الحالات الطبية واعتمادها',
             subtitle: 'اعتماد ونشر الحالات الطبية اليومية، تعيين حالة اليوم، تثبيت الحالات',
