@@ -2790,6 +2790,7 @@ class LessonViewerPage extends StatefulWidget {
 
 class _LessonViewerPageState extends State<LessonViewerPage> {
   double _articleFontSize = 16.0;
+  int _articleTheme = 0; // 0 = Light, 1 = Warm Sepia, 2 = Luxury Dark Navy
   late int currentIndex;
   late Set<String> doneIds;
   bool savingProgress = false;
@@ -3731,70 +3732,147 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                     ),
                   ],
                   if (body.isNotEmpty) ...[
-                    const Divider(height: 30),
-                    Row(
-                      children: [
-                        const Text(
-                          'الشرح والمادة العلمية:',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            fontSize: 16,
-                            color: LamhahColors.navy,
-                          ),
+                    const SizedBox(height: 18),
+                    // Luxury Reading Toolbar (Reading Time + Theme Switcher + Font Size)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF123B70), Color(0xFF0A2342)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
                         ),
-                        const Spacer(),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(
-                            color: LamhahColors.softBlue,
-                            borderRadius: BorderRadius.circular(10),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.45), width: 1),
+                        boxShadow: [
+                          BoxShadow(
+                            color: LamhahColors.navy.withValues(alpha: 0.14),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
                           ),
-                          child: Row(
+                        ],
+                      ),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.schedule_rounded, size: 14, color: LamhahColors.navy),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${((body.trim().split(RegExp(r'\s+')).length) / 160).ceil().clamp(1, 99)} د قراءة',
-                                style: const TextStyle(
-                                  fontSize: 11.5,
+                              const Icon(Icons.auto_stories_rounded, size: 17, color: LamhahColors.gold),
+                              const SizedBox(width: 6),
+                              const Text(
+                                'المادة العلمية',
+                                style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: LamhahColors.navy,
+                                  fontSize: 13.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '⏱ ${((body.trim().split(RegExp(r'\s+')).length) / 160).ceil().clamp(1, 99)} د قراءة',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: LamhahColors.gold,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
-                        ),
-                        const SizedBox(width: 6),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => setState(() => _articleFontSize = (_articleFontSize - 1.5).clamp(13.5, 22.0)),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.black12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text('أ-', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Theme pills: Light / Sepia / Dark
+                              for (final entry in const [
+                                (0, Color(0xFFFFFFFF), 'فاتح'),
+                                (1, Color(0xFFFBF5E6), 'دافئ'),
+                                (2, Color(0xFF0E1D33), 'ليلي'),
+                              ])
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 5),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () => setState(() => _articleTheme = entry.$1),
+                                    child: Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: entry.$2,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _articleTheme == entry.$1 ? LamhahColors.gold : Colors.white38,
+                                          width: _articleTheme == entry.$1 ? 2.4 : 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(() => _articleFontSize = (_articleFontSize - 1.5).clamp(13.5, 22.0)),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text('أ-', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(() => _articleFontSize = (_articleFontSize + 1.5).clamp(13.5, 22.0)),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text('أ+', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
-                        const SizedBox(width: 4),
-                        InkWell(
-                          borderRadius: BorderRadius.circular(8),
-                          onTap: () => setState(() => _articleFontSize = (_articleFontSize + 1.5).clamp(13.5, 22.0)),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                            decoration: BoxDecoration(
-                              border: Border.all(color: Colors.black12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: const Text('أ+', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
-                          ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                    const SizedBox(height: 14),
-                    _buildFormattedArticleBody(body),
+                    const SizedBox(height: 12),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                      decoration: BoxDecoration(
+                        color: _articleTheme == 2
+                            ? const Color(0xFF0E1D33)
+                            : (_articleTheme == 1 ? const Color(0xFFFBF5E6) : Colors.white),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _articleTheme == 2
+                              ? LamhahColors.gold.withValues(alpha: 0.35)
+                              : (_articleTheme == 1 ? const Color(0xFFE7D7B1) : const Color(0xFFE8EEF5)),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: _articleTheme == 2 ? 0.22 : 0.04),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: _buildFormattedArticleBody(body),
+                    ),
                   ],
                 ],
               ),
@@ -4450,6 +4528,10 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     final lines = rawText.replaceAll('\r\n', '\n').split('\n');
     final widgets = <Widget>[];
 
+    final isDark = _articleTheme == 2;
+    final textColor = isDark ? const Color(0xFFEAF1F8) : (_articleTheme == 1 ? const Color(0xFF3A2E1F) : Colors.black87);
+    final headingColor = isDark ? LamhahColors.gold : LamhahColors.navy;
+
     TextSpan parseInlineBold(String text, TextStyle base) {
       final parts = text.split('**');
       if (parts.length < 3) return TextSpan(text: text, style: base);
@@ -4458,7 +4540,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
         if (parts[i].isEmpty) continue;
         spans.add(TextSpan(
           text: parts[i],
-          style: i.isOdd ? base.copyWith(fontWeight: FontWeight.bold, color: LamhahColors.navy) : base,
+          style: i.isOdd ? base.copyWith(fontWeight: FontWeight.bold, color: headingColor) : base,
         ));
       }
       return TextSpan(children: spans);
@@ -4466,8 +4548,8 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
     final baseStyle = TextStyle(
       fontSize: _articleFontSize,
-      height: 1.8,
-      color: Colors.black87,
+      height: 1.85,
+      color: textColor,
     );
 
     for (final raw in lines) {
