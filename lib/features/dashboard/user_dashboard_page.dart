@@ -10,6 +10,7 @@ import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../drugs/drug_guide_page.dart';
+import '../subscriptions/feature_subscriptions_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
     show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AndroidLiteSettingsTab, AuditLogTab, SiteManagementTab;
@@ -1704,6 +1705,15 @@ class _UserDashboardState extends State<UserDashboard> {
         deep: const Color(0xFF0C274C),
         sections: [
           _AdminSection(
+            id: 'feature_controls_admin',
+            title: 'إدارة الميزات والباقات وPDF',
+            subtitle: 'تشغيل/إيقاف دليل الأدوية والطباعة PDF، جعلهما مدفوعين، وتفعيل اشتراكات الطلاب',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFFB7791F),
+            countLabel: 'الباقات والاشتراكات',
+            pageWidget: const AdminFeatureControlPage(),
+          ),
+          _AdminSection(
             id: 'drug_guide_admin',
             title: 'إدارة دليل الأدوية السريري',
             subtitle: 'تحكم كلي: إضافة وتعديل وحذف الأدوية والجرعات والموانع في موسوعة أكاديمية لمحة',
@@ -2572,6 +2582,14 @@ class _UserDashboardState extends State<UserDashboard> {
         accent: const Color(0xFF0F766E),
         deep: const Color(0xFF0D9488),
         sections: [
+          PremiumSectionData(
+            id: 'vip_plans',
+            title: 'باقات العضوية المميزة وPDF',
+            subtitle: 'اشترك للوصول الكامل لدليل الأدوية وميزة طباعة وحفظ البطاقات بصيغة PDF',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFFB7791F),
+            onTap: () => _openAndRefreshSync(const SubscriptionPlansPage()),
+          ),
           PremiumSectionData(
             id: 'drug_guide',
             title: 'دليل الأدوية السريري',

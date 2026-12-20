@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
 import '../../core/app_core.dart';
+import '../subscriptions/feature_subscriptions_page.dart';
+import '../subscriptions/lamhah_pdf_exporter.dart';
 
 /// Hybrid Clinical Drug Guide for Lamhah Academy:
 /// 1. Instant Arabic clinical database in Supabase (`public.medications`).
@@ -20,6 +22,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
   bool _loadingLocal = true;
   bool _loadingFda = false;
   bool _isAdmin = false;
+  FeatureAccessState _access = const FeatureAccessState();
   String _selectedCategory = 'الكل';
   String? _fdaError;
 
@@ -57,6 +60,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
 
   Future<void> _loadLocalDrugs() async {
     setState(() => _loadingLocal = true);
+    final access = await FeatureAccessService.load();
     try {
       final res = await supabase
           .from('medications')
@@ -68,12 +72,16 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
           .toList();
       if (!mounted) return;
       setState(() {
+        _access = access;
         _localDrugs = list;
         _loadingLocal = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loadingLocal = false);
+      setState(() {
+        _access = access;
+        _loadingLocal = false;
+      });
     }
   }
 
@@ -296,6 +304,55 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
                   _detailBox('التداخلات الدوائية (Interactions)', drug['interactions'], Icons.compare_arrows, Colors.deepPurple),
                   _detailBox('الحمل والرضاعة (Pregnancy & Lactation)', drug['pregnancy_lactation'], Icons.pregnant_woman, Colors.pink.shade700),
                   _detailBox('الاعتبارات التمريضية والتحذيرات', drug['nursing_considerations'], Icons.health_and_safety_outlined, Colors.indigo),
+                  if (_access.pdfExportEnabled) ...[
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          if (!_access.canUsePdfExport) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => const SubscriptionPlansPage(),
+                              ),
+                            );
+                            return;
+                          }
+                          exportLamhahPrintablePdf(
+                            context: context,
+                            title: '${drug['arabic_name'] ?? ''} (${drug['generic_name'] ?? ''})',
+                            subtitle: 'الأسماء التجارية: ${drug['brand_names'] ?? '-'} • ${drug['category'] ?? ''}',
+                            sections: [
+                              MapEntry('دواعي الاستعمال', (drug['indications'] ?? '').toString()),
+                              MapEntry('الجرعة وطريقة الإعطاء', (drug['dosage'] ?? '').toString()),
+                              MapEntry('موانع الاستعمال', (drug['contraindications'] ?? '').toString()),
+                              MapEntry('الآثار الجانبية والأضرار', (drug['side_effects'] ?? '').toString()),
+                              MapEntry('التداخلات الدوائية', (drug['interactions'] ?? '').toString()),
+                              MapEntry('الحمل والرضاعة', (drug['pregnancy_lactation'] ?? '').toString()),
+                              MapEntry('الاعتبارات التمريضية والتحذيرات', (drug['nursing_considerations'] ?? '').toString()),
+                            ],
+                          );
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: LamhahColors.navy,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                        ),
+                        icon: Icon(
+                          _access.canUsePdfExport ? Icons.picture_as_pdf : Icons.lock_outline,
+                          color: LamhahColors.gold,
+                        ),
+                        label: Text(
+                          _access.canUsePdfExport
+                              ? 'طباعة / حفظ بطاقة الدواء PDF'
+                              : 'طباعة PDF (للمشتركين — اضغط للباقات)',
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -572,7 +629,60 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
             ),
         ],
       ),
-      body: Column(
+      body: !_loadingLocal && !_access.drugGuideEnabled && !widget.adminMode
+          ? const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'دليل الأدوية السريري متوقف مؤقتاً من قِبل إدارة أكاديمية لمحة.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: LamhahColors.navy),
+                ),
+              ),
+            )
+          : !_loadingLocal && !_access.canUseDrugGuideFull && !widget.adminMode
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 440),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.workspace_premium, size: 68, color: LamhahColors.goldDeep),
+                          const SizedBox(height: 14),
+                          const Text(
+                            'دليل الأدوية السريري متاح للمشتركين في العضوية المميزة',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: LamhahColors.navy),
+                          ),
+                          const SizedBox(height: 10),
+                          const Text(
+                            'اشترك في إحدى باقات أكاديمية لمحة للحصول على وصول كامل لموسوعة الأدوية (+10,000 دواء) وميزة طباعة وحفظ PDF.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 14, color: Colors.blueGrey),
+                          ),
+                          const SizedBox(height: 20),
+                          ElevatedButton.icon(
+                            onPressed: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                              );
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: LamhahColors.navy,
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+                            ),
+                            icon: const Icon(Icons.star, color: LamhahColors.gold),
+                            label: const Text('استعرض باقات الاشتراك'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : Column(
         children: [
           Container(
             color: Colors.white,
