@@ -8,6 +8,29 @@ import 'core/splash_screen.dart';
 import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
 import 'features/certificates/verify_certificate_page.dart';
+import 'features/courses/course_deep_link_page.dart';
+
+/// Extracts <slug> from a `/course/<slug>` deep link (path or hash form).
+String? _extractCourseSlug(String name) {
+  try {
+    var clean = name.trim();
+    final hashIdx = clean.indexOf('#');
+    if (hashIdx >= 0) {
+      clean = clean.substring(hashIdx + 1);
+    }
+    final qIdx = clean.indexOf('?');
+    if (qIdx >= 0) {
+      clean = clean.substring(0, qIdx);
+    }
+    if (clean.startsWith('/course/')) {
+      final slug = clean.substring('/course/'.length).replaceAll(RegExp(r'^/+|/+$'), '');
+      if (slug.isNotEmpty) return slug;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Extracts ?code= from a /verify deep link (path or hash form).
 String? _extractVerifyCode(String name) {
@@ -96,6 +119,15 @@ class LamhahApp extends StatelessWidget {
         if (verifyCode != null && verifyCode.isNotEmpty) {
           return MaterialPageRoute(
             builder: (_) => VerifyCertificatePage(initialCode: verifyCode),
+            settings: settings,
+          );
+        }
+        // Public course deep link for Google Search & sharing —
+        // https://lamhaacademy.web.app/course/<slug>
+        final courseSlug = _extractCourseSlug(name);
+        if (courseSlug != null && courseSlug.isNotEmpty) {
+          return MaterialPageRoute(
+            builder: (_) => CourseDeepLinkPage(slugOrId: courseSlug),
             settings: settings,
           );
         }
