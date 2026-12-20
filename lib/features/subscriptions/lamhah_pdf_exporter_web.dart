@@ -1,4 +1,4 @@
-import '../../core/app_core.dart';
+import '../../core/web_download.dart';
 import 'lamhah_pdf_builder.dart';
 
 /// Generates a real Arabic-branded Lamhah Academy PDF and downloads it on Web
