@@ -192,6 +192,15 @@ def main():
     <priority>0.9</priority>
   </url>"""
         )
+        if (Path("web/guides") / f"{slug}.html").exists():
+            sitemap_entries.append(
+                f"""  <url>
+    <loc>{BASE_URL}/guides/{slug}.html</loc>
+    <lastmod>{lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>"""
+            )
         generated += 1
 
     sitemap_xml = (
