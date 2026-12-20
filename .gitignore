@@ -20,3 +20,8 @@ node_modules/
 web/*
 !web/yt_player.html
 !web/pdf_viewer.html
+!web/robots.txt
+!web/sitemap.xml
+!web/google2e55d7f5507a4fc3.html
+!web/courses/
+!web/courses/*.html
