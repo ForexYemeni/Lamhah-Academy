@@ -43,22 +43,21 @@ class _CourseDeepLinkPageState extends State<CourseDeepLinkPage> {
         return;
       }
 
-      // Try lookup by slug first (primary SEO URL), then fallback to UUID id.
-      Map<String, dynamic>? row = await supabase
+      dynamic raw = await supabase
           .from('courses')
           .select()
           .eq('slug', key)
           .eq('status', 'published')
           .maybeSingle();
 
-      row ??= await supabase
+      raw ??= await supabase
           .from('courses')
           .select()
           .eq('id', key)
           .eq('status', 'published')
           .maybeSingle();
 
-      if (row == null) {
+      if (raw == null) {
         if (!mounted) return;
         setState(() {
           _error = 'لم يتم العثور على الدورة المطلوبة أو أنها غير منشورة حالياً.';
@@ -67,6 +66,7 @@ class _CourseDeepLinkPageState extends State<CourseDeepLinkPage> {
         return;
       }
 
+      final row = Map<String, dynamic>.from(raw as Map);
       String instructorName = 'أكاديمية لمحة';
       final instructorId = row['instructor_id']?.toString();
       if (instructorId != null && instructorId.isNotEmpty) {
@@ -91,7 +91,7 @@ class _CourseDeepLinkPageState extends State<CourseDeepLinkPage> {
         _instructorName = instructorName;
         _loading = false;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _error = 'تعذر تحميل بيانات الدورة. يرجى المحاولة مرة أخرى.';
@@ -111,14 +111,14 @@ class _CourseDeepLinkPageState extends State<CourseDeepLinkPage> {
   Widget build(BuildContext context) {
     if (_loading) {
       return Scaffold(
-        backgroundColor: LamhahColors.surface,
+        backgroundColor: LamhahColors.scaffoldBg,
         body: Center(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-            children: const [
+            children: [
               CircularProgressIndicator(color: LamhahColors.navy),
-              SizedBox(height: 16),
-              Text(
+              const SizedBox(height: 16),
+              const Text(
                 'جاري فتح الدورة...',
                 style: TextStyle(
                   fontSize: 16,
@@ -170,10 +170,11 @@ class _CourseDeepLinkPageState extends State<CourseDeepLinkPage> {
                   ),
                 ),
                 const SizedBox(height: 24),
-                FilledButton.icon(
+                ElevatedButton.icon(
                   onPressed: _goHome,
-                  style: FilledButton.styleFrom(
+                  style: ElevatedButton.styleFrom(
                     backgroundColor: LamhahColors.navy,
+                    foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 24,
                       vertical: 14,
