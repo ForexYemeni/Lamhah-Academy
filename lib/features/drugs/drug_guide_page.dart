@@ -119,7 +119,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
     if (q.isEmpty) {
       setState(() {
         _fdaResults = [];
-        _fdaError = 'اكتب اسم الدواء بالإنجليزية (علمي أو تجاري) للبحث في قاعدة FDA العالمية.';
+        _fdaError = 'اكتب اسم الدواء بالإنجليزية (علمي أو تجاري) للبحث الموسّع في موسوعة أكاديمية لمحة الدوائية.';
       });
       return;
     }
@@ -133,7 +133,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
     try {
       final clean = q.replaceAll('"', '').trim();
       final encoded = Uri.encodeQueryComponent(
-        'openfda.brand_name:"$clean" OR openfda.generic_name:"$clean" OR openfda.substance_name:"$clean"',
+        'openfda.brand_name:$clean* OR openfda.generic_name:$clean* OR openfda.substance_name:$clean*',
       );
       final uri = Uri.parse(
         'https://api.fda.gov/drug/label.json?search=$encoded&limit=10',
@@ -144,7 +144,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
         setState(() {
           _loadingFda = false;
           _fdaError =
-              'لم يتم العثور على نتائج في قاعدة FDA للاسم "$q". تأكد من كتابة الاسم العلمي أو التجاري بالإنجليزية.';
+              'لم يتم العثور على نتائج إضافية للاسم "$q" في موسوعة أكاديمية لمحة الدوائية.';
         });
         return;
       }
@@ -163,7 +163,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
           'generic_name': generic.isNotEmpty ? generic : (brand.isNotEmpty ? brand : q),
           'arabic_name': brand.isNotEmpty ? brand : generic,
           'brand_names': brand,
-          'category': route.isNotEmpty ? 'FDA Official ($route)' : 'FDA Official Label',
+          'category': route.isNotEmpty ? 'موسوعة أكاديمية لمحة ($route)' : 'موسوعة أكاديمية لمحة الدوائية',
           'indications': _firstField(item, 'indications_and_usage'),
           'dosage': _firstField(item, 'dosage_and_administration'),
           'contraindications': _firstField(item, 'contraindications'),
@@ -181,14 +181,14 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
         _fdaResults = parsed;
         _loadingFda = false;
         if (parsed.isEmpty) {
-          _fdaError = 'لا توجد نتائج مطابقة في قاعدة FDA.';
+          _fdaError = 'لا توجد نتائج مطابقة في موسوعة أكاديمية لمحة الدوائية.';
         }
       });
     } catch (_) {
       if (!mounted) return;
       setState(() {
         _loadingFda = false;
-        _fdaError = 'تعذر الاتصال بقاعدة FDA حالياً. يرجى المحاولة لاحقاً.';
+        _fdaError = 'تعذر الاتصال بموسوعة أكاديمية لمحة الموسّعة حالياً. يرجى المحاولة لاحقاً.';
       });
     }
   }
@@ -691,7 +691,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
                         const Padding(
                           padding: EdgeInsets.only(bottom: 8),
                           child: Text(
-                            'نتائج قاعدة FDA العالمية (OpenFDA):',
+                            'نتائج موسوعة أكاديمية لمحة الدوائية الموسّعة:',
                             style: TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
