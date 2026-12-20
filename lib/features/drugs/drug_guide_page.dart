@@ -34,6 +34,7 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
   }
 
   Future<void> _checkAdmin() async {
+    if (!widget.adminMode) return;
     try {
       final uid = supabase.auth.currentUser?.id;
       if (uid == null) return;
