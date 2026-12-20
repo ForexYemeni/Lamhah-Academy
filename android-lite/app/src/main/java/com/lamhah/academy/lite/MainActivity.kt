@@ -999,7 +999,3 @@ private class EcgPulseView(ctx: Context) : View(ctx) {
         canvas.drawPath(path, paint)
     }
 }
-th(path, bloomPaint)
-        canvas.drawPath(path, paint)
-    }
-}
