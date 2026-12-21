@@ -43,9 +43,9 @@ class _SimMeta {
 final List<_SimMeta> _kRealSimsMeta = [
   _SimMeta(
     id: 'virtual_hospital',
-    titleAr: 'مستشفى لمحة الافتراضي المتكامل',
+    titleAr: 'مستشفى لمحة التفاعلي المتكامل',
     titleEn: 'LAMHAH VIRTUAL HOSPITAL',
-    specialty: 'منظومة المستشفى الافتراضي',
+    specialty: 'منظومة المستشفى التفاعلي',
     description:
         '12 قسماً طبياً مترابطاً (ER, ICU, CCU, PICU, NICU, OR, التخدير، المختبر، الأشعة، التنويم، الصيدلية، الأمراض المعدية) مع رحلة انتقال المريض بين الأقسام.',
     scenariosCount: 64,
@@ -59,7 +59,7 @@ final List<_SimMeta> _kRealSimsMeta = [
     titleEn: 'LAMHAH EMERGENCY CENTER',
     specialty: 'محاكاة الطوارئ والإنعاش',
     description:
-        'غرفة طوارئ وإنعاش افتراضية بـ 14 حالة سريرية عبر 7 مجموعات، مراقبة حية مع ECG وGCS، مختبر افتراضي، أشعة EFAST/CT/CXR، ومساعد LAMHAH CLINICAL AI.',
+        'غرفة طوارئ وإنعاش تفاعلية بـ 14 حالة سريرية عبر 7 مجموعات، مراقبة حية مع ECG وGCS، مختبر تفاعلي، أشعة EFAST/CT/CXR، ومساعد LAMHAH CLINICAL AI.',
     scenariosCount: 14,
     difficulty: 'مبتدئ → خبير',
     coverAsset: 'assets/images/course_covers/emergency_center.png',
@@ -71,7 +71,7 @@ final List<_SimMeta> _kRealSimsMeta = [
     titleEn: 'LAMHAH ICU SIMULATION',
     specialty: 'محاكاة العناية المركزة',
     description:
-        'غرفة عناية مركزة افتراضية بمريض حرج، جهاز مراقبة حي ECG، تقييم ABCDE، طلب فحوصات، و7 مراحل تفاعلية.',
+        'غرفة عناية مركزة تفاعلية بمريض حرج، جهاز مراقبة حي ECG، تقييم ABCDE، طلب فحوصات، و7 مراحل تفاعلية.',
     scenariosCount: 12,
     difficulty: 'متدرج (Basic → Mastery)',
     coverAsset: 'assets/images/course_covers/er_icu_algorithms.png',
