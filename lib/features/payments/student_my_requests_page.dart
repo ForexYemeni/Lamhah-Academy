@@ -54,29 +54,35 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
     final List<_UnifiedRequest> all = [];
 
     await Future.wait([
-      // 1. Course Payment Orders
+      // 1. Payment Orders (Courses + AI Subscriptions + General Orders)
       () async {
         try {
           final rows = await supabase
               .from('payment_orders')
-              .select('id, course_id, amount, currency, status, admin_note, created_at, courses(title)')
-              .eq('student_id', uid)
+              .select('*, courses(title)')
+              .or('student_id.eq.$uid,user_id.eq.$uid')
               .order('created_at', ascending: false)
-              .limit(50);
+              .limit(60);
           for (final r in List<Map<String, dynamic>>.from(rows)) {
+            final orderType = (r['order_type'] ?? 'course').toString();
+            final meta = r['metadata'] is Map ? Map<String, dynamic>.from(r['metadata']) : <String, dynamic>{};
             final courseMap = r['courses'];
-            final courseTitle = (courseMap is Map ? courseMap['title'] : null)?.toString() ?? 'دورة تدريبية';
-            final amt = r['amount']?.toString() ?? '0';
-            final cur = (r['currency'] ?? 'USD').toString();
+            final courseTitle = (courseMap is Map ? courseMap['title'] : null)?.toString();
+            final isAi = orderType.contains('ai');
+            final title = isAi
+                ? (meta['plan_name'] ?? meta['plan_title'] ?? 'اشتراك المساعد الطبي الذكي AI').toString()
+                : (courseTitle ?? meta['course_title'] ?? meta['title'] ?? 'طلب دورة تدريبية').toString();
+            final amt = (r['paid_amount'] ?? r['amount'] ?? 0).toString();
+            final cur = (r['paid_currency'] ?? r['currency'] ?? 'USD').toString();
             all.add(_UnifiedRequest(
               id: r['id'].toString(),
-              category: 'دورة تدريبية',
-              icon: Icons.school_rounded,
-              title: courseTitle,
+              category: isAi ? 'الذكاء الاصطناعي' : 'دورة تدريبية',
+              icon: isAi ? Icons.auto_awesome_rounded : Icons.school_rounded,
+              title: title,
               amountLabel: '$amt $cur',
               status: _normalizeStatus((r['status'] ?? 'pending').toString()),
               rawStatus: (r['status'] ?? 'pending').toString(),
-              note: (r['admin_note'] ?? '').toString(),
+              note: (r['rejection_reason'] ?? '').toString(),
               createdAt: r['created_at']?.toString() ?? '',
             ));
           }
@@ -88,13 +94,13 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
         try {
           final rows = await supabase
               .from('medical_simulation_subscriptions')
-              .select('id, simulation_key, amount, currency, status, admin_note, created_at')
+              .select('*')
               .eq('user_id', uid)
               .order('created_at', ascending: false)
               .limit(50);
           for (final r in List<Map<String, dynamic>>.from(rows)) {
-            final key = (r['simulation_key'] ?? '').toString();
-            final amt = r['amount']?.toString() ?? '0';
+            final key = (r['simulation_id'] ?? '').toString();
+            final amt = (r['amount'] ?? 0).toString();
             final cur = (r['currency'] ?? 'USD').toString();
             all.add(_UnifiedRequest(
               id: r['id'].toString(),
@@ -104,7 +110,7 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
               amountLabel: '$amt $cur',
               status: _normalizeStatus((r['status'] ?? 'pending').toString()),
               rawStatus: (r['status'] ?? 'pending').toString(),
-              note: (r['admin_note'] ?? '').toString(),
+              note: (r['rejection_reason'] ?? '').toString(),
               createdAt: r['created_at']?.toString() ?? '',
             ));
           }
@@ -116,22 +122,21 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
         try {
           final rows = await supabase
               .from('clinical_cases_subscriptions')
-              .select('id, amount, currency, status, admin_note, created_at')
+              .select('*')
               .eq('user_id', uid)
               .order('created_at', ascending: false)
               .limit(30);
           for (final r in List<Map<String, dynamic>>.from(rows)) {
-            final amt = r['amount']?.toString() ?? '0';
-            final cur = (r['currency'] ?? 'USD').toString();
+            final amt = (r['amount_usd'] ?? 0).toString();
             all.add(_UnifiedRequest(
               id: r['id'].toString(),
               category: 'محاكاة طبية',
               icon: Icons.medical_information_rounded,
               title: 'محاكي الحالات السريرية',
-              amountLabel: '$amt $cur',
+              amountLabel: '$amt USD',
               status: _normalizeStatus((r['status'] ?? 'pending').toString()),
               rawStatus: (r['status'] ?? 'pending').toString(),
-              note: (r['admin_note'] ?? '').toString(),
+              note: '',
               createdAt: r['created_at']?.toString() ?? '',
             ));
           }
@@ -143,22 +148,21 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
         try {
           final rows = await supabase
               .from('alt_subscription_requests')
-              .select('id, plan_name, amount, currency, status, admin_note, created_at')
+              .select('*')
               .eq('user_id', uid)
               .order('created_at', ascending: false)
               .limit(30);
           for (final r in List<Map<String, dynamic>>.from(rows)) {
-            final amt = r['amount']?.toString() ?? '0';
-            final cur = (r['currency'] ?? 'USD').toString();
+            final amt = (r['price_usd'] ?? 0).toString();
             all.add(_UnifiedRequest(
               id: r['id'].toString(),
               category: 'باقة شاملة',
               icon: Icons.workspace_premium_rounded,
-              title: (r['plan_name'] ?? 'باقة اشتراك شاملة').toString(),
-              amountLabel: '$amt $cur',
+              title: (r['plan_title'] ?? 'باقة اشتراك شاملة').toString(),
+              amountLabel: '$amt USD',
               status: _normalizeStatus((r['status'] ?? 'pending').toString()),
               rawStatus: (r['status'] ?? 'pending').toString(),
-              note: (r['admin_note'] ?? '').toString(),
+              note: (r['reference_note'] ?? '').toString(),
               createdAt: r['created_at']?.toString() ?? '',
             ));
           }
@@ -170,49 +174,21 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
         try {
           final rows = await supabase
               .from('subscription_requests')
-              .select('id, amount, currency, status, admin_note, created_at')
+              .select('*')
               .eq('user_id', uid)
               .order('created_at', ascending: false)
               .limit(30);
           for (final r in List<Map<String, dynamic>>.from(rows)) {
-            final amt = r['amount']?.toString() ?? '0';
-            final cur = (r['currency'] ?? 'USD').toString();
+            final amt = (r['price_usd'] ?? 0).toString();
             all.add(_UnifiedRequest(
               id: r['id'].toString(),
               category: 'اشتراك أكاديمي',
               icon: Icons.card_membership_rounded,
-              title: 'طلب اشتراك في المنصة',
-              amountLabel: '$amt $cur',
+              title: (r['plan_title'] ?? 'طلب اشتراك في المنصة').toString(),
+              amountLabel: '$amt USD',
               status: _normalizeStatus((r['status'] ?? 'pending').toString()),
               rawStatus: (r['status'] ?? 'pending').toString(),
-              note: (r['admin_note'] ?? '').toString(),
-              createdAt: r['created_at']?.toString() ?? '',
-            ));
-          }
-        } catch (_) {}
-      }(),
-
-      // 6. AI Subscriptions
-      () async {
-        try {
-          final rows = await supabase
-              .from('ai_subscriptions')
-              .select('id, status, amount, currency, created_at')
-              .eq('user_id', uid)
-              .order('created_at', ascending: false)
-              .limit(30);
-          for (final r in List<Map<String, dynamic>>.from(rows)) {
-            final amt = r['amount']?.toString() ?? '';
-            final cur = (r['currency'] ?? 'USD').toString();
-            all.add(_UnifiedRequest(
-              id: r['id'].toString(),
-              category: 'الذكاء الاصطناعي',
-              icon: Icons.auto_awesome_rounded,
-              title: 'اشتراك المساعد الطبي الذكي AI',
-              amountLabel: amt.isNotEmpty ? '$amt $cur' : 'اشتراك AI',
-              status: _normalizeStatus((r['status'] ?? 'pending').toString()),
-              rawStatus: (r['status'] ?? 'pending').toString(),
-              note: '',
+              note: (r['reference_note'] ?? '').toString(),
               createdAt: r['created_at']?.toString() ?? '',
             ));
           }
@@ -256,7 +232,6 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
-                    // Summary Header
                     Container(
                       padding: const EdgeInsets.all(18),
                       decoration: BoxDecoration(
@@ -280,7 +255,6 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    // Filter Chips
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -491,7 +465,7 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
                 border: Border.all(color: const Color(0xFFE2E8F0)),
               ),
               child: Text(
-                'ملاحظة الإدارة: ${req.note}',
+                'ملاحظة: ${req.note}',
                 style: const TextStyle(fontSize: 12.5, color: Colors.black87),
               ),
             ),
