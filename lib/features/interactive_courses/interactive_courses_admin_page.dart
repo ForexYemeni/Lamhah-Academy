@@ -744,15 +744,64 @@ class _AdminInteractiveCoursesManagerPageState
                 ),
                 if (receiptUrl.isNotEmpty) ...[
                   const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(
-                      receiptUrl,
-                      height: 150,
-                      width: double.infinity,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => const Text('تعذر عرض صورة الإيصال'),
-                    ),
+                  FutureBuilder<String>(
+                    future: _resolveReceiptUrl(receiptUrl),
+                    builder: (ctx, snap) {
+                      final resolved = snap.data ?? receiptUrl;
+                      if (snap.connectionState == ConnectionState.waiting) {
+                        return const SizedBox(
+                          height: 150,
+                          child: Center(child: CircularProgressIndicator()),
+                        );
+                      }
+                      return InkWell(
+                        onTap: () => showDialog(
+                          context: context,
+                          builder: (dCtx) => Dialog(
+                            insetPadding: const EdgeInsets.all(14),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AppBar(
+                                  title: const Text('معاينة إيصال التحويل'),
+                                  backgroundColor: LamhahColors.navy,
+                                  foregroundColor: Colors.white,
+                                  automaticallyImplyLeading: false,
+                                  actions: [
+                                    IconButton(
+                                      icon: const Icon(Icons.close),
+                                      onPressed: () => Navigator.pop(dCtx),
+                                    ),
+                                  ],
+                                ),
+                                Flexible(
+                                  child: InteractiveViewer(
+                                    child: Image.network(
+                                      resolved,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Padding(
+                                        padding: EdgeInsets.all(24),
+                                        child: Text('تعذر عرض صورة الإيصال'),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: Image.network(
+                            resolved,
+                            height: 170,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => const Text('تعذر عرض صورة الإيصال'),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ],
                 if (status == 'pending') ...[
@@ -797,6 +846,19 @@ class _AdminInteractiveCoursesManagerPageState
         );
       },
     );
+  }
+
+  Future<String> _resolveReceiptUrl(String rawUrl) async {
+    try {
+      const marker = '/receipts/';
+      final idx = rawUrl.indexOf(marker);
+      final storagePath = idx >= 0
+          ? Uri.decodeComponent(rawUrl.substring(idx + marker.length).split('?').first)
+          : rawUrl;
+      return await supabase.storage.from('receipts').createSignedUrl(storagePath, 3600);
+    } catch (_) {
+      return rawUrl;
+    }
   }
 
   Widget _buildPermissionsTab() {
