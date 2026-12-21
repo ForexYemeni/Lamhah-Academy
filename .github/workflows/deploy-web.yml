@@ -453,10 +453,12 @@ jobs:
         run: |
           cd build/web
           TS=$(date +%s)
-          # 1. Bust cache for all critical JS entry points in BOTH index.html AND flutter_bootstrap.js
+          # 1. Bust cache for all critical JS entry points & official favicon in BOTH index.html AND flutter_bootstrap.js
           sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" index.html
           sed -i "s|flutter\.js|flutter.js?v=$TS|g" index.html || true
           sed -i "s|flutter_bootstrap\.js|flutter_bootstrap.js?v=$TS|g" index.html || true
+          sed -i "s|favicon\.png|favicon.png?v=$TS|g" index.html || true
+          sed -i "s|icons/Icon-192\.png|icons/Icon-192.png?v=$TS|g" index.html || true
           if [ -f flutter_bootstrap.js ]; then
             sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" flutter_bootstrap.js
           fi
