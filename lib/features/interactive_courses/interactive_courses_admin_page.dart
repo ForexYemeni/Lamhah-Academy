@@ -1347,20 +1347,46 @@ class _DynamicInteractiveCoursePageState
               : ListView.builder(
                   padding: const EdgeInsets.all(16),
                   itemCount: mods.length,
-                  itemBuilder: (_, i) => Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    child: ExpansionTile(
-                      title: Text('${mods[i]['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w800)),
-                      children: [
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                          child: Text('${mods[i]['body'] ?? ''}', style: const TextStyle(height: 1.6)),
+                  itemBuilder: (_, i) {
+                    final m = mods[i];
+                    final body = (m['content'] ?? m['body'] ?? '').toString();
+                    final summary = (m['summary'] ?? '').toString();
+                    final dur = (m['duration'] ?? '').toString();
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      child: ExpansionTile(
+                        initiallyExpanded: i == 0,
+                        title: Text(
+                          '${m['title'] ?? ''}',
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy),
                         ),
-                      ],
-                    ),
-                  ),
+                        subtitle: (dur.isNotEmpty || summary.isNotEmpty)
+                            ? Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Text(
+                                  [if (dur.isNotEmpty) '⏱ $dur', if (summary.isNotEmpty) summary].join(' • '),
+                                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                                ),
+                              )
+                            : null,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: Text(
+                                body,
+                                style: const TextStyle(height: 1.75, fontSize: 13.8, color: Color(0xFF1E293B)),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-          _buildQuizList(cases, _casePicked, 'لم تتم إضافة حالات سريرية بعد.'),
+          _buildCasesList(cases),
           cards.isEmpty
               ? const Center(child: Text('لم تتم إضافة بطاقات استذكار بعد.'))
               : ListView(
@@ -1417,50 +1443,156 @@ class _DynamicInteractiveCoursePageState
     );
   }
 
-  Widget _buildQuizList(List<Map<String, dynamic>> list, Map<int, int> picked, String emptyMsg) {
-    if (list.isEmpty) return Center(child: Text(emptyMsg));
+  final Set<int> _revealedCases = {};
+
+  Widget _buildCasesList(List<Map<String, dynamic>> list) {
+    if (list.isEmpty) return const Center(child: Text('لم تتم إضافة حالات سريرية بعد.'));
     return ListView.builder(
       padding: const EdgeInsets.all(16),
       itemCount: list.length,
       itemBuilder: (_, i) {
         final item = list[i];
         final opts = List<String>.from((item['options'] as List?) ?? []);
-        final correct = (item['correctIndex'] as int?) ?? 0;
-        final sel = picked[i];
+        if (opts.isNotEmpty) {
+          return _buildQuizCard(item, i, _casePicked);
+        }
+        final pres = (item['presentation'] ?? item['scenario'] ?? '').toString();
+        final q = (item['question'] ?? item['q'] ?? '').toString();
+        final ans = (item['answer'] ?? item['explanation'] ?? '').toString();
+        final revealed = _revealedCases.contains(i);
         return Card(
-          margin: const EdgeInsets.only(bottom: 12),
+          margin: const EdgeInsets.only(bottom: 14),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.all(16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('${item['title'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
-                const SizedBox(height: 6),
-                Text('${item['question'] ?? ''}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                const SizedBox(height: 8),
-                for (int k = 0; k < opts.length; k++)
-                  ListTile(
-                    dense: true,
-                    tileColor: sel == null
-                        ? null
-                        : k == correct
-                            ? const Color(0xFFDCFCE7)
-                            : k == sel
-                                ? const Color(0xFFFEE2E2)
-                                : null,
-                    title: Text(opts[k]),
-                    onTap: sel != null ? null : () => setState(() => picked[i] = k),
+                Text(
+                  '${item['title'] ?? 'حالة سريرية ${i + 1}'}',
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: LamhahColors.navy),
+                ),
+                if (pres.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: Text(pres, style: const TextStyle(height: 1.65, fontSize: 13.5)),
                   ),
-                if (sel != null && (item['explanation'] ?? '').toString().isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: Text('التفسير: ${item['explanation']}', style: const TextStyle(fontSize: 12.5, color: Color(0xFF0F766E))),
+                ],
+                if (q.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Text('❓ $q', style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0F2A43))),
+                ],
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: () => setState(() {
+                    if (revealed) {
+                      _revealedCases.remove(i);
+                    } else {
+                      _revealedCases.add(i);
+                    }
+                  }),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: revealed ? const Color(0xFF0F766E) : LamhahColors.navy,
+                    foregroundColor: Colors.white,
                   ),
+                  icon: Icon(revealed ? Icons.visibility_off_rounded : Icons.lightbulb_rounded, size: 18, color: LamhahColors.gold),
+                  label: Text(revealed ? 'إخفاء التشخيص والحل' : 'كشف التشخيص والحل السريري'),
+                ),
+                if (revealed && ans.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFF10B981)),
+                    ),
+                    child: Text(ans, style: const TextStyle(height: 1.7, fontSize: 13.5, color: Color(0xFF065F46))),
+                  ),
+                ],
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  Widget _buildQuizCard(Map<String, dynamic> item, int i, Map<int, int> picked) {
+    final opts = List<String>.from((item['options'] as List?) ?? []);
+    final correct = (item['correct'] as int?) ?? (item['correctIndex'] as int?) ?? 0;
+    final sel = picked[i];
+    final title = (item['title'] ?? '').toString();
+    final questionText = (item['q'] ?? item['question'] ?? '').toString();
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            if (title.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Text(title, style: const TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+              ),
+            if (questionText.isNotEmpty)
+              Text(questionText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: LamhahColors.navy, height: 1.5)),
+            const SizedBox(height: 8),
+            for (int k = 0; k < opts.length; k++)
+              Container(
+                margin: const EdgeInsets.only(bottom: 6),
+                decoration: BoxDecoration(
+                  color: sel == null
+                      ? const Color(0xFFF8FAFC)
+                      : k == correct
+                          ? const Color(0xFFDCFCE7)
+                          : k == sel
+                              ? const Color(0xFFFEE2E2)
+                              : const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: sel == null
+                        ? const Color(0xFFE2E8F0)
+                        : k == correct
+                            ? const Color(0xFF16A34A)
+                            : k == sel
+                                ? const Color(0xFFDC2626)
+                                : const Color(0xFFE2E8F0),
+                  ),
+                ),
+                child: ListTile(
+                  dense: true,
+                  title: Text(opts[k], style: const TextStyle(fontWeight: FontWeight.w600)),
+                  onTap: sel != null ? null : () => setState(() => picked[i] = k),
+                ),
+              ),
+            if (sel != null && (item['explanation'] ?? '').toString().isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
+                child: Text('✅ التفسير: ${item['explanation']}', style: const TextStyle(fontSize: 12.8, height: 1.55, color: Color(0xFF0F766E), fontWeight: FontWeight.w700)),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildQuizList(List<Map<String, dynamic>> list, Map<int, int> picked, String emptyMsg) {
+    if (list.isEmpty) return Center(child: Text(emptyMsg));
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: list.length,
+      itemBuilder: (_, i) => _buildQuizCard(list[i], i, picked),
     );
   }
 }
