@@ -42,3 +42,7 @@ flutter:
     - assets/images/ecg/
     - assets/atlas/
     - assets/atlas/organs/
+  fonts:
+    - family: LamhahArabic
+      fonts:
+        - asset: assets/fonts/NotoNaskhArabic-Regular.ttf

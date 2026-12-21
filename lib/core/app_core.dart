@@ -647,6 +647,7 @@ int calculateDiscountPercent(num price, num? originalPrice) {
 ThemeData buildLamhahTheme() {
   return ThemeData(
     useMaterial3: true,
+    fontFamily: 'LamhahArabic',
     colorScheme: ColorScheme.fromSeed(seedColor: LamhahColors.navy),
     scaffoldBackgroundColor: LamhahColors.scaffoldBg,
     appBarTheme: const AppBarTheme(
