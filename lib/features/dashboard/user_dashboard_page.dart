@@ -7,6 +7,7 @@ import '../../core/app_updater.dart';
 import '../../core/perf_cache.dart';
 import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
+import '../payments/admin_unified_payments_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
@@ -1759,13 +1760,13 @@ class _UserDashboardState extends State<UserDashboard> {
         sections: [
           _AdminSection(
             id: 'payments',
-            title: 'المدفوعات وتفعيل الاشتراكات',
-            subtitle: 'مراجعة إيصالات الحوالات وإدارة طلبات الدفع واعتمادها وتفعيل الاشتراكات',
+            title: 'مركز المدفوعات الموحّد (دورات • محاكاة • ذكاء • أدوية)',
+            subtitle: 'جميع مدفوعات المنصة في صفحة واحدة مع اختصارات فورية لأسعار الصرف والاتفاقية ووسائل الدفع',
             icon: Icons.payments_rounded,
             accent: const Color(0xFF059669),
             pendingCount: pendingPays,
             pendingLabel: 'إيصال معلّق',
-            pageWidget: const AdminPaymentsPage(initialTab: 0),
+            pageWidget: const AdminUnifiedPaymentsHubPage(),
           ),
           _AdminSection(
             id: 'methods',
