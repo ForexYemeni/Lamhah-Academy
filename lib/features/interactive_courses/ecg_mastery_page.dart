@@ -24,6 +24,8 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
   late AnimationController _monitorAnim;
   bool _loadingAccess = true;
   FeatureAccessState _access = const FeatureAccessState();
+  bool _courseIsPaid = false;
+  double _coursePriceUsd = 0;
 
   // Tab 2: Selected rhythm
   int _selectedRhythmIdx = 0;
@@ -425,9 +427,24 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
 
   Future<void> _loadAccess() async {
     final acc = await FeatureAccessService.load();
+    bool coursePaid = false;
+    double courseUsd = 0;
+    try {
+      final row = await supabase
+          .from('interactive_courses')
+          .select('is_paid, price_usd')
+          .eq('slug', 'ecg-mastery')
+          .maybeSingle();
+      if (row != null) {
+        coursePaid = row['is_paid'] == true;
+        courseUsd = double.tryParse('${row['price_usd'] ?? 0}') ?? 0;
+      }
+    } catch (_) {}
     if (!mounted) return;
     setState(() {
       _access = acc;
+      _courseIsPaid = coursePaid;
+      _coursePriceUsd = courseUsd;
       _loadingAccess = false;
     });
   }
@@ -474,7 +491,12 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
       );
     }
 
-    if (!_access.canUseInteractiveCourses) {
+    final requiresPayment = _courseIsPaid || _access.interactiveCoursesPaid;
+    final canEnter = _access.isAdmin || !requiresPayment || _access.hasActiveDrugSub;
+    if (!canEnter) {
+      final priceStr = _coursePriceUsd > 0
+          ? PlatformConfig.instance.formatPriceUsd(_coursePriceUsd)
+          : 'اشتراك VIP';
       return Scaffold(
         backgroundColor: LamhahColors.scaffoldBg,
         appBar: AppBar(
@@ -485,26 +507,44 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
         body: Center(
           child: Padding(
             padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.lock_outline_rounded, size: 56, color: LamhahColors.navy),
-                const SizedBox(height: 12),
-                const Text(
-                  'هذه الدورة التفاعلية الشاملة متاحة لمشتركي الباقات المميزة (VIP).',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: LamhahColors.navy),
-                ),
-                const SizedBox(height: 16),
-                ElevatedButton.icon(
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+            child: Container(
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: LamhahColors.gold, width: 1.5),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.lock_rounded, size: 54, color: LamhahColors.navy),
+                  const SizedBox(height: 12),
+                  const Text(
+                    'هذه الدورة التفاعلية مدفوعة',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17, color: LamhahColors.navy),
                   ),
-                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
-                  icon: const Icon(Icons.workspace_premium, color: LamhahColors.gold),
-                  label: const Text('عرض باقات الاشتراك'),
-                ),
-              ],
+                  const SizedBox(height: 6),
+                  Text(
+                    'سعر الدورة: $priceStr\nاشترك الآن لفتح جميع الوحدات الـ 7 ومحاكي ECG الحي والاختبار النهائي فوراً.',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontSize: 13.5, height: 1.55, color: Colors.black87),
+                  ),
+                  const SizedBox(height: 16),
+                  ElevatedButton.icon(
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: LamhahColors.navy,
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
+                    ),
+                    icon: const Icon(Icons.workspace_premium, color: LamhahColors.gold),
+                    label: const Text('الاشتراك وفتح الدورة الآن', style: TextStyle(fontWeight: FontWeight.w800)),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

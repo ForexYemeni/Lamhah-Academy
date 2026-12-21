@@ -31,6 +31,7 @@ class _InteractiveCoursesSectionWidgetState
   };
 
   bool _enabled = true;
+  FeatureAccessState _access = const FeatureAccessState();
   List<Map<String, dynamic>> _courses = [_defaultEcgCourse];
 
   @override
@@ -42,6 +43,7 @@ class _InteractiveCoursesSectionWidgetState
   Future<void> _load() async {
     try {
       final acc = await FeatureAccessService.load();
+      _access = acc;
       _enabled = acc.interactiveCoursesEnabled || acc.isAdmin;
       if (_enabled) {
         final rows = await supabase
@@ -170,28 +172,45 @@ class _InteractiveCoursesSectionWidgetState
                   ),
                 ],
                 const SizedBox(height: 12),
-                ElevatedButton.icon(
-                  onPressed: () {
-                    final builtIn = (c['built_in_key'] ?? '').toString();
-                    Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => builtIn == 'ecg_mastery'
-                            ? const EcgMasteryInteractivePage()
-                            : DynamicInteractiveCoursePage(course: c),
+                Builder(
+                  builder: (_) {
+                    final coursePaid = c['is_paid'] == true || _access.interactiveCoursesPaid;
+                    final locked = coursePaid && !_access.isAdmin && !_access.hasActiveDrugSub;
+                    return ElevatedButton.icon(
+                      onPressed: () {
+                        if (locked) {
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                          );
+                          return;
+                        }
+                        final builtIn = (c['built_in_key'] ?? '').toString();
+                        Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => builtIn == 'ecg_mastery'
+                                ? const EcgMasteryInteractivePage()
+                                : DynamicInteractiveCoursePage(course: c),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: locked ? Colors.white : LamhahColors.gold,
+                        foregroundColor: const Color(0xFF07162B),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: Icon(
+                        locked ? Icons.lock_rounded : Icons.play_circle_filled_rounded,
+                        size: 20,
+                      ),
+                      label: Text(
+                        locked
+                            ? 'اشترك لفتح الدورة (${_priceLabel(c)})'
+                            : 'ابدأ الدورة التفاعلية الآن',
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
                       ),
                     );
                   },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: LamhahColors.gold,
-                    foregroundColor: const Color(0xFF07162B),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                  icon: const Icon(Icons.play_circle_filled_rounded, size: 20),
-                  label: const Text(
-                    'ابدأ الدورة التفاعلية الآن',
-                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
-                  ),
                 ),
               ],
             ),
