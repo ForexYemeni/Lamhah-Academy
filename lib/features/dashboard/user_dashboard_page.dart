@@ -10,6 +10,7 @@ import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../calculators/clinical_calculators_page.dart';
+import '../interactive_courses/ecg_mastery_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -1819,6 +1820,15 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const AdminFeatureControlPage(),
           ),
           _AdminSection(
+            id: 'ecg_mastery_admin',
+            title: 'دورة تخطيط القلب التفاعلي (ECG Mastery)',
+            subtitle: 'معاينة الدورة التفاعلية رقم 1: محاكي ECG الحي + الإنفوجرافيك + حالات الطوارئ + البطاقات',
+            icon: Icons.monitor_heart_rounded,
+            accent: const Color(0xFFDC2626),
+            countLabel: 'دورة تفاعلية #1',
+            pageWidget: const EcgMasteryInteractivePage(),
+          ),
+          _AdminSection(
             id: 'clinical_calculators_admin',
             title: 'إدارة الحاسبات الطبية السريرية',
             subtitle: 'تشغيل/إيقاف الحاسبات الطبية للطلاب، جعلها مجانية أو مدفوعة VIP، ومعاينة الدليل التعليمي الفاخر',
@@ -2720,6 +2730,14 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.medication_rounded,
             accent: const Color(0xFF0A224E),
             onTap: () => _openAndRefreshSync(const DrugGuidePage()),
+          ),
+          PremiumSectionData(
+            id: 'ecg_mastery_interactive',
+            title: 'دورة تخطيط القلب التفاعلي (ECG Mastery)',
+            subtitle: 'محاكي مونيتور حي لـ 6 نظم قلبية + إنفوجرافيك + 5 حالات طوارئ + 10 بطاقات استذكار',
+            icon: Icons.monitor_heart_rounded,
+            accent: const Color(0xFFDC2626),
+            onTap: () => _openAndRefreshSync(const EcgMasteryInteractivePage()),
           ),
           PremiumSectionData(
             id: 'clinical_calculators',
