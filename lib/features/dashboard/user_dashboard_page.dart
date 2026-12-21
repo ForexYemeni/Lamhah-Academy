@@ -1694,7 +1694,7 @@ class _UserDashboardState extends State<UserDashboard> {
           _AdminSection(
             id: 'ecg_mastery_admin',
             title: 'إدارة الدورات التفاعلية والأسعار والتصاريح',
-            subtitle: 'إضافة دورة تفاعلية جديدة، تحديد السعر ($ / ر.ي)، تعديل المحتوى والاختبارات، ومنح تصاريح المدربين',
+            subtitle: 'إضافة دورة تفاعلية جديدة، تحديد السعر (\$ / ر.ي)، تعديل المحتوى والاختبارات، ومنح تصاريح المدربين',
             icon: Icons.monitor_heart_rounded,
             accent: const Color(0xFFDC2626),
             countLabel: 'إدارة شاملة 100%',
