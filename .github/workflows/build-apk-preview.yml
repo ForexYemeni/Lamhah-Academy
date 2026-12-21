@@ -8,8 +8,6 @@ permissions:
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
-  SUPABASE_URL: "https://ebsnhvrdabbvtcmzenqo.supabase.co"
-  SUPABASE_PUBLISHABLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
 
 jobs:
   build-preview-apk:
@@ -55,9 +53,7 @@ jobs:
 
       - name: Build lightweight ARM64 Release APK
         run: |
-          flutter build apk --release --target-platform android-arm64 --split-per-abi --no-tree-shake-icons \
-            --dart-define=SUPABASE_URL="${{ env.SUPABASE_URL }}" \
-            --dart-define=SUPABASE_PUBLISHABLE_KEY="${{ env.SUPABASE_PUBLISHABLE_KEY }}"
+          flutter build apk --release --target-platform android-arm64 --split-per-abi --no-tree-shake-icons
           ls -lh build/app/outputs/flutter-apk/
 
       - name: Publish Direct Download Pre-Release
