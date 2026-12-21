@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'ecg_mastery_page.dart';
+import 'clinical_simulators_widget.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -1503,62 +1504,12 @@ class _DynamicInteractiveCoursePageState
       ];
     }
 
-    final activeSim = simScenarios[_simIdx % simScenarios.length];
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // Interactive Clinical Simulator Card
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [Color(0xFF07162B), Color(0xFF0F2A43)]),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: LamhahColors.gold, width: 1.5),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(simTitle, style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15.5)),
-              const SizedBox(height: 10),
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  for (int i = 0; i < simScenarios.length; i++)
-                    ChoiceChip(
-                      label: Text(simScenarios[i]['label']!),
-                      selected: _simIdx == i,
-                      selectedColor: LamhahColors.gold,
-                      onSelected: (_) => setState(() => _simIdx = i),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text('📊 المعطيات: ${activeSim['input']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.5)),
-              ),
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: const Color(0xFF064E3B),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: const Color(0xFF10B981)),
-                ),
-                child: Text('✅ القرار السريري الفوري:\n${activeSim['result']}', style: const TextStyle(color: Colors.white, height: 1.6, fontWeight: FontWeight.w700)),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
+        // Luxury 15-Scenario Interactive Clinical Simulator
+        InteractiveClinicalSimulatorWidget(slug: slug),
+        const SizedBox(height: 18),
         const Text('🧠 الخريطة الذهبية التفاعلية (Mind Map)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: LamhahColors.navy)),
         const SizedBox(height: 10),
         for (final node in mindMapNodes) ...[
