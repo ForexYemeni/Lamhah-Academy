@@ -13,6 +13,8 @@ class FeatureAccessState {
   final int drugGuideFreeViews;
   final bool pdfExportEnabled;
   final bool pdfExportPaid;
+  final bool calculatorsEnabled;
+  final bool calculatorsPaid;
   final bool hasActiveDrugSub;
   final bool hasActivePdfSub;
   final bool isAdmin;
@@ -23,6 +25,8 @@ class FeatureAccessState {
     this.drugGuideFreeViews = 3,
     this.pdfExportEnabled = true,
     this.pdfExportPaid = false,
+    this.calculatorsEnabled = true,
+    this.calculatorsPaid = false,
     this.hasActiveDrugSub = false,
     this.hasActivePdfSub = false,
     this.isAdmin = false,
@@ -33,6 +37,9 @@ class FeatureAccessState {
 
   bool get canUsePdfExport =>
       pdfExportEnabled && (isAdmin || !pdfExportPaid || hasActivePdfSub);
+
+  bool get canUseCalculators =>
+      calculatorsEnabled && (isAdmin || !calculatorsPaid || hasActiveDrugSub);
 }
 
 class FeatureAccessService {
@@ -42,6 +49,8 @@ class FeatureAccessService {
     int freeViews = 3;
     bool pdfEnabled = true;
     bool pdfPaid = false;
+    bool calcEnabled = true;
+    bool calcPaid = false;
     bool hasDrugSub = false;
     bool hasPdfSub = false;
     bool isAdmin = false;
@@ -66,6 +75,8 @@ class FeatureAccessService {
         freeViews = (ctrl['drug_guide_free_views'] as int?) ?? 3;
         pdfEnabled = ctrl['pdf_export_enabled'] != false;
         pdfPaid = ctrl['pdf_export_paid'] == true;
+        calcEnabled = ctrl['calculators_enabled'] != false;
+        calcPaid = ctrl['calculators_paid'] == true;
       }
 
       final uid = supabase.auth.currentUser?.id;
@@ -98,6 +109,8 @@ class FeatureAccessService {
       drugGuideFreeViews: freeViews,
       pdfExportEnabled: pdfEnabled,
       pdfExportPaid: pdfPaid,
+      calculatorsEnabled: calcEnabled,
+      calculatorsPaid: calcPaid,
       hasActiveDrugSub: hasDrugSub,
       hasActivePdfSub: hasPdfSub,
       isAdmin: isAdmin,
@@ -705,6 +718,8 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
   int _freeViews = 3;
   bool _pdfEnabled = true;
   bool _pdfPaid = false;
+  bool _calcEnabled = true;
+  bool _calcPaid = false;
 
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _subs = [];
@@ -730,6 +745,8 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
         _freeViews = (ctrl['drug_guide_free_views'] as int?) ?? 3;
         _pdfEnabled = ctrl['pdf_export_enabled'] != false;
         _pdfPaid = ctrl['pdf_export_paid'] == true;
+        _calcEnabled = ctrl['calculators_enabled'] != false;
+        _calcPaid = ctrl['calculators_paid'] == true;
       }
       final pRes = await supabase
           .from('subscription_plans')
@@ -763,8 +780,10 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
         'drug_guide_enabled': _drugEnabled,
         'drug_guide_paid': _drugPaid,
         'drug_guide_free_views': _freeViews,
-        'pdf_export_enabled': _pdfEnabled,
-        'pdf_export_paid': _pdfPaid,
+      'pdf_export_enabled': _pdfEnabled,
+      'pdf_export_paid': _pdfPaid,
+      'calculators_enabled': _calcEnabled,
+      'calculators_paid': _calcPaid,
         'updated_at': DateTime.now().toUtc().toIso8601String(),
       });
       if (!mounted) return;
@@ -1080,6 +1099,25 @@ class _AdminFeatureControlPageState extends State<AdminFeatureControlPage> {
                         value: _pdfPaid,
                         onChanged: (v) {
                           setState(() => _pdfPaid = v);
+                          _saveControls();
+                        },
+                      ),
+                      const Divider(),
+                      SwitchListTile(
+                        title: const Text('تفعيل الحاسبات الطبية السريرية'),
+                        subtitle: const Text('جرعة الأطفال، التنقيط الوريدي IV، الكلى CrCl، وBMI/BSA'),
+                        value: _calcEnabled,
+                        onChanged: (v) {
+                          setState(() => _calcEnabled = v);
+                          _saveControls();
+                        },
+                      ),
+                      SwitchListTile(
+                        title: const Text('جعل الحاسبات الطبية للمشتركين فقط'),
+                        subtitle: const Text('يتطلب اشتراكاً فعالاً لاستخدام الحاسبات الطبية'),
+                        value: _calcPaid,
+                        onChanged: (v) {
+                          setState(() => _calcPaid = v);
                           _saveControls();
                         },
                       ),
