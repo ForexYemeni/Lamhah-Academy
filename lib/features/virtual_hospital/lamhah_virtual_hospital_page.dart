@@ -82,14 +82,11 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
       if (user != null) {
         final prof = await supabase
             .from('profiles')
-            .select('role, is_admin')
+            .select('role')
             .eq('id', user.id)
             .maybeSingle();
         final role = (prof?['role'] ?? '').toString().toLowerCase();
-        _isAdmin = prof?['is_admin'] == true ||
-            role == 'admin' ||
-            role == 'super_admin' ||
-            role == 'owner';
+        _isAdmin = role == 'admin' || role == 'super_admin' || role == 'owner';
         if (_isAdmin || !_simIsPaid) {
           _hasHospitalSub = true;
         } else {
@@ -1328,6 +1325,27 @@ class _AdminVirtualHospitalControlPageState
         });
       }
       await supabase.from('medical_simulation_configs').upsert(upserts);
+      // Sync ER & ICU linked centers automatically
+      await supabase.from('medical_simulation_configs').upsert([
+        {
+          'id': 'emergency_center',
+          'title_ar': 'مركز لمحة المتقدم للإنعاش والطوارئ',
+          'is_paid': !(_isFreeMap['dept_er'] ?? false),
+          'price': _priceMap['dept_er'] ?? 15.0,
+          'currency': _currencyMap['dept_er'] ?? 'USD',
+          'duration_days': _durationMap['dept_er'] ?? 30,
+          'updated_at': now,
+        },
+        {
+          'id': 'icu_simulation',
+          'title_ar': 'محاكي العناية المركزة ICU',
+          'is_paid': !(_isFreeMap['dept_icu'] ?? false),
+          'price': _priceMap['dept_icu'] ?? 15.0,
+          'currency': _currencyMap['dept_icu'] ?? 'USD',
+          'duration_days': _durationMap['dept_icu'] ?? 30,
+          'updated_at': now,
+        },
+      ]);
       await supabase.from('medical_simulation_configs').upsert({
         'id': 'virtual_hospital',
         'title_ar': 'مستشفى لمحة الافتراضي المتكامل',
@@ -1512,9 +1530,35 @@ class _AdminVirtualHospitalControlPageState
                               onChanged: (v) =>
                                   setState(() => _isFreeMap[d.id] = v),
                             ),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.end,
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              alignment: WrapAlignment.end,
                               children: [
+                                if (d.linkedSimId == 'emergency_center')
+                                  OutlinedButton.icon(
+                                    onPressed: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              const AdminEmergencyScenariosControlPage()),
+                                    ),
+                                    icon: const Icon(Icons.checklist_rounded,
+                                        size: 16),
+                                    label: const Text('محاكيات الطوارئ (14)',
+                                        style: TextStyle(fontSize: 11.5)),
+                                  ),
+                                if (d.linkedSimId == 'icu_simulation')
+                                  OutlinedButton.icon(
+                                    onPressed: () => Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                          builder: (_) =>
+                                              const AdminIcuSimulationManagementPage()),
+                                    ),
+                                    icon: const Icon(Icons.checklist_rounded,
+                                        size: 16),
+                                    label: const Text('محاكيات ICU (12)',
+                                        style: TextStyle(fontSize: 11.5)),
+                                  ),
                                 OutlinedButton.icon(
                                   onPressed: () => _editPriceDialog(d),
                                   icon: const Icon(Icons.payments_rounded,
