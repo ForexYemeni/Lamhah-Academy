@@ -3956,37 +3956,127 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             ),
             const SizedBox(height: 10),
           ],
-          // Mark Complete Button
+          // Mark Complete Button / Completed Achievement Banner
           if (widget.isEnrolled)
-            SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor:
-                      isDone ? Colors.green.shade700 : (!_canManuallyComplete && !isDone && _watchProgressPct < 95) ? Colors.grey : LamhahColors.navy,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            if (isDone)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0E4D3B), Color(0xFF157347)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
                   ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: LamhahColors.gold.withValues(alpha: 0.65),
+                    width: 1.4,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF157347).withValues(alpha: 0.22),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-                onPressed: (savingProgress || (!_canManuallyComplete && !isDone && _watchProgressPct < 95)) ? null : toggleComplete,
-                icon: Icon(
-                  isDone
-                      ? Icons.check_circle_rounded
-                      : Icons.check_circle_outline_rounded,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: LamhahColors.gold.withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.verified_rounded,
+                        color: LamhahColors.gold,
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'تم إكمال هذا الدرس بنجاح',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15.5,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'تم توثيق إنجازك في سجل تقدمك الأكاديمي',
+                            style: TextStyle(
+                              color: Color(0xFFD8F3E6),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (currentIndex < widget.lessons.length - 1 &&
+                        _isIndexUnlocked(currentIndex + 1)) ...[
+                      const SizedBox(width: 8),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: LamhahColors.gold,
+                          foregroundColor: LamhahColors.navy,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: () => _switchToIndex(currentIndex + 1),
+                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
+                        label: const Text(
+                          'التالي',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-                label: Text(
-                  isDone
-                      ? 'تم إكمال هذا الدرس بنجاح ✓'
-                      : (!_canManuallyComplete
-                          ? (cType == 'video' ? 'شاهد الفيديو للاكتمال تلقائياً' : 'استمع للمقطع للاكتمال تلقائياً')
-                          : 'تحديد هذا الدرس كمكتمل'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15.5,
+              )
+            else
+              SizedBox(
+                height: 52,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: (!_canManuallyComplete && _watchProgressPct < 95)
+                        ? Colors.grey
+                        : LamhahColors.navy,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: (savingProgress || (!_canManuallyComplete && _watchProgressPct < 95))
+                      ? null
+                      : toggleComplete,
+                  icon: const Icon(Icons.check_circle_outline_rounded),
+                  label: Text(
+                    !_canManuallyComplete
+                        ? (cType == 'video'
+                            ? 'شاهد الفيديو للاكتمال تلقائياً'
+                            : 'استمع للمقطع للاكتمال تلقائياً')
+                        : 'تحديد هذا الدرس كمكتمل',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15.5,
+                    ),
                   ),
                 ),
               ),
-            ),
 
           const SizedBox(height: 14),
 
