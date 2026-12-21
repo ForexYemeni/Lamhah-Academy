@@ -822,7 +822,7 @@ class _InteractiveCourseContentEditorPageState
                 TextField(controller: o3, decoration: const InputDecoration(labelText: 'الخيار 3')),
                 TextField(controller: o4, decoration: const InputDecoration(labelText: 'الخيار 4')),
                 DropdownButtonFormField<int>(
-                  initialValue: correct,
+                  value: correct,
                   decoration: const InputDecoration(labelText: 'الإجابة الصحيحة'),
                   items: const [
                     DropdownMenuItem(value: 0, child: Text('الخيار 1')),
