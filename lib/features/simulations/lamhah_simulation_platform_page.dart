@@ -10,6 +10,7 @@ import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../icu_simulation/icu_tools_widgets.dart';
 import '../emergency_center/emergency_center_page.dart';
+import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 
 const Color _kNavy = Color(0xFF123B70);
 const Color _kBlue = Color(0xFF2475B9);
@@ -40,6 +41,18 @@ class _SimMeta {
 }
 
 final List<_SimMeta> _kRealSimsMeta = [
+  _SimMeta(
+    id: 'virtual_hospital',
+    titleAr: 'مستشفى لمحة الافتراضي المتكامل',
+    titleEn: 'LAMHAH VIRTUAL HOSPITAL',
+    specialty: 'منظومة المستشفى الافتراضي',
+    description:
+        '12 قسماً طبياً مترابطاً (ER, ICU, CCU, PICU, NICU, OR, التخدير، المختبر، الأشعة، التنويم، الصيدلية، الأمراض المعدية) مع رحلة انتقال المريض بين الأقسام.',
+    scenariosCount: 64,
+    difficulty: 'مبتدئ → خبير',
+    coverAsset: 'assets/images/course_covers/virtual_hospital.png',
+    pageBuilder: (_) => const LamhahVirtualHospitalPage(),
+  ),
   _SimMeta(
     id: 'emergency_center',
     titleAr: 'مركز لمحة المتقدم للإنعاش والطوارئ',
@@ -1438,6 +1451,9 @@ class _LamhahSimulationManagementPageState
                                             Navigator.of(context).push(
                                           MaterialPageRoute(
                                             builder: (_) {
+                                              if (m.id == 'virtual_hospital') {
+                                                return const AdminVirtualHospitalControlPage();
+                                              }
                                               if (m.id == 'emergency_center') {
                                                 return const AdminEmergencyScenariosControlPage();
                                               }
