@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_core.dart';
 
@@ -117,12 +118,52 @@ class LamhahTypographyService {
   static bool isValidFont(String? f) =>
       f != null && kLamhahArabicFonts.any((o) => o.family == f);
 
+  static const Map<String, List<String>> _fontAssetFiles = {
+    'ArefRuqaa': ['assets/fonts/ArefRuqaa-Regular.ttf', 'assets/fonts/ArefRuqaa-Bold.ttf'],
+    'Amiri': ['assets/fonts/Amiri-Regular.ttf', 'assets/fonts/Amiri-Bold.ttf'],
+    'ScheherazadeNew': ['assets/fonts/ScheherazadeNew-Regular.ttf', 'assets/fonts/ScheherazadeNew-Bold.ttf'],
+    'Lateef': ['assets/fonts/Lateef-Regular.ttf', 'assets/fonts/Lateef-Bold.ttf'],
+    'Harmattan': ['assets/fonts/Harmattan-Regular.ttf', 'assets/fonts/Harmattan-Bold.ttf'],
+    'ReemKufi': ['assets/fonts/ReemKufi.ttf'],
+    'Cairo': ['assets/fonts/Cairo.ttf'],
+    'Tajawal': ['assets/fonts/Tajawal-Regular.ttf', 'assets/fonts/Tajawal-Bold.ttf'],
+    'IBMPlexSansArabic': ['assets/fonts/IBMPlexSansArabic-Regular.ttf', 'assets/fonts/IBMPlexSansArabic-Bold.ttf'],
+    'Almarai': ['assets/fonts/Almarai-Regular.ttf', 'assets/fonts/Almarai-Bold.ttf'],
+    'ReadexPro': ['assets/fonts/ReadexPro.ttf'],
+    'LamhahArabic': ['assets/fonts/NotoNaskhArabic-Regular.ttf'],
+  };
+
+  final Set<String> _loadedFamilies = {};
+
+  /// Explicitly loads a bundled font via FontLoader so it ALWAYS renders on
+  /// Flutter Web even if the browser cached an older FontManifest.json.
+  Future<void> ensureFontLoaded(String family) async {
+    if (_loadedFamilies.contains(family)) return;
+    final files = _fontAssetFiles[family];
+    if (files == null || files.isEmpty) return;
+    try {
+      final loader = FontLoader(family);
+      for (final path in files) {
+        loader.addFont(rootBundle.load(path));
+      }
+      await loader.load();
+      _loadedFamilies.add(family);
+    } catch (_) {}
+  }
+
+  Future<void> preloadAllFonts() async {
+    await Future.wait(_fontAssetFiles.keys.map(ensureFontLoaded));
+  }
+
   Future<void> init() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final cached = prefs.getString(_prefKey);
       if (isValidFont(cached)) {
-        fontFamilyNotifier.value = cached!;
+        await ensureFontLoaded(cached!);
+        fontFamilyNotifier.value = cached;
+      } else {
+        await ensureFontLoaded(defaultFont);
       }
     } catch (_) {}
     // Refresh from Supabase in background (never blocks app boot)
@@ -137,10 +178,13 @@ class LamhahTypographyService {
           .eq('id', 'global')
           .maybeSingle();
       final remote = row?['font_family']?.toString();
-      if (isValidFont(remote) && remote != fontFamilyNotifier.value) {
-        fontFamilyNotifier.value = remote!;
-        final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_prefKey, remote);
+      if (isValidFont(remote)) {
+        await ensureFontLoaded(remote!);
+        if (remote != fontFamilyNotifier.value) {
+          fontFamilyNotifier.value = remote;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_prefKey, remote);
+        }
       }
     } catch (_) {}
   }
@@ -149,6 +193,7 @@ class LamhahTypographyService {
     if (!isValidFont(fontFamily)) {
       throw Exception('الخط المختار غير مدعوم.');
     }
+    await ensureFontLoaded(fontFamily);
     final uid = supabase.auth.currentUser?.id;
     await supabase.from('site_typography_settings').upsert({
       'id': 'global',
@@ -182,6 +227,9 @@ class _AdminArabicTypographyPageState extends State<AdminArabicTypographyPage> {
     super.initState();
     _activeFont = LamhahTypographyService.instance.fontFamilyNotifier.value;
     _previewFont = _activeFont;
+    LamhahTypographyService.instance.preloadAllFonts().then((_) {
+      if (mounted) setState(() {});
+    });
     LamhahTypographyService.instance.syncFromServer().then((_) {
       if (!mounted) return;
       final latest = LamhahTypographyService.instance.fontFamilyNotifier.value;
