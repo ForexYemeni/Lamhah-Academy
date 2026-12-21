@@ -780,7 +780,7 @@ class _AdminClinicalCalculatorsPageState extends State<AdminClinicalCalculatorsP
       final row = await supabase
           .from('academy_feature_controls')
           .select('calculators_enabled, calculators_paid')
-          .eq('id', 1)
+          .eq('id', 'global')
           .maybeSingle();
       if (row != null) {
         _enabled = row['calculators_enabled'] != false;
@@ -803,7 +803,7 @@ class _AdminClinicalCalculatorsPageState extends State<AdminClinicalCalculatorsP
         'calculators_enabled': nextEnabled,
         'calculators_paid': nextPaid,
         'updated_at': DateTime.now().toIso8601String(),
-      }).eq('id', 1);
+      }).eq('id', 'global');
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(

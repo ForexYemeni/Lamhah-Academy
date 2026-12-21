@@ -12,6 +12,8 @@ import '../../core/app_core.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
+import '../interactive_courses/ecg_mastery_page.dart';
+import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
@@ -598,6 +600,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               ],
                             ),
                           ),
+                          if (!widget.myLibraryOnly)
+                            const InteractiveCoursesSectionWidget(),
                           if (!widget.myLibraryOnly &&
                               categories.isNotEmpty) ...[
                             const SizedBox(height: 14),

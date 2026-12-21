@@ -38,5 +38,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/images/
+    - assets/images/course_covers/
+    - assets/images/ecg/
     - assets/atlas/
     - assets/atlas/organs/

@@ -15,6 +15,8 @@ class FeatureAccessState {
   final bool pdfExportPaid;
   final bool calculatorsEnabled;
   final bool calculatorsPaid;
+  final bool interactiveCoursesEnabled;
+  final bool interactiveCoursesPaid;
   final bool hasActiveDrugSub;
   final bool hasActivePdfSub;
   final bool isAdmin;
@@ -27,6 +29,8 @@ class FeatureAccessState {
     this.pdfExportPaid = false,
     this.calculatorsEnabled = true,
     this.calculatorsPaid = false,
+    this.interactiveCoursesEnabled = true,
+    this.interactiveCoursesPaid = false,
     this.hasActiveDrugSub = false,
     this.hasActivePdfSub = false,
     this.isAdmin = false,
@@ -40,6 +44,10 @@ class FeatureAccessState {
 
   bool get canUseCalculators =>
       calculatorsEnabled && (isAdmin || !calculatorsPaid || hasActiveDrugSub);
+
+  bool get canUseInteractiveCourses =>
+      interactiveCoursesEnabled &&
+      (isAdmin || !interactiveCoursesPaid || hasActiveDrugSub);
 }
 
 class FeatureAccessService {
@@ -51,6 +59,8 @@ class FeatureAccessService {
     bool pdfPaid = false;
     bool calcEnabled = true;
     bool calcPaid = false;
+    bool interactiveEnabled = true;
+    bool interactivePaid = false;
     bool hasDrugSub = false;
     bool hasPdfSub = false;
     bool isAdmin = false;
@@ -77,6 +87,8 @@ class FeatureAccessService {
         pdfPaid = ctrl['pdf_export_paid'] == true;
         calcEnabled = ctrl['calculators_enabled'] != false;
         calcPaid = ctrl['calculators_paid'] == true;
+        interactiveEnabled = ctrl['interactive_courses_enabled'] != false;
+        interactivePaid = ctrl['interactive_courses_paid'] == true;
       }
 
       final uid = supabase.auth.currentUser?.id;
@@ -111,6 +123,8 @@ class FeatureAccessService {
       pdfExportPaid: pdfPaid,
       calculatorsEnabled: calcEnabled,
       calculatorsPaid: calcPaid,
+      interactiveCoursesEnabled: interactiveEnabled,
+      interactiveCoursesPaid: interactivePaid,
       hasActiveDrugSub: hasDrugSub,
       hasActivePdfSub: hasPdfSub,
       isAdmin: isAdmin,

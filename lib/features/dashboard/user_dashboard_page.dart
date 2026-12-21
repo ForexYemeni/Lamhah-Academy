@@ -10,6 +10,8 @@ import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../calculators/clinical_calculators_page.dart';
+import '../interactive_courses/ecg_mastery_page.dart';
+import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -1688,6 +1690,15 @@ class _UserDashboardState extends State<UserDashboard> {
             pendingCount: pendingCourses,
             pendingLabel: 'بانتظار النشر',
             pageWidget: const ManageCoursesPage(isAdmin: true),
+          ),
+          _AdminSection(
+            id: 'ecg_mastery_admin',
+            title: 'إدارة الدورات التفاعلية والأسعار والتصاريح',
+            subtitle: 'إضافة دورة تفاعلية جديدة، تحديد السعر (\$ / ر.ي)، تعديل المحتوى والاختبارات، ومنح تصاريح المدربين',
+            icon: Icons.monitor_heart_rounded,
+            accent: const Color(0xFFDC2626),
+            countLabel: 'إدارة شاملة 100%',
+            pageWidget: const AdminInteractiveCoursesManagerPage(),
           ),
           _AdminSection(
             id: 'categories',
