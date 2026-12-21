@@ -807,11 +807,26 @@ class _UserDashboardState extends State<UserDashboard> {
                         style: const TextStyle(height: 1.5),
                       ),
                       const SizedBox(height: 20),
-                      ElevatedButton.icon(
-                        onPressed: () async => await supabase.auth.signOut(),
-                        style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
-                        icon: const Icon(Icons.logout),
-                        label: const Text('تسجيل الخروج'),
+                      SizedBox(
+                        width: double.infinity,
+                        child: ElevatedButton.icon(
+                          onPressed: () => openAdminWhatsAppForAltSystem(
+                            reason: _altAccess.message.isNotEmpty
+                                ? _altAccess.message
+                                : 'الحساب محظور / مقيد بجهاز آخر وأطلب مراجعة الإدارة',
+                          ),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF25D366),
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: const Icon(Icons.chat_rounded),
+                          label: const Text(
+                            'تواصل مع الإدارة عبر واتساب بضغطة واحدة',
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
+                          ),
+                        ),
                       ),
                     ],
                   ),
