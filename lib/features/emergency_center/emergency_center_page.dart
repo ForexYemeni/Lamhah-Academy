@@ -75,31 +75,30 @@ class _LamhahEmergencyCenterPageState extends State<LamhahEmergencyCenterPage>
       if (user != null) {
         final prof = await supabase
             .from('profiles')
-            .select('role, is_admin')
+            .select('role')
             .eq('id', user.id)
             .maybeSingle();
         final role = (prof?['role'] ?? '').toString().toLowerCase();
-        _isAdmin = prof?['is_admin'] == true ||
-            role == 'admin' ||
-            role == 'super_admin' ||
-            role == 'owner';
+        _isAdmin = role == 'admin' || role == 'super_admin' || role == 'owner';
 
-        // Check if full virtual_hospital is free
-        final vhCfg = await supabase
+        // Check if virtual_hospital or dept_er is set to free
+        final extraCfgs = await supabase
             .from('medical_simulation_configs')
-            .select('is_paid')
-            .eq('id', 'virtual_hospital')
-            .maybeSingle();
-        final vhIsFree = vhCfg != null && vhCfg['is_paid'] == false;
+            .select('id, is_paid')
+            .inFilter('id', ['virtual_hospital', 'dept_er']);
+        bool freeViaHospital = false;
+        for (final row in (extraCfgs as List)) {
+          if (row['is_paid'] == false) freeViaHospital = true;
+        }
 
-        if (_isAdmin || vhIsFree) {
+        if (_isAdmin || freeViaHospital) {
           _hasSub = true;
         } else {
           final sub = await supabase
               .from('medical_simulation_subscriptions')
               .select('id, status, expires_at')
               .eq('user_id', user.id)
-              .inFilter('simulation_id', ['emergency_center', 'virtual_hospital'])
+              .inFilter('simulation_id', ['emergency_center', 'virtual_hospital', 'dept_er'])
               .eq('status', 'APPROVED')
               .order('created_at', ascending: false)
               .limit(1);
