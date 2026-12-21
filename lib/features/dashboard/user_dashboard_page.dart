@@ -994,32 +994,6 @@ class _UserDashboardState extends State<UserDashboard> {
         ),
         actions: [
           IconButton(
-            tooltip: 'البحث الشامل في الأكاديمية',
-            icon: const Icon(Icons.search_rounded, color: LamhahColors.gold),
-            onPressed: () {
-              final r = (profile?['role'] ?? 'student').toString().toLowerCase();
-              final canAdminSearch =
-                  r == 'admin' || r == 'super_admin' || r == 'owner';
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (_) => LamhahGlobalSearchPage(isAdmin: canAdminSearch),
-                ),
-              );
-            },
-          ),
-          IconButton(
-            tooltip: _sectionsGridMode
-                ? 'التبديل إلى عرض القائمة'
-                : 'التبديل إلى عرض المربعات الفاخرة',
-            icon: Icon(
-              _sectionsGridMode
-                  ? Icons.view_agenda_rounded
-                  : Icons.grid_view_rounded,
-              color: LamhahColors.gold,
-            ),
-            onPressed: _toggleSectionsGridMode,
-          ),
-          IconButton(
             tooltip: 'دليل الأدوية السريري',
             icon: const Icon(Icons.medication_rounded, color: LamhahColors.gold),
             onPressed: () {
