@@ -28,9 +28,11 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
 
   List<Map<String, dynamic>> _students = [];
   List<Map<String, dynamic>> _courses = [];
+  List<Map<String, dynamic>> _interactiveCourses = [];
 
   Map<String, dynamic>? _selectedStudent;
   final Set<String> _selectedCourseIds = {};
+  final Set<String> _selectedInteractiveCourseIds = {};
   final Set<String> _selectedSimulations = {};
   bool _grantClinicalCases = false;
   bool _grantDrugGuide = false;
@@ -59,10 +61,16 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
           .select('id, title, price, status')
           .order('created_at', ascending: false)
           .limit(100);
+      final icRows = await supabase
+          .from('interactive_courses')
+          .select('id, title, price_usd')
+          .order('created_at', ascending: false)
+          .limit(50);
       if (!mounted) return;
       setState(() {
         _students = List<Map<String, dynamic>>.from(sRows as List);
         _courses = List<Map<String, dynamic>>.from(cRows as List);
+        _interactiveCourses = List<Map<String, dynamic>>.from(icRows as List);
         _loading = false;
       });
     } catch (e) {
@@ -86,6 +94,8 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
   void _selectEverything() {
     setState(() {
       _selectedCourseIds.addAll(_courses.map((c) => c['id'].toString()));
+      _selectedInteractiveCourseIds
+          .addAll(_interactiveCourses.map((c) => c['id'].toString()));
       _selectedSimulations.addAll([
         'virtual_hospital',
         'emergency_center',
@@ -100,6 +110,7 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
   void _clearSelections() {
     setState(() {
       _selectedCourseIds.clear();
+      _selectedInteractiveCourseIds.clear();
       _selectedSimulations.clear();
       _grantClinicalCases = false;
       _grantDrugGuide = false;
@@ -109,6 +120,7 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
 
   int get _totalSelectedCount =>
       _selectedCourseIds.length +
+      _selectedInteractiveCourseIds.length +
       _selectedSimulations.length +
       (_grantClinicalCases ? 1 : 0) +
       (_grantDrugGuide ? 1 : 0) +
@@ -130,6 +142,7 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
       await supabase.rpc('admin_grant_student_gift', params: {
         'p_student_id': _selectedStudent!['id'].toString(),
         'p_course_ids': _selectedCourseIds.toList(),
+        'p_interactive_course_ids': _selectedInteractiveCourseIds.toList(),
         'p_simulations': _selectedSimulations.toList(),
         'p_grant_clinical_cases': _grantClinicalCases,
         'p_grant_drug_guide': _grantDrugGuide,
@@ -378,6 +391,56 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
                         ),
                       ],
                     ),
+                  ),
+
+                  const SizedBox(height: 12),
+                  _stepTitle(
+                      'الدورات التفاعلية (${_selectedInteractiveCourseIds.length}/${_interactiveCourses.length})'),
+                  const SizedBox(height: 6),
+                  Card(
+                    child: _interactiveCourses.isEmpty
+                        ? const Padding(
+                            padding: EdgeInsets.all(14),
+                            child: Text(
+                              'لا توجد دورات تفاعلية مسجلة حالياً',
+                              style: TextStyle(color: Colors.grey),
+                            ),
+                          )
+                        : Column(
+                            children: _interactiveCourses.map((ic) {
+                              final icId = ic['id'].toString();
+                              final checked =
+                                  _selectedInteractiveCourseIds.contains(icId);
+                              return CheckboxListTile(
+                                value: checked,
+                                activeColor: _navy,
+                                secondary: const Icon(
+                                  Icons.monitor_heart_rounded,
+                                  color: _gold,
+                                ),
+                                title: Text(
+                                  (ic['title'] ?? 'دورة تفاعلية').toString(),
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 13.5),
+                                ),
+                                subtitle: Text(
+                                  'السعر: \$${ic['price_usd'] ?? 0}',
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                                onChanged: (v) {
+                                  setState(() {
+                                    if (v == true) {
+                                      _selectedInteractiveCourseIds.add(icId);
+                                    } else {
+                                      _selectedInteractiveCourseIds
+                                          .remove(icId);
+                                    }
+                                  });
+                                },
+                              );
+                            }).toList(),
+                          ),
                   ),
 
                   const SizedBox(height: 12),
