@@ -144,37 +144,82 @@ class MainActivity : Activity() {
     }
 
     private fun syncPushTokenWithSupabase() {
-        val fcmToken = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString(LamhahFirebaseMessagingService.KEY_FCM_TOKEN, null) ?: return
         if (!::webView.isInitialized) return
+        val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val fcmToken = prefs.getString(LamhahFirebaseMessagingService.KEY_FCM_TOKEN, null)
         val js = "(function(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('auth-token')!==-1){var v=JSON.parse(localStorage.getItem(k)||'{}');if(v&&v.access_token)return v.access_token;}}}catch(e){}return '';})()"
         mainHandler.post {
             try {
                 webView.evaluateJavascript(js) { raw ->
                     val jwt = raw?.trim()?.removeSurrounding("\"") ?: ""
+                    val wasLoggedIn = prefs.getBoolean(LamhahFirebaseMessagingService.KEY_IS_LOGGED_IN, false)
                     if (jwt.length > 20) {
+                        prefs.edit().putBoolean(LamhahFirebaseMessagingService.KEY_IS_LOGGED_IN, true).apply()
                         Thread {
-                            try {
-                                val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/rpc/register_push_token")
-                                val conn = (url.openConnection() as HttpURLConnection).apply {
-                                    requestMethod = "POST"
-                                    doOutput = true
-                                    connectTimeout = 5000
-                                    readTimeout = 5000
-                                    setRequestProperty("Content-Type", "application/json")
-                                    setRequestProperty("apikey", SUPABASE_ANON_KEY)
-                                    setRequestProperty("Authorization", "Bearer $jwt")
-                                }
-                                val payload = "{\"p_fcm_token\":\"$fcmToken\",\"p_platform\":\"android\"}"
-                                conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
-                                conn.responseCode
-                                conn.disconnect()
-                            } catch (_: Exception) {}
+                            if (!fcmToken.isNullOrBlank()) {
+                                try {
+                                    val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/rpc/register_push_token")
+                                    val conn = (url.openConnection() as HttpURLConnection).apply {
+                                        requestMethod = "POST"
+                                        doOutput = true
+                                        connectTimeout = 5000
+                                        readTimeout = 5000
+                                        setRequestProperty("Content-Type", "application/json")
+                                        setRequestProperty("apikey", SUPABASE_ANON_KEY)
+                                        setRequestProperty("Authorization", "Bearer $jwt")
+                                    }
+                                    val payload = "{\"p_fcm_token\":\"$fcmToken\",\"p_platform\":\"android\"}"
+                                    conn.outputStream.use { it.write(payload.toByteArray(Charsets.UTF_8)) }
+                                    conn.responseCode
+                                    conn.disconnect()
+                                } catch (_: Exception) {}
+                            }
+                            // Just signed in: alert with audible system notification for any unread notifications received while logged out
+                            if (!wasLoggedIn) {
+                                alertUnreadOnSignIn(jwt)
+                            }
                         }.start()
+                    } else {
+                        // Logged out: strictly block external push notifications until next sign-in
+                        prefs.edit().putBoolean(LamhahFirebaseMessagingService.KEY_IS_LOGGED_IN, false).apply()
                     }
                 }
             } catch (_: Exception) {}
         }
+    }
+
+    private fun alertUnreadOnSignIn(jwt: String) {
+        try {
+            val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/notifications?is_read=eq.false&order=created_at.desc&limit=5&select=id,title,body")
+            val conn = (url.openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 5000
+                readTimeout = 5000
+                setRequestProperty("apikey", SUPABASE_ANON_KEY)
+                setRequestProperty("Authorization", "Bearer $jwt")
+            }
+            if (conn.responseCode in 200..299) {
+                val text = conn.inputStream.bufferedReader().use { it.readText() }
+                val arr = org.json.JSONArray(text)
+                if (arr.length() > 0) {
+                    val latest = arr.getJSONObject(0)
+                    val title = latest.optString("title", "إشعارات جديدة من أكاديمية لمحة")
+                    val body = latest.optString("body", "")
+                    val summaryTitle = if (arr.length() > 1) {
+                        "$title (+${arr.length() - 1} إشعارات أخرى)"
+                    } else {
+                        title
+                    }
+                    LamhahFirebaseMessagingService.showSystemNotification(
+                        this,
+                        summaryTitle,
+                        body,
+                        notifId = 9001
+                    )
+                }
+            }
+            conn.disconnect()
+        } catch (_: Exception) {}
     }
 
     private fun syncCentralSettingsAsync() {
