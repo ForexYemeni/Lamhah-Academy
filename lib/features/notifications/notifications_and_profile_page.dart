@@ -62,8 +62,90 @@ class _NotificationsPageState extends State<NotificationsPage> {
           .from('notifications')
           .update({'is_read': true})
           .eq('id', item['id'].toString());
-      await loadNotifications();
+      if (mounted) {
+        setState(() {
+          item['is_read'] = true;
+        });
+      }
     } catch (_) {}
+  }
+
+  Future<void> deleteOne(Map<String, dynamic> item) async {
+    final id = item['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    try {
+      await supabase.from('notifications').delete().eq('id', id);
+      if (!mounted) return;
+      setState(() {
+        notifications.removeWhere((n) => n['id']?.toString() == id);
+      });
+      showMessage(context, 'تم حذف الإشعار');
+    } catch (_) {
+      if (!mounted) return;
+      showMessage(context, 'تعذر حذف الإشعار', isError: true);
+    }
+  }
+
+  Future<void> deleteAll() async {
+    if (notifications.isEmpty) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('حذف جميع الإشعارات'),
+          content: const Text('هل أنت متأكد من حذف جميع الإشعارات نهائياً؟'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: Colors.red.shade700),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('حذف الكل'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirmed != true) return;
+    try {
+      final uid = supabase.auth.currentUser!.id;
+      await supabase.from('notifications').delete().eq('recipient_id', uid);
+      if (!mounted) return;
+      setState(() => notifications.clear());
+      showMessage(context, 'تم حذف جميع الإشعارات بنجاح');
+    } catch (_) {
+      if (!mounted) return;
+      showMessage(context, 'تعذر حذف الإشعارات', isError: true);
+    }
+  }
+
+  Future<void> _openNotificationDetail(Map<String, dynamic> item) async {
+    await markOneRead(item);
+    if (!mounted) return;
+    final deleted = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => NotificationDetailPage(
+          notification: Map<String, dynamic>.from(item),
+          onDelete: () async {
+            await supabase
+                .from('notifications')
+                .delete()
+                .eq('id', item['id'].toString());
+          },
+        ),
+      ),
+    );
+    if (deleted == true && mounted) {
+      setState(() {
+        notifications.removeWhere(
+            (n) => n['id']?.toString() == item['id']?.toString());
+      });
+      showMessage(context, 'تم حذف الإشعار');
+    }
   }
 
   @override
@@ -76,10 +158,16 @@ class _NotificationsPageState extends State<NotificationsPage> {
         title: const Text('الإشعارات'),
         actions: [
           if (unreadCount > 0)
-            TextButton.icon(
+            IconButton(
+              tooltip: 'تحديد الكل كمقروء',
               onPressed: markAllRead,
-              icon: const Icon(Icons.done_all, size: 18),
-              label: const Text('تحديد الكل كمقروء'),
+              icon: const Icon(Icons.done_all_rounded),
+            ),
+          if (notifications.isNotEmpty)
+            IconButton(
+              tooltip: 'حذف جميع الإشعارات',
+              onPressed: deleteAll,
+              icon: Icon(Icons.delete_sweep_rounded, color: Colors.red.shade700),
             ),
         ],
       ),
@@ -114,7 +202,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               : const Color(0xFFF0F6FF),
                           margin: const EdgeInsets.only(bottom: 10),
                           child: ListTile(
-                            onTap: () => markOneRead(item),
+                            onTap: () => _openNotificationDetail(item),
                             leading: CircleAvatar(
                               backgroundColor: isRead
                                   ? LamhahColors.softBlue
@@ -132,12 +220,25 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                     : FontWeight.bold,
                               ),
                             ),
+                            trailing: IconButton(
+                              tooltip: 'حذف الإشعار',
+                              icon: Icon(
+                                Icons.delete_outline_rounded,
+                                color: Colors.red.shade400,
+                                size: 22,
+                              ),
+                              onPressed: () => deleteOne(item),
+                            ),
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 if (body.isNotEmpty) ...[
                                   const SizedBox(height: 4),
-                                  Text(body),
+                                  Text(
+                                    body,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
                                 ],
                                 const SizedBox(height: 4),
                                 Text(
@@ -154,6 +255,211 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       },
                     ),
             ),
+    );
+  }
+}
+
+class NotificationDetailPage extends StatefulWidget {
+  final Map<String, dynamic> notification;
+  final Future<void> Function() onDelete;
+
+  const NotificationDetailPage({
+    super.key,
+    required this.notification,
+    required this.onDelete,
+  });
+
+  @override
+  State<NotificationDetailPage> createState() => _NotificationDetailPageState();
+}
+
+class _NotificationDetailPageState extends State<NotificationDetailPage> {
+  bool _deleting = false;
+
+  Future<void> _handleDelete() async {
+    if (_deleting) return;
+    setState(() => _deleting = true);
+    try {
+      await widget.onDelete();
+      if (!mounted) return;
+      Navigator.pop(context, true);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _deleting = false);
+      showMessage(context, 'تعذر حذف الإشعار', isError: true);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = (widget.notification['title'] ?? 'إشعار').toString();
+    final body = (widget.notification['body'] ?? '').toString();
+    final createdAt = formatDateAr(widget.notification['created_at']);
+    final type = (widget.notification['type'] ?? 'general').toString();
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: LamhahColors.scaffoldBg,
+        appBar: AppBar(
+          title: const Text('تفاصيل الإشعار'),
+          backgroundColor: LamhahColors.navy,
+          foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              tooltip: 'حذف الإشعار',
+              onPressed: _deleting ? null : _handleDelete,
+              icon: const Icon(Icons.delete_outline_rounded),
+            ),
+          ],
+        ),
+        body: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [LamhahColors.navy, Color(0xFF1D4F8C)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(
+                  color: LamhahColors.gold.withValues(alpha: 0.6),
+                  width: 1.3,
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.14),
+                          shape: BoxShape.circle,
+                        ),
+                        child: const Icon(
+                          Icons.notifications_active_rounded,
+                          color: LamhahColors.gold,
+                          size: 26,
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              title,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 18,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              createdAt,
+                              style: const TextStyle(
+                                color: Color(0xFFCFE2FF),
+                                fontSize: 12.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFE3EAF4)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'نص الإشعار',
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black45,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    body.isNotEmpty ? body : title,
+                    style: const TextStyle(
+                      fontSize: 15.5,
+                      height: 1.7,
+                      color: LamhahColors.navy,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  const Divider(),
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      const Icon(Icons.label_outline_rounded,
+                          size: 17, color: Colors.black45),
+                      const SizedBox(width: 6),
+                      Text(
+                        'التصنيف: $type',
+                        style: const TextStyle(
+                            fontSize: 12.5, color: Colors.black54),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.red.shade700,
+                      side: BorderSide(color: Colors.red.shade300),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: _deleting ? null : _handleDelete,
+                    icon: const Icon(Icons.delete_outline_rounded),
+                    label: Text(_deleting ? 'جاري الحذف...' : 'حذف الإشعار'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: LamhahColors.navy,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                    onPressed: () => Navigator.pop(context, false),
+                    icon: const Icon(Icons.arrow_back_rounded),
+                    label: const Text('العودة للإشعارات'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     );
   }
 }
