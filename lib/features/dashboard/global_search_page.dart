@@ -75,7 +75,7 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         keywords: 'طوارئ انعاش emergency er trauma',
         icon: Icons.emergency_rounded,
         color: const Color(0xFFDC2626),
-        builder: () => const EmergencyCenterPage(),
+        builder: () => const LamhahEmergencyCenterPage(),
       ),
       _QuickShortcut(
         title: 'محاكي العناية المركزة ICU',
@@ -83,7 +83,7 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         keywords: 'عناية مركزة icu ventilator',
         icon: Icons.monitor_heart_rounded,
         color: const Color(0xFF7C3AED),
-        builder: () => const IcuSimulationCenterPage(),
+        builder: () => const LamhahIcuSimulationCenterPage(),
       ),
       _QuickShortcut(
         title: 'محاكي الحالات السريرية',
