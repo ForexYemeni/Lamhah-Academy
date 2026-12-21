@@ -71,21 +71,24 @@ class _LamhahIcuSimulationCenterPageState
         if (_isAdmin) {
           _hasPaidAccess = true;
         } else {
-          // Server-side verification against existing subscription tables
-          final sub = await supabase
-              .from('user_feature_subscriptions')
-              .select('id, status')
+          // Server-side verification against independent simulation subscriptions + expiry
+          final icuSub = await supabase
+              .from('medical_simulation_subscriptions')
+              .select('id, status, expires_at')
               .eq('user_id', user.id)
-              .eq('status', 'active')
+              .eq('simulation_id', 'icu_simulation')
+              .eq('status', 'APPROVED')
+              .order('created_at', ascending: false)
               .limit(1);
-          final ccSub = await supabase
-              .from('clinical_cases_subscriptions')
-              .select('id, status')
-              .eq('user_id', user.id)
-              .eq('status', 'approved')
-              .limit(1);
-          _hasPaidAccess =
-              (sub as List).isNotEmpty || (ccSub as List).isNotEmpty;
+          final list = icuSub as List;
+          if (list.isNotEmpty) {
+            final exp = list.first['expires_at'] != null
+                ? DateTime.tryParse(list.first['expires_at'].toString())
+                : null;
+            _hasPaidAccess = exp == null || exp.isAfter(DateTime.now());
+          } else {
+            _hasPaidAccess = false;
+          }
         }
       }
     } catch (_) {}
