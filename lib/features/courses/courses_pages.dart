@@ -4022,29 +4022,6 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                         ],
                       ),
                     ),
-                    if (currentIndex < widget.lessons.length - 1 &&
-                        _isIndexUnlocked(currentIndex + 1)) ...[
-                      const SizedBox(width: 8),
-                      FilledButton.icon(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: LamhahColors.gold,
-                          foregroundColor: LamhahColors.navy,
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 12,
-                            vertical: 10,
-                          ),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: () => _switchToIndex(currentIndex + 1),
-                        icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                        label: const Text(
-                          'التالي',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ],
                   ],
                 ),
               )
