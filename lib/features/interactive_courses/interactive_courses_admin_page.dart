@@ -1303,7 +1303,7 @@ class _DynamicInteractiveCoursePageState
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
+    _tabs = TabController(length: 5, vsync: this);
   }
 
   @override
@@ -1333,6 +1333,7 @@ class _DynamicInteractiveCoursePageState
           unselectedLabelColor: Colors.white70,
           tabs: [
             Tab(text: 'المنهج (${mods.length})'),
+            const Tab(text: 'الخرائط والمحاكاة'),
             Tab(text: 'الحالات (${cases.length})'),
             Tab(text: 'البطاقات (${cards.length})'),
             Tab(text: 'الاختبار (${exam.length})'),
@@ -1386,6 +1387,7 @@ class _DynamicInteractiveCoursePageState
                     );
                   },
                 ),
+          _buildMindMapAndSimulatorTab(),
           _buildCasesList(cases),
           cards.isEmpty
               ? const Center(child: Text('لم تتم إضافة بطاقات استذكار بعد.'))
@@ -1440,6 +1442,155 @@ class _DynamicInteractiveCoursePageState
           _buildQuizList(exam, _examPicked, 'لم تتم إضافة أسئلة اختبار بعد.'),
         ],
       ),
+    );
+  }
+
+  int _simIdx = 0;
+
+  Widget _buildMindMapAndSimulatorTab() {
+    final slug = (widget.course['slug'] ?? '').toString();
+    final List<Map<String, dynamic>> mindMapNodes;
+    final List<Map<String, String>> simScenarios;
+    String simTitle;
+
+    if (slug == 'clinical-lab-mastery') {
+      simTitle = '🧪 محاكي تحليل ABG والشوارد الحي';
+      mindMapNodes = [
+        {'title': '🩸 CBC & الأنيميا', 'color': 0xFFB91C1C, 'items': ['MCV < 80: IDA (↓Ferritin, ↑RDW) vs Thalassemia (Mentzer < 13)', 'MCV 80–100: Retics > 2% (انحلال/نزف) vs < 2% (نخاع/كلى)', 'MCV > 100: B12 (↑MMA) vs Folate (MMA طبيعي)']},
+        {'title': '🫁 ABG في 5 خطوات', 'color': 0xFF0369A1, 'items': ['pH < 7.35 Acidemia | > 7.45 Alkalemia', 'ROME: تنفسي عكسي | استقلابي طردي', 'AG = Na - (Cl+HCO3) | Winter: (1.5×HCO3)+8±2']},
+        {'title': '🩺 الكلى والكبد والشوارد', 'color': 0xFF0F766E, 'items': ['Prerenal: BUN/Cr > 20, FENa < 1% | ATN: FENa > 2%, Muddy casts', 'Cholestatic: ↑ALP + ↑GGT | Synthetic: PT/INR الأسرع', 'Hyperkalemia ECG → Calcium Gluconate IV فوراً!']},
+      ];
+      simScenarios = [
+        {'label': 'DKA (HAGMA)', 'input': 'pH 7.16 • PaCO2 23 • HCO3 10 • Na 130 • Cl 94', 'result': 'AG = 26 (HAGMA) • Winter = 23±2 (معاوضة مثالية) • العلاج: سوائل + أنسولين + مراقبة K+.'},
+        {'label': 'Hyperkalemia', 'input': 'K+ 7.2 mEq/L • Peaked T waves + Wide QRS', 'result': '1) Calcium Gluconate 10% IV فوراً\n2) Insulin 10U + D50%\n3) Albuterol + غسيل كلى.'},
+        {'label': 'Prerenal AKI', 'input': 'Cr 2.6 • BUN 68 • UNa 12 • FENa 0.4%', 'result': 'BUN/Cr = 26:1 (>20) + FENa < 1% = Prerenal AKI • العلاج: تعويض سوائل وريدية فوري.'},
+      ];
+    } else if (slug == 'er-icu-algorithms') {
+      simTitle = '🚨 محاكي قرارات الطوارئ والعناية المركزة (ACLS / Shock)';
+      mindMapNodes = [
+        {'title': '⚡ ACLS السريع', 'color': 0xFFB91C1C, 'items': ['VF/pVT: صدمة 200J ← CPR دقيقتين ← Epinephrine ← Amiodarone 300mg', 'Asystole/PEA: لا صدمة! CPR + Epinephrine + 5 H\'s & 5 T\'s', 'Post-ROSC: SpO2 92–98% • MAP ≥ 65 • ECG/PCI']},
+        {'title': '💉 الصدمات والرافعات', 'color': 0xFF7C2D12, 'items': ['Septic Shock: 30 mL/kg + مضادات خلال ساعة + Norepinephrine', 'Anaphylaxis: Epinephrine 0.3–0.5 mg IM في الفخذ فوراً', 'Tension Pneumothorax: Needle Decompression بدون انتظار الأشعة']},
+        {'title': '🫁 جهاز التنفس (ARDS)', 'color': 0xFF0369A1, 'items': ['Vt = 6 mL/kg IBW | Pplat < 30 cmH2O', 'PaO2/FiO2 < 150 → Prone Positioning 16h/day', 'COPD + pH < 7.35 → BiPAP كخط أول']},
+      ];
+      simScenarios = [
+        {'label': 'VF Arrest', 'input': 'بلا نبض • المونيتور: Ventricular Fibrillation', 'result': 'صدمة 200J فوراً ← CPR دقيقتين ← Epinephrine 1mg IV بعد الصدمة 2 ← Amiodarone 300mg بعد الصدمة 3.'},
+        {'label': 'Unstable VT', 'input': 'HR 186 • BP 74/48 • ألم صدري + تشوش وعي', 'result': 'صدم كهربائي متزامن فوري (Synchronized Cardioversion 100J) — لا تؤخر للأدوية!'},
+        {'label': 'Septic Shock', 'input': 'BP 76/44 • Lactate 4.8 • Temp 39.2', 'result': 'Hour-1 Bundle: مزرعتي دم ← مضادات واسعة فوراً ← 30 mL/kg سوائل ← Norepinephrine (MAP ≥ 65).'},
+      ];
+    } else if (slug == 'clinical-pharmacy-mastery') {
+      simTitle = '💊 محاكي فحص الوصفة الطبية وكشف الأخطاء القاتلة';
+      mindMapNodes = [
+        {'title': '⚠️ تداخلات قاتلة', 'color': 0xFFB91C1C, 'items': ['Warfarin + Bactrim/Metronidazole → نزيف قاتل (↑↑INR)', 'Simvastatin + Clarithromycin → Rhabdomyolysis', 'Nitrates + Sildenafil → هبوط ضغط قاتل خلال دقائق']},
+        {'title': '🩺 الكلى والحمل والأطفال', 'color': 0xFF0F766E, 'items': ['eGFR < 30: أوقف Metformin و Nitrofurantoin و NSAIDs', 'الحمل: ممنوع ACEi/ARB و Warfarin و Isotretinoin و Valproate', 'الأطفال: ممنوع Aspirin (Reye) و Codeine < 12 سنة']},
+        {'title': '🚨 High-Alert (ISMP)', 'color': 0xFF1D4ED8, 'items': ['Methotrexate للروماتويد: أسبوعياً فقط وليس يومياً!', 'KCl IV: ممنوع IV Push أبداً — تسريب بطيء مخفّف', 'Triple Whammy: ACEi/ARB + Diuretic + NSAID = AKI']},
+      ];
+      simScenarios = [
+        {'label': 'خطأ Methotrexate', 'input': 'Methotrexate 15 mg يومياً لالتهاب المفاصل الروماتويدي', 'result': '🚨 خطأ قاتل! يجب إيقاف الصرف فوراً وتعديله إلى مرة واحدة أسبوعياً فقط.'},
+        {'label': 'خطأ Warfarin', 'input': 'Warfarin 5 mg + TMP-SMX (Bactrim) لالتهاب مسالك', 'result': '🚨 تداخل CYP2C9 شديد يرفع INR للنزف! استبدل المضاد ببديل آمن أو خفّض Warfarin وراقب INR.'},
+        {'label': 'خطأ الحمل', 'input': 'Lisinopril 10 mg لمريضة حامل في الأسبوع 16', 'result': '🚨 ماسخ للجنين (Teratogen)! استبدله فوراً بـ Labetalol أو Nifedipine ER أو Methyldopa.'},
+      ];
+    } else {
+      simTitle = '🦠 محاكي اختيار المضاد الحيوي التجريبي (Antibiotics Selector)';
+      mindMapNodes = [
+        {'title': '🛡️ تغطية MRSA', 'color': 0xFFB91C1C, 'items': ['IV: Vancomycin • Linezolid • Daptomycin (ممنوع للرئة!) • Ceftaroline', 'PO: Doxycycline • TMP-SMX • Clindamycin • Linezolid', 'MSSA في الدم: Cefazolin أفضل وأكثر إنقاذاً من Vancomycin!']},
+        {'title': '🎯 تغطية Pseudomonas', 'color': 0xFF0369A1, 'items': ['Tazocin • Cefepime • Ceftazidime • Meropenem/Imipenem', 'فموياً: Ciprofloxacin و Levofloxacin فقط', 'حساسية بنسلين شديدة: Aztreonam آمن 100%']},
+        {'title': '📋 البروتوكولات الذهبية', 'color': 0xFF0F766E, 'items': ['CAP منوّم: Ceftriaxone + Azithromycin', 'السحايا (>50 سنة): Vancomycin + Ceftriaxone + Ampicillin + Dex', 'C. difficile: Oral Vancomycin أو Fidaxomicin']},
+      ];
+      simScenarios = [
+        {'label': 'CAP منوّم', 'input': 'التهاب رئوي مكتسب من المجتمع — جناح باطني', 'result': 'Ceftriaxone IV + Azithromycin (يغطي Strep pneumoniae + Atypicals).'},
+        {'label': 'Meningitis >50y', 'input': 'مريض عمره 62 عاماً بحمى وتصلب رقبة', 'result': 'Vancomycin + Ceftriaxone 2g q12h + Ampicillin (لـ Listeria) + Dexamethasone.'},
+        {'label': 'C. difficile', 'input': 'إسهال مائي شديد بعد Clindamycin', 'result': 'Oral Vancomycin 125 mg QID لمدة 10 أيام (أو Fidaxomicin) — وليس IV Vancomycin!'},
+      ];
+    }
+
+    final activeSim = simScenarios[_simIdx % simScenarios.length];
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        // Interactive Clinical Simulator Card
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [Color(0xFF07162B), Color(0xFF0F2A43)]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: LamhahColors.gold, width: 1.5),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(simTitle, style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15.5)),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (int i = 0; i < simScenarios.length; i++)
+                    ChoiceChip(
+                      label: Text(simScenarios[i]['label']!),
+                      selected: _simIdx == i,
+                      selectedColor: LamhahColors.gold,
+                      onSelected: (_) => setState(() => _simIdx = i),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text('📊 المعطيات: ${activeSim['input']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, height: 1.5)),
+              ),
+              const SizedBox(height: 8),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF064E3B),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFF10B981)),
+                ),
+                child: Text('✅ القرار السريري الفوري:\n${activeSim['result']}', style: const TextStyle(color: Colors.white, height: 1.6, fontWeight: FontWeight.w700)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Text('🧠 الخريطة الذهبية التفاعلية (Mind Map)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: LamhahColors.navy)),
+        const SizedBox(height: 10),
+        for (final node in mindMapNodes) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Color(node['color'] as int).withValues(alpha: 0.4), width: 1.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(node['title'] as String, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5, color: Color(node['color'] as int))),
+                const SizedBox(height: 8),
+                for (final item in (node['items'] as List<String>))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('• ', style: TextStyle(fontWeight: FontWeight.w900, color: Color(node['color'] as int))),
+                        Expanded(child: Text(item, style: const TextStyle(height: 1.5, fontSize: 13.2))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
