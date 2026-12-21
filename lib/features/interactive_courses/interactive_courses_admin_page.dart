@@ -16,9 +16,22 @@ class InteractiveCoursesSectionWidget extends StatefulWidget {
 
 class _InteractiveCoursesSectionWidgetState
     extends State<InteractiveCoursesSectionWidget> {
-  bool _loading = true;
+  static const Map<String, dynamic> _defaultEcgCourse = {
+    'slug': 'ecg-mastery',
+    'title': 'إتقان قراءة تخطيط القلب التفاعلي (ECG Mastery)',
+    'subtitle':
+        'دورة شاملة 100%: 7 وحدات سريرية + محاكي مونيتور حي لـ 10 نظم قلبية + 5 حالات طوارئ + 10 بطاقات + اختبار نهائي من 15 سؤالاً',
+    'category': 'القلب والطوارئ',
+    'cover_asset': 'assets/images/course_covers/ecg_mastery.png',
+    'is_paid': false,
+    'price_usd': 0,
+    'price_yer': 0,
+    'is_published': true,
+    'built_in_key': 'ecg_mastery',
+  };
+
   bool _enabled = true;
-  List<Map<String, dynamic>> _courses = [];
+  List<Map<String, dynamic>> _courses = [_defaultEcgCourse];
 
   @override
   void initState() {
@@ -36,10 +49,13 @@ class _InteractiveCoursesSectionWidgetState
             .select()
             .eq('is_published', true)
             .order('created_at', ascending: true);
-        _courses = List<Map<String, dynamic>>.from(rows as List);
+        final list = List<Map<String, dynamic>>.from(rows as List);
+        if (list.isNotEmpty) {
+          _courses = list;
+        }
       }
     } catch (_) {}
-    if (mounted) setState(() => _loading = false);
+    if (mounted) setState(() {});
   }
 
   String _priceLabel(Map<String, dynamic> c) {
@@ -54,7 +70,7 @@ class _InteractiveCoursesSectionWidgetState
 
   @override
   Widget build(BuildContext context) {
-    if (_loading || !_enabled || _courses.isEmpty) {
+    if (!_enabled || _courses.isEmpty) {
       return const SizedBox.shrink();
     }
     return Column(
