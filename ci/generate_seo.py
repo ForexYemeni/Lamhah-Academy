@@ -176,11 +176,74 @@ def main():
   </url>"""
     ]
 
+    # Also fetch published interactive courses & include major medical simulation centers
+    extra_items = []
+    try:
+        ic_url = (
+            f"{sb_url}/rest/v1/interactive_courses"
+            "?select=id,slug,title,subtitle,category,updated_at,created_at"
+            "&is_published=eq.true"
+        )
+        req = urllib.request.Request(
+            ic_url,
+            headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}"},
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            ic_rows = json.loads(resp.read().decode("utf-8"))
+        for r in ic_rows:
+            extra_items.append({
+                "id": r.get("id", ""),
+                "slug": r.get("slug", ""),
+                "title": r.get("title", ""),
+                "description": r.get("subtitle") or r.get("title") or "",
+                "level": r.get("category") or "دورة طبية تفاعلية",
+                "updated_at": r.get("updated_at") or r.get("created_at") or today,
+            })
+    except Exception as exc:
+        print(f"[SEO] Note: could not fetch interactive_courses ({exc})")
+
+    extra_items.extend([
+        {
+            "id": "lamhah-virtual-hospital",
+            "slug": "lamhah-virtual-hospital",
+            "title": "مستشفى لمحة التفاعلي المتكامل — LAMHAH VIRTUAL HOSPITAL",
+            "description": "أكبر منظومة محاكاة طبية تفاعلية في أكاديمية لمحة: 12 قسماً طبياً مترابطاً (ER, ICU, CCU, PICU, NICU, OR, التخدير، المختبر، الأشعة، التنويم، الصيدلية، الأمراض المعدية) مع خرائط الفرز والمسارات ورحلة المريض بين الأقسام.",
+            "level": "محاكاة طبية متقدمة",
+            "updated_at": today,
+        },
+        {
+            "id": "lamhah-emergency-center",
+            "slug": "lamhah-emergency-center",
+            "title": "مركز لمحة المتقدم للإنعاش والطوارئ — LAMHAH EMERGENCY CENTER",
+            "description": "غرفة طوارئ وإنعاش تفاعلية بـ 14 حالة سريرية عبر 7 مجموعات، شاشة مراقبة حية مع ECG وGCS، مختبر، أشعة EFAST/CT/CXR، ومساعد LAMHAH CLINICAL AI.",
+            "level": "محاكاة الطوارئ والإنعاش",
+            "updated_at": today,
+        },
+        {
+            "id": "lamhah-icu-simulation",
+            "slug": "lamhah-icu-simulation",
+            "title": "مركز لمحة لمحاكاة العناية المركزة — LAMHAH ICU SIMULATION CENTER",
+            "description": "غرفة عناية مركزة تفاعلية بمريض حرج، جهاز مراقبة حي ECG، جهاز تنفس صناعي، مختبر ABG، وتقييم ABCDE عبر 12 سيناريو سريري.",
+            "level": "محاكاة العناية المركزة",
+            "updated_at": today,
+        },
+        {
+            "id": "lamhah-clinical-cases",
+            "slug": "lamhah-clinical-cases",
+            "title": "محاكي الحالات السريرية العالمي — Clinical Cases Simulator",
+            "description": "50 حالة سريرية فريدة عبر 10 تخصصات طبية مع جهاز مراقبة حي ECG+Pleth، تشخيص تفريقي، وأدوية بالجرعات.",
+            "level": "محاكاة التخصصات الطبية",
+            "updated_at": today,
+        },
+    ])
+
+    seen_slugs = set()
     generated = 0
-    for c in courses:
+    for c in list(courses) + extra_items:
         slug = (c.get("slug") or c.get("id") or "").strip()
-        if not slug or "/" in slug:
+        if not slug or "/" in slug or slug in seen_slugs:
             continue
+        seen_slugs.add(slug)
         out_file = COURSES_DIR / f"{slug}.html"
         out_file.write_text(render_course_html(c), encoding="utf-8")
         lastmod = safe_date(c.get("updated_at") or c.get("created_at") or today)
