@@ -13,6 +13,7 @@ import '../calculators/clinical_calculators_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart';
+import '../icu_simulation/icu_simulation_center_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -1709,6 +1710,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF0F766E),
             countLabel: '10 تخصصات طبية',
             pageWidget: const AdminClinicalCasesControlPage(),
+          ),
+          _AdminSection(
+            id: 'icu_simulation_admin',
+            title: 'ICU SIMULATION MANAGEMENT',
+            subtitle: 'إدارة مركز لمحة لمحاكاة العناية المركزة والسيناريوهات الـ 12 وصلاحيات الوصول',
+            icon: Icons.monitor_heart_rounded,
+            accent: const Color(0xFF123B70),
+            countLabel: '12 سيناريو ICU',
+            pageWidget: const AdminIcuSimulationManagementPage(),
           ),
           _AdminSection(
             id: 'categories',

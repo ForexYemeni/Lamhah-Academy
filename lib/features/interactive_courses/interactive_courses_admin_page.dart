@@ -9,6 +9,7 @@ import '../subscriptions/feature_subscriptions_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart';
+import '../icu_simulation/icu_simulation_center_page.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -94,6 +95,56 @@ class _InteractiveCoursesSectionWidgetState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 14),
+        // LAMHAH ICU SIMULATION CENTER Banner
+        InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const LamhahIcuSimulationCenterPage()),
+          ),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF123B70), Color(0xFF2475B9), Color(0xFF0A2548)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: const Color(0xFFE7C77A), width: 1.8),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE7C77A).withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.monitor_heart_rounded, color: Color(0xFFE7C77A), size: 30),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '🏥 LAMHAH ICU SIMULATION CENTER',
+                        style: TextStyle(color: Color(0xFFE7C77A), fontWeight: FontWeight.w900, fontSize: 14.5),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        'غرفة عناية مركزة افتراضية • 12 سيناريو حرج • جهاز التنفس • مختبر ABG • حاسبة التسريب',
+                        style: TextStyle(color: Colors.white, fontSize: 11.5, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFE7C77A), size: 18),
+              ],
+            ),
+          ),
+        ),
         // Luxury 500 Clinical Cases Simulator Banner
         InkWell(
           onTap: () => Navigator.of(context).push(
