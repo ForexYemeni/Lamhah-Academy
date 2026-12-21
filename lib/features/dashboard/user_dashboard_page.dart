@@ -9,6 +9,7 @@ import '../../core/perf_cache.dart';
 import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
 import '../payments/admin_unified_payments_page.dart';
+import '../admin/admin_gift_access_page.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -98,11 +99,52 @@ class _UserDashboardState extends State<UserDashboard> {
     setState(() => _altAccess = res);
   }
 
+  bool _giftDialogShown = false;
+
+  Future<void> _checkPendingAdminGift() async {
+    if (_giftDialogShown) return;
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final rows = await supabase
+          .from('notifications')
+          .select('id, title, body')
+          .eq('recipient_id', uid)
+          .eq('type', 'admin_gift')
+          .eq('is_read', false)
+          .order('created_at', ascending: false)
+          .limit(1);
+      final list = List<Map<String, dynamic>>.from(rows);
+      if (list.isEmpty || !mounted) return;
+      _giftDialogShown = true;
+      final gift = list.first;
+      await showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (ctx) => StudentGiftFireworksDialog(
+          title: (gift['title'] ?? '🎁 هدية خاصة من إدارة أكاديمية لمحة!').toString(),
+          body: (gift['body'] ?? '').toString(),
+          onClaim: () async {
+            Navigator.pop(ctx);
+            try {
+              await supabase
+                  .from('notifications')
+                  .update({'is_read': true})
+                  .eq('id', gift['id'].toString());
+            } catch (_) {}
+            loadProfile();
+          },
+        ),
+      );
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
     _loadSectionsGridMode();
     loadProfile();
+    _checkPendingAdminGift();
     _checkForUpdate();
     _checkAltSystem();
     // Periodic check every 20 seconds for account status & Alt System trial/lock
@@ -3409,26 +3451,6 @@ class _StaffDashboardCard extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(14),
               ),
-              child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 30),
-            ),
-            const SizedBox(width: 16),
-            const Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('لوحة الموظفين',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-                SizedBox(height: 4),
-                Text('المهام، الإحصائيات، الرواتب، والصلاحيات الموكلة إليك',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
-              ]),
-            ),
-            const Icon(Icons.arrow_forward_rounded, color: Colors.white),
-          ]),
-        ),
-      ),
-    );
-  }
-}
-          ),
               child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 30),
             ),
             const SizedBox(width: 16),
