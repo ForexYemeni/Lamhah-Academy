@@ -119,7 +119,10 @@ class LamhahApp extends StatelessWidget {
       builder: (context, child) {
         return Directionality(
           textDirection: TextDirection.rtl,
-          child: child ?? const SizedBox.shrink(),
+          child: DefaultTextStyle.merge(
+            style: TextStyle(fontFamily: activeFont),
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       onGenerateRoute: (settings) {
