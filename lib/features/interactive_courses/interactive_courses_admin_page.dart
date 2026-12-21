@@ -8,8 +8,7 @@ import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
-import '../clinical_cases/clinical_cases_simulator_page.dart';
-import '../icu_simulation/icu_simulation_center_page.dart';
+import '../simulations/lamhah_simulation_platform_page.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -94,103 +93,45 @@ class _InteractiveCoursesSectionWidgetState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 14),
-        // LAMHAH ICU SIMULATION CENTER Banner
+        const SizedBox(height: 10),
+        // Compact Unified Entry to LAMHAH MEDICAL SIMULATIONS
         InkWell(
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const LamhahIcuSimulationCenterPage()),
+            MaterialPageRoute(builder: (_) => const LamhahMedicalSimulationsPage()),
           ),
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(16),
           child: Container(
             margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF123B70), Color(0xFF2475B9), Color(0xFF0A2548)],
+                colors: [Color(0xFF123B70), Color(0xFF2475B9)],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: const Color(0xFFE7C77A), width: 1.8),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE7C77A), width: 1.5),
             ),
-            child: Row(
+            child: const Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE7C77A).withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.monitor_heart_rounded, color: Color(0xFFE7C77A), size: 30),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
+                Icon(Icons.monitor_heart_rounded, color: Color(0xFFE7C77A), size: 26),
+                SizedBox(width: 10),
+                Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '🏥 LAMHAH ICU SIMULATION CENTER',
-                        style: TextStyle(color: Color(0xFFE7C77A), fontWeight: FontWeight.w900, fontSize: 14.5),
+                        'LAMHAH MEDICAL SIMULATIONS — المحاكاة الطبية التفاعلية',
+                        style: TextStyle(color: Color(0xFFE7C77A), fontWeight: FontWeight.w900, fontSize: 13),
                       ),
-                      SizedBox(height: 4),
                       Text(
-                        'غرفة عناية مركزة افتراضية • 12 سيناريو حرج • جهاز التنفس • مختبر ABG • حاسبة التسريب',
-                        style: TextStyle(color: Colors.white, fontSize: 11.5, height: 1.4),
+                        'ICU • الحالات السريرية • جهاز التنفس • ABG • حاسبة التسريب',
+                        style: TextStyle(color: Colors.white, fontSize: 11),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFE7C77A), size: 18),
-              ],
-            ),
-          ),
-        ),
-        // Luxury 500 Clinical Cases Simulator Banner
-        InkWell(
-          onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (_) => const ClinicalCasesSimulatorPage()),
-          ),
-          borderRadius: BorderRadius.circular(20),
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 14),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF064E3B), Color(0xFF0F2A43), Color(0xFF07162B)],
-                begin: Alignment.topRight,
-                end: Alignment.bottomLeft,
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: LamhahColors.gold, width: 1.6),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: LamhahColors.gold.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: const Icon(Icons.medical_services_rounded, color: LamhahColors.gold, size: 30),
-                ),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        '🏥 محاكي 500 حالة سريرية عالمي',
-                        style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15.5),
-                      ),
-                      SizedBox(height: 4),
-                      Text(
-                        '10 تخصصات طبية • شاشة مونيتور حية • التشخيص والأدوية والجرعات والتفسير الكامل',
-                        style: TextStyle(color: Colors.white, fontSize: 12.2, height: 1.4),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.arrow_forward_ios_rounded, color: LamhahColors.gold, size: 18),
+                Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFFE7C77A), size: 16),
               ],
             ),
           ),

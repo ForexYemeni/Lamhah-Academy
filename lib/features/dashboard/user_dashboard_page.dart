@@ -12,8 +12,7 @@ import '../courses/courses_pages.dart';
 import '../calculators/clinical_calculators_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
-import '../clinical_cases/clinical_cases_simulator_page.dart';
-import '../icu_simulation/icu_simulation_center_page.dart';
+import '../simulations/lamhah_simulation_platform_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -1703,22 +1702,13 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const AdminInteractiveCoursesManagerPage(),
           ),
           _AdminSection(
-            id: 'clinical_cases_admin',
-            title: 'إدارة محاكي الحالات السريرية',
-            subtitle: 'التحكم بالمجاني والمدفوع، اختيار التخصص المجاني للتجربة، تحديد السعر، ومراجعة طلبات الاشتراك',
-            icon: Icons.medical_services_rounded,
-            accent: const Color(0xFF0F766E),
-            countLabel: '10 تخصصات طبية',
-            pageWidget: const AdminClinicalCasesControlPage(),
-          ),
-          _AdminSection(
-            id: 'icu_simulation_admin',
-            title: 'ICU SIMULATION MANAGEMENT',
-            subtitle: 'إدارة مركز لمحة لمحاكاة العناية المركزة والسيناريوهات الـ 12 وصلاحيات الوصول',
+            id: 'lamhah_simulation_management',
+            title: 'LAMHAH SIMULATION MANAGEMENT — إدارة المحاكاة الطبية',
+            subtitle: 'مركز التحكم الموحد لجميع المحاكيات: الإحصائيات الحقيقية، الأسعار، التشغيل/الإيقاف، السيناريوهات، والمشتركون',
             icon: Icons.monitor_heart_rounded,
             accent: const Color(0xFF123B70),
-            countLabel: '12 سيناريو ICU',
-            pageWidget: const AdminIcuSimulationManagementPage(),
+            countLabel: 'إدارة مركزية موحدة',
+            pageWidget: const LamhahSimulationManagementPage(),
           ),
           _AdminSection(
             id: 'categories',
