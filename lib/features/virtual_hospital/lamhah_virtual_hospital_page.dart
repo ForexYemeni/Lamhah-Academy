@@ -74,12 +74,15 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
       if (user != null) {
         final prof = await supabase
             .from('profiles')
-            .select('role')
+            .select('role, is_admin')
             .eq('id', user.id)
             .maybeSingle();
-        final role = (prof?['role'] ?? '').toString();
-        _isAdmin = role == 'admin' || role == 'super_admin';
-        if (_isAdmin) {
+        final role = (prof?['role'] ?? '').toString().toLowerCase();
+        _isAdmin = prof?['is_admin'] == true ||
+            role == 'admin' ||
+            role == 'super_admin' ||
+            role == 'owner';
+        if (_isAdmin || !_simIsPaid) {
           _hasHospitalSub = true;
         } else {
           final sub = await supabase
