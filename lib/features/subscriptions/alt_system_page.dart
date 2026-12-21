@@ -9,8 +9,24 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../core/app_core.dart';
+
+Future<void> openAdminWhatsAppForAltSystem({required String reason}) async {
+  final email = supabase.auth.currentUser?.email ?? 'غير مسجل';
+  final msg =
+      'السلام عليكم ورحمة الله وبركاته 🌿\n'
+      'إدارة *أكاديمية لمحة الطبية* الكرام،\n\n'
+      'أرجو منكم التكرم بمساعدتي بخصوص حسابي في المنصة:\n'
+      '• *البريد الإلكتروني:* $email\n'
+      '• *الحالة:* $reason\n\n'
+      'شاكر ومقدّر لكم حسن تعاونكم وسرعة استجابتكم 🌹';
+  final uri = Uri.parse(
+    'https://wa.me/967773178684?text=${Uri.encodeComponent(msg)}',
+  );
+  await launchUrl(uri, mode: LaunchMode.externalApplication);
+}
 
 class AltAccessResult {
   final String status;
@@ -393,16 +409,6 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
         title: const Text('الباقات الشاملة — أكاديمية لمحة'),
         backgroundColor: LamhahColors.navy,
         foregroundColor: Colors.white,
-        actions: [
-          if (widget.isBlocking)
-            IconButton(
-              tooltip: 'تسجيل الخروج',
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                await supabase.auth.signOut();
-              },
-            ),
-        ],
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: LamhahColors.navy))
