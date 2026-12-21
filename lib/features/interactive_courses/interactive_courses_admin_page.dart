@@ -762,75 +762,100 @@ class _InteractiveCourseContentEditorPageState
     }
   }
 
-  Future<void> _addModule() async {
-    final t = TextEditingController();
-    final b = TextEditingController();
+  Future<void> _addOrEditModule({int? editIndex}) async {
+    final existing = editIndex != null ? _modules[editIndex] : null;
+    final t = TextEditingController(text: existing?['title']?.toString() ?? '');
+    final b = TextEditingController(text: existing?['body']?.toString() ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إضافة وحدة منهجية'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: t, decoration: const InputDecoration(labelText: 'عنوان الوحدة *')),
-            const SizedBox(height: 8),
-            TextField(controller: b, maxLines: 5, decoration: const InputDecoration(labelText: 'الشرح السريري التفصيلي *')),
-          ],
+        title: Text(editIndex == null ? 'إضافة وحدة منهجية' : 'تعديل الوحدة المنهجية'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: t, decoration: const InputDecoration(labelText: 'عنوان الوحدة *')),
+              const SizedBox(height: 8),
+              TextField(controller: b, maxLines: 6, decoration: const InputDecoration(labelText: 'الشرح السريري التفصيلي *')),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(editIndex == null ? 'إضافة' : 'حفظ التعديل')),
         ],
       ),
     );
     if (ok == true && t.text.trim().isNotEmpty) {
-      setState(() => _modules.add({'title': t.text.trim(), 'body': b.text.trim()}));
+      final item = {'title': t.text.trim(), 'body': b.text.trim()};
+      setState(() {
+        if (editIndex == null) {
+          _modules.add(item);
+        } else {
+          _modules[editIndex] = item;
+        }
+      });
       await _saveToDb();
     }
   }
 
-  Future<void> _addFlashcard() async {
-    final q = TextEditingController();
-    final a = TextEditingController();
+  Future<void> _addOrEditFlashcard({int? editIndex}) async {
+    final existing = editIndex != null ? _flashcards[editIndex] : null;
+    final q = TextEditingController(text: existing?['q']?.toString() ?? '');
+    final a = TextEditingController(text: existing?['a']?.toString() ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('إضافة بطاقة استذكار'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(controller: q, decoration: const InputDecoration(labelText: 'السؤال (الوجه الأمامي) *')),
-            const SizedBox(height: 8),
-            TextField(controller: a, maxLines: 3, decoration: const InputDecoration(labelText: 'الإجابة الذهبية (الوجه الخلفي) *')),
-          ],
+        title: Text(editIndex == null ? 'إضافة بطاقة استذكار' : 'تعديل بطاقة الاستذكار'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: q, decoration: const InputDecoration(labelText: 'السؤال (الوجه الأمامي) *')),
+              const SizedBox(height: 8),
+              TextField(controller: a, maxLines: 4, decoration: const InputDecoration(labelText: 'الإجابة الذهبية (الوجه الخلفي) *')),
+            ],
+          ),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(editIndex == null ? 'إضافة' : 'حفظ التعديل')),
         ],
       ),
     );
     if (ok == true && q.text.trim().isNotEmpty) {
-      setState(() => _flashcards.add({'q': q.text.trim(), 'a': a.text.trim()}));
+      final item = {'q': q.text.trim(), 'a': a.text.trim()};
+      setState(() {
+        if (editIndex == null) {
+          _flashcards.add(item);
+        } else {
+          _flashcards[editIndex] = item;
+        }
+      });
       await _saveToDb();
     }
   }
 
-  Future<void> _addQuestion({required bool isExam}) async {
-    final title = TextEditingController();
-    final q = TextEditingController();
-    final o1 = TextEditingController();
-    final o2 = TextEditingController();
-    final o3 = TextEditingController();
-    final o4 = TextEditingController();
-    final exp = TextEditingController();
-    int correct = 0;
+  Future<void> _addOrEditQuestion({required bool isExam, int? editIndex}) async {
+    final list = isExam ? _exam : _cases;
+    final existing = editIndex != null ? list[editIndex] : null;
+    final existingOpts = List<String>.from((existing?['options'] as List?) ?? []);
+    final title = TextEditingController(text: existing?['title']?.toString() ?? '');
+    final q = TextEditingController(text: existing?['question']?.toString() ?? '');
+    final o1 = TextEditingController(text: existingOpts.isNotEmpty ? existingOpts[0] : '');
+    final o2 = TextEditingController(text: existingOpts.length > 1 ? existingOpts[1] : '');
+    final o3 = TextEditingController(text: existingOpts.length > 2 ? existingOpts[2] : '');
+    final o4 = TextEditingController(text: existingOpts.length > 3 ? existingOpts[3] : '');
+    final exp = TextEditingController(text: existing?['explanation']?.toString() ?? '');
+    int correct = (existing?['correctIndex'] as int?) ?? 0;
 
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) => AlertDialog(
-          title: Text(isExam ? 'إضافة سؤال للاختبار النهائي' : 'إضافة حالة سريرية تفاعلية'),
+          title: Text(editIndex == null
+              ? (isExam ? 'إضافة سؤال للاختبار النهائي' : 'إضافة حالة سريرية تفاعلية')
+              : (isExam ? 'تعديل سؤال الاختبار' : 'تعديل الحالة السريرية')),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -842,7 +867,7 @@ class _InteractiveCourseContentEditorPageState
                 TextField(controller: o3, decoration: const InputDecoration(labelText: 'الخيار 3')),
                 TextField(controller: o4, decoration: const InputDecoration(labelText: 'الخيار 4')),
                 DropdownButtonFormField<int>(
-                  value: correct,
+                  value: correct.clamp(0, 3),
                   decoration: const InputDecoration(labelText: 'الإجابة الصحيحة'),
                   items: const [
                     DropdownMenuItem(value: 0, child: Text('الخيار 1')),
@@ -858,7 +883,7 @@ class _InteractiveCourseContentEditorPageState
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إضافة')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(editIndex == null ? 'إضافة' : 'حفظ التعديل')),
           ],
         ),
       ),
@@ -875,10 +900,10 @@ class _InteractiveCourseContentEditorPageState
         'explanation': exp.text.trim(),
       };
       setState(() {
-        if (isExam) {
-          _exam.add(item);
+        if (editIndex == null) {
+          list.add(item);
         } else {
-          _cases.add(item);
+          list[editIndex] = item;
         }
       });
       await _saveToDb();
@@ -920,28 +945,32 @@ class _InteractiveCourseContentEditorPageState
           _buildListTab(
             items: _modules,
             addLabel: 'إضافة وحدة منهجية',
-            onAdd: _addModule,
+            onAdd: () => _addOrEditModule(),
+            onEdit: (i) => _addOrEditModule(editIndex: i),
             titleOf: (m) => '${m['title'] ?? ''}',
             subOf: (m) => '${m['body'] ?? ''}',
           ),
           _buildListTab(
             items: _cases,
             addLabel: 'إضافة حالة سريرية',
-            onAdd: () => _addQuestion(isExam: false),
+            onAdd: () => _addOrEditQuestion(isExam: false),
+            onEdit: (i) => _addOrEditQuestion(isExam: false, editIndex: i),
             titleOf: (m) => '${m['title'] ?? ''}',
             subOf: (m) => '${m['question'] ?? ''}',
           ),
           _buildListTab(
             items: _flashcards,
             addLabel: 'إضافة بطاقة استذكار',
-            onAdd: _addFlashcard,
+            onAdd: () => _addOrEditFlashcard(),
+            onEdit: (i) => _addOrEditFlashcard(editIndex: i),
             titleOf: (m) => '${m['q'] ?? ''}',
             subOf: (m) => '${m['a'] ?? ''}',
           ),
           _buildListTab(
             items: _exam,
             addLabel: 'إضافة سؤال اختبار',
-            onAdd: () => _addQuestion(isExam: true),
+            onAdd: () => _addOrEditQuestion(isExam: true),
+            onEdit: (i) => _addOrEditQuestion(isExam: true, editIndex: i),
             titleOf: (m) => '${m['title'] ?? ''}',
             subOf: (m) => '${m['question'] ?? ''}',
           ),
@@ -954,6 +983,7 @@ class _InteractiveCourseContentEditorPageState
     required List<Map<String, dynamic>> items,
     required String addLabel,
     required VoidCallback onAdd,
+    required void Function(int index) onEdit,
     required String Function(Map<String, dynamic>) titleOf,
     required String Function(Map<String, dynamic>) subOf,
   }) {
@@ -975,14 +1005,26 @@ class _InteractiveCourseContentEditorPageState
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
+              onTap: () => onEdit(i),
               title: Text(titleOf(items[i]), style: const TextStyle(fontWeight: FontWeight.w800)),
               subtitle: Text(subOf(items[i]), maxLines: 2, overflow: TextOverflow.ellipsis),
-              trailing: IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-                onPressed: () async {
-                  setState(() => items.removeAt(i));
-                  await _saveToDb();
-                },
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  IconButton(
+                    tooltip: 'تعديل',
+                    icon: const Icon(Icons.edit_rounded, color: LamhahColors.navy),
+                    onPressed: () => onEdit(i),
+                  ),
+                  IconButton(
+                    tooltip: 'حذف',
+                    icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+                    onPressed: () async {
+                      setState(() => items.removeAt(i));
+                      await _saveToDb();
+                    },
+                  ),
+                ],
               ),
             ),
           ),
