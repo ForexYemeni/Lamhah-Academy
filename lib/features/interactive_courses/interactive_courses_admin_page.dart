@@ -62,7 +62,7 @@ class _InteractiveCoursesSectionWidgetState
     final isPaid = c['is_paid'] == true;
     final usd = num.tryParse('${c['price_usd'] ?? 0}') ?? 0;
     if (!isPaid || usd <= 0) return 'مجانية';
-    return currencyConfig.formatPriceUsd(usd);
+    return PlatformConfig.instance.formatPriceUsd(usd);
   }
 
   @override
@@ -352,7 +352,7 @@ class _AdminInteractiveCoursesManagerPageState
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlg) {
           final parsedUsd = double.tryParse(usdCtrl.text.trim()) ?? 0;
-          final autoYerText = currencyConfig.formatPriceUsd(parsedUsd, currencyCode: 'YER');
+          final autoYerText = PlatformConfig.instance.formatPriceUsd(parsedUsd, currencyCode: 'YER');
           return AlertDialog(
           title: Text(existing == null ? 'إضافة دورة تفاعلية جديدة' : 'تعديل الدورة والسعر'),
           content: SingleChildScrollView(
@@ -423,7 +423,7 @@ class _AdminInteractiveCoursesManagerPageState
                 final t = titleCtrl.text.trim();
                 if (t.isEmpty) return;
                 final usd = double.tryParse(usdCtrl.text.trim()) ?? 0;
-                final yer = currencyConfig.convertFromUsd(usd, 'YER').round();
+                final yer = PlatformConfig.instance.convertFromUsd(usd, 'YER').round();
                 try {
                   if (existing == null) {
                     final slug = 'ic-${DateTime.now().millisecondsSinceEpoch}';
