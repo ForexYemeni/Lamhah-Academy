@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
+import 'core/perf_cache.dart';
 import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
 import 'core/web_entry.dart';
@@ -64,11 +65,14 @@ Future<void> main() async {
   }
 
   try {
-    await Supabase.initialize(
-      url: supabaseUrl,
-      anonKey: supabaseKey,
-      debug: false,
-    );
+    await Future.wait([
+      Supabase.initialize(
+        url: supabaseUrl,
+        anonKey: supabaseKey,
+        debug: false,
+      ),
+      LamhahPerfCache.instance.initPersistent(),
+    ]);
     runApp(const LamhahApp());
   } catch (e) {
     print('Supabase init error: $e');
@@ -97,7 +101,17 @@ class LamhahApp extends StatelessWidget {
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
       ],
-      theme: buildLamhahTheme(),
+      theme: buildLamhahTheme().copyWith(
+        pageTransitionsTheme: const PageTransitionsTheme(
+          builders: {
+            TargetPlatform.android: _InstantPageTransitionsBuilder(),
+            TargetPlatform.iOS: _InstantPageTransitionsBuilder(),
+            TargetPlatform.linux: _InstantPageTransitionsBuilder(),
+            TargetPlatform.macOS: _InstantPageTransitionsBuilder(),
+            TargetPlatform.windows: _InstantPageTransitionsBuilder(),
+          },
+        ),
+      ),
       builder: (context, child) {
         return Directionality(
           textDirection: TextDirection.rtl,
@@ -205,3 +219,21 @@ class ErrorPage extends StatelessWidget {
     );
   }
 }
+
+/// Zero-latency page transition builder so navigating between screens feels
+/// instantaneous (~0.01s) on both Web and Mobile.
+class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const _InstantPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    return child;
+  }
+}
+
