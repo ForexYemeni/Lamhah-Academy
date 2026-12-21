@@ -1789,7 +1789,7 @@ class _UserDashboardState extends State<UserDashboard> {
       _AdminGroup(
         id: 'finance',
         title: 'الإدارة المالية',
-        subtitle: 'المدفوعات، وسائل الدفع، أسعار الصرف، الاتفاقيات، والمحافظ في صفحة واحدة',
+        subtitle: 'المدفوعات، وسائل الدفع، أسعار الصرف، الاتفاقيات، المحافظ، ومنح الهدايا VIP',
         icon: Icons.payments_rounded,
         accent: const Color(0xFF059669),
         deep: const Color(0xFF0C274C),
@@ -1803,6 +1803,14 @@ class _UserDashboardState extends State<UserDashboard> {
             pendingCount: pendingPays + pendingPayouts,
             pendingLabel: 'طلب معلّق',
             pageWidget: const AdminUnifiedPaymentsHubPage(initialTab: 0),
+          ),
+          _AdminSection(
+            id: 'admin_gifts',
+            title: 'منح الهدايا وفتح الصلاحيات VIP 🎁',
+            subtitle: 'اختر أي طالب وافتح له دورات مدفوعة ومحاكاة وأدوية وذكاء اصطناعي مع بطاقة هدية فاخرة وألعاب نارية',
+            icon: Icons.card_giftcard_rounded,
+            accent: const Color(0xFFC9A227),
+            pageWidget: const AdminGiftAccessPage(),
           ),
         ],
       ),
@@ -3401,6 +3409,26 @@ class _StaffDashboardCard extends StatelessWidget {
                 color: Colors.white.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(14),
               ),
+              child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 30),
+            ),
+            const SizedBox(width: 16),
+            const Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('لوحة الموظفين',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+                SizedBox(height: 4),
+                Text('المهام، الإحصائيات، الرواتب، والصلاحيات الموكلة إليك',
+                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+              ]),
+            ),
+            const Icon(Icons.arrow_forward_rounded, color: Colors.white),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+          ),
               child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 30),
             ),
             const SizedBox(width: 16),
