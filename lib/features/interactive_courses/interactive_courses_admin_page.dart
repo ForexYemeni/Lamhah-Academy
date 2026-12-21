@@ -323,19 +323,23 @@ class _AdminInteractiveCoursesManagerPageState
           if (p['can_create'] == true) p['user_id'].toString(),
       };
 
-      final profs = await supabase
-          .from('profiles')
-          .select('id, full_name, email, role')
-          .order('created_at', ascending: false)
-          .limit(80);
-      _instructors = List<Map<String, dynamic>>.from(profs as List);
+      try {
+        final profs = await supabase
+            .from('profiles')
+            .select('id, full_name, role')
+            .order('created_at', ascending: false)
+            .limit(80);
+        _instructors = List<Map<String, dynamic>>.from(profs as List);
+      } catch (_) {}
 
-      final reqs = await supabase
-          .from('interactive_course_enrollments')
-          .select()
-          .order('created_at', ascending: false)
-          .limit(60);
-      _enrollmentRequests = List<Map<String, dynamic>>.from(reqs as List);
+      try {
+        final reqs = await supabase
+            .from('interactive_course_enrollments')
+            .select()
+            .order('created_at', ascending: false)
+            .limit(60);
+        _enrollmentRequests = List<Map<String, dynamic>>.from(reqs as List);
+      } catch (_) {}
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
