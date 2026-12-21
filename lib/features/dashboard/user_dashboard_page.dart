@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
@@ -68,6 +69,28 @@ class _UserDashboardState extends State<UserDashboard> {
   bool _checkingUpdate = false;
   AltAccessResult _altAccess = const AltAccessResult(status: 'disabled');
 
+  bool _sectionsGridMode = false;
+  static const String _kSectionsGridModeKey = 'lamhah_home_sections_grid_mode';
+
+  Future<void> _loadSectionsGridMode() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getBool(_kSectionsGridModeKey) ?? false;
+      if (mounted && saved != _sectionsGridMode) {
+        setState(() => _sectionsGridMode = saved);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _toggleSectionsGridMode() async {
+    final next = !_sectionsGridMode;
+    setState(() => _sectionsGridMode = next);
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_kSectionsGridModeKey, next);
+    } catch (_) {}
+  }
+
   Future<void> _checkAltSystem() async {
     final res = await AltSystemService.checkAccess();
     if (!mounted) return;
@@ -77,6 +100,7 @@ class _UserDashboardState extends State<UserDashboard> {
   @override
   void initState() {
     super.initState();
+    _loadSectionsGridMode();
     loadProfile();
     _checkForUpdate();
     _checkAltSystem();
@@ -968,6 +992,18 @@ class _UserDashboardState extends State<UserDashboard> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: _sectionsGridMode
+                ? 'التبديل إلى عرض القائمة'
+                : 'التبديل إلى عرض المربعات الفاخرة',
+            icon: Icon(
+              _sectionsGridMode
+                  ? Icons.view_agenda_rounded
+                  : Icons.grid_view_rounded,
+              color: LamhahColors.gold,
+            ),
+            onPressed: _toggleSectionsGridMode,
+          ),
           IconButton(
             tooltip: 'دليل الأدوية السريري',
             icon: const Icon(Icons.medication_rounded, color: LamhahColors.gold),
@@ -1941,6 +1977,83 @@ class _UserDashboardState extends State<UserDashboard> {
     ];
   }
 
+  Widget _buildLayoutToggleBanner() {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0A1D3D), Color(0xFF15386B)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: LamhahColors.gold.withValues(alpha: 0.45),
+          width: 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0A1D3D).withValues(alpha: 0.16),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.auto_awesome_mosaic_rounded,
+              color: LamhahColors.gold, size: 20),
+          const SizedBox(width: 9),
+          const Expanded(
+            child: Text(
+              'نمط عرض الأقسام',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w800,
+                fontSize: 13.5,
+              ),
+            ),
+          ),
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: _toggleSectionsGridMode,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [LamhahColors.gold, Color(0xFFD4AF37)],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    _sectionsGridMode
+                        ? Icons.view_agenda_rounded
+                        : Icons.grid_view_rounded,
+                    size: 16,
+                    color: const Color(0xFF0A1D3D),
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    _sectionsGridMode ? 'عرض قائمة' : 'مربعات فاخرة',
+                    style: const TextStyle(
+                      color: Color(0xFF0A1D3D),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildAdminSuite() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1949,7 +2062,8 @@ class _UserDashboardState extends State<UserDashboard> {
           'منظومة الإدارة الكلية',
           'جميع أقسام الإدارة والاعتماد الأكاديمي في بوابة واحدة — مركّزة وموحّدة',
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        _buildLayoutToggleBanner(),
         for (final group in _adminGroups()) ...[
           _buildAdminGroup(group),
           const SizedBox(height: 18),
@@ -2033,11 +2147,158 @@ class _UserDashboardState extends State<UserDashboard> {
             ],
           ),
           const SizedBox(height: 14),
-          for (final section in group.sections) ...[
-            _buildAdminCard(section),
-            if (section != group.sections.last) const SizedBox(height: 12),
-          ],
+          if (_sectionsGridMode)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final cols = w >= 980 ? 4 : (w >= 620 ? 3 : 2);
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: group.sections.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: w >= 620 ? 1.02 : 0.94,
+                  ),
+                  itemBuilder: (_, idx) =>
+                      _buildAdminLuxurySquareTile(group.sections[idx]),
+                );
+              },
+            )
+          else
+            for (final section in group.sections) ...[
+              _buildAdminCard(section),
+              if (section != group.sections.last) const SizedBox(height: 12),
+            ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildAdminLuxurySquareTile(_AdminSection section) {
+    final pending = section.pendingCount > 0;
+    final badgeColor = pending ? const Color(0xFFD97706) : section.accent;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Colors.white, Color(0xFFF8FAFE)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: pending
+              ? const Color(0xFFD97706).withValues(alpha: 0.5)
+              : LamhahColors.gold.withValues(alpha: 0.35),
+          width: pending ? 1.5 : 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0C274C).withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: () => _openAdminSection(section),
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Container(
+                      width: 54,
+                      height: 54,
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [section.accent, const Color(0xFF0C274C)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(18),
+                        boxShadow: [
+                          BoxShadow(
+                            color: section.accent.withValues(alpha: 0.32),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Icon(section.icon, color: Colors.white, size: 26),
+                    ),
+                    if (pending)
+                      Positioned(
+                        top: -5,
+                        left: -5,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFDC2626),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                          child: Text(
+                            '${section.pendingCount}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  section.title,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0C274C),
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: badgeColor.withValues(alpha: 0.25)),
+                  ),
+                  child: Text(
+                    pending
+                        ? '${section.pendingCount} ${section.pendingLabel ?? 'معلّق'}'
+                        : 'نشط',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: badgeColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -2526,10 +2787,12 @@ class _UserDashboardState extends State<UserDashboard> {
           subtitle: 'أنشئ دوراتك وأدر دروسك وأرباحك ومتابعة طلابك — كل شيء من بوابة واحدة',
           badge: pending > 0 ? pending : null,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        _buildLayoutToggleBanner(),
         for (final group in sections) ...[
           PremiumGroupShell(
             group: group,
+            gridMode: _sectionsGridMode,
             onSectionTap: (section) => section.onTap(),
           ),
           if (group != sections.last) const SizedBox(height: 18),
@@ -2804,10 +3067,12 @@ class _UserDashboardState extends State<UserDashboard> {
           subtitle: 'أدوار تعلمك الكاملة — مكتبتك، اختباراتك، شهاداتك، وخدماتك التعليمية',
           badge: certs > 0 ? certs : null,
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
+        _buildLayoutToggleBanner(),
         for (final group in visibleSections) ...[
           PremiumGroupShell(
             group: group,
+            gridMode: _sectionsGridMode,
             onSectionTap: (section) => section.onTap(),
           ),
           if (group != visibleSections.last) const SizedBox(height: 18),
