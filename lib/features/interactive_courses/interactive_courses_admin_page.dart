@@ -61,11 +61,8 @@ class _InteractiveCoursesSectionWidgetState
   String _priceLabel(Map<String, dynamic> c) {
     final isPaid = c['is_paid'] == true;
     final usd = num.tryParse('${c['price_usd'] ?? 0}') ?? 0;
-    final yer = int.tryParse('${c['price_yer'] ?? 0}') ?? 0;
-    if (!isPaid || (usd <= 0 && yer <= 0)) return 'مجانية';
-    if (usd > 0 && yer > 0) return '\$$usd / $yer ر.ي';
-    if (usd > 0) return '\$$usd';
-    return '$yer ر.ي';
+    if (!isPaid || usd <= 0) return 'مجانية';
+    return currencyConfig.formatPriceUsd(usd);
   }
 
   @override
@@ -347,18 +344,21 @@ class _AdminInteractiveCoursesManagerPageState
     final subtitleCtrl = TextEditingController(text: existing?['subtitle']?.toString() ?? '');
     final catCtrl = TextEditingController(text: existing?['category']?.toString() ?? 'طب سريري');
     final usdCtrl = TextEditingController(text: '${existing?['price_usd'] ?? 0}');
-    final yerCtrl = TextEditingController(text: '${existing?['price_yer'] ?? 0}');
     bool isPaid = existing?['is_paid'] == true;
     bool isPublished = existing == null ? true : existing['is_published'] != false;
 
     final saved = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
+        builder: (ctx, setDlg) {
+          final parsedUsd = double.tryParse(usdCtrl.text.trim()) ?? 0;
+          final autoYerText = currencyConfig.formatPriceUsd(parsedUsd, currencyCode: 'YER');
+          return AlertDialog(
           title: Text(existing == null ? 'إضافة دورة تفاعلية جديدة' : 'تعديل الدورة والسعر'),
           content: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 TextField(
                   controller: titleCtrl,
@@ -383,24 +383,27 @@ class _AdminInteractiveCoursesManagerPageState
                   onChanged: (v) => setDlg(() => isPaid = v),
                 ),
                 if (isPaid) ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextField(
-                          controller: usdCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'السعر بالدولار (\$)'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: TextField(
-                          controller: yerCtrl,
-                          keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'السعر بالريال اليمني'),
-                        ),
-                      ),
-                    ],
+                  TextField(
+                    controller: usdCtrl,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    onChanged: (_) => setDlg(() {}),
+                    decoration: const InputDecoration(
+                      labelText: 'السعر بالدولار الأمريكي (\$) *',
+                      helperText: 'يتم التحويل تلقائياً حسب سعر الصرف المعتمد في حساب الإدارة',
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFDF6E3),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: LamhahColors.gold),
+                    ),
+                    child: Text(
+                      'المعادل التلقائي بسعر الصرف الحالي: $autoYerText',
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: LamhahColors.navy),
+                    ),
                   ),
                 ],
                 SwitchListTile(
@@ -420,7 +423,7 @@ class _AdminInteractiveCoursesManagerPageState
                 final t = titleCtrl.text.trim();
                 if (t.isEmpty) return;
                 final usd = double.tryParse(usdCtrl.text.trim()) ?? 0;
-                final yer = int.tryParse(yerCtrl.text.trim()) ?? 0;
+                final yer = currencyConfig.convertFromUsd(usd, 'YER').round();
                 try {
                   if (existing == null) {
                     final slug = 'ic-${DateTime.now().millisecondsSinceEpoch}';
@@ -459,7 +462,8 @@ class _AdminInteractiveCoursesManagerPageState
               child: const Text('حفظ'),
             ),
           ],
-        ),
+        );
+        },
       ),
     );
     if (saved == true) _loadAll();
