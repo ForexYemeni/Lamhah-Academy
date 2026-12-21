@@ -1691,6 +1691,15 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const ManageCoursesPage(isAdmin: true),
           ),
           _AdminSection(
+            id: 'ecg_mastery_admin',
+            title: 'الدورات التفاعلية — #1 تخطيط القلب (ECG Mastery)',
+            subtitle: 'معاينة الدورة التفاعلية رقم 1: محاكي ECG الحي + الإنفوجرافيك + حالات الطوارئ + البطاقات',
+            icon: Icons.monitor_heart_rounded,
+            accent: const Color(0xFFDC2626),
+            countLabel: 'دورة تفاعلية #1',
+            pageWidget: const EcgMasteryInteractivePage(),
+          ),
+          _AdminSection(
             id: 'categories',
             title: 'التصنيفات والمجالات',
             subtitle: 'تنظيم الأقسام والأقسام التخصصية وترتيب عرضها للطلاب',
@@ -1818,15 +1827,6 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFFB7791F),
             countLabel: 'الباقات والاشتراكات',
             pageWidget: const AdminFeatureControlPage(),
-          ),
-          _AdminSection(
-            id: 'ecg_mastery_admin',
-            title: 'دورة تخطيط القلب التفاعلي (ECG Mastery)',
-            subtitle: 'معاينة الدورة التفاعلية رقم 1: محاكي ECG الحي + الإنفوجرافيك + حالات الطوارئ + البطاقات',
-            icon: Icons.monitor_heart_rounded,
-            accent: const Color(0xFFDC2626),
-            countLabel: 'دورة تفاعلية #1',
-            pageWidget: const EcgMasteryInteractivePage(),
           ),
           _AdminSection(
             id: 'clinical_calculators_admin',
@@ -2730,14 +2730,6 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.medication_rounded,
             accent: const Color(0xFF0A224E),
             onTap: () => _openAndRefreshSync(const DrugGuidePage()),
-          ),
-          PremiumSectionData(
-            id: 'ecg_mastery_interactive',
-            title: 'دورة تخطيط القلب التفاعلي (ECG Mastery)',
-            subtitle: 'محاكي مونيتور حي لـ 6 نظم قلبية + إنفوجرافيك + 5 حالات طوارئ + 10 بطاقات استذكار',
-            icon: Icons.monitor_heart_rounded,
-            accent: const Color(0xFFDC2626),
-            onTap: () => _openAndRefreshSync(const EcgMasteryInteractivePage()),
           ),
           PremiumSectionData(
             id: 'clinical_calculators',
