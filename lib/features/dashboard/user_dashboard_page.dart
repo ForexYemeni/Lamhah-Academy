@@ -1692,12 +1692,12 @@ class _UserDashboardState extends State<UserDashboard> {
           ),
           _AdminSection(
             id: 'ecg_mastery_admin',
-            title: 'الدورات التفاعلية — #1 تخطيط القلب (ECG Mastery)',
-            subtitle: 'معاينة الدورة التفاعلية رقم 1: محاكي ECG الحي + الإنفوجرافيك + حالات الطوارئ + البطاقات',
+            title: 'إدارة الدورات التفاعلية — #1 تخطيط القلب (ECG)',
+            subtitle: 'تحكم كامل: تشغيل/إيقاف، مجانية أو مدفوعة VIP، ومعاينة الدورة الشاملة (7 وحدات + 10 نظم + اختبار 15 سؤالاً)',
             icon: Icons.monitor_heart_rounded,
             accent: const Color(0xFFDC2626),
-            countLabel: 'دورة تفاعلية #1',
-            pageWidget: const EcgMasteryInteractivePage(),
+            countLabel: 'تحكم + معاينة',
+            pageWidget: const AdminInteractiveCoursesPage(),
           ),
           _AdminSection(
             id: 'categories',

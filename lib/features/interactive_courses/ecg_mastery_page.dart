@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/app_core.dart';
+import '../subscriptions/feature_subscriptions_page.dart';
 
 /// Interactive Course #1: ECG Mastery (إتقان قراءة تخطيط القلب التفاعلي)
 /// Goes far beyond static text:
@@ -21,6 +22,8 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
     with TickerProviderStateMixin {
   late TabController _tabs;
   late AnimationController _monitorAnim;
+  bool _loadingAccess = true;
+  FeatureAccessState _access = const FeatureAccessState();
 
   // Tab 2: Selected rhythm
   int _selectedRhythmIdx = 0;
@@ -35,6 +38,12 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
   int _cardIdx = 0;
   bool _cardFlipped = false;
   final Set<int> _masteredCards = {};
+
+  // Tab 5: Comprehensive 15-Question Final Exam
+  int _examIdx = 0;
+  int? _examSelected;
+  final Map<int, int> _examAnswers = {};
+  bool _examFinished = false;
 
   static const List<_EcgRhythm> _rhythms = [
     _EcgRhythm(
@@ -120,6 +129,62 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
         'موجات P مخفية داخل موجة T السابقة أو غير مرئية.',
       ],
       action: 'إذا كان المريض مستقراً: مناورة فالسالفا المعدّلة (Modified Valsalva)، فإن لم تنجح ← Adenosine 6mg حقن وريدي سريع جداً (ثم 12mg). إذا كان غير مستقر: صدمة كهربائية متزامنة.',
+    ),
+    _EcgRhythm(
+      id: 'brady',
+      nameAr: 'بطء القلب الجيبي',
+      nameEn: 'Sinus Bradycardia',
+      bpm: 44,
+      accent: Color(0xFF3B82F6),
+      severity: 'مراقبة / عاجل مع الأعراض',
+      features: [
+        'معدل نبض أقل من 60 نبضة/دقيقة وبإيقاع منتظم تماماً.',
+        'موجة P طبيعية وموجبة قبل كل QRS وفترة PR طبيعية ثابتة.',
+        'قد يكون طبيعياً لدى الرياضيين أو ناتجاً عن حاصرات بيتا أو احتشاء سفلي.',
+      ],
+      action: 'بدون أعراض: مراقبة فقط. مع أعراض (دوخة، هبوط ضغط، إغماء): Atropine 1mg وريدي كل 3–5 دقائق (حد أقصى 3mg)، وإن لم يستجب ← ناظم خطى خارجي أو Dopamine/Epinephrine.',
+    ),
+    _EcgRhythm(
+      id: 'tachy',
+      nameAr: 'تسرع القلب الجيبي',
+      nameEn: 'Sinus Tachycardia',
+      bpm: 128,
+      accent: Color(0xFFFB923C),
+      severity: 'ابحث عن السبب الكامن',
+      features: [
+        'معدل نبض بين 100 و 150 نبضة/دقيقة بإيقاع منتظم.',
+        'موجة P طبيعية قبل كل QRS، ومركب QRS ضيق (< 0.12s).',
+        'رد فعل فسيولوجي للحمى، الجفاف، النزيف، فقر الدم، الألم، القلق، أو فرط الدرقية.',
+      ],
+      action: 'لا تعالج الرقم بل عالج السبب الكامن! (سوائل للجفاف، خافض حرارة للحمى، أكسجين لنقص الأكسجة، تعويض دم للنزيف).',
+    ),
+    _EcgRhythm(
+      id: 'aflutter',
+      nameAr: 'الرفرفة الأذينية (أسنان المنشار)',
+      nameEn: 'Atrial Flutter (Sawtooth)',
+      bpm: 150,
+      accent: Color(0xFFEAB308),
+      severity: 'عاجل — خطر جلطة',
+      features: [
+        'موجات رفرفة مميزة تشبه "أسنان المنشار" (Sawtooth F-waves) خاصة في II, III, aVF.',
+        'معدل أذيني ~300/دقيقة، ومع توصيل 2:1 يكون النبض البطيني 150 نبضة/دقيقة تماماً!',
+        'الإيقاع البطيني غالباً منتظم (عكس الرجفان الأذيني).',
+      ],
+      action: 'القاعدة الذهبية: أي نظم منتظم بـ 150 BPM فكّر فوراً في Atrial Flutter! العلاج: ضبط المعدل (Beta-blocker / Diltiazem) + مضادات تخثر مثل AFib، أو صدمة متزامنة (50–100J) إذا كان غير مستقر.',
+    ),
+    _EcgRhythm(
+      id: 'vfib',
+      nameAr: 'الرجفان البطيني (توقف قلب!)',
+      nameEn: 'Ventricular Fibrillation (VFib)',
+      bpm: 0,
+      accent: Color(0xFFEF4444),
+      severity: 'طوارئ قصوى — توقف قلب فوري',
+      features: [
+        'موجات فوضوية عشوائية تماماً دون أي موجات P أو مركبات QRS حقيقية.',
+        'لا يوجد ضخ للدم ولا يوجد نبض (Cardiac Arrest).',
+        'السبب الأشيع للوفاة المفاجئة خلال الساعات الأولى من احتشاء عضلة القلب.',
+      ],
+      action: 'إنعاش قلبي رئوي CPR فوري + صدمة كهربائية غير متزامنة (Defibrillation 200J Biphasic) بأسرع ثانية + Epinephrine 1mg كل 3–5 دقائق + Amiodarone 300mg للرجفان المعند.',
     ),
   ];
 
@@ -209,14 +274,162 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
     {'q': 'ما هي خطوات قراءة أي تخطيط قلب بـ 5 خطوات ذهبية؟', 'a': '1) Rate المعدل ← 2) Rhythm الإيقاع ← 3) Axis المحور ← 4) Intervals الفترات ← 5) ST/T التروية.'},
   ];
 
+  static const List<_ClinicalCase> _finalExamQuestions = [
+    _ClinicalCase(
+      title: 'السؤال 1 / 15 — ورق تخطيط القلب',
+      rhythmId: 'nsr',
+      scenario: 'عند سرعة الورق القياسية (25 mm/s) والمعايرة القياسية (10 mm/mV):',
+      question: 'كم يساوي عرض المربع الصغير الواحد والمربع الكبير الواحد على المحور الزمني؟',
+      options: ['0.02 ثانية و 0.10 ثانية', '0.04 ثانية و 0.20 ثانية', '0.08 ثانية و 0.40 ثانية', '0.10 ثانية و 0.50 ثانية'],
+      correctIndex: 1,
+      explanation: 'المربع الصغير (1 mm) = 0.04 ثانية، والمربع الكبير (5 mm) = 0.20 ثانية، و5 مربعات كبيرة = ثانية واحدة كاملة.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 2 / 15 — حساب معدل النبض',
+      rhythmId: 'nsr',
+      scenario: 'في تخطيط قلب منتظم، كانت المسافة بين موجتي R متتاليتين تساوي 4 مربعات كبيرة تماماً.',
+      question: 'كم يبلغ معدل نبض القلب (Heart Rate)؟',
+      options: ['60 نبضة/دقيقة', '75 نبضة/دقيقة', '100 نبضة/دقيقة', '150 نبضة/دقيقة'],
+      correctIndex: 1,
+      explanation: 'القاعدة: 300 ÷ عدد المربعات الكبيرة = 300 ÷ 4 = 75 نبضة/دقيقة.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 3 / 15 — المحور القلبي (Axis)',
+      rhythmId: 'nsr',
+      scenario: 'بقاعدة الإبهامين السريعة: المشتق Lead I موجب (+) والمشتق aVF سالب (−).',
+      question: 'ما هو اتجاه المحور القلبي؟',
+      options: ['محور طبيعي (Normal Axis)', 'انحراف المحور لليسار (Left Axis Deviation)', 'انحراف المحور لليمين (Right Axis Deviation)', 'محور غير محدد (Extreme Axis)'],
+      correctIndex: 1,
+      explanation: 'Lead I موجب + aVF سالب = انحراف المحور لليسار (LAD) مثل حالات LVH أو LBBB أو LAFB.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 4 / 15 — تشخيص الشريان في STEMI',
+      rhythmId: 'stemi',
+      scenario: 'مريض لديه ارتفاع ST واضح في المشتقات II و III و aVF مع هبوط ضغط وبطء قلب.',
+      question: 'ما هو موقع الاحتشاء والشريان التاجي المسدود غالباً؟',
+      options: ['احتشاء أمامي — LAD', 'احتشاء سفلي (Inferior STEMI) — الشريان التاجي الأيمن RCA', 'احتشاء جانبي — LCX', 'احتشاء حاجزي — Diagonal'],
+      correctIndex: 1,
+      explanation: 'المشتقات II, III, aVF تراقب الجدار السفلي الذي يرويه RCA في 80–85% من البشر، وغالباً يرافقه بطء قلب وهبوط ضغط (تجنب النيتروجليسرين!).',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 5 / 15 — الرفرفة الأذينية',
+      rhythmId: 'aflutter',
+      scenario: 'تخطيط قلب منتظم بمعدل 150 نبضة/دقيقة تماماً مع موجات تشبه "أسنان المنشار" (Sawtooth) في II, III, aVF.',
+      question: 'ما هو التشخيص الدقيق؟',
+      options: ['رجفان أذيني (AFib)', 'رفرفة أذينية (Atrial Flutter) بتوصيل 2:1', 'تسرع جيبي بسيط', 'إحصار قلبي تام'],
+      correctIndex: 1,
+      explanation: 'موجات أسنان المنشار + معدل بطيني منتظم 150 BPM هي البصمة الكلاسيكية للرفرفة الأذينية (300 ÷ 2 = 150).',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 6 / 15 — الرجفان الأذيني',
+      rhythmId: 'afib',
+      scenario: 'غياب تام لموجات P مع عدم انتظام عشوائي تماماً في المسافات R-R (Irregularly Irregular).',
+      question: 'ما هو التشخيص؟',
+      options: ['تسرع فوق بطيني SVT', 'رجفان أذيني (Atrial Fibrillation)', 'رفرفة أذينية', 'تسرع بطيني'],
+      correctIndex: 1,
+      explanation: 'Irregularly Irregular + غياب موجة P = Atrial Fibrillation 100%.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 7 / 15 — إحصار القلب Mobitz I',
+      rhythmId: 'chb',
+      scenario: 'فترة PR تطول تدريجياً في كل نبضة (0.18 ← 0.24 ← 0.30) ثم تسقط نبضة QRS وتعود الدورة من جديد.',
+      question: 'ما هو نوع هذا الإحصار القلبي؟',
+      options: ['إحصار درجة أولى', 'إحصار درجة ثانية نوع أول (Mobitz I / Wenckebach)', 'إحصار درجة ثانية نوع ثاني (Mobitz II)', 'إحصار درجة ثالثة تام'],
+      correctIndex: 1,
+      explanation: '"Longer, longer, longer, drop — then you have a Wenckebach!" (Mobitz Type I).',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 8 / 15 — إحصار الغصن الأيمن والأيسر',
+      rhythmId: 'vtach',
+      scenario: 'لتفريق RBBB عن LBBB بقاعدة (WiLLiaM MaRRoW) عند وجود QRS عريض (> 0.12s):',
+      question: 'أين يظهر شكل أذني الأرنب (RSR\' — حرف M) في إحصار الغصن الأيمن (RBBB)؟',
+      options: ['في المشتق V1 (MaRRoW)', 'في المشتق V6 فقط', 'في المشتق aVR فقط', 'لا يظهر في أي مشتق صدري'],
+      correctIndex: 0,
+      explanation: 'في RBBB (MaRRoW): شكل M (RSR\') في V1 وشكل W (موجة S عريضة) في V6.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 9 / 15 — فرط بوتاسيوم الدم',
+      rhythmId: 'stemi',
+      scenario: 'مريض فشل كلوي مزمن وصل للطوارئ وبوتاسيوم المصل 7.2 mEq/L.',
+      question: 'ما هي أول علامة مبكرة مميزة لفرط البوتاسيوم على تخطيط القلب وما أول دواء لحماية القلب؟',
+      options: ['موجات U بارزة — كلوريد البوتاسيوم', 'موجات T عالية وحادة كالخيمة (Peaked T) — Calcium Gluconate وريدي فوراً', 'ارتفاع ST — أسبرين', 'قصر فترة QT — ديجوكسين'],
+      correctIndex: 1,
+      explanation: 'Peaked T waves هي العلامة المبكرة لـ Hyperkalemia، و Calcium Gluconate 10% وريدي هو الدواء الأول لتثبيت غشاء عضلة القلب ومنع VFib.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 10 / 15 — نقص بوتاسيوم الدم',
+      rhythmId: 'nsr',
+      scenario: 'مريضة تستخدم مدرات بول ثيازيدية وبوتاسيوم المصل لديها 2.4 mEq/L.',
+      question: 'ما هي الموجة الإضافية الكلاسيكية التي تظهر بعد موجة T المسطحة في نقص البوتاسيوم؟',
+      options: ['موجة Osborne (J wave)', 'موجة U بارزة (Prominent U wave)', 'موجة Delta', 'موجة Epsilon'],
+      correctIndex: 1,
+      explanation: 'نقص البوتاسيوم يسبب تسطح T وظهور موجة U بارزة مع انخفاض ST وخطر Torsades de Pointes.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 11 / 15 — متلازمة وولف باركنسون وايت (WPW)',
+      rhythmId: 'svt',
+      scenario: 'شاب لديه فترة PR قصيرة جداً (< 0.12s) مع انحدار صاعد مائل في بداية QRS يُسمى "موجة دلتا" (Delta Wave).',
+      question: 'ما هو التشخيص؟',
+      options: ['متلازمة بروجادا', 'متلازمة WPW (طريق توصيل إضافي)', 'إحصار غصن أيسر', 'احتشاء قديم'],
+      correctIndex: 1,
+      explanation: 'PR قصيرة + Delta wave + QRS عريض = ثلاثي متلازمة Wolff-Parkinson-White.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 12 / 15 — الرجفان البطيني (VFib)',
+      rhythmId: 'vfib',
+      scenario: 'مريض فاقد للوعي وبدون نبض، والشاشة تعرض موجات فوضوية عشوائية تماماً دون أي QRS.',
+      question: 'ما هو التدخل الفوري المنقذ للحياة؟',
+      options: ['إعطاء Adenosine 6mg', 'CPR فوري + صدمة كهربائية غير متزامنة (Defibrillation) فوراً', 'إعطاء Atropine 1mg', 'تركيب ناظم خطى فموي'],
+      correctIndex: 1,
+      explanation: 'VFib هو توقف قلب قابل للصدمة: كل دقيقة تأخير في الصدمة تقلل فرص النجاة بنسبة 10%.',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 13 / 15 — تضخم البطين الأيسر (LVH)',
+      rhythmId: 'nsr',
+      scenario: 'باستخدام معيار Sokolow-Lyon الشهير لتشخيص تضخم البطين الأيسر (LVH):',
+      question: 'متى يكون المعيار موجباً لتشخيص LVH؟',
+      options: ['مجموع موجة S في V1 + موجة R في V5 أو V6 ≥ 35 mm (7 مربعات كبيرة)', 'موجة P > 2.5 mm في Lead II', 'فترة PR > 0.20s', 'معدل نبض < 50'],
+      correctIndex: 0,
+      explanation: 'معيار Sokolow-Lyon: S(V1) + R(V5 or V6) ≥ 35 mm يشخص تضخم البطين الأيسر (LVH).',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 14 / 15 — بطء القلب الجيبي المصحوب بأعراض',
+      rhythmId: 'brady',
+      scenario: 'مريض عمره 62 سنة يعاني من دوخة وهبوط ضغط (BP 80/50) مع بطء قلب جيبي منتظم (HR 40 BPM).',
+      question: 'ما هو الدواء الإسعافي الأول حسب بروتوكول ACLS؟',
+      options: ['Adenosine 6mg', 'Atropine 1mg وريدي سريع', 'Amiodarone 300mg', 'Metoprolol 5mg'],
+      correctIndex: 1,
+      explanation: 'في Symptomatic Sinus Bradycardia: الخط الأول هو Atropine 1mg IV كل 3–5 دقائق (حد أقصى 3mg).',
+    ),
+    _ClinicalCase(
+      title: 'السؤال 15 / 15 — التسرع فوق البطيني SVT',
+      rhythmId: 'svt',
+      scenario: 'مريض مستقر لديه SVT بمعدل 190 BPM ولم تنجح مناورة فالسالفا المعدّلة.',
+      question: 'ما هو الدواء الأول والجرعة وطريقة الإعطاء الصحيحة؟',
+      options: ['Adenosine 6mg حقن وريدي سريع جداً يتبعه دفع محلول ملحي', 'Digoxin 0.25mg فموياً', 'Atropine 1mg وريدي', 'Lidocaine 100mg'],
+      correctIndex: 0,
+      explanation: 'عمر النصف لـ Adenosine أقل من 10 ثوانٍ، لذلك يجب حقنه بسرعة فائقة في وريد قريب متبوعاً بدفع فوري لـ 20mL محلول ملحي.',
+    ),
+  ];
+
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
+    _tabs = TabController(length: 5, vsync: this);
     _monitorAnim = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 3),
     )..repeat();
+    _loadAccess();
+  }
+
+  Future<void> _loadAccess() async {
+    final acc = await FeatureAccessService.load();
+    if (!mounted) return;
+    setState(() {
+      _access = acc;
+      _loadingAccess = false;
+    });
   }
 
   @override
@@ -228,6 +441,76 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
 
   @override
   Widget build(BuildContext context) {
+    if (_loadingAccess) {
+      return Scaffold(
+        backgroundColor: LamhahColors.scaffoldBg,
+        appBar: AppBar(
+          title: const Text('إتقان تخطيط القلب التفاعلي (ECG Mastery)'),
+          backgroundColor: LamhahColors.navy,
+          foregroundColor: Colors.white,
+        ),
+        body: Center(child: CircularProgressIndicator(color: LamhahColors.navy)),
+      );
+    }
+
+    if (!_access.interactiveCoursesEnabled && !_access.isAdmin) {
+      return Scaffold(
+        backgroundColor: LamhahColors.scaffoldBg,
+        appBar: AppBar(
+          title: const Text('إتقان تخطيط القلب التفاعلي (ECG Mastery)'),
+          backgroundColor: LamhahColors.navy,
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text(
+              'الدورات التفاعلية متوقفة حالياً من قبل الإدارة.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (!_access.canUseInteractiveCourses) {
+      return Scaffold(
+        backgroundColor: LamhahColors.scaffoldBg,
+        appBar: AppBar(
+          title: const Text('إتقان تخطيط القلب التفاعلي (ECG Mastery)'),
+          backgroundColor: LamhahColors.navy,
+          foregroundColor: Colors.white,
+        ),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.lock_outline_rounded, size: 56, color: LamhahColors.navy),
+                const SizedBox(height: 12),
+                const Text(
+                  'هذه الدورة التفاعلية الشاملة متاحة لمشتركي الباقات المميزة (VIP).',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5, color: LamhahColors.navy),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                  ),
+                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+                  icon: const Icon(Icons.workspace_premium, color: LamhahColors.gold),
+                  label: const Text('عرض باقات الاشتراك'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: LamhahColors.scaffoldBg,
       appBar: AppBar(
@@ -241,10 +524,11 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           labelColor: LamhahColors.gold,
           unselectedLabelColor: Colors.white70,
           tabs: const [
-            Tab(icon: Icon(Icons.auto_graph_rounded, size: 18), text: 'المخطط والخوارزمية'),
-            Tab(icon: Icon(Icons.monitor_heart_rounded, size: 18), text: 'محاكي ECG الحي'),
+            Tab(icon: Icon(Icons.menu_book_rounded, size: 18), text: 'المنهج الشامل (7 وحدات)'),
+            Tab(icon: Icon(Icons.monitor_heart_rounded, size: 18), text: 'محاكي ECG الحي (10 نظم)'),
             Tab(icon: Icon(Icons.local_hospital_rounded, size: 18), text: 'حالات الطوارئ (5)'),
-            Tab(icon: Icon(Icons.style_rounded, size: 18), text: 'بطاقات الاستذكار (10)'),
+            Tab(icon: Icon(Icons.style_rounded, size: 18), text: 'البطاقات (10)'),
+            Tab(icon: Icon(Icons.quiz_rounded, size: 18), text: 'الاختبار النهائي (15)'),
           ],
         ),
       ),
@@ -255,6 +539,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           _buildMonitorTab(),
           _buildCasesTab(),
           _buildFlashcardsTab(),
+          _buildFinalExamTab(),
         ],
       ),
     );
@@ -422,6 +707,82 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
                   child: Text(w.$3, style: const TextStyle(height: 1.55, fontSize: 13)),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 14),
+        const Text(
+          'المنهج السريري الكامل (7 وحدات لإتقان ECG بنسبة 100%)',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: LamhahColors.navy),
+        ),
+        const SizedBox(height: 8),
+        for (final unit in const [
+          (
+            'الوحدة 1: ورق تخطيط القلب ونظام التوصيل الكهربائي',
+            '• السرعة القياسية 25 mm/s، المعايرة 10 mm/mV.\n'
+                '• المربع الصغير (1 mm) = 0.04 ثانية أفقياً و 0.1 mV عمودياً.\n'
+                '• المربع الكبير (5 mm) = 0.20 ثانية أفقياً و 0.5 mV عمودياً (5 مربعات كبيرة = 1 ثانية).\n'
+                '• مسار الكهرباء: العقدة الجيبية SA (60–100) ← العقدة الأذينية البطينية AV (40–60) ← حزمة هيس ← ألياف بوركنجي (20–40).'
+          ),
+          (
+            'الوحدة 2: قاعدة الإبهامين للمحور القلبي (Cardiac Axis)',
+            '• افحص Lead I و aVF:\n'
+                '  - كلاهما موجب (+ / +) = محور طبيعي (Normal Axis: −30° إلى +90°).\n'
+                '  - Lead I موجب و aVF سالب (+ / −) = انحراف لليسار (LAD: LVH, LBBB, احتشاء سفلي قديم).\n'
+                '  - Lead I سالب و aVF موجب (− / +) = انحراف لليمين (RAD: RVH, PE, COPD, RBBB).\n'
+                '  - كلاهما سالب (− / −) = محور شديد الانحراف (Extreme Axis — فكّر في VTach!).'
+          ),
+          (
+            'الوحدة 3: خريطة الاحتشاء القلبي والشرايين التاجية (STEMI Localization)',
+            '• الأمامي (Anterior): V1–V4 ← الشريان الأمامي النازل LAD.\n'
+                '• السفلي (Inferior): II, III, aVF ← الشريان التاجي الأيمن RCA (85%) — انتبه لهبوط الضغط وتجنب النيتروجليسرين.\n'
+                '• الجانبي (Lateral): I, aVL, V5, V6 ← الشريان المنعطف LCX.\n'
+                '• الخلفي (Posterior): انخفاض ST في V1–V3 مع موجة R عالية ← اطلب V7–V9 للتأكيد.'
+          ),
+          (
+            'الوحدة 4: إحصارات القلب الـ 4 وإحصارات الغصن (AV & Bundle Blocks)',
+            '• الدرجة الأولى: PR طويلة وثابتة (> 0.20s) دون سقوط نبضة.\n'
+                '• Mobitz I (Wenckebach): PR تطول تدريجياً ثم تسقط نبضة QRS.\n'
+                '• Mobitz II: PR ثابتة ثم تسقط نبضة QRS فجأة (خطير ← ناظم خطى!).\n'
+                '• الدرجة الثالثة (Complete): انفصال تام بين P و QRS ← Transcutaneous Pacing فوراً.\n'
+                '• قاعدة WiLLiaM MaRRoW: LBBB = W في V1 و M في V6 | RBBB = M في V1 و W في V6.'
+          ),
+          (
+            'الوحدة 5: اضطرابات الشوارد وتسمم الأدوية على ECG',
+            '• فرط البوتاسيوم (Hyperkalemia): موجات T عالية كالخيمة (Peaked T) ← اتساع QRS ← غياب P ← Sine wave (العلاج الفوري: Calcium Gluconate).\n'
+                '• نقص البوتاسيوم (Hypokalemia): تسطح T + ظهور موجة U بارزة + إطالة QT.\n'
+                '• فرط الكالسيوم = قصر QT | نقص الكالسيوم = إطالة QT.\n'
+                '• تأثير الديجوكسين: تقعّر قطعة ST بشكل شارب سلفادور دالي (Scooped ST).'
+          ),
+          (
+            'الوحدة 6: تضخم الحجرات القلبية (Chamber Enlargement)',
+            '• تضخم البطين الأيسر (LVH — معيار Sokolow-Lyon): S في V1 + R في V5 أو V6 ≥ 35 mm.\n'
+                '• تضخم البطين الأيمن (RVH): موجة R أطول من S في V1 + انحراف المحور لليمين.\n'
+                '• تضخم الأذين الأيمن (RAE): موجة P عالية وحادة > 2.5 mm في Lead II (P-pulmonale).\n'
+                '• تضخم الأذين الأيسر (LAE): موجة P عريضة ومشقوقة كحرف M في Lead II (P-mitrale).'
+          ),
+          (
+            'الوحدة 7: علامات خطرة لا يجوز تفويتها (Can\'t-Miss ECGs)',
+            '• WPW Syndrome: PR قصيرة (< 0.12s) + موجة دلتا (Delta wave) + QRS عريض.\n'
+                '• Brugada Syndrome: ارتفاع ST مقبّب (Coved) في V1–V2 ← خطر موت مفاجئ.\n'
+                '• الانصمام الرئوي (PE): تسرع جيبي (الأشيع) أو نمط S1Q3T3 الكلاسيكي.\n'
+                '• التهاب التامور الحاد (Pericarditis): ارتفاع ST مقعّر منتشر في أغلب المشتقات مع انخفاض PR.'
+          ),
+        ])
+          Card(
+            margin: const EdgeInsets.only(bottom: 8),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            child: ExpansionTile(
+              leading: const CircleAvatar(
+                backgroundColor: Color(0xFF07162B),
+                child: Icon(Icons.school_rounded, color: LamhahColors.gold, size: 18),
+              ),
+              title: Text(unit.$1, style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy, fontSize: 13.5)),
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                  child: Text(unit.$2, style: const TextStyle(height: 1.65, fontSize: 12.8)),
                 ),
               ],
             ),
@@ -902,6 +1263,214 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
       ],
     );
   }
+
+  // ==================== TAB 5: COMPREHENSIVE 15-QUESTION FINAL EXAM ====================
+  Widget _buildFinalExamTab() {
+    final total = _finalExamQuestions.length;
+    if (_examFinished) {
+      int correct = 0;
+      for (int i = 0; i < total; i++) {
+        if (_examAnswers[i] == _finalExamQuestions[i].correctIndex) correct++;
+      }
+      final pct = ((correct / total) * 100).round();
+      final passed = pct >= 80;
+      return ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF173B5E)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(color: LamhahColors.gold, width: 1.6),
+            ),
+            child: Column(
+              children: [
+                Icon(
+                  passed ? Icons.workspace_premium_rounded : Icons.refresh_rounded,
+                  color: LamhahColors.gold,
+                  size: 62,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  passed ? 'مبروك! أتقنت قراءة تخطيط القلب بنجاح 🏆' : 'حاول مجدداً للوصول لدرجة الإتقان (80%)',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18),
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  '$correct / $total ($pct%)',
+                  style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 32),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: () => setState(() {
+                    _examIdx = 0;
+                    _examSelected = null;
+                    _examAnswers.clear();
+                    _examFinished = false;
+                  }),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: LamhahColors.gold,
+                    foregroundColor: const Color(0xFF07162B),
+                    padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
+                  ),
+                  icon: const Icon(Icons.replay_rounded),
+                  label: const Text('إعادة الاختبار الشامل', style: TextStyle(fontWeight: FontWeight.w900)),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    final q = _finalExamQuestions[_examIdx];
+    final answered = _examSelected != null;
+    final isCorrect = _examSelected == q.correctIndex;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            color: LamhahColors.navy,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.7)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.quiz_rounded, color: LamhahColors.gold),
+              const SizedBox(width: 8),
+              Text(
+                'الاختبار النهائي الشامل • سؤال ${_examIdx + 1} من $total',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
+              ),
+              const Spacer(),
+              const Text('النجاح: 80%', style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w800, fontSize: 12)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.14)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(q.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              Text(q.scenario, style: const TextStyle(fontSize: 13.2, height: 1.5)),
+              const SizedBox(height: 10),
+              Container(
+                height: 82,
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF050D1A),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: AnimatedBuilder(
+                  animation: _monitorAnim,
+                  builder: (_, __) => CustomPaint(
+                    painter: _EcgMonitorPainter(
+                      rhythmId: q.rhythmId,
+                      phase: _monitorAnim.value,
+                      lineColor: const Color(0xFF10B981),
+                    ),
+                    size: Size.infinite,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(q.question, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: LamhahColors.navy)),
+              const SizedBox(height: 10),
+              for (int i = 0; i < q.options.length; i++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: InkWell(
+                    onTap: answered
+                        ? null
+                        : () => setState(() {
+                              _examSelected = i;
+                              _examAnswers[_examIdx] = i;
+                            }),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: !answered
+                            ? const Color(0xFFF8FAFC)
+                            : i == q.correctIndex
+                                ? const Color(0xFFDCFCE7)
+                                : i == _examSelected
+                                    ? const Color(0xFFFEE2E2)
+                                    : const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(
+                          color: !answered
+                              ? Colors.grey.shade300
+                              : i == q.correctIndex
+                                  ? const Color(0xFF16A34A)
+                                  : i == _examSelected
+                                      ? const Color(0xFFDC2626)
+                                      : Colors.grey.shade300,
+                          width: 1.4,
+                        ),
+                      ),
+                      child: Text(q.options[i], style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    ),
+                  ),
+                ),
+              if (answered) ...[
+                Container(
+                  padding: const EdgeInsets.all(11),
+                  decoration: BoxDecoration(
+                    color: isCorrect ? const Color(0xFFECFDF5) : const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: isCorrect ? const Color(0xFF10B981) : const Color(0xFFEF4444)),
+                  ),
+                  child: Text(
+                    '${isCorrect ? '✅ صحيح: ' : '❌ التفسير الصحيح: '}${q.explanation}',
+                    style: const TextStyle(fontSize: 12.6, height: 1.5, fontWeight: FontWeight.w600),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                ElevatedButton.icon(
+                  onPressed: () => setState(() {
+                    if (_examIdx + 1 < total) {
+                      _examIdx++;
+                      _examSelected = null;
+                    } else {
+                      _examFinished = true;
+                    }
+                  }),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: LamhahColors.navy,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                  ),
+                  icon: const Icon(Icons.arrow_forward_rounded, color: LamhahColors.gold),
+                  label: Text(
+                    _examIdx + 1 < total ? 'السؤال التالي' : 'عرض النتيجة النهائية للاختبار',
+                    style: const TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _EcgRhythm {
@@ -959,6 +1528,31 @@ class _EcgMonitorPainter extends CustomPainter {
   double _sample(double t) {
     // t in [0, 1) represents one cycle
     switch (rhythmId) {
+      case 'vfib':
+        return sin(t * 53.0) * 0.35 + cos(t * 89.0) * 0.28 + sin(t * 131.0) * 0.20;
+      case 'aflutter':
+        final saw = 0.22 * (1.0 - 2.0 * ((t * 8.0) % 1.0));
+        final q = (t * 2.66) % 1.0;
+        double spike = 0;
+        if (q > 0.28 && q < 0.34) spike = 0.85;
+        if (q >= 0.34 && q < 0.39) spike = -0.22;
+        return saw + spike;
+      case 'brady':
+        final u = (t * 1.1) % 1.0;
+        if (u > 0.14 && u < 0.24) return 0.15 * sin((u - 0.14) / 0.10 * pi);
+        if (u >= 0.30 && u < 0.325) return -0.14;
+        if (u >= 0.325 && u < 0.365) return 0.88;
+        if (u >= 0.365 && u < 0.395) return -0.20;
+        if (u >= 0.50 && u < 0.66) return 0.25 * sin((u - 0.50) / 0.16 * pi);
+        return 0.0;
+      case 'tachy':
+        final u = (t * 3.4) % 1.0;
+        if (u > 0.10 && u < 0.20) return 0.16 * sin((u - 0.10) / 0.10 * pi);
+        if (u >= 0.25 && u < 0.28) return -0.14;
+        if (u >= 0.28 && u < 0.33) return 0.88;
+        if (u >= 0.33 && u < 0.37) return -0.22;
+        if (u >= 0.48 && u < 0.66) return 0.24 * sin((u - 0.48) / 0.18 * pi);
+        return 0.0;
       case 'vtach':
         return sin(t * 2 * pi * 3.0) * 0.72 + sin(t * 2 * pi * 6.0) * 0.18;
       case 'afib':
@@ -1047,4 +1641,173 @@ class _EcgMonitorPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _EcgMonitorPainter oldDelegate) =>
       oldDelegate.phase != phase || oldDelegate.rhythmId != rhythmId || oldDelegate.lineColor != lineColor;
+}
+
+/// Dedicated Admin Control Page for Interactive Courses (Enable/Disable + Free/Paid VIP).
+class AdminInteractiveCoursesPage extends StatefulWidget {
+  const AdminInteractiveCoursesPage({super.key});
+
+  @override
+  State<AdminInteractiveCoursesPage> createState() => _AdminInteractiveCoursesPageState();
+}
+
+class _AdminInteractiveCoursesPageState extends State<AdminInteractiveCoursesPage> {
+  bool _loading = true;
+  bool _saving = false;
+  bool _enabled = true;
+  bool _paid = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final row = await supabase
+          .from('academy_feature_controls')
+          .select('interactive_courses_enabled, interactive_courses_paid')
+          .eq('id', 'global')
+          .maybeSingle();
+      if (row != null) {
+        _enabled = row['interactive_courses_enabled'] != false;
+        _paid = row['interactive_courses_paid'] == true;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save({bool? enabled, bool? paid}) async {
+    final nextEnabled = enabled ?? _enabled;
+    final nextPaid = paid ?? _paid;
+    setState(() {
+      _enabled = nextEnabled;
+      _paid = nextPaid;
+      _saving = true;
+    });
+    try {
+      await supabase.from('academy_feature_controls').update({
+        'interactive_courses_enabled': nextEnabled,
+        'interactive_courses_paid': nextPaid,
+        'updated_at': DateTime.now().toIso8601String(),
+      }).eq('id', 'global');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('تم حفظ إعدادات الدورات التفاعلية بنجاح ✅'),
+            backgroundColor: Color(0xFF0F766E),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر الحفظ: $e'), backgroundColor: Colors.red.shade700),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: LamhahColors.scaffoldBg,
+      appBar: AppBar(
+        title: const Text('إدارة الدورات التفاعلية'),
+        backgroundColor: LamhahColors.navy,
+        foregroundColor: Colors.white,
+        actions: [
+          IconButton(tooltip: 'تحديث', onPressed: _load, icon: const Icon(Icons.refresh_rounded)),
+        ],
+      ),
+      body: _loading
+          ? Center(child: CircularProgressIndicator(color: LamhahColors.navy))
+          : ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF173B5E)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.78), width: 1.5),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          const Icon(Icons.monitor_heart_rounded, color: LamhahColors.gold, size: 28),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Text(
+                              'التحكم الإداري بالدورات التفاعلية المتقدمة',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                            ),
+                          ),
+                          if (_saving)
+                            const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2, color: LamhahColors.gold),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        'الحالة للطلاب: ${_enabled ? 'مفعّلة وتظهر في قسم الدورات' : 'متوقفة عن الطلاب'} • ${_paid ? 'مدفوعة (VIP / النظام الآخر)' : 'مجانية لجميع الطلاب'}',
+                        style: const TextStyle(color: Color(0xFFFDE68A), fontWeight: FontWeight.w700, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Card(
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        title: const Text('تفعيل الدورات التفاعلية للطلاب', style: TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: const Text('عند الإيقاف تبقى مفتوحة للأدمن دائماً وتُخفى/تتوقف للطلاب.'),
+                        activeThumbColor: LamhahColors.navy,
+                        value: _enabled,
+                        onChanged: (v) => _save(enabled: v),
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        title: const Text('جعل الدورات التفاعلية مدفوعة (باقات VIP)', style: TextStyle(fontWeight: FontWeight.w800)),
+                        subtitle: const Text('عند التفعيل يتطلب فتحها اشتراكاً فعالاً أو فترة تجربة/اشتراك في النظام الآخر.'),
+                        activeThumbColor: LamhahColors.gold,
+                        value: _paid,
+                        onChanged: (v) => _save(paid: v),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const EcgMasteryInteractivePage()),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: LamhahColors.navy,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                  ),
+                  icon: const Icon(Icons.play_circle_filled_rounded, color: LamhahColors.gold),
+                  label: const Text('معاينة الدورة #1: إتقان تخطيط القلب (ECG Mastery)', style: TextStyle(fontWeight: FontWeight.w800)),
+                ),
+              ],
+            ),
+    );
+  }
 }
