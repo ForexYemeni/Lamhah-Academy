@@ -208,7 +208,7 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
 
   String get _studentLevel {
     if (_journeyScores.length >= 4) return 'مقيم متقدم (تعليمي)';
-    if (_journeyScores.length >= 2) return 'طبيب امتياز افتراضي';
+    if (_journeyScores.length >= 2) return 'طبيب امتياز سريري';
     return 'متدرب سريري';
   }
 
@@ -232,7 +232,7 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                       fontSize: 13.5,
                       fontWeight: FontWeight.w900,
                       color: _kHospGold)),
-              Text('مستشفى لمحة الافتراضي — من المحاكاة إلى الخبرة السريرية',
+              Text('مستشفى لمحة التفاعلي — من المحاكاة إلى الخبرة السريرية',
                   style: TextStyle(fontSize: 10.5, color: Colors.white70)),
             ],
           ),
@@ -599,7 +599,7 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                                   const SizedBox(height: 4),
                                   Text(
                                     _journeyScores.length >= 3
-                                        ? 'مبارك! أكملت 3+ رحلات سريرية متكاملة في مستشفى لمحة الافتراضي.'
+                                        ? 'مبارك! أكملت 3+ رحلات سريرية متكاملة في مستشفى لمحة التفاعلي.'
                                         : 'أكمل 3 رحلات مريض مترابطة على الأقل لفتح شهادة الإنجاز التدريبية.',
                                     style: const TextStyle(fontSize: 12),
                                   ),
@@ -1348,7 +1348,7 @@ class _AdminVirtualHospitalControlPageState
       ]);
       await supabase.from('medical_simulation_configs').upsert({
         'id': 'virtual_hospital',
-        'title_ar': 'مستشفى لمحة الافتراضي المتكامل',
+        'title_ar': 'مستشفى لمحة التفاعلي المتكامل',
         'free_scenario_ids': freeIds,
         'updated_at': now,
       });

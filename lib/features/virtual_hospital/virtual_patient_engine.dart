@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 const String kHospitalDisclaimer =
-    '⚠️ تنبيه تعليمي طبي: جميع المرضى والسيناريوهات والنتائج في مستشفى لمحة الافتراضي تعليمية وافتراضية بالكامل، ومبنية على إرشادات سريرية دولية معتمدة، ولا تُعد بديلاً عن التدريب السريري المباشر أو الإشراف الطبي أو ترخيصاً لممارسة المهنة.';
+    '⚠️ تنبيه تعليمي طبي: جميع المرضى والسيناريوهات والنتائج في مستشفى لمحة التفاعلي للمحاكاة الطبية التعليمية المتقدمة، ومبنية على إرشادات سريرية دولية معتمدة، ولا تُعد بديلاً عن التدريب السريري المباشر أو الإشراف الطبي أو ترخيصاً لممارسة المهنة.';
 
 class HospitalVitals {
   final int hr;
@@ -346,7 +346,7 @@ const List<VirtualPatientJourney> kVirtualPatientJourneys = [
     titleEn: 'Anterior STEMI Full Hospital Journey',
     difficulty: 'متقدم',
     pathwayDepartments: ['ER', 'LAB/ECG', 'CCU', 'WARD'],
-    patientName: 'سالم عبدالله (افتراضي)',
+    patientName: 'سالم عبدالله',
     ageGender: '59 سنة • ذكر',
     allergies: 'لا توجد حساسية معروفة',
     chiefComplaint: 'ألم صدري ضاغط شديد خلف القص ينتشر للذراع اليسرى منذ 40 دقيقة مع تعرق غزير.',
@@ -459,7 +459,7 @@ const List<VirtualPatientJourney> kVirtualPatientJourneys = [
     titleEn: 'Septic Shock Multi-Department Journey',
     difficulty: 'خبير',
     pathwayDepartments: ['ER', 'LAB', 'ICU', 'ID/PHARM'],
-    patientName: 'فاطمة حسن (افتراضية)',
+    patientName: 'فاطمة حسن',
     ageGender: '67 سنة • أنثى',
     allergies: 'حساسية من البنسلين (طفح شديد)',
     chiefComplaint: 'حمى شديدة، قشعريرة، وهبوط ضغط مع تشوش ذهني.',
@@ -546,7 +546,7 @@ const List<VirtualPatientJourney> kVirtualPatientJourneys = [
     titleEn: 'Pediatric Hypovolemic Shock (PICU)',
     difficulty: 'متقدم',
     pathwayDepartments: ['ER', 'PICU', 'WARD'],
-    patientName: 'عمر (طفل افتراضي)',
+    patientName: 'عمر',
     ageGender: '3 سنوات • ذكر (14 كغ)',
     allergies: 'لا توجد',
     chiefComplaint: 'إسهال وقيء شديدان منذ 48 ساعة مع خمول وبرودة أطراف.',
@@ -593,7 +593,7 @@ const List<VirtualPatientJourney> kVirtualPatientJourneys = [
     titleEn: 'Neonatal Respiratory Distress Syndrome (NICU)',
     difficulty: 'خبير',
     pathwayDepartments: ['NICU'],
-    patientName: 'مولود خديج (افتراضي)',
+    patientName: 'مولود خديج',
     ageGender: '30 أسبوعاً حملياً • 1.3 كغ',
     allergies: 'لا توجد',
     chiefComplaint: 'أنين زفيري، سحب ضلعي، وتسرع تنفس بعد الولادة مباشرة.',
@@ -641,7 +641,7 @@ const List<VirtualPatientJourney> kVirtualPatientJourneys = [
     titleEn: 'Perioperative OR & Anesthesia Safety Journey',
     difficulty: 'متوسط',
     pathwayDepartments: ['OR', 'ANES', 'WARD'],
-    patientName: 'خالد ناصر (افتراضي)',
+    patientName: 'خالد ناصر',
     ageGender: '34 سنة • ذكر',
     allergies: 'لا توجد',
     chiefComplaint: 'التهاب زائدة دودية حاد محول لاستئصال بالمنظار.',

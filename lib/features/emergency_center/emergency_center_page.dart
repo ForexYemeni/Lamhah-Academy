@@ -263,7 +263,7 @@ class _LamhahEmergencyCenterPageState extends State<LamhahEmergencyCenterPage>
                                 ),
                                 const Spacer(),
                                 Text(
-                                  _hasSub ? '✅ اشتراك فعّال' : '🎁 حالات مجانية للتجربة',
+                                  _hasSub ? '✅ اشتراك فعّال' : '🎁 حالات مجانية متاحة',
                                   style: const TextStyle(
                                       color: Colors.white,
                                       fontSize: 11,
