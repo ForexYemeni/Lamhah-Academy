@@ -20,11 +20,53 @@ class LamhahFontOption {
 
 const List<LamhahFontOption> kLamhahArabicFonts = [
   LamhahFontOption(
+    family: 'ArefRuqaa',
+    nameAr: 'عارف رقعة (Aref Ruqaa)',
+    nameEn: 'Aref Ruqaa',
+    tagline: 'أشهر خط رقعة عربي عالمي أصيل بجمال الخط العربي اليدوي الفاخر',
+    badge: 'خط الرقعة الفاخر',
+  ),
+  LamhahFontOption(
+    family: 'Amiri',
+    nameAr: 'أميري نسخ (Amiri)',
+    nameEn: 'Amiri',
+    tagline: 'خط نسخ كلاسيكي ملكي فاخر مستوحى من المطبوعات الأكاديمية العريقة',
+    badge: 'خط النسخ الملكي',
+  ),
+  LamhahFontOption(
+    family: 'ScheherazadeNew',
+    nameAr: 'شهرزاد نسخ (Scheherazade New)',
+    nameEn: 'Scheherazade New',
+    tagline: 'خط نسخ عربي أصيل فائق الوضوح ومريح جداً للقراءة الأكاديمية',
+    badge: 'خط النسخ الأصيل',
+  ),
+  LamhahFontOption(
+    family: 'Lateef',
+    nameAr: 'لطيف نسخ (Lateef)',
+    nameEn: 'Lateef',
+    tagline: 'خط نسخ عربي ناعم ومتوازن يجمع بين الأصالة والوضوح العالي',
+    badge: 'خط النسخ الناعم',
+  ),
+  LamhahFontOption(
+    family: 'Harmattan',
+    nameAr: 'هرمتان نسخ (Harmattan)',
+    nameEn: 'Harmattan',
+    tagline: 'خط نسخ حديث بوضوح فائق للعناوين والنصوص الطويلة على الشاشات',
+    badge: 'خط النسخ الحديث',
+  ),
+  LamhahFontOption(
+    family: 'ReemKufi',
+    nameAr: 'ريم كوفي (Reem Kufi)',
+    nameEn: 'Reem Kufi',
+    tagline: 'خط كوفي عربي معماري فاخر بهوية بصرية مميزة وجذابة',
+    badge: 'خط كوفي فاخر',
+  ),
+  LamhahFontOption(
     family: 'Cairo',
     nameAr: 'القاهرة (Cairo)',
     nameEn: 'Cairo',
     tagline: 'خط هندسي عصري فاخر للواجهات الطبية والأكاديمية العالمية',
-    badge: 'الأكثر فخامة',
+    badge: 'عصري فاخر',
   ),
   LamhahFontOption(
     family: 'Tajawal',
@@ -55,18 +97,11 @@ const List<LamhahFontOption> kLamhahArabicFonts = [
     badge: 'للقراءة السريعة',
   ),
   LamhahFontOption(
-    family: 'Amiri',
-    nameAr: 'أميري (Amiri)',
-    nameEn: 'Amiri',
-    tagline: 'خط نسخي كلاسيكي ملكي فاخر مستوحى من المطبوعات الأكاديمية العريقة',
-    badge: 'كلاسيكي ملكي',
-  ),
-  LamhahFontOption(
     family: 'LamhahArabic',
     nameAr: 'نوتو نسخ (Noto Naskh Arabic)',
     nameEn: 'Noto Naskh Arabic',
-    tagline: 'الخط الأكاديمي القياسي الواضح من Google للتعليم والكتب',
-    badge: 'قياسي',
+    tagline: 'خط النسخ الأكاديمي القياسي من Google للتعليم والكتب',
+    badge: 'نسخ قياسي',
   ),
 ];
 

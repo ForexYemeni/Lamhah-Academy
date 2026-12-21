@@ -645,10 +645,14 @@ int calculateDiscountPercent(num price, num? originalPrice) {
 }
 
 ThemeData buildLamhahTheme({String fontFamily = 'Cairo'}) {
-  return ThemeData(
+  final base = ThemeData(
     useMaterial3: true,
     fontFamily: fontFamily,
     colorScheme: ColorScheme.fromSeed(seedColor: LamhahColors.navy),
+  );
+  return base.copyWith(
+    textTheme: base.textTheme.apply(fontFamily: fontFamily),
+    primaryTextTheme: base.primaryTextTheme.apply(fontFamily: fontFamily),
     scaffoldBackgroundColor: LamhahColors.scaffoldBg,
     appBarTheme: const AppBarTheme(
       backgroundColor: Colors.white,
