@@ -1612,8 +1612,8 @@ class _InteractiveCourseCheckoutPageState
                         builder: (_) {
                           final selected = _selectedMethod?['id'] == m['id'];
                           final name = (m['name'] ?? m['title'] ?? 'حساب بنكي').toString();
-                          final accNum = (m['account_number'] ?? m['details'] ?? '').toString();
-                          final holder = (m['account_name'] ?? m['holder_name'] ?? '').toString();
+                          final accNum = (m['account_details'] ?? m['account_number'] ?? m['details'] ?? '').toString();
+                          final holder = (m['instructions'] ?? m['account_name'] ?? m['holder_name'] ?? '').toString();
                           return Card(
                             margin: const EdgeInsets.only(bottom: 10),
                             shape: RoundedRectangleBorder(
