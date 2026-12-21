@@ -251,16 +251,15 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         } catch (_) {}
       }(),
 
-      // 2. Search users & instructors (ADMIN ONLY)
+      // 2. Search users & instructors (ADMIN ONLY) via RPC joining profiles + auth.users
       if (widget.isAdmin)
         () async {
           try {
-            final rows = await supabase
-                .from('profiles')
-                .select('id, full_name, email, phone, role, account_status, created_at')
-                .or('full_name.ilike.%$safe%,email.ilike.%$safe%,phone.ilike.%$safe%')
-                .limit(25);
-            foundUsers = List<Map<String, dynamic>>.from(rows);
+            final rows = await supabase.rpc(
+              'admin_search_users',
+              params: {'p_query': safe},
+            );
+            foundUsers = List<Map<String, dynamic>>.from(rows as List);
           } catch (_) {}
         }(),
     ]);
