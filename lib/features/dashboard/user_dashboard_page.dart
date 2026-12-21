@@ -828,6 +828,24 @@ class _UserDashboardState extends State<UserDashboard> {
                           ),
                         ),
                       ),
+                      const SizedBox(height: 10),
+                      SizedBox(
+                        width: double.infinity,
+                        child: OutlinedButton.icon(
+                          onPressed: () async => await supabase.auth.signOut(),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: LamhahColors.navy,
+                            side: const BorderSide(color: LamhahColors.navy),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          ),
+                          icon: const Icon(Icons.logout_rounded),
+                          label: const Text(
+                            'تسجيل الخروج والعودة لصفحة الدخول',
+                            style: TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
                     ],
                   ),
                 ),

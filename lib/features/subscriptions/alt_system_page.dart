@@ -409,6 +409,16 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
         title: const Text('الباقات الشاملة — أكاديمية لمحة'),
         backgroundColor: LamhahColors.navy,
         foregroundColor: Colors.white,
+        actions: [
+          if (widget.isBlocking)
+            TextButton.icon(
+              onPressed: () async {
+                await supabase.auth.signOut();
+              },
+              icon: const Icon(Icons.logout_rounded, color: LamhahColors.gold, size: 20),
+              label: const Text('خروج', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+            ),
+        ],
       ),
       body: _loading
           ? Center(child: CircularProgressIndicator(color: LamhahColors.navy))
