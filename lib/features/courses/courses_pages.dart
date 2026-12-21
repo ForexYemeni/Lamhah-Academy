@@ -3534,11 +3534,10 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       showMessage(context, 'أكمل الدرس الحالي أولاً لفتح الدرس التالي', isError: true);
       return;
     }
-    final nextLessonId = widget.lessons[newIdx]['id']?.toString();
-    final nextIsDone = nextLessonId != null && doneIds.contains(nextLessonId);
     setState(() {
       currentIndex = newIdx;
-      _watchProgressPct = nextIsDone ? 100 : 0;
+      _currentWatchPercent = 0;
+      _watchedSeconds = 0;
     });
     await _prepareLessonMedia();
   }
