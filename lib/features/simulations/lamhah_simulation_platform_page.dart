@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
+import 'package:file_picker/file_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
@@ -757,16 +757,16 @@ class _SimulationCheckoutPageState extends State<SimulationCheckoutPage> {
     if (mounted) setState(() => _loadingMethods = false);
   }
 
-  Future<void> _pickReceipt(ImageSource source) async {
+  Future<void> _pickReceipt() async {
     try {
-      final picker = ImagePicker();
-      final file = await picker.pickImage(
-        source: source,
-        maxWidth: 1600,
-        imageQuality: 85,
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
       );
-      if (file == null) return;
-      final bytes = await file.readAsBytes();
+      if (res == null || res.files.isEmpty) return;
+      final file = res.files.first;
+      final bytes = file.bytes;
+      if (bytes == null) return;
       if (bytes.length > 6 * 1024 * 1024) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -775,7 +775,7 @@ class _SimulationCheckoutPageState extends State<SimulationCheckoutPage> {
         }
         return;
       }
-      final ext = file.name.split('.').last.toLowerCase();
+      final ext = (file.extension ?? 'jpg').toLowerCase();
       setState(() {
         _receiptBytes = bytes;
         _receiptExt = (ext == 'png' || ext == 'webp') ? ext : 'jpg';
@@ -973,24 +973,13 @@ class _SimulationCheckoutPageState extends State<SimulationCheckoutPage> {
                           color: _kNavy,
                           fontSize: 14)),
                   const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _pickReceipt(ImageSource.gallery),
-                          icon: const Icon(Icons.photo_library_rounded),
-                          label: const Text('من المعرض'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () => _pickReceipt(ImageSource.camera),
-                          icon: const Icon(Icons.camera_alt_rounded),
-                          label: const Text('بالكاميرا'),
-                        ),
-                      ),
-                    ],
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: _pickReceipt,
+                      icon: const Icon(Icons.upload_file_rounded),
+                      label: const Text('اختيار صورة الإيصال من الهاتف / الكاميرا'),
+                    ),
                   ),
                   if (_receiptBytes != null) ...[
                     const SizedBox(height: 12),
