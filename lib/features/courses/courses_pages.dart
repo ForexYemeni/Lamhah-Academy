@@ -13,6 +13,7 @@ import '../subscriptions/alt_system_page.dart';
 import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
+import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
@@ -599,106 +600,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               ],
                             ),
                           ),
-                          if (!widget.myLibraryOnly) ...[
-                            const SizedBox(height: 16),
-                            Container(
-                              padding: const EdgeInsets.all(14),
-                              decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF173B5E)],
-                                  begin: Alignment.topRight,
-                                  end: Alignment.bottomLeft,
-                                ),
-                                borderRadius: BorderRadius.circular(20),
-                                border: Border.all(
-                                  color: LamhahColors.gold.withValues(alpha: 0.78),
-                                  width: 1.5,
-                                ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: LamhahColors.navy.withValues(alpha: 0.24),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                ],
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                        decoration: BoxDecoration(
-                                          color: LamhahColors.gold,
-                                          borderRadius: BorderRadius.circular(999),
-                                        ),
-                                        child: const Text(
-                                          '⚡ دورة تفاعلية حية • رقم 1',
-                                          style: TextStyle(
-                                            color: Color(0xFF07162B),
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 11.5,
-                                          ),
-                                        ),
-                                      ),
-                                      const Spacer(),
-                                      const Icon(Icons.monitor_heart_rounded, color: LamhahColors.gold, size: 22),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                  ClipRRect(
-                                    borderRadius: BorderRadius.circular(14),
-                                    child: Image.asset(
-                                      'assets/images/course_covers/ecg_mastery.png',
-                                      height: 135,
-                                      width: double.infinity,
-                                      fit: BoxFit.cover,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  const Text(
-                                    'إتقان قراءة تخطيط القلب التفاعلي (ECG Mastery)',
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: 16.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'محاكي مونيتور عناية مركزة حي لـ 6 نظم قلبية + إنفوجرافيك بصري + 5 حالات طوارئ تفاعلية + 10 بطاقات استذكار.',
-                                    style: TextStyle(
-                                      color: Colors.white.withValues(alpha: 0.85),
-                                      fontSize: 12.5,
-                                      height: 1.45,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 12),
-                                  ElevatedButton.icon(
-                                    onPressed: () => Navigator.of(context).push(
-                                      MaterialPageRoute(
-                                        builder: (_) => const EcgMasteryInteractivePage(),
-                                      ),
-                                    ),
-                                    style: ElevatedButton.styleFrom(
-                                      backgroundColor: LamhahColors.gold,
-                                      foregroundColor: const Color(0xFF07162B),
-                                      padding: const EdgeInsets.symmetric(vertical: 12),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
-                                    ),
-                                    icon: const Icon(Icons.play_circle_filled_rounded, size: 20),
-                                    label: const Text(
-                                      'ابدأ الدورة التفاعلية الآن',
-                                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+                          if (!widget.myLibraryOnly)
+                            const InteractiveCoursesSectionWidget(),
                           if (!widget.myLibraryOnly &&
                               categories.isNotEmpty) ...[
                             const SizedBox(height: 14),
