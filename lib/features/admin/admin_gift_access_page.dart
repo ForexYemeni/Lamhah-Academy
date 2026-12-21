@@ -53,11 +53,7 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
   Future<void> _loadInitialData() async {
     setState(() => _loading = true);
     try {
-      final sRows = await supabase
-          .from('profiles')
-          .select('id, full_name, email, phone, role')
-          .order('created_at', ascending: false)
-          .limit(200);
+      final sRows = await supabase.rpc('admin_search_users', params: {'p_query': ''});
       final cRows = await supabase
           .from('courses')
           .select('id, title, price, status')
