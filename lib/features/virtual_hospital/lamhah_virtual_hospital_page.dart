@@ -8,6 +8,7 @@ import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 import 'virtual_patient_engine.dart';
+import 'hospital_triage_mindmaps_page.dart';
 
 const Color _kHospNavy = Color(0xFF123B70);
 const Color _kHospBlue = Color(0xFF2475B9);
@@ -346,6 +347,29 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                                   Text('آخر قسم: $_lastDept',
                                       style: const TextStyle(
                                           color: Colors.white70, fontSize: 11)),
+                                  const SizedBox(height: 10),
+                                  SizedBox(
+                                    width: double.infinity,
+                                    child: ElevatedButton.icon(
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: _kHospGold,
+                                        foregroundColor: _kHospNavy,
+                                      ),
+                                      onPressed: () => Navigator.of(context).push(
+                                        MaterialPageRoute(
+                                          builder: (_) =>
+                                              const HospitalTriageMindMapsPage(),
+                                        ),
+                                      ),
+                                      icon: const Icon(Icons.account_tree_rounded),
+                                      label: const Text(
+                                        'خرائط الفرز واستقبال الحالات بين الأقسام (Mind-Maps)',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 12),
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
