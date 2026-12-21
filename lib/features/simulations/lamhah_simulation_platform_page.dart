@@ -1417,24 +1417,34 @@ class _LamhahSimulationManagementPageState
                                             'إدارة السعر والاشتراك',
                                             style: TextStyle(fontSize: 12)),
                                       ),
-                                      if (m.id == 'icu_simulation')
-                                        ElevatedButton.icon(
-                                          style: ElevatedButton.styleFrom(
-                                              backgroundColor: _kBlue,
-                                              foregroundColor: Colors.white),
-                                          onPressed: () =>
-                                              Navigator.of(context).push(
-                                            MaterialPageRoute(
-                                                builder: (_) =>
-                                                    const AdminIcuSimulationManagementPage()),
+                                      ElevatedButton.icon(
+                                        style: ElevatedButton.styleFrom(
+                                            backgroundColor: _kBlue,
+                                            foregroundColor: Colors.white),
+                                        onPressed: () =>
+                                            Navigator.of(context).push(
+                                          MaterialPageRoute(
+                                            builder: (_) {
+                                              if (m.id == 'icu_simulation') {
+                                                return const AdminIcuSimulationManagementPage();
+                                              }
+                                              if (m.id == 'clinical_cases') {
+                                                return const AdminClinicalCasesControlPage();
+                                              }
+                                              return _AdminGenericScenariosControlPage(
+                                                simulationId: m.id,
+                                                simulationTitle: m.titleAr,
+                                              );
+                                            },
                                           ),
-                                          icon: const Icon(
-                                              Icons.checklist_rounded,
-                                              size: 16),
-                                          label: const Text(
-                                              'إدارة السيناريوهات (مجاني/مدفوع)',
-                                              style: TextStyle(fontSize: 12)),
                                         ),
+                                        icon: const Icon(
+                                            Icons.checklist_rounded,
+                                            size: 16),
+                                        label: const Text(
+                                            'إدارة السيناريوهات (مجاني/مدفوع)',
+                                            style: TextStyle(fontSize: 12)),
+                                      ),
                                       OutlinedButton.icon(
                                         onPressed: () =>
                                             Navigator.of(context).push(
@@ -1620,6 +1630,194 @@ class _LamhahSimulationManagementPageState
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 11, color: Color(0xFF475569))),
         ],
+      ),
+    );
+  }
+}
+
+class _AdminGenericScenariosControlPage extends StatefulWidget {
+  final String simulationId;
+  final String simulationTitle;
+  const _AdminGenericScenariosControlPage({
+    required this.simulationId,
+    required this.simulationTitle,
+  });
+
+  @override
+  State<_AdminGenericScenariosControlPage> createState() =>
+      _AdminGenericScenariosControlPageState();
+}
+
+class _AdminGenericScenariosControlPageState
+    extends State<_AdminGenericScenariosControlPage> {
+  bool _loading = true;
+  bool _saving = false;
+  Set<String> _freeIds = {};
+
+  List<Map<String, String>> get _items {
+    if (widget.simulationId == 'ventilator_sim') {
+      return const [
+        {'id': 'vent_ards', 'title': 'ARDS (PBW 70 kg) — التهوية الوقائية للرئة'},
+        {'id': 'vent_copd', 'title': 'COPD Exacerbation — تجنب Auto-PEEP'},
+        {'id': 'vent_normal', 'title': 'Normal Lung (Post-Op) — الإعدادات القياسية'},
+      ];
+    }
+    if (widget.simulationId == 'abg_lab') {
+      return const [
+        {'id': 'abg_1', 'title': 'حالة ABG #1: الحماض الكيتوني السكري (DKA)'},
+        {'id': 'abg_2', 'title': 'حالة ABG #2: حماض تنفسي حاد على مزمن (COPD)'},
+        {'id': 'abg_3', 'title': 'حالة ABG #3: قلاء استقلابي (تضيق البواب)'},
+        {'id': 'abg_4', 'title': 'حالة ABG #4: حماض لاكتيكي (صدمة إنتانية)'},
+        {'id': 'abg_5', 'title': 'حالة ABG #5: قلاء تنفسي حاد مع نقص أكسجة (PE)'},
+      ];
+    }
+    return const [
+      {'id': 'drug_vaso', 'title': 'Vasopressors (Norepinephrine)'},
+      {'id': 'drug_ino', 'title': 'Inotropes (Dobutamine)'},
+      {'id': 'drug_sed', 'title': 'Sedatives (Propofol)'},
+      {'id': 'drug_analg', 'title': 'Analgesics (Fentanyl IV)'},
+      {'id': 'drug_abx', 'title': 'Antibiotics (Meropenem / Tazocin)'},
+      {'id': 'drug_anti', 'title': 'Anticoagulants (UFH)'},
+      {'id': 'drug_elec', 'title': 'Electrolyte Replacement (KCl IV)'},
+    ];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _freeIds = _items.map((e) => e['id']!).toSet();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final cfg = await supabase
+          .from('medical_simulation_configs')
+          .select('free_scenario_ids')
+          .eq('id', widget.simulationId)
+          .maybeSingle();
+      if (cfg != null && cfg['free_scenario_ids'] is List) {
+        _freeIds =
+            (cfg['free_scenario_ids'] as List).map((e) => e.toString()).toSet();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await supabase.from('medical_simulation_configs').update({
+        'free_scenario_ids': _freeIds.toList(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', widget.simulationId);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('✅ تم حفظ إعدادات المجاني والمدفوع بنجاح!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر الحفظ: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF1F5F9),
+        appBar: AppBar(
+          backgroundColor: _kNavy,
+          foregroundColor: Colors.white,
+          title: Text('إدارة سيناريوهات: ${widget.simulationTitle}',
+              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+          actions: [
+            TextButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.save_rounded, color: _kGold, size: 18),
+              label: const Text('حفظ',
+                  style: TextStyle(color: _kGold, fontWeight: FontWeight.w900)),
+            ),
+          ],
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => setState(() =>
+                              _freeIds = _items.map((e) => e['id']!).toSet()),
+                          child: const Text('جعل الكل مجاني',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => setState(() => _freeIds = {}),
+                          child: const Text('جعل الكل مدفوع',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ..._items.map((it) {
+                    final id = it['id']!;
+                    final isFree = _freeIds.contains(id);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: SwitchListTile(
+                        activeColor: const Color(0xFF059669),
+                        title: Text(it['title']!,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text(
+                          isFree ? '🟢 مجاني للجميع' : '🔒 مدفوع للمشتركين',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        value: isFree,
+                        onChanged: (v) {
+                          setState(() {
+                            if (v) {
+                              _freeIds.add(id);
+                            } else {
+                              _freeIds.remove(id);
+                            }
+                          });
+                        },
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _kNavy,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: _saving ? null : _save,
+                      icon: const Icon(Icons.save_rounded),
+                      label: const Text('حفظ التغييرات في قاعدة البيانات',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
