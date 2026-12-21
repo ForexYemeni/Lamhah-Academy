@@ -1812,11 +1812,20 @@ class _UserDashboardState extends State<UserDashboard> {
           _AdminSection(
             id: 'feature_controls_admin',
             title: 'إدارة الميزات والباقات وPDF',
-            subtitle: 'تشغيل/إيقاف دليل الأدوية والطباعة PDF، جعلهما مدفوعين، وتفعيل اشتراكات الطلاب',
+            subtitle: 'تشغيل/إيقاف دليل الأدوية والطباعة PDF والحاسبات الطبية، جعلها مدفوعة، وتفعيل اشتراكات الطلاب',
             icon: Icons.workspace_premium_rounded,
             accent: const Color(0xFFB7791F),
             countLabel: 'الباقات والاشتراكات',
             pageWidget: const AdminFeatureControlPage(),
+          ),
+          _AdminSection(
+            id: 'clinical_calculators_admin',
+            title: 'إدارة الحاسبات الطبية السريرية',
+            subtitle: 'تشغيل/إيقاف الحاسبات الطبية للطلاب، جعلها مجانية أو مدفوعة VIP، ومعاينة الدليل التعليمي الفاخر',
+            icon: Icons.calculate_rounded,
+            accent: const Color(0xFF1D4ED8),
+            countLabel: '4 حاسبات + تحكم مباشر',
+            pageWidget: const AdminClinicalCalculatorsPage(),
           ),
           _AdminSection(
             id: 'alt_system_admin',
