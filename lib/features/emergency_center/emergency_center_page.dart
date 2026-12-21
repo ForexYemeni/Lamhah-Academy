@@ -75,20 +75,31 @@ class _LamhahEmergencyCenterPageState extends State<LamhahEmergencyCenterPage>
       if (user != null) {
         final prof = await supabase
             .from('profiles')
-            .select('role')
+            .select('role, is_admin')
             .eq('id', user.id)
             .maybeSingle();
-        final role = (prof?['role'] ?? '').toString();
-        _isAdmin = role == 'admin' || role == 'super_admin';
+        final role = (prof?['role'] ?? '').toString().toLowerCase();
+        _isAdmin = prof?['is_admin'] == true ||
+            role == 'admin' ||
+            role == 'super_admin' ||
+            role == 'owner';
 
-        if (_isAdmin) {
+        // Check if full virtual_hospital is free
+        final vhCfg = await supabase
+            .from('medical_simulation_configs')
+            .select('is_paid')
+            .eq('id', 'virtual_hospital')
+            .maybeSingle();
+        final vhIsFree = vhCfg != null && vhCfg['is_paid'] == false;
+
+        if (_isAdmin || vhIsFree) {
           _hasSub = true;
         } else {
           final sub = await supabase
               .from('medical_simulation_subscriptions')
               .select('id, status, expires_at')
               .eq('user_id', user.id)
-              .eq('simulation_id', 'emergency_center')
+              .inFilter('simulation_id', ['emergency_center', 'virtual_hospital'])
               .eq('status', 'APPROVED')
               .order('created_at', ascending: false)
               .limit(1);
