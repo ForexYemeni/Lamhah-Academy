@@ -12,6 +12,7 @@ import '../courses/courses_pages.dart';
 import '../calculators/clinical_calculators_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -1699,6 +1700,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFFDC2626),
             countLabel: 'إدارة شاملة 100%',
             pageWidget: const AdminInteractiveCoursesManagerPage(),
+          ),
+          _AdminSection(
+            id: 'clinical_cases_admin',
+            title: 'إدارة محاكي الحالات السريرية',
+            subtitle: 'التحكم بالمجاني والمدفوع، اختيار التخصص المجاني للتجربة، تحديد السعر، ومراجعة طلبات الاشتراك',
+            icon: Icons.medical_services_rounded,
+            accent: const Color(0xFF0F766E),
+            countLabel: '10 تخصصات طبية',
+            pageWidget: const AdminClinicalCasesControlPage(),
           ),
           _AdminSection(
             id: 'categories',
