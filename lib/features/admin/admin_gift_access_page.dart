@@ -344,7 +344,7 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
                         const Divider(height: 1),
                         _featureCheck(
                           'مركز الطوارئ والإنعاش',
-                          Icons.emergency_rounded,
+                          Icons.medical_services_rounded,
                           _selectedSimulations.contains('emergency_center'),
                           (v) => setState(() => v
                               ? _selectedSimulations.add('emergency_center')
