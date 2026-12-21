@@ -42,6 +42,7 @@ flutter:
     - assets/images/ecg/
     - assets/atlas/
     - assets/atlas/organs/
+    - assets/fonts/
   fonts:
     - family: Cairo
       fonts:
