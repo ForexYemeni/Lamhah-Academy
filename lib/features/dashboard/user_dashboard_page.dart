@@ -2712,7 +2712,8 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF0A224E),
             onTap: () => _openAndRefreshSync(const DrugGuidePage()),
           ),
-          _StudentServiceTile(
+          PremiumSectionData(
+            id: 'clinical_calculators',
             title: 'الحاسبات الطبية السريرية',
             subtitle: 'جرعة الأطفال بالوزن، التنقيط الوريدي IV، وظيفة الكلى CrCl، وBMI/BSA بدقة 100%',
             icon: Icons.calculate_rounded,
