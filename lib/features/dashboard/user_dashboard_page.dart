@@ -6,6 +6,7 @@ import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
 import '../../core/perf_cache.dart';
 import '../../core/typography_service.dart';
+import '../payments/student_my_requests_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
@@ -2708,6 +2709,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFFD97706),
             countLabel: '$certs شهادة',
             onTap: () => _openAndRefreshSync(const StudentCertificatesPage()),
+          ),
+          PremiumSectionData(
+            id: 'student_my_requests',
+            title: 'طلباتي ومدفوعاتي',
+            subtitle: 'متابعة جميع طلبات الدورات، المحاكاة الطبية، الباقات الشاملة، الذكاء الاصطناعي، وحالة مدفوعاتك',
+            icon: Icons.receipt_long_rounded,
+            accent: const Color(0xFF123B70),
+            countLabel: 'متابعة فورية',
+            onTap: () => _openAndRefreshSync(const StudentMyRequestsPage()),
           ),
           PremiumSectionData(
             id: 'verify_cert',
