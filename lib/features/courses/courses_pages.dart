@@ -4080,38 +4080,121 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
           const SizedBox(height: 14),
 
-          // Previous / Next Lesson Navigation Bar
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: currentIndex > 0
-                      ? () => _switchToIndex(currentIndex - 1)
-                      : null,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: const Text('الدرس السابق'),
+          // Premium Previous / Next Lesson Navigation Bar
+          Builder(
+            builder: (context) {
+              final bool hasPrev = currentIndex > 0;
+              final bool hasNextLesson = currentIndex < widget.lessons.length - 1;
+              final bool canShowNext = hasNextLesson &&
+                  _isIndexUnlocked(currentIndex + 1) &&
+                  (isDone || _watchProgressPct >= 95);
+
+              return Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE3EAF4)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: LamhahColors.navy.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: LamhahColors.blue,
-                  ),
-                  onPressed: (currentIndex < widget.lessons.length - 1 &&
-                          _isIndexUnlocked(currentIndex + 1))
-                      ? () => _switchToIndex(currentIndex + 1)
-                      : null,
-                  icon: Icon(
-                    (currentIndex < widget.lessons.length - 1 &&
-                            !_isIndexUnlocked(currentIndex + 1))
-                        ? Icons.lock_outline_rounded
-                        : Icons.arrow_forward_rounded,
-                  ),
-                  label: const Text('الدرس التالي'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: LamhahColors.navy,
+                          side: BorderSide(
+                            color: hasPrev
+                                ? LamhahColors.navy.withValues(alpha: 0.35)
+                                : Colors.grey.shade300,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        onPressed: hasPrev
+                            ? () => _switchToIndex(currentIndex - 1)
+                            : null,
+                        icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                        label: const Text(
+                          'الدرس السابق',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    if (canShowNext) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: LamhahColors.navy,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          onPressed: () => _switchToIndex(currentIndex + 1),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 19,
+                            color: LamhahColors.gold,
+                          ),
+                          label: const Text(
+                            'الدرس التالي',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ] else if (hasNextLesson) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF4F7FB),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.lock_clock_rounded,
+                                size: 16,
+                                color: Color(0xFF64748B),
+                              ),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'أكمل الدرس لفتح التالي',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),

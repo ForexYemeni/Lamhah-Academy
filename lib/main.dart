@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
 import 'core/perf_cache.dart';
+import 'core/typography_service.dart';
 import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
 import 'core/web_entry.dart';
@@ -72,6 +73,7 @@ Future<void> main() async {
         debug: false,
       ),
       LamhahPerfCache.instance.initPersistent(),
+      LamhahTypographyService.instance.init(),
     ]);
     runApp(const LamhahApp());
   } catch (e) {
@@ -91,27 +93,29 @@ class LamhahApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'أكاديمية لمحة',
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('en')],
-      localizationsDelegates: const [
-        GlobalMaterialLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-      ],
-      theme: buildLamhahTheme().copyWith(
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: _InstantPageTransitionsBuilder(),
-            TargetPlatform.iOS: _InstantPageTransitionsBuilder(),
-            TargetPlatform.linux: _InstantPageTransitionsBuilder(),
-            TargetPlatform.macOS: _InstantPageTransitionsBuilder(),
-            TargetPlatform.windows: _InstantPageTransitionsBuilder(),
-          },
+    return ValueListenableBuilder<String>(
+      valueListenable: LamhahTypographyService.instance.fontFamilyNotifier,
+      builder: (context, activeFont, _) => MaterialApp(
+        debugShowCheckedModeBanner: false,
+        title: 'أكاديمية لمحة',
+        locale: const Locale('ar'),
+        supportedLocales: const [Locale('ar'), Locale('en')],
+        localizationsDelegates: const [
+          GlobalMaterialLocalizations.delegate,
+          GlobalWidgetsLocalizations.delegate,
+          GlobalCupertinoLocalizations.delegate,
+        ],
+        theme: buildLamhahTheme(fontFamily: activeFont).copyWith(
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: _InstantPageTransitionsBuilder(),
+              TargetPlatform.iOS: _InstantPageTransitionsBuilder(),
+              TargetPlatform.linux: _InstantPageTransitionsBuilder(),
+              TargetPlatform.macOS: _InstantPageTransitionsBuilder(),
+              TargetPlatform.windows: _InstantPageTransitionsBuilder(),
+            },
+          ),
         ),
-      ),
       builder: (context, child) {
         return Directionality(
           textDirection: TextDirection.rtl,
@@ -161,6 +165,7 @@ class LamhahApp extends StatelessWidget {
       // strategy became active (null on mobile → normal behavior).
       initialRoute: configError ? null : webInitialRoute(),
       home: configError ? const ErrorPage() : const _SplashGate(),
+      ),
     );
   }
 }

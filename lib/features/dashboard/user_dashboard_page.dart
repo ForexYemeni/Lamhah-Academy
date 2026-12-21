@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
 import '../../core/perf_cache.dart';
+import '../../core/typography_service.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
@@ -1709,6 +1710,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF123B70),
             countLabel: 'إدارة مركزية موحدة',
             pageWidget: const LamhahSimulationManagementPage(),
+          ),
+          _AdminSection(
+            id: 'arabic_typography',
+            title: 'الخطوط العربية للموقع',
+            subtitle: 'تغيير الخط العربي للموقع بالكامل من الألف إلى الياء مع معاينة حية قبل التأكيد (7 خطوط عالمية فاخرة)',
+            icon: Icons.font_download_rounded,
+            accent: const Color(0xFFB45309),
+            countLabel: '7 خطوط عالمية',
+            pageWidget: const AdminArabicTypographyPage(),
           ),
           _AdminSection(
             id: 'categories',
