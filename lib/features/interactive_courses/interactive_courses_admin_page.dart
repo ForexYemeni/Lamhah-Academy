@@ -1,4 +1,8 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -33,6 +37,7 @@ class _InteractiveCoursesSectionWidgetState
   bool _enabled = true;
   FeatureAccessState _access = const FeatureAccessState();
   List<Map<String, dynamic>> _courses = [_defaultEcgCourse];
+  Map<String, String> _enrollStatus = {};
 
   @override
   void initState() {
@@ -54,6 +59,17 @@ class _InteractiveCoursesSectionWidgetState
         final list = List<Map<String, dynamic>>.from(rows as List);
         if (list.isNotEmpty) {
           _courses = list;
+        }
+        final uid = supabase.auth.currentUser?.id;
+        if (uid != null) {
+          final enr = await supabase
+              .from('interactive_course_enrollments')
+              .select('course_id, status')
+              .eq('user_id', uid);
+          _enrollStatus = {
+            for (final e in (enr as List))
+              e['course_id'].toString(): (e['status'] ?? '').toString(),
+          };
         }
       }
     } catch (_) {}
@@ -174,14 +190,24 @@ class _InteractiveCoursesSectionWidgetState
                 const SizedBox(height: 12),
                 Builder(
                   builder: (_) {
+                    final cid = (c['id'] ?? '').toString();
+                    final status = _enrollStatus[cid] ?? '';
                     final coursePaid = c['is_paid'] == true || _access.interactiveCoursesPaid;
-                    final locked = coursePaid && !_access.isAdmin && !_access.hasActiveDrugSub;
+                    final approved = status == 'approved';
+                    final pending = status == 'pending';
+                    final locked = coursePaid && !_access.isAdmin && !_access.hasActiveDrugSub && !approved;
                     return ElevatedButton.icon(
-                      onPressed: () {
+                      onPressed: () async {
                         if (locked) {
-                          Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => const SubscriptionPlansPage()),
+                          await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => InteractiveCourseCheckoutPage(
+                                course: c,
+                                initialStatus: status,
+                              ),
+                            ),
                           );
+                          _load();
                           return;
                         }
                         final builtIn = (c['built_in_key'] ?? '').toString();
@@ -194,19 +220,29 @@ class _InteractiveCoursesSectionWidgetState
                         );
                       },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: locked ? Colors.white : LamhahColors.gold,
+                        backgroundColor: pending
+                            ? const Color(0xFFFEF3C7)
+                            : locked
+                                ? Colors.white
+                                : LamhahColors.gold,
                         foregroundColor: const Color(0xFF07162B),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       icon: Icon(
-                        locked ? Icons.lock_rounded : Icons.play_circle_filled_rounded,
+                        pending
+                            ? Icons.hourglass_top_rounded
+                            : locked
+                                ? Icons.lock_rounded
+                                : Icons.play_circle_filled_rounded,
                         size: 20,
                       ),
                       label: Text(
-                        locked
-                            ? 'اشترك لفتح الدورة (${_priceLabel(c)})'
-                            : 'ابدأ الدورة التفاعلية الآن',
+                        pending
+                            ? 'طلبك قيد المراجعة — بانتظار موافقة الإدارة'
+                            : locked
+                                ? 'اشترك لفتح الدورة (${_priceLabel(c)})'
+                                : 'ابدأ الدورة التفاعلية الآن',
                         style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
                       ),
                     );
@@ -242,13 +278,14 @@ class _AdminInteractiveCoursesManagerPageState
   bool _globalPaid = false;
   List<Map<String, dynamic>> _courses = [];
   List<Map<String, dynamic>> _instructors = [];
+  List<Map<String, dynamic>> _enrollmentRequests = [];
   Set<String> _permittedUserIds = {};
   final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 3, vsync: this);
+    _tabs = TabController(length: 4, vsync: this);
     _loadAll();
   }
 
@@ -292,6 +329,13 @@ class _AdminInteractiveCoursesManagerPageState
           .order('created_at', ascending: false)
           .limit(80);
       _instructors = List<Map<String, dynamic>>.from(profs as List);
+
+      final reqs = await supabase
+          .from('interactive_course_enrollments')
+          .select()
+          .order('created_at', ascending: false)
+          .limit(60);
+      _enrollmentRequests = List<Map<String, dynamic>>.from(reqs as List);
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
   }
@@ -501,13 +545,15 @@ class _AdminInteractiveCoursesManagerPageState
         ],
         bottom: TabBar(
           controller: _tabs,
+          isScrollable: true,
           indicatorColor: LamhahColors.gold,
           labelColor: LamhahColors.gold,
           unselectedLabelColor: Colors.white70,
-          tabs: const [
-            Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'الدورات والأسعار'),
-            Tab(icon: Icon(Icons.verified_user_rounded, size: 18), text: 'تصاريح المدربين'),
-            Tab(icon: Icon(Icons.tune_rounded, size: 18), text: 'الإعدادات العامة'),
+          tabs: [
+            const Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'الدورات والأسعار'),
+            Tab(icon: const Icon(Icons.receipt_long_rounded, size: 18), text: 'طلبات الاشتراك (${_enrollmentRequests.where((r) => r['status'] == 'pending').length})'),
+            const Tab(icon: Icon(Icons.verified_user_rounded, size: 18), text: 'تصاريح المدربين'),
+            const Tab(icon: Icon(Icons.tune_rounded, size: 18), text: 'الإعدادات العامة'),
           ],
         ),
       ),
@@ -524,6 +570,7 @@ class _AdminInteractiveCoursesManagerPageState
               controller: _tabs,
               children: [
                 _buildCoursesTab(),
+                _buildEnrollmentRequestsTab(),
                 _buildPermissionsTab(),
                 _buildGlobalTab(),
               ],
@@ -624,6 +671,122 @@ class _AdminInteractiveCoursesManagerPageState
                     ),
                   ],
                 ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildEnrollmentRequestsTab() {
+    if (_enrollmentRequests.isEmpty) {
+      return const Center(child: Text('لا توجد طلبات اشتراك للدورات التفاعلية حتى الآن.'));
+    }
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+      itemCount: _enrollmentRequests.length,
+      itemBuilder: (_, i) {
+        final r = _enrollmentRequests[i];
+        final status = (r['status'] ?? 'pending').toString();
+        final course = _courses.firstWhere(
+          (c) => c['id'].toString() == r['course_id'].toString(),
+          orElse: () => {'title': 'دورة تفاعلية'},
+        );
+        final user = _instructors.firstWhere(
+          (u) => u['id'].toString() == r['user_id'].toString(),
+          orElse: () => {'full_name': r['user_id'].toString(), 'email': ''},
+        );
+        final receiptUrl = (r['receipt_url'] ?? '').toString();
+        final usd = num.tryParse('${r['amount_usd'] ?? 0}') ?? 0;
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 12),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${course['title'] ?? 'دورة تفاعلية'}',
+                        style: const TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy, fontSize: 14.5),
+                      ),
+                    ),
+                    Chip(
+                      backgroundColor: status == 'approved'
+                          ? const Color(0xFFDCFCE7)
+                          : status == 'rejected'
+                              ? const Color(0xFFFEE2E2)
+                              : const Color(0xFFFEF3C7),
+                      label: Text(
+                        status == 'approved'
+                            ? 'مقبول ✅'
+                            : status == 'rejected'
+                                ? 'مرفوض ❌'
+                                : 'قيد المراجعة ⏳',
+                        style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ],
+                ),
+                Text('الطالب: ${user['full_name'] ?? ''} (${user['email'] ?? ''})', style: const TextStyle(fontSize: 12.5)),
+                Text(
+                  'المبلغ: ${PlatformConfig.instance.formatPriceUsd(usd)} • طريقة الدفع: ${r['payment_method_name'] ?? '-'}',
+                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFFB7791F)),
+                ),
+                if (receiptUrl.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(
+                      receiptUrl,
+                      height: 150,
+                      width: double.infinity,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Text('تعذر عرض صورة الإيصال'),
+                    ),
+                  ),
+                ],
+                if (status == 'pending') ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () async {
+                            await supabase.from('interactive_course_enrollments').update({
+                              'status': 'approved',
+                              'reviewed_at': DateTime.now().toIso8601String(),
+                            }).eq('id', r['id']);
+                            _loadAll();
+                          },
+                          style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
+                          icon: const Icon(Icons.check_circle_rounded, size: 18),
+                          label: const Text('موافقة وتفعيل'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () async {
+                            await supabase.from('interactive_course_enrollments').update({
+                              'status': 'rejected',
+                              'reviewed_at': DateTime.now().toIso8601String(),
+                            }).eq('id', r['id']);
+                            _loadAll();
+                          },
+                          style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
+                          icon: const Icon(Icons.cancel_rounded, size: 18),
+                          label: const Text('رفض'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -1232,6 +1395,320 @@ class _DynamicInteractiveCoursePageState
           ),
         );
       },
+    );
+  }
+}
+
+/// Direct Checkout Page for a specific Interactive Course:
+/// Shows Academy payment methods, 1-tap copy account number, receipt upload, and pending review status.
+class InteractiveCourseCheckoutPage extends StatefulWidget {
+  final Map<String, dynamic> course;
+  final String initialStatus;
+  const InteractiveCourseCheckoutPage({
+    super.key,
+    required this.course,
+    this.initialStatus = '',
+  });
+
+  @override
+  State<InteractiveCourseCheckoutPage> createState() =>
+      _InteractiveCourseCheckoutPageState();
+}
+
+class _InteractiveCourseCheckoutPageState
+    extends State<InteractiveCourseCheckoutPage> {
+  bool _loading = true;
+  bool _submitting = false;
+  String _status = '';
+  List<Map<String, dynamic>> _methods = [];
+  Map<String, dynamic>? _selectedMethod;
+  Uint8List? _receiptBytes;
+  String? _receiptName;
+
+  @override
+  void initState() {
+    super.initState();
+    _status = widget.initialStatus;
+    _loadMethods();
+  }
+
+  Future<void> _loadMethods() async {
+    try {
+      final rows = await supabase
+          .from('payment_methods')
+          .select()
+          .eq('is_active', true)
+          .order('created_at', ascending: true);
+      _methods = List<Map<String, dynamic>>.from(rows as List);
+      if (_methods.isNotEmpty) _selectedMethod = _methods.first;
+
+      final uid = supabase.auth.currentUser?.id;
+      final cid = widget.course['id']?.toString();
+      if (uid != null && cid != null && cid.isNotEmpty) {
+        final enr = await supabase
+            .from('interactive_course_enrollments')
+            .select('status')
+            .eq('user_id', uid)
+            .eq('course_id', cid)
+            .maybeSingle();
+        if (enr != null) _status = (enr['status'] ?? '').toString();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _pickReceipt() async {
+    final res = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (res != null && res.files.isNotEmpty && res.files.first.bytes != null) {
+      setState(() {
+        _receiptBytes = res.files.first.bytes;
+        _receiptName = res.files.first.name;
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    final uid = supabase.auth.currentUser?.id;
+    final cid = widget.course['id']?.toString();
+    if (uid == null || cid == null || cid.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى تسجيل الدخول أولاً للاشتراك في الدورة.')),
+      );
+      return;
+    }
+    if (_receiptBytes == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى رفع صورة إيصال التحويل أولاً.')),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      final path = '$uid/ic_${cid}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      await supabase.storage.from('receipts').uploadBinary(
+            path,
+            _receiptBytes!,
+            fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
+          );
+      final publicUrl = supabase.storage.from('receipts').getPublicUrl(path);
+      final usd = double.tryParse('${widget.course['price_usd'] ?? 0}') ?? 0;
+
+      await supabase.from('interactive_course_enrollments').upsert({
+        'user_id': uid,
+        'course_id': cid,
+        'amount_usd': usd,
+        'payment_method_name': (_selectedMethod?['name'] ?? _selectedMethod?['title'] ?? 'تحويل بنكي').toString(),
+        'receipt_url': publicUrl,
+        'status': 'pending',
+        'created_at': DateTime.now().toIso8601String(),
+      }, onConflict: 'user_id,course_id');
+
+      if (mounted) {
+        setState(() {
+          _status = 'pending';
+          _submitting = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _submitting = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر إرسال الطلب: $e'), backgroundColor: Colors.red.shade700),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final usd = double.tryParse('${widget.course['price_usd'] ?? 0}') ?? 0;
+    final priceStr = PlatformConfig.instance.formatPriceUsd(usd);
+
+    return Scaffold(
+      backgroundColor: LamhahColors.scaffoldBg,
+      appBar: AppBar(
+        title: const Text('الاشتراك في الدورة التفاعلية'),
+        backgroundColor: LamhahColors.navy,
+        foregroundColor: Colors.white,
+      ),
+      body: _loading
+          ? Center(child: CircularProgressIndicator(color: LamhahColors.navy))
+          : _status == 'pending'
+              ? Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Container(
+                      padding: const EdgeInsets.all(22),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: LamhahColors.gold, width: 1.5),
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Icon(Icons.hourglass_top_rounded, size: 58, color: Color(0xFFD97706)),
+                          const SizedBox(height: 12),
+                          const Text(
+                            'طلبك قيد المراجعة ⏳',
+                            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: LamhahColors.navy),
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            'تم استلام إيصال الدفع لدورة «${widget.course['title'] ?? ''}» بنجاح.\nسيتم فتح الدورة لك تلقائياً فور موافقة الإدارة.',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(height: 1.6, fontSize: 13.5),
+                          ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () => Navigator.of(context).pop(),
+                            style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+                            child: const Text('العودة للدورات'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+              : ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    // Course Summary
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFF07162B), Color(0xFF0F2A43)]),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: LamhahColors.gold, width: 1.4),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${widget.course['title'] ?? ''}',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 16),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            'المبلغ المطلوب: $priceStr (\$$usd)',
+                            style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    const Text(
+                      '1) اختر طريقة الدفع وانسخ رقم الحساب:',
+                      style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy, fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 8),
+                    for (final m in _methods) ...[
+                      Builder(
+                        builder: (_) {
+                          final selected = _selectedMethod?['id'] == m['id'];
+                          final name = (m['name'] ?? m['title'] ?? 'حساب بنكي').toString();
+                          final accNum = (m['account_number'] ?? m['details'] ?? '').toString();
+                          final holder = (m['account_name'] ?? m['holder_name'] ?? '').toString();
+                          return Card(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                              side: BorderSide(
+                                color: selected ? LamhahColors.gold : Colors.grey.shade300,
+                                width: selected ? 1.8 : 1,
+                              ),
+                            ),
+                            child: InkWell(
+                              onTap: () => setState(() => _selectedMethod = m),
+                              borderRadius: BorderRadius.circular(14),
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Icon(
+                                          selected ? Icons.radio_button_checked : Icons.radio_button_off,
+                                          color: LamhahColors.navy,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(name, style: const TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+                                        ),
+                                        if (accNum.isNotEmpty)
+                                          TextButton.icon(
+                                            onPressed: () {
+                                              Clipboard.setData(ClipboardData(text: accNum));
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('تم نسخ رقم الحساب: $accNum ✅')),
+                                              );
+                                            },
+                                            icon: const Icon(Icons.copy_rounded, size: 16),
+                                            label: const Text('نسخ الرقم'),
+                                          ),
+                                      ],
+                                    ),
+                                    if (holder.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 32),
+                                        child: Text('باسم: $holder', style: const TextStyle(fontSize: 12.5)),
+                                      ),
+                                    if (accNum.isNotEmpty)
+                                      Padding(
+                                        padding: const EdgeInsets.only(right: 32, top: 2),
+                                        child: Text(
+                                          'رقم الحساب: $accNum',
+                                          style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0F766E)),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    const Text(
+                      '2) ارفع صورة إيصال التحويل:',
+                      style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy, fontSize: 14.5),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton.icon(
+                      onPressed: _pickReceipt,
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        side: const BorderSide(color: LamhahColors.navy),
+                      ),
+                      icon: const Icon(Icons.upload_file_rounded),
+                      label: Text(
+                        _receiptName != null ? 'تم اختيار الإيصال: $_receiptName ✅' : 'اختيار صورة إيصال التحويل',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    ElevatedButton.icon(
+                      onPressed: _submitting ? null : _submit,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: LamhahColors.navy,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      icon: _submitting
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: LamhahColors.gold))
+                          : const Icon(Icons.send_rounded, color: LamhahColors.gold),
+                      label: const Text('إرسال إيصال الدفع للمراجعة والتفعيل', style: TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
     );
   }
 }
