@@ -8,6 +8,8 @@ permissions:
 
 env:
   FLUTTER_SUPPRESS_ANALYTICS: "true"
+  SUPABASE_URL: "https://ebsnhvrdabbvtcmzenqo.supabase.co"
+  SUPABASE_PUBLISHABLE_KEY: "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImVic25odnJkYWJidnRjbXplbnFvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY4MjU1NjIsImV4cCI6MjExMjQwMTU2Mn0.sRicYHJzTPWZcpNn-H1YbtQ6jKxBj-mNsovsfFz5yy8"
 
 jobs:
   build-preview-apk:
@@ -20,24 +22,29 @@ jobs:
           java-version: "17"
       - uses: subosito/flutter-action@v2
         with:
-          flutter-version: "3.32.0"
           channel: stable
           cache: true
+
+      - name: Add Android platform
+        run: flutter create --platforms=android .
 
       - name: Install dependencies
         run: flutter pub get
 
+      - name: Configure Android manifest
+        run: |
+          f=android/app/src/main/AndroidManifest.xml
+          sed -i 's#android:label="[^"]*"#android:label="أكاديمية لمحة (Preview)"#' "$f"
+          if ! grep -q 'android.permission.INTERNET' "$f"; then
+            sed -i 's#\(<manifest[^>]*>\)#\1\n    <uses-permission android:name="android.permission.INTERNET" />#' "$f"
+          fi
+
       - name: Build lightweight ARM64 Release APK
         run: |
-          flutter build apk --release --target-platform android-arm64 --split-per-abi --no-tree-shake-icons
+          flutter build apk --release --target-platform android-arm64 --split-per-abi \
+            --dart-define=SUPABASE_URL="${{ env.SUPABASE_URL }}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${{ env.SUPABASE_PUBLISHABLE_KEY }}"
           ls -lh build/app/outputs/flutter-apk/
-
-      - name: Upload Preview APK Artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: lamhah-academy-preview-arm64-apk
-          path: build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
-          retention-days: 7
 
       - name: Publish Direct Download Pre-Release
         env:
@@ -48,4 +55,4 @@ jobs:
           gh release create "$TAG" lamhah-academy-preview-arm64.apk \
             --prerelease \
             --title "Lamhah Academy Test Preview APK ($TAG)" \
-            --notes "نسخة تجريبية (Flutter Native ARM64) للمعاينة والاختبار فقط — لا تؤثر على النسخة الرسمية."
+            --notes "نسخة معاينة واختبار (Flutter Native ARM64) — لا تؤثر على النسخة الرسمية."
