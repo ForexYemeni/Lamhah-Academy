@@ -9,6 +9,7 @@ import '../../core/app_core.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../icu_simulation/icu_tools_widgets.dart';
+import '../emergency_center/emergency_center_page.dart';
 
 const Color _kNavy = Color(0xFF123B70);
 const Color _kBlue = Color(0xFF2475B9);
@@ -39,6 +40,18 @@ class _SimMeta {
 }
 
 final List<_SimMeta> _kRealSimsMeta = [
+  _SimMeta(
+    id: 'emergency_center',
+    titleAr: 'مركز لمحة المتقدم للإنعاش والطوارئ',
+    titleEn: 'LAMHAH EMERGENCY CENTER',
+    specialty: 'محاكاة الطوارئ والإنعاش',
+    description:
+        'غرفة طوارئ وإنعاش افتراضية بـ 14 حالة سريرية عبر 7 مجموعات، مراقبة حية مع ECG وGCS، مختبر افتراضي، أشعة EFAST/CT/CXR، ومساعد LAMHAH CLINICAL AI.',
+    scenariosCount: 14,
+    difficulty: 'مبتدئ → خبير',
+    coverAsset: 'assets/images/course_covers/emergency_center.png',
+    pageBuilder: (_) => const LamhahEmergencyCenterPage(),
+  ),
   _SimMeta(
     id: 'icu_simulation',
     titleAr: 'محاكي العناية المركزة ICU',
@@ -1425,6 +1438,9 @@ class _LamhahSimulationManagementPageState
                                             Navigator.of(context).push(
                                           MaterialPageRoute(
                                             builder: (_) {
+                                              if (m.id == 'emergency_center') {
+                                                return const AdminEmergencyScenariosControlPage();
+                                              }
                                               if (m.id == 'icu_simulation') {
                                                 return const AdminIcuSimulationManagementPage();
                                               }
