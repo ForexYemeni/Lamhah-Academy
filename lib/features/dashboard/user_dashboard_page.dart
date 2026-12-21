@@ -9,6 +9,7 @@ import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
+import '../calculators/clinical_calculators_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -2710,6 +2711,13 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.medication_rounded,
             accent: const Color(0xFF0A224E),
             onTap: () => _openAndRefreshSync(const DrugGuidePage()),
+          ),
+          _StudentServiceTile(
+            title: 'الحاسبات الطبية السريرية',
+            subtitle: 'جرعة الأطفال بالوزن، التنقيط الوريدي IV، وظيفة الكلى CrCl، وBMI/BSA بدقة 100%',
+            icon: Icons.calculate_rounded,
+            accent: const Color(0xFF1D4ED8),
+            onTap: () => _openAndRefreshSync(const ClinicalCalculatorsPage()),
           ),
           if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
             PremiumSectionData(
