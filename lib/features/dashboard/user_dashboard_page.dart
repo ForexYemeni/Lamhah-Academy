@@ -9,6 +9,7 @@ import '../../core/perf_cache.dart';
 import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
 import '../payments/admin_unified_payments_page.dart';
+import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
 import '../certificates/verify_certificate_page.dart';
@@ -992,6 +993,20 @@ class _UserDashboardState extends State<UserDashboard> {
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'البحث الشامل في الأكاديمية',
+            icon: const Icon(Icons.search_rounded, color: LamhahColors.gold),
+            onPressed: () {
+              final r = (profile?['role'] ?? 'student').toString().toLowerCase();
+              final canAdminSearch =
+                  r == 'admin' || r == 'super_admin' || r == 'owner';
+              Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => LamhahGlobalSearchPage(isAdmin: canAdminSearch),
+                ),
+              );
+            },
+          ),
           IconButton(
             tooltip: _sectionsGridMode
                 ? 'التبديل إلى عرض القائمة'
