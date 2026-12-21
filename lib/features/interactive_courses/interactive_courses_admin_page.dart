@@ -8,6 +8,7 @@ import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
+import '../clinical_cases/clinical_cases_simulator_page.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -92,7 +93,57 @@ class _InteractiveCoursesSectionWidgetState
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
+        // Luxury 500 Clinical Cases Simulator Banner
+        InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(builder: (_) => const ClinicalCasesSimulatorPage()),
+          ),
+          borderRadius: BorderRadius.circular(20),
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF064E3B), Color(0xFF0F2A43), Color(0xFF07162B)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: LamhahColors.gold, width: 1.6),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: LamhahColors.gold.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.medical_services_rounded, color: LamhahColors.gold, size: 30),
+                ),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '🏥 محاكي 500 حالة سريرية عالمي',
+                        style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15.5),
+                      ),
+                      SizedBox(height: 4),
+                      Text(
+                        '10 تخصصات طبية • شاشة مونيتور حية • التشخيص والأدوية والجرعات والتفسير الكامل',
+                        style: TextStyle(color: Colors.white, fontSize: 12.2, height: 1.4),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.arrow_forward_ios_rounded, color: LamhahColors.gold, size: 18),
+              ],
+            ),
+          ),
+        ),
         for (final c in _courses) ...[
           Container(
             margin: const EdgeInsets.only(bottom: 12),
