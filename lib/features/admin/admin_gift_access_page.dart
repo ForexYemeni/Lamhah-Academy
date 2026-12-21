@@ -53,22 +53,20 @@ class _AdminGiftAccessPageState extends State<AdminGiftAccessPage> {
   Future<void> _loadInitialData() async {
     setState(() => _loading = true);
     try {
-      final results = await Future.wait([
-        supabase
-            .from('profiles')
-            .select('id, full_name, email, phone, role')
-            .order('created_at', ascending: false)
-            .limit(200),
-        supabase
-            .from('courses')
-            .select('id, title, price, status')
-            .order('created_at', ascending: false)
-            .limit(100),
-      ]);
+      final sRows = await supabase
+          .from('profiles')
+          .select('id, full_name, email, phone, role')
+          .order('created_at', ascending: false)
+          .limit(200);
+      final cRows = await supabase
+          .from('courses')
+          .select('id, title, price, status')
+          .order('created_at', ascending: false)
+          .limit(100);
       if (!mounted) return;
       setState(() {
-        _students = List<Map<String, dynamic>>.from(results[0] as List);
-        _courses = List<Map<String, dynamic>>.from(results[1] as List);
+        _students = List<Map<String, dynamic>>.from(sRows as List);
+        _courses = List<Map<String, dynamic>>.from(cRows as List);
         _loading = false;
       });
     } catch (e) {
@@ -706,6 +704,13 @@ class _StudentGiftFireworksDialogState extends State<StudentGiftFireworksDialog>
   }
 }
 
+class _BurstSpec {
+  final Offset center;
+  final Color color;
+  final double phase;
+  const _BurstSpec(this.center, this.color, this.phase);
+}
+
 class _FireworksPainter extends CustomPainter {
   final double progress;
   _FireworksPainter(this.progress);
@@ -713,18 +718,18 @@ class _FireworksPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final bursts = [
-      (Offset(size.width * 0.18, size.height * 0.14), const Color(0xFFFDE047), 0.0),
-      (Offset(size.width * 0.84, size.height * 0.16), const Color(0xFF34D399), 0.25),
-      (Offset(size.width * 0.14, size.height * 0.82), const Color(0xFFF472B6), 0.5),
-      (Offset(size.width * 0.86, size.height * 0.84), const Color(0xFF38BDF8), 0.72),
+      _BurstSpec(Offset(size.width * 0.18, size.height * 0.14), const Color(0xFFFDE047), 0.0),
+      _BurstSpec(Offset(size.width * 0.84, size.height * 0.16), const Color(0xFF34D399), 0.25),
+      _BurstSpec(Offset(size.width * 0.14, size.height * 0.82), const Color(0xFFF472B6), 0.5),
+      _BurstSpec(Offset(size.width * 0.86, size.height * 0.84), const Color(0xFF38BDF8), 0.72),
     ];
 
-    for (final (center, color, phase) in bursts) {
-      final t = (progress + phase) % 1.0;
+    for (final b in bursts) {
+      final t = (progress + b.phase) % 1.0;
       final radius = 14 + t * 72;
       final alpha = (1.0 - t).clamp(0.0, 1.0);
       final paint = Paint()
-        ..color = color.withValues(alpha: alpha)
+        ..color = b.color.withValues(alpha: alpha)
         ..strokeWidth = 2.6
         ..strokeCap = StrokeCap.round;
 
@@ -732,12 +737,12 @@ class _FireworksPainter extends CustomPainter {
       for (int i = 0; i < rays; i++) {
         final angle = (i * 2 * math.pi) / rays;
         final p1 = Offset(
-          center.dx + math.cos(angle) * (radius * 0.45),
-          center.dy + math.sin(angle) * (radius * 0.45),
+          b.center.dx + math.cos(angle) * (radius * 0.45),
+          b.center.dy + math.sin(angle) * (radius * 0.45),
         );
         final p2 = Offset(
-          center.dx + math.cos(angle) * radius,
-          center.dy + math.sin(angle) * radius,
+          b.center.dx + math.cos(angle) * radius,
+          b.center.dy + math.sin(angle) * radius,
         );
         canvas.drawLine(p1, p2, paint);
         canvas.drawCircle(p2, 2.2 * alpha, paint);
