@@ -1417,6 +1417,24 @@ class _LamhahSimulationManagementPageState
                                             'إدارة السعر والاشتراك',
                                             style: TextStyle(fontSize: 12)),
                                       ),
+                                      if (m.id == 'icu_simulation')
+                                        ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(
+                                              backgroundColor: _kBlue,
+                                              foregroundColor: Colors.white),
+                                          onPressed: () =>
+                                              Navigator.of(context).push(
+                                            MaterialPageRoute(
+                                                builder: (_) =>
+                                                    const AdminIcuSimulationManagementPage()),
+                                          ),
+                                          icon: const Icon(
+                                              Icons.checklist_rounded,
+                                              size: 16),
+                                          label: const Text(
+                                              'إدارة السيناريوهات (مجاني/مدفوع)',
+                                              style: TextStyle(fontSize: 12)),
+                                        ),
                                       OutlinedButton.icon(
                                         onPressed: () =>
                                             Navigator.of(context).push(

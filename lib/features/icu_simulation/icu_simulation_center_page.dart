@@ -32,6 +32,8 @@ class _LamhahIcuSimulationCenterPageState
   String? _lastScenarioId;
   bool _hasPaidAccess = false;
   bool _isAdmin = false;
+  bool _simIsPaid = true;
+  Set<String> _freeScenarioIds = {'icu_01_septic_shock', 'icu_02_resp_failure'};
   bool _loadingAccess = true;
 
   @override
@@ -57,6 +59,19 @@ class _LamhahIcuSimulationCenterPageState
       }
       _mistakesLearned = prefs.getInt('lamhah_icu_mistakes_v1') ?? 0;
       _lastScenarioId = prefs.getString('lamhah_icu_last_id_v1');
+
+      final cfg = await supabase
+          .from('medical_simulation_configs')
+          .select('is_paid, free_scenario_ids')
+          .eq('id', 'icu_simulation')
+          .maybeSingle();
+      if (cfg != null) {
+        _simIsPaid = cfg['is_paid'] == true;
+        final freeList = cfg['free_scenario_ids'];
+        if (freeList is List) {
+          _freeScenarioIds = freeList.map((e) => e.toString()).toSet();
+        }
+      }
 
       final user = supabase.auth.currentUser;
       if (user != null) {
@@ -121,13 +136,16 @@ class _LamhahIcuSimulationCenterPageState
     return 'ICU Beginner';
   }
 
+  bool _isScenarioFree(IcuScenario s) =>
+      !_simIsPaid || _freeScenarioIds.contains(s.id);
+
   void _openScenario(IcuScenario s) {
-    final canOpen = s.isFreeTrial || _hasPaidAccess || _isAdmin;
+    final canOpen = _isScenarioFree(s) || _hasPaidAccess || _isAdmin;
     if (!canOpen) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-              '🔒 هذا السيناريو متاح للمشتركين. الحالات التجريبية المجانية مفتوحة لك (السيناريو 1 و 2).'),
+              '🔒 هذا السيناريو مدفوع — اشترك في محاكي ICU لفتح جميع السيناريوهات.'),
           backgroundColor: kIcuNavy,
         ),
       );
@@ -354,7 +372,8 @@ class _LamhahIcuSimulationCenterPageState
         // Scenarios List
         ...filtered.map((s) {
           final score = _bestScores[s.id];
-          final unlocked = s.isFreeTrial || _hasPaidAccess || _isAdmin;
+          final isFree = _isScenarioFree(s);
+          final unlocked = isFree || _hasPaidAccess || _isAdmin;
           return Container(
             margin: const EdgeInsets.only(bottom: 10),
             decoration: BoxDecoration(
@@ -389,7 +408,7 @@ class _LamhahIcuSimulationCenterPageState
                   if (!unlocked)
                     const Icon(Icons.lock_rounded,
                         size: 16, color: Color(0xFFD97706)),
-                  if (s.isFreeTrial)
+                  if (isFree)
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 6, vertical: 2),
@@ -1272,10 +1291,66 @@ class _MiniEcgPainter extends CustomPainter {
 }
 
 // ============================================================================
-// ADMIN PANEL: ICU SIMULATION MANAGEMENT (Server Role Protected)
+// ADMIN PANEL: ICU SCENARIOS FREE/PAID MANAGEMENT (Server Role Protected)
 // ============================================================================
-class AdminIcuSimulationManagementPage extends StatelessWidget {
+class AdminIcuSimulationManagementPage extends StatefulWidget {
   const AdminIcuSimulationManagementPage({super.key});
+
+  @override
+  State<AdminIcuSimulationManagementPage> createState() =>
+      _AdminIcuSimulationManagementPageState();
+}
+
+class _AdminIcuSimulationManagementPageState
+    extends State<AdminIcuSimulationManagementPage> {
+  bool _loading = true;
+  bool _saving = false;
+  Set<String> _freeIds = {'icu_01_septic_shock', 'icu_02_resp_failure'};
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final cfg = await supabase
+          .from('medical_simulation_configs')
+          .select('free_scenario_ids')
+          .eq('id', 'icu_simulation')
+          .maybeSingle();
+      if (cfg != null && cfg['free_scenario_ids'] is List) {
+        _freeIds =
+            (cfg['free_scenario_ids'] as List).map((e) => e.toString()).toSet();
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loading = false);
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      await supabase.from('medical_simulation_configs').update({
+        'free_scenario_ids': _freeIds.toList(),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      }).eq('id', 'icu_simulation');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              content: Text('✅ تم حفظ إعدادات المجاني والمدفوع لجميع سيناريوهات ICU!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر الحفظ: $e')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1286,43 +1361,92 @@ class AdminIcuSimulationManagementPage extends StatelessWidget {
         appBar: AppBar(
           backgroundColor: kIcuNavy,
           foregroundColor: Colors.white,
-          title: const Text('ICU SIMULATION MANAGEMENT',
-              style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900)),
-        ),
-        body: ListView(
-          padding: const EdgeInsets.all(16),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFEFF6FF),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: kIcuBlue),
-              ),
-              child: const Text(
-                'لوحة إدارة مركز محاكاة العناية المركزة — مرتبطة بصلاحيات الخادم الحالية (admin / super_admin) ونظام الاشتراكات الموجود دون إنشاء جداول جديدة قبل موافقتك على Migration.',
-                style: TextStyle(fontSize: 12.5, height: 1.5),
-              ),
+          title: const Text('إدارة سيناريوهات ICU (مجاني / مدفوع)',
+              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900)),
+          actions: [
+            TextButton.icon(
+              onPressed: _saving ? null : _save,
+              icon: const Icon(Icons.save_rounded, color: kIcuGold, size: 18),
+              label: const Text('حفظ',
+                  style: TextStyle(
+                      color: kIcuGold, fontWeight: FontWeight.w900)),
             ),
-            const SizedBox(height: 12),
-            ...kIcuScenarios.map((s) => Card(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
-                    leading: CircleAvatar(
-                      backgroundColor: kIcuNavy,
-                      child: Text('${s.number}',
-                          style: const TextStyle(color: kIcuGold)),
-                    ),
-                    title: Text('${s.titleAr} (${s.titleEn})',
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 13)),
-                    subtitle: Text(
-                        '${s.difficulty.labelAr} • ${s.isFreeTrial ? "تجريبي مجاني" : "للمشتركين"} • مراجعة: ${s.lastReviewed}',
-                        style: const TextStyle(fontSize: 11)),
-                  ),
-                )),
           ],
         ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => setState(() =>
+                              _freeIds = kIcuScenarios.map((e) => e.id).toSet()),
+                          child: const Text('جعل الكل مجاني',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed: () => setState(() => _freeIds = {}),
+                          child: const Text('جعل الكل مدفوع',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  ...kIcuScenarios.map((s) {
+                    final isFree = _freeIds.contains(s.id);
+                    return Card(
+                      margin: const EdgeInsets.only(bottom: 8),
+                      child: SwitchListTile(
+                        activeColor: const Color(0xFF059669),
+                        secondary: CircleAvatar(
+                          backgroundColor: kIcuNavy,
+                          child: Text('${s.number}',
+                              style: const TextStyle(color: kIcuGold)),
+                        ),
+                        title: Text('${s.titleAr} (${s.titleEn})',
+                            style: const TextStyle(
+                                fontWeight: FontWeight.w800, fontSize: 13)),
+                        subtitle: Text(
+                          '${s.difficulty.labelAr} • ${isFree ? "🟢 مجاني للجميع" : "🔒 مدفوع للمشتركين"}',
+                          style: const TextStyle(fontSize: 11.5),
+                        ),
+                        value: isFree,
+                        onChanged: (v) {
+                          setState(() {
+                            if (v) {
+                              _freeIds.add(s.id);
+                            } else {
+                              _freeIds.remove(s.id);
+                            }
+                          });
+                        },
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: kIcuNavy,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                      ),
+                      onPressed: _saving ? null : _save,
+                      icon: const Icon(Icons.save_rounded),
+                      label: const Text('حفظ التغييرات في قاعدة البيانات',
+                          style: TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
   }
