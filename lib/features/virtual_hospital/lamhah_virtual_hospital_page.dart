@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_core.dart';
 import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
+import '../simulations/lamhah_simulation_platform_page.dart';
 import 'virtual_patient_engine.dart';
 
 const Color _kHospNavy = Color(0xFF123B70);
@@ -32,6 +33,8 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
   bool _hasHospitalSub = false;
   bool _simIsPaid = true;
   Set<String> _freeDeptIds = {'dept_er', 'dept_lab', 'dept_ward'};
+  Map<String, Map<String, dynamic>> _deptConfigs = {};
+  Set<String> _approvedDeptSubs = {};
   bool _loading = true;
 
   @override
@@ -57,16 +60,21 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
       }
       _lastDept = prefs.getString('lamhah_vh_last_dept') ?? _lastDept;
 
-      final cfg = await supabase
+      final allIds = ['virtual_hospital', ...kHospitalDepartments.map((d) => d.id)];
+      final cfgs = await supabase
           .from('medical_simulation_configs')
-          .select('is_paid, free_scenario_ids')
-          .eq('id', 'virtual_hospital')
-          .maybeSingle();
-      if (cfg != null) {
-        _simIsPaid = cfg['is_paid'] == true;
-        if (cfg['free_scenario_ids'] is List) {
-          _freeDeptIds =
-              (cfg['free_scenario_ids'] as List).map((e) => e.toString()).toSet();
+          .select('id, is_paid, price, currency, duration_days, free_scenario_ids')
+          .inFilter('id', allIds);
+      for (final row in (cfgs as List)) {
+        final id = row['id'].toString();
+        _deptConfigs[id] = Map<String, dynamic>.from(row);
+        if (id == 'virtual_hospital') {
+          _simIsPaid = row['is_paid'] == true;
+          if (row['free_scenario_ids'] is List) {
+            _freeDeptIds = (row['free_scenario_ids'] as List)
+                .map((e) => e.toString())
+                .toSet();
+          }
         }
       }
 
@@ -85,20 +93,21 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
         if (_isAdmin || !_simIsPaid) {
           _hasHospitalSub = true;
         } else {
-          final sub = await supabase
+          final subs = await supabase
               .from('medical_simulation_subscriptions')
-              .select('id, status, expires_at')
+              .select('simulation_id, status, expires_at')
               .eq('user_id', user.id)
-              .eq('simulation_id', 'virtual_hospital')
-              .eq('status', 'APPROVED')
-              .order('created_at', ascending: false)
-              .limit(1);
-          final list = sub as List;
-          if (list.isNotEmpty) {
-            final exp = list.first['expires_at'] != null
-                ? DateTime.tryParse(list.first['expires_at'].toString())
+              .inFilter('simulation_id', allIds)
+              .eq('status', 'APPROVED');
+          for (final s in (subs as List)) {
+            final exp = s['expires_at'] != null
+                ? DateTime.tryParse(s['expires_at'].toString())
                 : null;
-            _hasHospitalSub = exp == null || exp.isAfter(DateTime.now());
+            if (exp == null || exp.isAfter(DateTime.now())) {
+              final sid = s['simulation_id'].toString();
+              _approvedDeptSubs.add(sid);
+              if (sid == 'virtual_hospital') _hasHospitalSub = true;
+            }
           }
         }
       }
@@ -120,11 +129,51 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
     await prefs.setString('lamhah_vh_last_dept', name);
   }
 
-  bool _isDeptFree(HospitalDepartmentMeta d) =>
-      !_simIsPaid || _freeDeptIds.contains(d.id);
+  bool _isDeptFree(HospitalDepartmentMeta d) {
+    final c = _deptConfigs[d.id];
+    if (c != null) return c['is_paid'] != true;
+    return !_simIsPaid || _freeDeptIds.contains(d.id);
+  }
 
-  void _openDepartment(HospitalDepartmentMeta d) {
+  double _deptPrice(HospitalDepartmentMeta d) {
+    final c = _deptConfigs[d.id];
+    if (c != null && c['price'] != null) {
+      return (c['price'] as num).toDouble();
+    }
+    return 10.0;
+  }
+
+  String _deptCurrency(HospitalDepartmentMeta d) =>
+      (_deptConfigs[d.id]?['currency'] ?? 'USD').toString();
+
+  int _deptDuration(HospitalDepartmentMeta d) =>
+      ((_deptConfigs[d.id]?['duration_days'] ?? 30) as num).toInt();
+
+  bool _isDeptUnlocked(HospitalDepartmentMeta d) =>
+      _isDeptFree(d) ||
+      _hasHospitalSub ||
+      _approvedDeptSubs.contains(d.id) ||
+      _isAdmin;
+
+  Future<void> _openDepartment(HospitalDepartmentMeta d) async {
     _setLastDept('${d.nameAr} (${d.code})');
+
+    if (!_isDeptUnlocked(d)) {
+      await Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SimulationCheckoutPage(
+            simulationId: d.id,
+            simulationTitle: 'قسم ${d.nameAr} (${d.code})',
+            amount: _deptPrice(d),
+            currency: _deptCurrency(d),
+            durationDays: _deptDuration(d),
+          ),
+        ),
+      );
+      _load();
+      return;
+    }
+
     // Link directly to existing ER & ICU centers without duplication!
     if (d.linkedSimId == 'emergency_center') {
       Navigator.of(context).push(
@@ -135,18 +184,6 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
     if (d.linkedSimId == 'icu_simulation') {
       Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const LamhahIcuSimulationCenterPage()),
-      );
-      return;
-    }
-
-    final unlocked = _isDeptFree(d) || _hasHospitalSub || _isAdmin;
-    if (!unlocked) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              '🔒 قسم ${d.nameAr} يتطلب تفعيل اشتراك مستشفى لمحة الافتراضي الكامل من منصة المحاكيات.'),
-          backgroundColor: _kHospNavy,
-        ),
       );
       return;
     }
@@ -357,8 +394,10 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                       const SizedBox(height: 14),
                       // Detailed Department Cards
                       ...kHospitalDepartments.map((d) {
-                        final isFree = _isDeptFree(d) || d.linkedSimId != null;
-                        final unlocked = isFree || _hasHospitalSub || _isAdmin;
+                        final unlocked = _isDeptUnlocked(d);
+                        final isFree = _isDeptFree(d);
+                        final price = _deptPrice(d);
+                        final curr = _deptCurrency(d);
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
                           shape: RoundedRectangleBorder(
@@ -403,9 +442,11 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                                         borderRadius: BorderRadius.circular(8),
                                       ),
                                       child: Text(
-                                        d.linkedSimId != null
-                                            ? 'مرتبط بالمركز'
-                                            : (unlocked ? 'مفتوح' : '🔒 اشتراك'),
+                                        isFree
+                                            ? 'مجاني'
+                                            : (unlocked
+                                                ? '✅ مشترك'
+                                                : '🔒 ${price.toStringAsFixed(0)} $curr'),
                                         style: TextStyle(
                                             fontSize: 10,
                                             fontWeight: FontWeight.w900,
@@ -433,14 +474,17 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                                     const Spacer(),
                                     ElevatedButton(
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: _kHospNavy,
+                                        backgroundColor: unlocked
+                                            ? _kHospNavy
+                                            : const Color(0xFFD97706),
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(
                                             horizontal: 14, vertical: 6),
                                       ),
                                       onPressed: () => _openDepartment(d),
-                                      child: const Text('دخول القسم',
-                                          style: TextStyle(
+                                      child: Text(
+                                          unlocked ? 'دخول القسم' : 'اشترك الآن',
+                                          style: const TextStyle(
                                               fontSize: 12,
                                               fontWeight: FontWeight.w800)),
                                     ),
@@ -1226,24 +1270,38 @@ class _AdminVirtualHospitalControlPageState
     extends State<AdminVirtualHospitalControlPage> {
   bool _loading = true;
   bool _saving = false;
-  Set<String> _freeIds = {'dept_er', 'dept_lab', 'dept_ward'};
+  final Map<String, bool> _isFreeMap = {};
+  final Map<String, double> _priceMap = {};
+  final Map<String, String> _currencyMap = {};
+  final Map<String, int> _durationMap = {};
 
   @override
   void initState() {
     super.initState();
+    for (final d in kHospitalDepartments) {
+      _isFreeMap[d.id] = d.id == 'dept_er' || d.id == 'dept_lab' || d.id == 'dept_ward';
+      _priceMap[d.id] = 10.0;
+      _currencyMap[d.id] = 'USD';
+      _durationMap[d.id] = 30;
+    }
     _load();
   }
 
   Future<void> _load() async {
     try {
-      final cfg = await supabase
+      final ids = kHospitalDepartments.map((d) => d.id).toList();
+      final rows = await supabase
           .from('medical_simulation_configs')
-          .select('free_scenario_ids')
-          .eq('id', 'virtual_hospital')
-          .maybeSingle();
-      if (cfg != null && cfg['free_scenario_ids'] is List) {
-        _freeIds =
-            (cfg['free_scenario_ids'] as List).map((e) => e.toString()).toSet();
+          .select('id, is_paid, price, currency, duration_days')
+          .inFilter('id', ids);
+      for (final r in (rows as List)) {
+        final id = r['id'].toString();
+        _isFreeMap[id] = r['is_paid'] != true;
+        if (r['price'] != null) _priceMap[id] = (r['price'] as num).toDouble();
+        if (r['currency'] != null) _currencyMap[id] = r['currency'].toString();
+        if (r['duration_days'] != null) {
+          _durationMap[id] = (r['duration_days'] as num).toInt();
+        }
       }
     } catch (_) {}
     if (mounted) setState(() => _loading = false);
@@ -1252,16 +1310,34 @@ class _AdminVirtualHospitalControlPageState
   Future<void> _save() async {
     setState(() => _saving = true);
     try {
+      final now = DateTime.now().toUtc().toIso8601String();
+      final freeIds = <String>[];
+      final upserts = <Map<String, dynamic>>[];
+      for (final d in kHospitalDepartments) {
+        final isFree = _isFreeMap[d.id] ?? false;
+        if (isFree) freeIds.add(d.id);
+        upserts.add({
+          'id': d.id,
+          'title_ar': 'قسم ${d.nameAr} (${d.code})',
+          'is_active': true,
+          'is_paid': !isFree,
+          'price': _priceMap[d.id] ?? 10.0,
+          'currency': _currencyMap[d.id] ?? 'USD',
+          'duration_days': _durationMap[d.id] ?? 30,
+          'updated_at': now,
+        });
+      }
+      await supabase.from('medical_simulation_configs').upsert(upserts);
       await supabase.from('medical_simulation_configs').upsert({
         'id': 'virtual_hospital',
         'title_ar': 'مستشفى لمحة الافتراضي المتكامل',
-        'free_scenario_ids': _freeIds.toList(),
-        'updated_at': DateTime.now().toUtc().toIso8601String(),
+        'free_scenario_ids': freeIds,
+        'updated_at': now,
       });
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content: Text('✅ تم حفظ إعدادات أقسام المستشفى الافتراضي بنجاح!')),
+              content: Text('✅ تم حفظ أسعار وحالة جميع الأقسام في قاعدة البيانات بنجاح!')),
         );
       }
     } catch (e) {
@@ -1274,6 +1350,88 @@ class _AdminVirtualHospitalControlPageState
     }
   }
 
+  Future<void> _editPriceDialog(HospitalDepartmentMeta d) async {
+    final priceCtrl = TextEditingController(
+        text: (_priceMap[d.id] ?? 10.0).toStringAsFixed(0));
+    final durCtrl =
+        TextEditingController(text: '${_durationMap[d.id] ?? 30}');
+    String curr = _currencyMap[d.id] ?? 'USD';
+
+    await showDialog(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: StatefulBuilder(
+          builder: (ctx, setS) => AlertDialog(
+            title: Text('تسعير قسم ${d.nameAr}',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    color: _kHospNavy,
+                    fontSize: 15)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: priceCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'السعر',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  value: curr,
+                  decoration: const InputDecoration(
+                    labelText: 'العملة',
+                    border: OutlineInputBorder(),
+                  ),
+                  items: const [
+                    DropdownMenuItem(value: 'USD', child: Text('USD — دولار')),
+                    DropdownMenuItem(value: 'YER', child: Text('YER — ريال يمني')),
+                    DropdownMenuItem(value: 'SAR', child: Text('SAR — ريال سعودي')),
+                  ],
+                  onChanged: (v) => setS(() => curr = v ?? 'USD'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: durCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'مدة الاشتراك (بالأيام)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: _kHospNavy, foregroundColor: Colors.white),
+                onPressed: () {
+                  setState(() {
+                    _priceMap[d.id] =
+                        double.tryParse(priceCtrl.text.trim()) ?? 10.0;
+                    _currencyMap[d.id] = curr;
+                    _durationMap[d.id] =
+                        int.tryParse(durCtrl.text.trim()) ?? 30;
+                    _isFreeMap[d.id] = false;
+                  });
+                  Navigator.pop(ctx);
+                },
+                child: const Text('اعتماد السعر'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Directionality(
@@ -1283,12 +1441,12 @@ class _AdminVirtualHospitalControlPageState
         appBar: AppBar(
           backgroundColor: _kHospNavy,
           foregroundColor: Colors.white,
-          title: const Text('إدارة أقسام مستشفى لمحة الافتراضي (مجاني/مدفوع)',
+          title: const Text('إدارة وتسعير أقسام المستشفى (مجاني/مدفوع)',
               style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900)),
           actions: [
             TextButton(
               onPressed: _saving ? null : _save,
-              child: const Text('حفظ',
+              child: const Text('حفظ الكل',
                   style: TextStyle(
                       color: _kHospGold, fontWeight: FontWeight.w900)),
             ),
@@ -1303,15 +1461,22 @@ class _AdminVirtualHospitalControlPageState
                     children: [
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => setState(() => _freeIds =
-                              kHospitalDepartments.map((e) => e.id).toSet()),
+                          onPressed: () => setState(() {
+                            for (final d in kHospitalDepartments) {
+                              _isFreeMap[d.id] = true;
+                            }
+                          }),
                           child: const Text('جعل جميع الأقسام مجانية'),
                         ),
                       ),
                       const SizedBox(width: 8),
                       Expanded(
                         child: OutlinedButton(
-                          onPressed: () => setState(() => _freeIds = {}),
+                          onPressed: () => setState(() {
+                            for (final d in kHospitalDepartments) {
+                              _isFreeMap[d.id] = false;
+                            }
+                          }),
                           child: const Text('جعل جميع الأقسام مدفوعة'),
                         ),
                       ),
@@ -1319,27 +1484,48 @@ class _AdminVirtualHospitalControlPageState
                   ),
                   const SizedBox(height: 10),
                   ...kHospitalDepartments.map((d) {
-                    final isFree = _freeIds.contains(d.id);
+                    final isFree = _isFreeMap[d.id] ?? false;
+                    final price = _priceMap[d.id] ?? 10.0;
+                    final curr = _currencyMap[d.id] ?? 'USD';
+                    final dur = _durationMap[d.id] ?? 30;
                     return Card(
                       margin: const EdgeInsets.only(bottom: 8),
-                      child: SwitchListTile(
-                        activeColor: const Color(0xFF059669),
-                        title: Text('${d.nameAr} (${d.code})',
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800, fontSize: 13)),
-                        subtitle: Text(
-                            isFree ? '🟢 قسم مجاني' : '🔒 قسم مدفوع (باقة المستشفى)',
-                            style: const TextStyle(fontSize: 11.5)),
-                        value: isFree,
-                        onChanged: (v) {
-                          setState(() {
-                            if (v) {
-                              _freeIds.add(d.id);
-                            } else {
-                              _freeIds.remove(d.id);
-                            }
-                          });
-                        },
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        child: Column(
+                          children: [
+                            SwitchListTile(
+                              contentPadding: EdgeInsets.zero,
+                              activeColor: const Color(0xFF059669),
+                              title: Text('${d.nameAr} (${d.code})',
+                                  style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13)),
+                              subtitle: Text(
+                                isFree
+                                    ? '🟢 قسم مجاني'
+                                    : '🔒 مدفوع: ${price.toStringAsFixed(0)} $curr / $dur يوم',
+                                style: const TextStyle(fontSize: 11.5),
+                              ),
+                              value: isFree,
+                              onChanged: (v) =>
+                                  setState(() => _isFreeMap[d.id] = v),
+                            ),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                OutlinedButton.icon(
+                                  onPressed: () => _editPriceDialog(d),
+                                  icon: const Icon(Icons.payments_rounded,
+                                      size: 16),
+                                  label: const Text('تحديد السعر والمدة',
+                                      style: TextStyle(fontSize: 11.5)),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }),
