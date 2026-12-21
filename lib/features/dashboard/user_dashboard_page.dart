@@ -946,62 +946,73 @@ class _UserDashboardState extends State<UserDashboard> {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FB),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0C274C),
+        backgroundColor: const Color(0xFF0A1D3D),
         foregroundColor: Colors.white,
+        actionsIconTheme: const IconThemeData(color: Colors.white, size: 22),
         elevation: 0,
         centerTitle: false,
+        titleSpacing: 12,
         title: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [LamhahColors.gold, Color(0xFFD4AF37)],
-                ),
                 borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: LamhahColors.gold.withValues(alpha: 0.75),
+                  width: 1.3,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.2),
+                    blurRadius: 6,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
               ),
-              child: const Icon(
-                Icons.school_rounded,
-                color: Color(0xFF0C274C),
-                size: 22,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.asset(
+                  'assets/images/lamhah_logo.jpg',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
-            const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'أكاديمية لمحة',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 17,
-                    color: Colors.white,
+            const SizedBox(width: 9),
+            const Flexible(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'أكاديمية لمحة',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15.5,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  'LAMHAH ACADEMY',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    letterSpacing: 1.4,
-                    color: LamhahColors.gold,
-                    fontWeight: FontWeight.w600,
+                  Text(
+                    'LAMHAH ACADEMY',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 8.5,
+                      letterSpacing: 1.2,
+                      color: LamhahColors.gold,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
         actions: [
-          IconButton(
-            tooltip: 'دليل الأدوية السريري',
-            icon: const Icon(Icons.medication_rounded, color: LamhahColors.gold),
-            onPressed: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const DrugGuidePage()),
-              );
-            },
-          ),
           const CurrencySelectorAction(darkBackground: true),
           IconButton(
             tooltip: 'مركز الإشعارات',
