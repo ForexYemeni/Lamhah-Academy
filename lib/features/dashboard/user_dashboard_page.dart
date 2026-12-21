@@ -1993,79 +1993,146 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 
   Widget _buildLayoutToggleBanner() {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 14),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0A1D3D), Color(0xFF15386B)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: LamhahColors.gold.withValues(alpha: 0.45),
-          width: 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0A1D3D).withValues(alpha: 0.16),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          const Icon(Icons.auto_awesome_mosaic_rounded,
-              color: LamhahColors.gold, size: 20),
-          const SizedBox(width: 9),
-          const Expanded(
-            child: Text(
-              'نمط عرض الأقسام',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: 13.5,
+    final r = (profile?['role'] ?? 'student').toString().toLowerCase();
+    final canAdminSearch = r == 'admin' || r == 'super_admin' || r == 'owner';
+    return Column(
+      children: [
+        // Luxury Home Global Search Bar (keeps AppBar 100% clean & uncrowded)
+        InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () {
+            Navigator.of(context).push(
+              MaterialPageRoute(
+                builder: (_) => LamhahGlobalSearchPage(isAdmin: canAdminSearch),
               ),
-            ),
-          ),
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: _toggleSectionsGridMode,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [LamhahColors.gold, Color(0xFFD4AF37)],
+            );
+          },
+          child: Container(
+            margin: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: LamhahColors.gold.withValues(alpha: 0.45),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0A1D3D).withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 3),
                 ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    _sectionsGridMode
-                        ? Icons.view_agenda_rounded
-                        : Icons.grid_view_rounded,
-                    size: 16,
-                    color: const Color(0xFF0A1D3D),
+              ],
+            ),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(7),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF0A1D3D).withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(10),
                   ),
-                  const SizedBox(width: 6),
-                  Text(
-                    _sectionsGridMode ? 'عرض قائمة' : 'مربعات فاخرة',
-                    style: const TextStyle(
-                      color: Color(0xFF0A1D3D),
-                      fontWeight: FontWeight.w900,
-                      fontSize: 12,
+                  child: const Icon(Icons.search_rounded,
+                      color: Color(0xFF0A1D3D), size: 19),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    canAdminSearch
+                        ? 'ابحث عن مستخدم، مدرب، بريد، رقم، دورة، أو قسم...'
+                        : 'ابحث عن دورة، محاكاة طبية، دواء، أو قسم...',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.grey.shade600,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                ],
-              ),
+                ),
+                const Icon(Icons.tune_rounded,
+                    color: LamhahColors.gold, size: 18),
+              ],
             ),
           ),
-        ],
-      ),
+        ),
+        // Layout Mode Switcher Banner
+        Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0A1D3D), Color(0xFF15386B)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: LamhahColors.gold.withValues(alpha: 0.45),
+              width: 1.1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0A1D3D).withValues(alpha: 0.16),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.auto_awesome_mosaic_rounded,
+                  color: LamhahColors.gold, size: 20),
+              const SizedBox(width: 9),
+              const Expanded(
+                child: Text(
+                  'نمط عرض الأقسام',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                ),
+              ),
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: _toggleSectionsGridMode,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [LamhahColors.gold, Color(0xFFD4AF37)],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        _sectionsGridMode
+                            ? Icons.view_agenda_rounded
+                            : Icons.grid_view_rounded,
+                        size: 16,
+                        color: const Color(0xFF0A1D3D),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        _sectionsGridMode ? 'عرض قائمة' : 'مربعات فاخرة',
+                        style: const TextStyle(
+                          color: Color(0xFF0A1D3D),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
