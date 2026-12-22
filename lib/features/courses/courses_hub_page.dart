@@ -4,6 +4,7 @@ import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
+import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 import 'courses_pages.dart';
 
@@ -48,7 +49,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           .order('name', ascending: true);
       final ic = await supabase
           .from('interactive_courses')
-          .select('id, slug, title, subtitle, price_usd, category_id, categories(name)')
+          .select('*, categories(name)')
           .eq('is_published', true)
           .order('created_at', ascending: true);
       if (!mounted) return;
@@ -188,10 +189,13 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       child: InkWell(
                         borderRadius: BorderRadius.circular(18),
                         onTap: () {
+                          final builtIn = (ic['built_in_key'] ?? '').toString();
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const EcgMasteryInteractivePage(),
+                              builder: (_) => builtIn == 'ecg_mastery'
+                                  ? const EcgMasteryInteractivePage()
+                                  : DynamicInteractiveCoursePage(course: ic),
                             ),
                           );
                         },
