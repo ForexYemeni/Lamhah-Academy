@@ -754,178 +754,146 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   Widget _buildSimulationsTab() {
     final sims = [
       (
-        label: 'المستشفى الافتراضي',
-        badge: '12 قسماً',
+        label: 'المستشفى الافتراضي (Lamhah Virtual Hospital)',
+        subtitle: 'بيئة مستشفى متكاملة تضم 12 قسماً سريرياً و70 سيناريو تفاعلي مع خرائط الفرز ورحلة المريض.',
+        badge: '12 قسماً • 70 سيناريو',
         icon: Icons.local_hospital_rounded,
         page: const LamhahVirtualHospitalPage(),
       ),
       (
-        label: 'مركز الطوارئ',
-        badge: '14 حالة',
+        label: 'مركز الطوارئ والإنعاش (ER & Resuscitation)',
+        subtitle: '14 حالة طوارئ حرجة مع تقييم ABCDE واتخاذ قرارات الإنعاش السريعة تحت الضغط.',
+        badge: '14 حالة طوارئ',
         icon: Icons.emergency_rounded,
         page: const LamhahEmergencyCenterPage(),
       ),
       (
-        label: 'العناية المركزة ICU',
-        badge: 'مونيتور حي',
+        label: 'مركز العناية المركزة (ICU Simulation)',
+        subtitle: '12 غرفة عناية مركزة مع مونيتور حي، جهاز التنفس الصناعي، مختبر ABG، والأدوية والتسريب.',
+        badge: 'مونيتور حي • 12 غرفة',
         icon: Icons.monitor_heart_rounded,
         page: const LamhahIcuSimulationCenterPage(),
       ),
       (
-        label: 'بنك الحالات',
-        badge: '50 حالة',
+        label: 'بنك الحالات السريرية التفاعلي',
+        subtitle: 'حالات سريرية متدرجة في الطوارئ والقلب والمختبرات مع تقييم فوري ودقة التشخيص.',
+        badge: '50+ حالة سريرية',
         icon: Icons.biotech_rounded,
         page: const ClinicalCasesSimulatorPage(),
       ),
     ];
 
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+      itemCount: sims.length,
+      itemBuilder: (ctx, i) {
+        final s = sims[i];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 14),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF050F21), Color(0xFF0B2142), Color(0xFF133362)],
+              colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF173B5E)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            border: const Border(
-              bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.6),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: const Color(0xFFD4AF37).withValues(alpha: 0.7),
+              width: 1.3,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.28),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
+                color: const Color(0xFF07162B).withValues(alpha: 0.22),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
               ),
             ],
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(
-                        color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
-                      ),
-                    ),
-                    child: const Icon(
-                      Icons.hub_rounded,
-                      color: Color(0xFFF5D76E),
-                      size: 16,
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  const Expanded(
-                    child: Text(
-                      'مركز المحاكاة السريرية الملكي — اختر بيئة التدريب',
-                      style: TextStyle(
-                        color: Color(0xFFF5D76E),
-                        fontWeight: FontWeight.w900,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 10),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: List.generate(sims.length, (i) {
-                    final s = sims[i];
-                    final isSel = selectedSimIndex == i;
-                    return Padding(
-                      padding: const EdgeInsets.only(left: 8),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onTap: () => setState(() => selectedSimIndex = i),
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 13,
-                            vertical: 9,
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: isSel
-                                ? const LinearGradient(
-                                    colors: [
-                                      Color(0xFFE7C77A),
-                                      Color(0xFFD4AF37),
-                                    ],
-                                  )
-                                : null,
-                            color: isSel
-                                ? null
-                                : Colors.white.withValues(alpha: 0.09),
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: isSel
-                                  ? const Color(0xFFFFF3C4)
-                                  : const Color(0xFFD4AF37)
-                                      .withValues(alpha: 0.35),
-                              width: isSel ? 1.5 : 1,
-                            ),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                s.icon,
-                                size: 17,
-                                color: isSel
-                                    ? const Color(0xFF07162B)
-                                    : const Color(0xFFF5D76E),
-                              ),
-                              const SizedBox(width: 7),
-                              Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    s.label,
-                                    style: TextStyle(
-                                      color: isSel
-                                          ? const Color(0xFF07162B)
-                                          : Colors.white,
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  Text(
-                                    s.badge,
-                                    style: TextStyle(
-                                      color: isSel
-                                          ? const Color(0xFF07162B)
-                                              .withValues(alpha: 0.78)
-                                          : const Color(0xFFF5D76E),
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 10,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
                         ),
                       ),
-                    );
-                  }),
+                      child: Icon(s.icon, color: const Color(0xFFF5D76E), size: 26),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              s.badge,
+                              style: const TextStyle(
+                                color: Color(0xFFF5D76E),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            s.label,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 15,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  s.subtitle,
+                  style: TextStyle(
+                    color: Colors.white.withValues(alpha: 0.85),
+                    fontSize: 12.5,
+                    height: 1.5,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => s.page),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFFD4AF37),
+                    foregroundColor: const Color(0xFF07162B),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded, size: 20),
+                  label: const Text(
+                    'دخول المحاكي الآن (ملء الشاشة)',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        Expanded(
-          child: sims[selectedSimIndex].page,
-        ),
-      ],
+        );
+      },
     );
   }
 
