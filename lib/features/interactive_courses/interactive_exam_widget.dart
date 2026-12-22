@@ -10,7 +10,7 @@ class InteractiveExamWidget extends StatefulWidget {
     super.key,
     required this.course,
     required this.exam,
-    this.certificateNote = 'شهادة إتمام تعليمية — أكاديمية لمحة الطبية',
+    this.certificateNote = 'أكاديمية لمحة الطبية — LAMHAH ACADEMY',
   });
 
   @override
@@ -19,32 +19,71 @@ class InteractiveExamWidget extends StatefulWidget {
 
 class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
   static const _navyDark = Color(0xFF07162B);
+  static const _navy = Color(0xFF0F2A43);
+  static const _blue = Color(0xFF173B5E);
   static const _gold = Color(0xFFD4AF37);
   static const _goldLight = Color(0xFFF5D76E);
 
   final Map<int, int> _answers = {};
+  bool _loadingInit = true;
   bool _submitted = false;
+  bool _examLocked = false;
+  bool _passedPersisted = false;
+  int _lastScorePct = 0;
+  String? _certCode;
+  String _studentName = 'الطالب';
+  String? _latestAttemptId;
   String? _retakeStatus; // null | pending | approved | rejected
   String? _approvedRequestId;
-  bool _loadingRetake = false;
 
   int get _passPct => (widget.course['pass_percentage'] as num?)?.toInt() ?? 70;
   int get _retakeFeeYer =>
       (widget.course['retake_fee_yer'] as num?)?.toInt() ?? 0;
   String get _courseId => (widget.course['id'] ?? '').toString();
 
+  /// Clean course title for certificate WITHOUT "دورة تفاعلية" / "التفاعلية"
+  String get _cleanCertCourseTitle {
+    final raw = (widget.course['title'] ?? '').toString();
+    return raw
+        .replaceAll('دورة تفاعلية', '')
+        .replaceAll('التفاعلية', '')
+        .replaceAll('التفاعلي', '')
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .trim();
+  }
+
   @override
   void initState() {
     super.initState();
-    _loadRetakeStatus();
+    _loadState();
   }
 
-  Future<void> _loadRetakeStatus() async {
+  Future<void> _loadState() async {
     final uid = supabase.auth.currentUser?.id;
-    if (uid == null || _courseId.isEmpty) return;
-    setState(() => _loadingRetake = true);
+    if (uid == null || _courseId.isEmpty) {
+      if (mounted) setState(() => _loadingInit = false);
+      return;
+    }
     try {
-      final rows = await supabase
+      final prof = await supabase
+          .from('profiles')
+          .select('full_name')
+          .eq('id', uid)
+          .maybeSingle();
+      if (prof != null && (prof['full_name'] ?? '').toString().trim().isNotEmpty) {
+        _studentName = prof['full_name'].toString().trim();
+      }
+
+      final attRows = await supabase
+          .from('interactive_exam_attempts')
+          .select('id, score_pct, passed, locked, certificate_code')
+          .eq('user_id', uid)
+          .eq('course_id', _courseId)
+          .order('created_at', ascending: false)
+          .limit(1);
+      final attList = List<Map<String, dynamic>>.from(attRows as List);
+
+      final reqRows = await supabase
           .from('interactive_exam_retake_requests')
           .select('id, status, used')
           .eq('user_id', uid)
@@ -52,23 +91,88 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
           .eq('used', false)
           .order('created_at', ascending: false)
           .limit(1);
-      final list = List<Map<String, dynamic>>.from(rows as List);
+      final reqList = List<Map<String, dynamic>>.from(reqRows as List);
+
       if (!mounted) return;
       setState(() {
-        if (list.isNotEmpty) {
-          _retakeStatus = (list.first['status'] ?? '').toString();
+        if (attList.isNotEmpty) {
+          final a = attList.first;
+          _latestAttemptId = a['id'].toString();
+          _lastScorePct = (a['score_pct'] as num?)?.toInt() ?? 0;
+          _passedPersisted = a['passed'] == true;
+          _examLocked = a['locked'] == true && !_passedPersisted;
+          _certCode = a['certificate_code']?.toString();
+        }
+        if (reqList.isNotEmpty) {
+          _retakeStatus = (reqList.first['status'] ?? '').toString();
           _approvedRequestId =
-              _retakeStatus == 'approved' ? list.first['id'].toString() : null;
+              _retakeStatus == 'approved' ? reqList.first['id'].toString() : null;
         } else {
           _retakeStatus = null;
           _approvedRequestId = null;
         }
-        _loadingRetake = false;
+        _loadingInit = false;
       });
     } catch (_) {
       if (!mounted) return;
-      setState(() => _loadingRetake = false);
+      setState(() => _loadingInit = false);
     }
+  }
+
+  Future<void> _submitExam() async {
+    if (_answers.length < widget.exam.length) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'يرجى الإجابة على جميع الأسئلة أولاً (${_answers.length}/${widget.exam.length})',
+          ),
+        ),
+      );
+      return;
+    }
+
+    var correctCount = 0;
+    for (var i = 0; i < widget.exam.length; i++) {
+      final ans = _answers[i];
+      final corr = (widget.exam[i]['correct_index'] as num?)?.toInt() ?? 0;
+      if (ans != null && ans == corr) correctCount++;
+    }
+    final pct = widget.exam.isEmpty
+        ? 0
+        : ((correctCount / widget.exam.length) * 100).round();
+    final passed = pct >= _passPct;
+    final shouldLock = !passed && _retakeFeeYer > 0;
+    final code = passed
+        ? 'LMH-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}'
+        : null;
+
+    final uid = supabase.auth.currentUser?.id;
+    if (uid != null && _courseId.isNotEmpty) {
+      try {
+        final inserted = await supabase
+            .from('interactive_exam_attempts')
+            .insert({
+              'user_id': uid,
+              'course_id': _courseId,
+              'score_pct': pct,
+              'passed': passed,
+              'locked': shouldLock,
+              'certificate_code': code,
+            })
+            .select('id')
+            .single();
+        _latestAttemptId = inserted['id'].toString();
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    setState(() {
+      _submitted = true;
+      _lastScorePct = pct;
+      _passedPersisted = passed;
+      _examLocked = shouldLock;
+      _certCode = code;
+    });
   }
 
   Future<void> _openRetakePaymentSheet() async {
@@ -105,7 +209,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                colors: [Color(0xFF07162B), Color(0xFF0F2A43)],
+                colors: [_navyDark, _navy],
                 begin: Alignment.topRight,
                 end: Alignment.bottomLeft,
               ),
@@ -127,24 +231,15 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'رسوم إعادة المحاولة المحددة من الإدارة: $_retakeFeeYer ريال يمني. اختر طريقة الدفع وأدخل رقم الحوالة/إثبات الدفع، وسيتم فتح إعادة الاختبار فور موافقة الإدارة.',
+                    'رسوم إعادة المحاولة: $_retakeFeeYer ريال يمني. اختر طريقة الدفع وأدخل رقم الحوالة/إثبات الدفع، وسيتم فتح الاختبار فور موافقة الإدارة.',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.88),
                       fontSize: 12.5,
                       height: 1.5,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  if (methods.isNotEmpty) ...[
-                    const Text(
-                      'طرق الدفع المعتمدة:',
-                      style: TextStyle(
-                        color: _goldLight,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12.5,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
+                  const SizedBox(height: 12),
+                  if (methods.isNotEmpty)
                     for (final m in methods)
                       RadioListTile<String>(
                         dense: true,
@@ -168,7 +263,6 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
                           ),
                         ),
                       ),
-                  ],
                   const SizedBox(height: 10),
                   TextField(
                     controller: noteCtrl,
@@ -214,12 +308,12 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
                               });
                               if (!ctx.mounted) return;
                               Navigator.pop(ctx);
-                              await _loadRetakeStatus();
+                              await _loadState();
                               if (!mounted) return;
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'تم إرسال إثبات الدفع بنجاح — بانتظار موافقة الإدارة',
+                                    'تم إرسال إثبات الدفع — بانتظار موافقة الإدارة لفتح الاختبار',
                                   ),
                                 ),
                               );
@@ -253,16 +347,24 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
     );
   }
 
-  Future<void> _consumeApprovedRetakeAndReset() async {
-    if (_approvedRequestId != null) {
-      try {
+  Future<void> _consumeApprovedRetakeAndUnlock() async {
+    try {
+      if (_approvedRequestId != null) {
         await supabase
             .from('interactive_exam_retake_requests')
             .update({'used': true})
             .eq('id', _approvedRequestId!);
-      } catch (_) {}
-    }
+      }
+      if (_latestAttemptId != null) {
+        await supabase
+            .from('interactive_exam_attempts')
+            .update({'locked': false})
+            .eq('id', _latestAttemptId!);
+      }
+    } catch (_) {}
+    if (!mounted) return;
     setState(() {
+      _examLocked = false;
       _submitted = false;
       _answers.clear();
       _retakeStatus = null;
@@ -270,18 +372,270 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
     });
   }
 
+  Widget _buildRoyalCertificate() {
+    final now = DateTime.now();
+    final dateStr =
+        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
+    return Container(
+      margin: const EdgeInsets.only(bottom: 18),
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [_gold, _goldLight, _gold]),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [
+          BoxShadow(
+            color: _navyDark.withValues(alpha: 0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Container(
+        padding: const EdgeInsets.all(22),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [_navyDark, _navy, _blue],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: _gold.withValues(alpha: 0.65),
+            width: 1.2,
+          ),
+        ),
+        child: Column(
+          children: [
+            const Icon(
+              Icons.workspace_premium_rounded,
+              color: _goldLight,
+              size: 52,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'أكاديمية لمحة الطبية • LAMHAH ACADEMY',
+              style: TextStyle(
+                color: _goldLight,
+                fontWeight: FontWeight.w900,
+                fontSize: 12.5,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'شهادة إتمام وتفوق',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 22,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              'تشهد أكاديمية لمحة الطبية بأن',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.8),
+                fontSize: 12.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              _studentName,
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: _goldLight,
+                fontWeight: FontWeight.w900,
+                fontSize: 21,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              'قد أتمّ بنجاح متطلبات واجتاز اختبار دورة:',
+              style: TextStyle(
+                color: Colors.white.withValues(alpha: 0.82),
+                fontSize: 12.5,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: _gold.withValues(alpha: 0.5)),
+              ),
+              child: Text(
+                _cleanCertCourseTitle,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 15.5,
+                ),
+              ),
+            ),
+            const SizedBox(height: 14),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                Column(
+                  children: [
+                    const Text('النتيجة',
+                        style: TextStyle(color: Colors.white60, fontSize: 11)),
+                    Text('$_lastScorePct%',
+                        style: const TextStyle(
+                            color: _goldLight,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 15)),
+                  ],
+                ),
+                Column(
+                  children: [
+                    const Text('تاريخ الإصدار',
+                        style: TextStyle(color: Colors.white60, fontSize: 11)),
+                    Text(dateStr,
+                        style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 13)),
+                  ],
+                ),
+                Column(
+                  children: [
+                    const Text('رقم الشهادة',
+                        style: TextStyle(color: Colors.white60, fontSize: 11)),
+                    Text(_certCode ?? 'LMH-VERIFIED',
+                        style: const TextStyle(
+                            color: _goldLight,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 12)),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLockedExamScreen() {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Container(
+          padding: const EdgeInsets.all(22),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [_navyDark, _navy, _blue],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: _gold, width: 1.6),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Icon(Icons.lock_rounded, color: _goldLight, size: 54),
+              const SizedBox(height: 12),
+              const Text(
+                'قسم الاختبار مغلق بعد عدم النجاح',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 18,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'نتيجتك السابقة: $_lastScorePct% (شرط النجاح وإصدار الشهادة: $_passPct% فأعلى).\nلإعادة فتح الاختبار، يرجى دفع رسوم الإعادة ($_retakeFeeYer ريال) وانتظار موافقة الإدارة.',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.88),
+                  fontSize: 13,
+                  height: 1.55,
+                ),
+              ),
+              const SizedBox(height: 18),
+              if (_retakeStatus == 'approved')
+                ElevatedButton.icon(
+                  onPressed: _consumeApprovedRetakeAndUnlock,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF10B981),
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.lock_open_rounded),
+                  label: const Text(
+                    'تمت موافقة الإدارة ✓ — فتح الاختبار الآن',
+                    style: TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                )
+              else if (_retakeStatus == 'pending')
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF3C7),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Text(
+                    '⏳ طلب رسوم إعادة الاختبار قيد المراجعة — بانتظار موافقة الإدارة لفتح الاختبار.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Color(0xFF92400E),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13,
+                    ),
+                  ),
+                )
+              else
+                ElevatedButton.icon(
+                  onPressed: _openRetakePaymentSheet,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _gold,
+                    foregroundColor: _navyDark,
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.receipt_long_rounded),
+                  label: Text(
+                    'دفع رسوم إعادة الاختبار ($_retakeFeeYer ريال)',
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    var correctCount = 0;
-    for (var i = 0; i < widget.exam.length; i++) {
-      final ans = _answers[i];
-      final corr = (widget.exam[i]['correct_index'] as num?)?.toInt() ?? 0;
-      if (ans != null && ans == corr) correctCount++;
+    if (_loadingInit) {
+      return const Center(
+        child: CircularProgressIndicator(color: _navyDark),
+      );
     }
-    final pct =
-        widget.exam.isEmpty ? 0.0 : (correctCount / widget.exam.length) * 100;
-    final passed = _submitted && pct >= _passPct;
 
+    // 1. PERSISTENT LOCK ON FAILURE UNTIL PAYMENT & ADMIN APPROVAL
+    if (_examLocked) {
+      return _buildLockedExamScreen();
+    }
+
+    // 2. PASSED -> SHOW ROYAL LUXURY CERTIFICATE
+    if (_passedPersisted) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        children: [
+          _buildRoyalCertificate(),
+        ],
+      );
+    }
+
+    // 3. ACTIVE EXAM
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
@@ -310,59 +664,30 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
             ],
           ),
         ),
-        if (_submitted) ...[
+        if (_submitted && !_passedPersisted && _retakeFeeYer <= 0)
           Container(
-            padding: const EdgeInsets.all(18),
-            margin: const EdgeInsets.only(bottom: 16),
+            padding: const EdgeInsets.all(16),
+            margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: passed
-                    ? const [Color(0xFF064E3B), Color(0xFF047857)]
-                    : const [Color(0xFF7F1D1D), Color(0xFF991B1B)],
-              ),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: _gold, width: 1.5),
+              color: const Color(0xFF991B1B),
+              borderRadius: BorderRadius.circular(16),
             ),
-            child: Column(
-              children: [
-                Icon(
-                  passed
-                      ? Icons.workspace_premium_rounded
-                      : Icons.cancel_rounded,
-                  color: _goldLight,
-                  size: 42,
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  passed
-                      ? 'مبروك! اجتزت الاختبار بنسبة ${pct.toStringAsFixed(0)}% ($correctCount/${widget.exam.length})'
-                      : 'لم تجتز الاختبار — نتيجتك ${pct.toStringAsFixed(0)}% (شرط النجاح $_passPct% فأعلى)',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w900,
-                    fontSize: 15,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  passed
-                      ? widget.certificateNote
-                      : 'للحفاظ على نزاهة الاختبار، لا تُعرض الإجابات الصحيحة عند الرسوب.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: _goldLight, fontSize: 11.8),
-                ),
-              ],
+            child: Text(
+              'لم تجتز الاختبار — نتيجتك $_lastScorePct% (شرط النجاح $_passPct% فأعلى). لا تُعرض الإجابات الصحيحة عند الرسوب.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 13.5,
+              ),
             ),
           ),
-        ],
         for (var i = 0; i < widget.exam.length; i++)
           Builder(
             builder: (_) {
               final q = widget.exam[i];
               final opts =
                   List<String>.from((q['options'] as List?) ?? const []);
-              final corr = (q['correct_index'] as num?)?.toInt() ?? 0;
               final sel = _answers[i];
               return Card(
                 margin: const EdgeInsets.only(bottom: 10),
@@ -393,23 +718,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
                               : (v) => setState(() => _answers[i] = v!),
                           title: Text(
                             opts[oi],
-                            style: TextStyle(
-                              fontSize: 12.5,
-                              fontWeight: passed && oi == corr
-                                  ? FontWeight.w900
-                                  : FontWeight.normal,
-                              color: passed && oi == corr
-                                  ? const Color(0xFF047857)
-                                  : null,
-                            ),
-                          ),
-                        ),
-                      if (passed)
-                        Text(
-                          'التفسير: ${q['explanation'] ?? ''}',
-                          style: const TextStyle(
-                            fontSize: 11.8,
-                            color: Colors.black87,
+                            style: const TextStyle(fontSize: 12.5),
                           ),
                         ),
                     ],
@@ -421,19 +730,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
         const SizedBox(height: 6),
         if (!_submitted)
           ElevatedButton.icon(
-            onPressed: () {
-              if (_answers.length < widget.exam.length) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                      'يرجى الإجابة على جميع الأسئلة أولاً (${_answers.length}/${widget.exam.length})',
-                    ),
-                  ),
-                );
-                return;
-              }
-              setState(() => _submitted = true);
-            },
+            onPressed: _submitExam,
             style: ElevatedButton.styleFrom(
               backgroundColor: _navyDark,
               foregroundColor: _goldLight,
@@ -445,73 +742,23 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
               style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
             ),
           )
-        else if (!passed) ...[
-          if (_retakeFeeYer <= 0)
-            ElevatedButton.icon(
-              onPressed: () => setState(() {
-                _submitted = false;
-                _answers.clear();
-              }),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _navyDark,
-                foregroundColor: _goldLight,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              icon: const Icon(Icons.refresh_rounded),
-              label: const Text(
-                'إعادة الاختبار',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-            )
-          else if (_loadingRetake)
-            const Center(child: CircularProgressIndicator())
-          else if (_retakeStatus == 'approved')
-            ElevatedButton.icon(
-              onPressed: _consumeApprovedRetakeAndReset,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF047857),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              icon: const Icon(Icons.lock_open_rounded),
-              label: const Text(
-                'تمت موافقة الإدارة ✓ — ابدأ إعادة الاختبار الآن',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-            )
-          else if (_retakeStatus == 'pending')
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFEF3C7),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFF59E0B)),
-              ),
-              child: const Text(
-                '⏳ طلب رسوم إعادة الاختبار قيد المراجعة — سيتم فتح الإعادة تلقائياً فور موافقة الإدارة.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF92400E),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 13,
-                ),
-              ),
-            )
-          else
-            ElevatedButton.icon(
-              onPressed: _openRetakePaymentSheet,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: _gold,
-                foregroundColor: _navyDark,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-              ),
-              icon: const Icon(Icons.receipt_long_rounded),
-              label: Text(
-                'دفع رسوم إعادة الاختبار ($_retakeFeeYer ريال) لإعادة المحاولة',
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
+        else
+          ElevatedButton.icon(
+            onPressed: () => setState(() {
+              _submitted = false;
+              _answers.clear();
+            }),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: _navyDark,
+              foregroundColor: _goldLight,
+              padding: const EdgeInsets.symmetric(vertical: 14),
             ),
-        ],
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text(
+              'إعادة الاختبار',
+              style: TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
       ],
     );
   }
