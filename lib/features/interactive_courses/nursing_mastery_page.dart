@@ -60,6 +60,7 @@ class _NursingMasteryInteractivePageState
   @override
   void initState() {
     super.initState();
+    _bundle = buildNursingCourseBundle(_key);
     _tabs = TabController(length: 5, vsync: this);
   }
 
