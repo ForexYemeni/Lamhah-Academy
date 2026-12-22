@@ -252,28 +252,109 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                   const SizedBox(height: 12),
                   if (methods.isNotEmpty)
                     for (final m in methods)
-                      RadioListTile<String>(
-                        dense: true,
-                        value:
-                            '${m['name'] ?? ''} — ${m['account_number'] ?? ''}',
-                        groupValue: selectedMethod,
-                        activeColor: _gold,
-                        onChanged: (v) => setModal(() => selectedMethod = v!),
-                        title: Text(
-                          '${m['name'] ?? ''}${(m['account_holder'] ?? '').toString().isNotEmpty ? ' (${m['account_holder']})' : ''}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        subtitle: Text(
-                          'رقم الحساب: ${m['account_number'] ?? m['details'] ?? ''}',
-                          style: const TextStyle(
-                            color: _goldLight,
-                            fontSize: 11.5,
-                          ),
-                        ),
+                      Builder(
+                        builder: (_) {
+                          final accNum =
+                              (m['account_details'] ?? m['account_number'] ?? '')
+                                  .toString()
+                                  .trim();
+                          final holder =
+                              (m['instructions'] ?? m['account_holder'] ?? '')
+                                  .toString()
+                                  .trim();
+                          final val = '${m['name'] ?? ''} — $accNum';
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.06),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: selectedMethod == val
+                                    ? _gold
+                                    : Colors.white24,
+                              ),
+                            ),
+                            child: RadioListTile<String>(
+                              dense: true,
+                              value: val,
+                              groupValue: selectedMethod,
+                              activeColor: _gold,
+                              onChanged: (v) =>
+                                  setModal(() => selectedMethod = v!),
+                              title: Text(
+                                '${m['name'] ?? ''}${holder.isNotEmpty ? ' — $holder' : ''}',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              subtitle: Padding(
+                                padding: const EdgeInsets.only(top: 4),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: SelectableText(
+                                        'رقم الحساب: $accNum',
+                                        style: const TextStyle(
+                                          color: _goldLight,
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    if (accNum.isNotEmpty)
+                                      InkWell(
+                                        onTap: () {
+                                          Clipboard.setData(
+                                            ClipboardData(text: accNum),
+                                          );
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                'تم نسخ رقم الحساب ($accNum) ✓',
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: _gold,
+                                            borderRadius:
+                                                BorderRadius.circular(8),
+                                          ),
+                                          child: const Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Icon(
+                                                Icons.copy_rounded,
+                                                size: 13,
+                                                color: _navyDark,
+                                              ),
+                                              SizedBox(width: 4),
+                                              Text(
+                                                'نسخ',
+                                                style: TextStyle(
+                                                  color: _navyDark,
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w900,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        },
                       ),
                   const SizedBox(height: 10),
                   OutlinedButton.icon(
