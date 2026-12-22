@@ -5,13 +5,14 @@ import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../subscriptions/feature_subscriptions_page.dart';
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 import 'courses_pages.dart';
 
 /// Luxury 3-Tab Courses Hub:
 /// 1) الدورات العادية فقط (مع تصفية بالأقسام الطبية)
-/// 2) الدورات التفاعلية فقط (مع تصفية بالأقسام الطبية + شارة التخصص على كل بطاقة)
-/// 3) المحاكاة السريرية (تفتح وتعمل مباشرة داخل نفس الصفحة بشكل فاخر)
+/// 2) الدورات التفاعلية (بطاقات ملكية فاخرة + بطاقة شرح واشتراك وإثبات دفع وموافقة الإدارة للمدفوعة)
+/// 3) المحاكاة السريرية (مركز قيادة فاخر يفتح ويعرض المحاكاة مباشرة داخل نفس الصفحة)
 class CoursesHubPage extends StatefulWidget {
   const CoursesHubPage({super.key});
 
@@ -23,8 +24,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     with SingleTickerProviderStateMixin {
   late final TabController _tabCtrl;
   bool loadingInteractive = true;
+  FeatureAccessState _access = const FeatureAccessState();
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> interactiveCourses = [];
+  Map<String, String> _enrollStatus = {};
   String? selectedInteractiveCatId;
   int selectedSimIndex = 0;
 
@@ -43,6 +46,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
 
   Future<void> _loadInteractive() async {
     try {
+      final acc = await FeatureAccessService.load();
       final cats = await supabase
           .from('categories')
           .select('id, name, slug')
@@ -52,16 +56,338 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           .select('*, categories(name)')
           .eq('is_published', true)
           .order('created_at', ascending: true);
+
+      final enrollMap = <String, String>{};
+      final uid = supabase.auth.currentUser?.id;
+      if (uid != null) {
+        final enr = await supabase
+            .from('interactive_course_enrollments')
+            .select('course_id, status')
+            .eq('user_id', uid);
+        for (final e in (enr as List)) {
+          enrollMap[e['course_id'].toString()] =
+              (e['status'] ?? '').toString();
+        }
+      }
+
       if (!mounted) return;
       setState(() {
+        _access = acc;
         categories = List<Map<String, dynamic>>.from(cats as List);
         interactiveCourses = List<Map<String, dynamic>>.from(ic as List);
+        _enrollStatus = enrollMap;
         loadingInteractive = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => loadingInteractive = false);
     }
+  }
+
+  String _priceLabel(Map<String, dynamic> c) {
+    final isPaid = c['is_paid'] == true;
+    final usd = num.tryParse('${c['price_usd'] ?? 0}') ?? 0;
+    if (!isPaid || usd <= 0) return 'مجانية';
+    return PlatformConfig.instance.formatPriceUsd(usd);
+  }
+
+  void _openPaidCourseLuxurySheet(
+    Map<String, dynamic> ic,
+    String catName,
+    String status,
+  ) {
+    final title = (ic['title'] ?? '').toString();
+    final subtitle = (ic['subtitle'] ?? '').toString();
+    final priceText = _priceLabel(ic);
+    final modulesCount = (ic['modules_json'] as List?)?.length ?? 0;
+    final casesCount = (ic['cases_json'] as List?)?.length ?? 0;
+    final examCount = (ic['exam_json'] as List?)?.length ?? 0;
+    final isPending = status == 'pending';
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Container(
+          margin: const EdgeInsets.fromLTRB(12, 48, 12, 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF173B5E)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(
+              color: const Color(0xFFD4AF37),
+              width: 1.6,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.45),
+                blurRadius: 28,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 11,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                        ),
+                      ),
+                      child: Text(
+                        catName,
+                        style: const TextStyle(
+                          color: Color(0xFFF5D76E),
+                          fontWeight: FontWeight.w800,
+                          fontSize: 11.5,
+                        ),
+                      ),
+                    ),
+                    const Spacer(),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFD4AF37),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Text(
+                        priceText,
+                        style: const TextStyle(
+                          color: Color(0xFF07162B),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  title,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
+                    height: 1.35,
+                  ),
+                ),
+                if (subtitle.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: 13,
+                      height: 1.55,
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 16),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    if (modulesCount > 0)
+                      _sheetStatChip(
+                        Icons.menu_book_rounded,
+                        '$modulesCount وحدة تفاعلية',
+                      ),
+                    if (casesCount > 0)
+                      _sheetStatChip(
+                        Icons.medical_services_rounded,
+                        '$casesCount حالة سريرية',
+                      ),
+                    if (examCount > 0)
+                      _sheetStatChip(
+                        Icons.quiz_rounded,
+                        '$examCount سؤال تقييم',
+                      ),
+                    _sheetStatChip(
+                      Icons.verified_rounded,
+                      'شهادة إتمام معتمدة',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.08),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.workspace_premium_rounded,
+                            color: Color(0xFFF5D76E),
+                            size: 19,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'خطوات الاشتراك وفتح الدورة',
+                            style: TextStyle(
+                              color: Color(0xFFF5D76E),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      _stepRow('1', 'اضغط «المتابعة للاشتراك وإثبات الدفع» بالأسفل.'),
+                      const SizedBox(height: 6),
+                      _stepRow('2', 'حوّل رسوم الدورة وارفع صورة إثبات الدفع مباشرة.'),
+                      const SizedBox(height: 6),
+                      _stepRow(
+                        '3',
+                        'يدخل طلبك حالة «قيد المراجعة» وتُفتح الدورة تلقائياً فور موافقة الإدارة.',
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: () async {
+                    Navigator.pop(ctx);
+                    await Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => InteractiveCourseCheckoutPage(
+                          course: ic,
+                          initialStatus: status,
+                        ),
+                      ),
+                    );
+                    _loadInteractive();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isPending
+                        ? const Color(0xFFFEF3C7)
+                        : const Color(0xFFD4AF37),
+                    foregroundColor: const Color(0xFF07162B),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: Icon(
+                    isPending
+                        ? Icons.hourglass_top_rounded
+                        : Icons.receipt_long_rounded,
+                  ),
+                  label: Text(
+                    isPending
+                        ? 'طلبك قيد المراجعة — عرض تفاصيل الطلب'
+                        : 'المتابعة للاشتراك وإثبات الدفع ($priceText)',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _sheetStatChip(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, color: const Color(0xFFF5D76E), size: 15),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepRow(String numStr, String text) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 20,
+          height: 20,
+          alignment: Alignment.center,
+          decoration: const BoxDecoration(
+            color: Color(0xFFD4AF37),
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            numStr,
+            style: const TextStyle(
+              color: Color(0xFF07162B),
+              fontWeight: FontWeight.w900,
+              fontSize: 11,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: TextStyle(
+              color: Colors.white.withValues(alpha: 0.9),
+              fontSize: 12.2,
+              height: 1.4,
+            ),
+          ),
+        ),
+      ],
+    );
   }
 
   Widget _specialtyPill({
@@ -88,7 +414,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
             ),
             boxShadow: [
               BoxShadow(
-                color: LamhahColors.navy.withValues(alpha: selected ? 0.18 : 0.05),
+                color: LamhahColors.navy
+                    .withValues(alpha: selected ? 0.18 : 0.05),
                 blurRadius: 6,
                 offset: const Offset(0, 2),
               ),
@@ -116,7 +443,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     final filtered = selectedInteractiveCatId == null
         ? interactiveCourses
         : interactiveCourses
-            .where((c) => c['category_id']?.toString() == selectedInteractiveCatId)
+            .where(
+              (c) => c['category_id']?.toString() == selectedInteractiveCatId,
+            )
             .toList();
 
     return Column(
@@ -166,134 +495,240 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
                   itemCount: filtered.length,
                   itemBuilder: (_, idx) {
                     final ic = filtered[idx];
+                    final cid = (ic['id'] ?? '').toString();
                     final title = (ic['title'] ?? '').toString();
                     final subtitle = (ic['subtitle'] ?? '').toString();
-                    final price = (ic['price_usd'] as num?)?.toDouble() ?? 0;
                     final catName =
                         ((ic['categories'] as Map?)?['name'] ?? 'تخصص طبي')
                             .toString();
-                    return Card(
-                      elevation: 3,
-                      shadowColor: LamhahColors.navy.withValues(alpha: 0.12),
-                      margin: const EdgeInsets.only(bottom: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(18),
-                        side: BorderSide(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
+                    final status = _enrollStatus[cid] ?? '';
+                    final coursePaid =
+                        ic['is_paid'] == true || _access.interactiveCoursesPaid;
+                    final approved = status == 'approved';
+                    final pending = status == 'pending';
+                    final locked = coursePaid &&
+                        !_access.isAdmin &&
+                        !_access.hasActiveDrugSub &&
+                        !approved;
+
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [
+                            Color(0xFF07162B),
+                            Color(0xFF0F2A43),
+                            Color(0xFF173B5E),
+                          ],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
                         ),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(18),
-                        onTap: () {
-                          final builtIn = (ic['built_in_key'] ?? '').toString();
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                              builder: (_) => builtIn == 'ecg_mastery'
-                                  ? const EcgMasteryInteractivePage()
-                                  : DynamicInteractiveCoursePage(course: ic),
-                            ),
-                          );
-                        },
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 54,
-                                height: 54,
-                                decoration: BoxDecoration(
-                                  gradient: const LinearGradient(
-                                    colors: [Color(0xFF0A1D3D), Color(0xFF1A3A73)],
-                                  ),
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(
-                                    color: const Color(0xFFD4AF37)
-                                        .withValues(alpha: 0.6),
-                                  ),
-                                ),
-                                child: const Icon(
-                                  Icons.auto_awesome_rounded,
-                                  color: Color(0xFFD4AF37),
-                                  size: 26,
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 3,
-                                      ),
-                                      margin: const EdgeInsets.only(bottom: 6),
-                                      decoration: BoxDecoration(
-                                        color: LamhahColors.navy
-                                            .withValues(alpha: 0.09),
-                                        borderRadius: BorderRadius.circular(99),
-                                      ),
-                                      child: Text(
-                                        catName,
-                                        style: const TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w800,
-                                          color: LamhahColors.navy,
-                                        ),
-                                      ),
-                                    ),
-                                    Text(
-                                      title,
-                                      style: const TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14.5,
-                                        color: LamhahColors.navy,
-                                      ),
-                                    ),
-                                    if (subtitle.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        subtitle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Colors.black54,
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 6,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFFD4AF37)
-                                      .withValues(alpha: 0.2),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  price <= 0
-                                      ? 'مجاني'
-                                      : '\$${price.toStringAsFixed(0)}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    color: LamhahColors.navy,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ),
-                            ],
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.8),
+                          width: 1.5,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: LamhahColors.navy.withValues(alpha: 0.24),
+                            blurRadius: 16,
+                            offset: const Offset(0, 8),
                           ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD4AF37)
+                                        .withValues(alpha: 0.18),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: const Color(0xFFD4AF37)
+                                          .withValues(alpha: 0.55),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    catName,
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Color(0xFFF5D76E),
+                                    ),
+                                  ),
+                                ),
+                                const Spacer(),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 11,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: pending
+                                        ? const Color(0xFFFEF3C7)
+                                        : locked
+                                            ? Colors.white
+                                                .withValues(alpha: 0.14)
+                                            : const Color(0xFF10B981)
+                                                .withValues(alpha: 0.22),
+                                    borderRadius: BorderRadius.circular(99),
+                                    border: Border.all(
+                                      color: pending
+                                          ? const Color(0xFFF59E0B)
+                                          : locked
+                                              ? const Color(0xFFD4AF37)
+                                              : const Color(0xFF34D399),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    pending
+                                        ? 'قيد المراجعة ⏳'
+                                        : locked
+                                            ? _priceLabel(ic)
+                                            : approved
+                                                ? 'مفتوحة ✓'
+                                                : _priceLabel(ic),
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      color: pending
+                                          ? const Color(0xFF92400E)
+                                          : locked
+                                              ? const Color(0xFFF5D76E)
+                                              : const Color(0xFF6EE7B7),
+                                      fontSize: 11.5,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Container(
+                                  width: 50,
+                                  height: 50,
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: const Color(0xFFD4AF37)
+                                          .withValues(alpha: 0.65),
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    locked
+                                        ? Icons.workspace_premium_rounded
+                                        : Icons.auto_awesome_rounded,
+                                    color: const Color(0xFFF5D76E),
+                                    size: 26,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        title,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 15.5,
+                                          color: Colors.white,
+                                          height: 1.35,
+                                        ),
+                                      ),
+                                      if (subtitle.isNotEmpty) ...[
+                                        const SizedBox(height: 5),
+                                        Text(
+                                          subtitle,
+                                          maxLines: 2,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontSize: 12.2,
+                                            color: Colors.white
+                                                .withValues(alpha: 0.82),
+                                            height: 1.45,
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            ElevatedButton.icon(
+                              onPressed: () {
+                                if (locked || pending) {
+                                  _openPaidCourseLuxurySheet(
+                                    ic,
+                                    catName,
+                                    status,
+                                  );
+                                  return;
+                                }
+                                final builtIn =
+                                    (ic['built_in_key'] ?? '').toString();
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => builtIn == 'ecg_mastery'
+                                        ? const EcgMasteryInteractivePage()
+                                        : DynamicInteractiveCoursePage(
+                                            course: ic,
+                                          ),
+                                  ),
+                                );
+                              },
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: pending
+                                    ? const Color(0xFFFEF3C7)
+                                    : locked
+                                        ? Colors.white
+                                        : const Color(0xFFD4AF37),
+                                foregroundColor: const Color(0xFF07162B),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 12),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(13),
+                                ),
+                              ),
+                              icon: Icon(
+                                pending
+                                    ? Icons.hourglass_top_rounded
+                                    : locked
+                                        ? Icons.lock_open_rounded
+                                        : Icons.play_circle_filled_rounded,
+                                size: 20,
+                              ),
+                              label: Text(
+                                pending
+                                    ? 'طلبك قيد المراجعة — بانتظار موافقة الإدارة'
+                                    : locked
+                                        ? 'تفاصيل الدورة والاشتراك (${_priceLabel(ic)})'
+                                        : 'ابدأ الدورة التفاعلية الآن',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     );
@@ -308,26 +743,26 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     final sims = [
       (
         label: 'المستشفى الافتراضي',
+        badge: '12 قسماً',
         icon: Icons.local_hospital_rounded,
-        accent: const Color(0xFF0A1D3D),
         page: const LamhahVirtualHospitalPage(),
       ),
       (
         label: 'مركز الطوارئ',
+        badge: '14 حالة',
         icon: Icons.emergency_rounded,
-        accent: const Color(0xFF991B1B),
         page: const LamhahEmergencyCenterPage(),
       ),
       (
         label: 'العناية المركزة ICU',
+        badge: 'مونيتور حي',
         icon: Icons.monitor_heart_rounded,
-        accent: const Color(0xFF0F766E),
         page: const LamhahIcuSimulationCenterPage(),
       ),
       (
-        label: 'بنك الحالات السريرية',
+        label: 'بنك الحالات',
+        badge: '50 حالة',
         icon: Icons.biotech_rounded,
-        accent: const Color(0xFF4338CA),
         page: const ClinicalCasesSimulatorPage(),
       ),
     ];
@@ -336,73 +771,143 @@ class _CoursesHubPageState extends State<CoursesHubPage>
       children: [
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              colors: [Color(0xFF07152E), Color(0xFF0F274D)],
+          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF050F21), Color(0xFF0B2142), Color(0xFF133362)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            border: Border(
-              bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.4),
+            border: const Border(
+              bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.6),
             ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.28),
+                blurRadius: 12,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: List.generate(sims.length, (i) {
-                final s = sims[i];
-                final isSel = selectedSimIndex == i;
-                return Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(22),
-                    onTap: () => setState(() => selectedSimIndex = i),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 9,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
                       ),
-                      decoration: BoxDecoration(
-                        color: isSel
-                            ? const Color(0xFFD4AF37)
-                            : Colors.white.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: isSel
-                              ? const Color(0xFFF5D76E)
-                              : Colors.white.withValues(alpha: 0.25),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            s.icon,
-                            size: 16,
-                            color: isSel
-                                ? const Color(0xFF07152E)
-                                : const Color(0xFFF5D76E),
-                          ),
-                          const SizedBox(width: 6),
-                          Text(
-                            s.label,
-                            style: TextStyle(
-                              color: isSel
-                                  ? const Color(0xFF07152E)
-                                  : Colors.white,
-                              fontWeight: FontWeight.w900,
-                              fontSize: 12.5,
-                            ),
-                          ),
-                        ],
+                    ),
+                    child: const Icon(
+                      Icons.hub_rounded,
+                      color: Color(0xFFF5D76E),
+                      size: 16,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
+                    child: Text(
+                      'مركز المحاكاة السريرية الملكي — اختر بيئة التدريب',
+                      style: TextStyle(
+                        color: Color(0xFFF5D76E),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.5,
                       ),
                     ),
                   ),
-                );
-              }),
-            ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: List.generate(sims.length, (i) {
+                    final s = sims[i];
+                    final isSel = selectedSimIndex == i;
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 8),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => setState(() => selectedSimIndex = i),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 13,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: isSel
+                                ? const LinearGradient(
+                                    colors: [
+                                      Color(0xFFE7C77A),
+                                      Color(0xFFD4AF37),
+                                    ],
+                                  )
+                                : null,
+                            color: isSel
+                                ? null
+                                : Colors.white.withValues(alpha: 0.09),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(
+                              color: isSel
+                                  ? const Color(0xFFFFF3C4)
+                                  : const Color(0xFFD4AF37)
+                                      .withValues(alpha: 0.35),
+                              width: isSel ? 1.5 : 1,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                s.icon,
+                                size: 17,
+                                color: isSel
+                                    ? const Color(0xFF07162B)
+                                    : const Color(0xFFF5D76E),
+                              ),
+                              const SizedBox(width: 7),
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    s.label,
+                                    style: TextStyle(
+                                      color: isSel
+                                          ? const Color(0xFF07162B)
+                                          : Colors.white,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  Text(
+                                    s.badge,
+                                    style: TextStyle(
+                                      color: isSel
+                                          ? const Color(0xFF07162B)
+                                              .withValues(alpha: 0.78)
+                                          : const Color(0xFFF5D76E),
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 10,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+            ],
           ),
         ),
         Expanded(
