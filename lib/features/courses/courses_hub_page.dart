@@ -149,7 +149,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => EcgMasteryPage(courseSlug: slug),
+                              builder: (_) => const EcgMasteryInteractivePage(),
                             ),
                           );
                         },
