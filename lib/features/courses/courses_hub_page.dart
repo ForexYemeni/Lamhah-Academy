@@ -3,6 +3,7 @@ import '../../core/app_core.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
+import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -689,9 +690,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                   MaterialPageRoute(
                                     builder: (_) => builtIn == 'ecg_mastery'
                                         ? const EcgMasteryInteractivePage()
-                                        : DynamicInteractiveCoursePage(
-                                            course: ic,
-                                          ),
+                                        : builtIn ==
+                                                'anesthesia_pharmacology_mastery'
+                                            ? AnesthesiaPharmacologyMasteryPage(
+                                                course: ic,
+                                              )
+                                            : DynamicInteractiveCoursePage(
+                                                course: ic,
+                                              ),
                                   ),
                                 );
                               },
