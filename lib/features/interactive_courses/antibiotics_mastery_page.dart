@@ -180,11 +180,10 @@ class _AntibioticsMasteryInteractivePageState
                   _buildCasesTab(),
                   _buildFlashcardsTab(),
                   InteractiveExamWidget(
-                    courseId: (widget.course['id'] ?? '').toString(),
-                    courseTitle: title,
-                    examQuestions: _exam,
-                    passPercentage: passPct,
-                    retakeFeeYer: retakeFee,
+                    course: widget.course,
+                    exam: _exam,
+                    certificateNote:
+                        'شهادة إتمام تعليمية في إتقان المضادات الحيوية السريرية — أكاديمية لمحة الطبية (ليست اعتماداً مهنياً رسمياً أو وزارياً)',
                   ),
                 ],
               ),
