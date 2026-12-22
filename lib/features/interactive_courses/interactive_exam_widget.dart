@@ -436,29 +436,6 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
               ),
             ),
             const SizedBox(height: 12),
-         Light,
-              size: 52,
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'أكاديمية لمحة الطبية • LAMHAH ACADEMY',
-              style: TextStyle(
-                color: _goldLight,
-                fontWeight: FontWeight.w900,
-                fontSize: 12.5,
-                letterSpacing: 0.5,
-              ),
-            ),
-            const SizedBox(height: 6),
-            const Text(
-              'شهادة إتمام وتفوق',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 22,
-              ),
-            ),
-            const SizedBox(height: 12),
             Text(
               'تشهد أكاديمية لمحة الطبية بأن',
               style: TextStyle(
