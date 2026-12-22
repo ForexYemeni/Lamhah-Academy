@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_core.dart';
 
 class InteractiveExamWidget extends StatefulWidget {
@@ -151,14 +150,6 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
         : null;
 
     final uid = supabase.auth.currentUser?.id;
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_prefKey('locked'), shouldLock);
-      await prefs.setBool(_prefKey('passed'), passed);
-      await prefs.setInt(_prefKey('score'), pct);
-      if (code != null) await prefs.setString(_prefKey('cert'), code);
-    } catch (_) {}
-
     if (uid != null && _courseId.isNotEmpty) {
       try {
         final inserted = await supabase
@@ -362,10 +353,6 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   }
 
   Future<void> _consumeApprovedRetakeAndUnlock() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_prefKey('locked'), false);
-    } catch (_) {}
     try {
       if (_approvedRequestId != null) {
         await supabase
