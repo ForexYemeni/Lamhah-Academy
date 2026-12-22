@@ -272,9 +272,13 @@ class _InteractiveCoursesSectionWidgetState
                                             ? AntibioticsMasteryInteractivePage(
                                                 course: c,
                                               )
-                                            : DynamicInteractiveCoursePage(
-                                                course: c,
-                                              ),
+                                            : kNursingCoursesData.containsKey(builtIn)
+                                                ? NursingMasteryInteractivePage(
+                                                    course: c,
+                                                  )
+                                                : DynamicInteractiveCoursePage(
+                                                    course: c,
+                                                  ),
                           ),
                         );
                       },
