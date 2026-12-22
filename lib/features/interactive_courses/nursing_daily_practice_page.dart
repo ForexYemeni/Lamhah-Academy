@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'interactive_exam_widget.dart';
 import 'nursing_daily_practice_data.dart';
+import 'nursing_daily_extra_modules.dart';
+import 'nursing_daily_shift_cases.dart';
 
 /// الدورة 1: الممارسة التمريضية اليومية الشاملة | Nursing Daily Practice Mastery
 /// Authentic Field Content + Real Interactive Nursing Shift Simulator
@@ -34,116 +36,25 @@ class _NursingDailyPracticeMasteryPageState
   String _fcTag = 'الكل';
   final Set<int> _knownCards = {};
 
-  // ===== REAL NURSING SHIFT SIMULATOR STATE (4 Ward Patients) =====
+  // ===== REAL NURSING SHIFT SIMULATOR STATE (6 Shifts x 5 Patients = 30 Cases) =====
+  int _selectedShiftIdx = 0;
   int? _activePatientIdx;
   int _shiftScore = 0;
-  int _visitOrder = 0;
-  final Map<int, bool> _patientResolved = {};
-  final Map<int, String> _patientFeedback = {};
+  final Map<String, int> _visitOrderByShift = {};
+  final Map<String, bool> _patientResolved = {};
+  final Map<String, String> _patientFeedback = {};
   final List<String> _shiftLog = [];
 
-  final List<Map<String, dynamic>> _wardPatients = [
-    {
-      'bed': 'سرير 101',
-      'name': 'فاطمة محمد (64 سنة)',
-      'dx': 'التهاب رئوي حاد (CAP)',
-      'priority': 1, // Highest ABC priority
-      'status': 'حرج — ضيق نفس حاد',
-      'bp': '138/84',
-      'hr': '118',
-      'rr': '28',
-      'spo2': '87%',
-      'spo2_fixed': '95%',
-      'temp': '38.5°C',
-      'actions': [
-        {
-          'label': 'رفع رأس السرير (High-Fowler\'s) + بدء الأكسجين حسب البروتوكول + إبلاغ الطبيب فوراً',
-          'ok': true,
-          'fb': '✅ ممتاز! استجابة ABC مثالية — ارتفعت الأكسجة إلى 95% واستقر التنفس.',
-        },
-        {
-          'label': 'تأجيل زيارتها حتى الانتهاء من الأوراق الروتينية',
-          'ok': false,
-          'fb': '❌ خطر شديد! SpO2 87% وRR 28 أولوية B قصوى ولا تحتمل التأجيل.',
-        },
-      ],
-    },
-    {
-      'bed': 'سرير 102',
-      'name': 'سعيد علي (56 سنة)',
-      'dx': 'سكري نوع 2 + عدوى قدم',
-      'priority': 2,
-      'status': 'عاجل — تعرق ورجفة (سكر 52)',
-      'bp': '130/78',
-      'hr': '112',
-      'rr': '20',
-      'spo2': '97%',
-      'spo2_fixed': '98%',
-      'temp': '37.1°C',
-      'actions': [
-        {
-          'label': 'تطبيق قاعدة 15-15 (15g عصير فوري للمريض الواعي + إعادة فحص بعد 15 دقيقة + إبلاغ الطبيب)',
-          'ok': true,
-          'fb': '✅ قرار ميداني دقيق! ارتفع السكر إلى 104 mg/dL وزال التعرق والرجفة.',
-        },
-        {
-          'label': 'إعطاؤه جرعة الأنسولين الصباحية الآن',
-          'ok': false,
-          'fb': '❌ خطأ قاتل! الأنسولين عند سكر 52 يسبب غيبوبة هبوط سكر.',
-        },
-      ],
-    },
-    {
-      'bed': 'سرير 103',
-      'name': 'عبدالله حسن (80 سنة)',
-      'dx': 'فشل قلب — يتناول مدر بول',
-      'priority': 3,
-      'status': 'متوسط — يحاول النهوض للحمام وحده',
-      'bp': '104/64',
-      'hr': '88',
-      'rr': '18',
-      'spo2': '95%',
-      'spo2_fixed': '96%',
-      'temp': '36.8°C',
-      'actions': [
-        {
-          'label': 'مساعدته للجلوس دقيقتين (Dangling) + مرافقته بأمان + خفض السرير وتفعيل جرس النداء',
-          'ok': true,
-          'fb': '✅ رائع! منعتَ حادث سقوط محتمل وكسر ورك بحزمة الوقاية الصحيحة.',
-        },
-        {
-          'label': 'رفع حواجز السرير الأربعة جميعها وتركه',
-          'ok': false,
-          'fb': '❌ خطأ! رفع الحواجز الأربعة لمريض يحاول النهوض يدفعه لتسلقها والسقوط.',
-        },
-      ],
-    },
-    {
-      'bed': 'سرير 104',
-      'name': 'خالد ناصر (34 سنة)',
-      'dx': 'ما بعد استئصال زائدة — جاهز للخروج',
-      'priority': 4,
-      'status': 'مستقر — ينتظر تعليمات الخروج',
-      'bp': '118/74',
-      'hr': '76',
-      'rr': '16',
-      'spo2': '99%',
-      'spo2_fixed': '99%',
-      'temp': '36.9°C',
-      'actions': [
-        {
-          'label': 'مراجعة علامات الخطر المنزلية، شرح الأدوية، وتسليم ملخص الخروج بعد تأمين المرضى الحرجين',
-          'ok': true,
-          'fb': '✅ ممتاز! تثقيف خروج متكامل في التوقيت الصحيح بعد استقرار الحالات الحرجة.',
-        },
-        {
-          'label': 'تسليمه الأوراق دون التحقق من فهمه لطريقة أخذ الأدوية',
-          'ok': false,
-          'fb': '❌ غير كافٍ: التثقيف قبل الخروج (Teach-Back) يمنع إعادة التنويم.',
-        },
-      ],
-    },
-  ];
+  List<Map<String, dynamic>> get _allModules => [
+        ...kNursingDailyModules,
+        ...kNursingDailyExtraModules,
+      ];
+
+  Map<String, dynamic> get _currentShift => kNursingDailyShifts[_selectedShiftIdx];
+  List<Map<String, dynamic>> get _wardPatients =>
+      (_currentShift['patients'] as List).cast<Map<String, dynamic>>();
+
+  String _patientKey(int shiftIdx, int patientIdx) => '$shiftIdx:$patientIdx';
 
   @override
   void initState() {
@@ -161,7 +72,7 @@ class _NursingDailyPracticeMasteryPageState
     setState(() {
       _activePatientIdx = null;
       _shiftScore = 0;
-      _visitOrder = 0;
+      _visitOrderByShift.clear();
       _patientResolved.clear();
       _patientFeedback.clear();
       _shiftLog.clear();
@@ -206,8 +117,8 @@ class _NursingDailyPracticeMasteryPageState
             unselectedLabelColor: Colors.white70,
             labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2),
             tabs: [
-              Tab(text: '📚 الوحدات (${kNursingDailyModules.length})'),
-              const Tab(text: '🏥 محاكي الوردية'),
+              Tab(text: '📚 الوحدات (${_allModules.length})'),
+              const Tab(text: '🏥 محاكي الوردية (30)'),
               Tab(text: '🩺 الحالات (${kNursingDailyCases.length})'),
               Tab(text: '🃏 البطاقات (${kNursingDailyFlashcards.length})'),
               Tab(text: '🏆 الاختبار (${kNursingDailyExam.length})'),
@@ -248,9 +159,10 @@ class _NursingDailyPracticeMasteryPageState
     );
   }
 
-  // ===================== TAB 1: 10 AUTHENTIC MODULES =====================
+  // ===================== TAB 1: 15 AUTHENTIC MODULES =====================
   Widget _buildModulesTab() {
-    final progress = _completedModules.length / kNursingDailyModules.length;
+    final modules = _allModules;
+    final progress = _completedModules.length / modules.length;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -268,9 +180,9 @@ class _NursingDailyPracticeMasteryPageState
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Text('📊 تقدمك في الوحدات الميدانية العشر',
+                  const Text('📊 تقدمك في الوحدات الميدانية الـ 15',
                       style: TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 14)),
-                  Text('${_completedModules.length} / ${kNursingDailyModules.length}',
+                  Text('${_completedModules.length} / ${modules.length}',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900)),
                 ],
               ),
@@ -282,8 +194,8 @@ class _NursingDailyPracticeMasteryPageState
             ],
           ),
         ),
-        ...List.generate(kNursingDailyModules.length, (i) {
-          final m = kNursingDailyModules[i];
+        ...List.generate(modules.length, (i) {
+          final m = modules[i];
           final done = _completedModules.contains(i);
           final objectives = (m['objectives'] as List?) ?? [];
           final sections = (m['sections'] as List?)?.whereType<Map>().toList() ?? [];
@@ -437,9 +349,10 @@ class _NursingDailyPracticeMasteryPageState
     );
   }
 
-  // ===================== TAB 2: REAL NURSING SHIFT SIMULATOR =====================
+  // ===================== TAB 2: REAL NURSING SHIFT SIMULATOR (30 CASES) =====================
   Widget _buildShiftSimulatorTab() {
-    final resolvedCount = _patientResolved.values.where((v) => v).length;
+    final totalResolved = _patientResolved.values.where((v) => v).length;
+    final shiftPatients = _wardPatients;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
@@ -457,38 +370,76 @@ class _NursingDailyPracticeMasteryPageState
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  const Expanded(
-                    child: Text('🏥 محاكي إدارة الوردية التمريضية (07:00 – 15:00)',
-                        style: TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 14.5)),
+                  Expanded(
+                    child: Text('🏥 ${_currentShift['title']}',
+                        style: const TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 14.5)),
                   ),
                   IconButton(
                     onPressed: _resetShift,
-                    tooltip: 'إعادة الوردية',
+                    tooltip: 'إعادة المحاكي',
                     icon: const Icon(Icons.refresh_rounded, color: _goldLight),
                   ),
                 ],
               ),
-              const Text(
-                'استلمتَ الآن 4 مرضى في الجناح الباطني. رتّب زيارتهم حسب الأولوية السريرية (ABC) واتخذ التدخل الصحيح لكل مريض!',
-                style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
+              Text(
+                '${_currentShift['subtitle']} — اختر الوردية ورتّب زيارة المرضى حسب الأولوية السريرية (ABC).',
+                style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.45),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _shiftBadge('🏆 النقاط', '$_shiftScore / 100'),
+                  _shiftBadge('🏆 النقاط', '$_shiftScore'),
                   const SizedBox(width: 8),
-                  _shiftBadge('✅ استقروا', '$resolvedCount / 4'),
+                  _shiftBadge('✅ إجمالي الحالات المستقرة', '$totalResolved / 30'),
                 ],
               ),
             ],
           ),
         ),
+        const SizedBox(height: 12),
+
+        // 6 Shifts Selector (High Contrast Royal Tabs)
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: List.generate(kNursingDailyShifts.length, (sIdx) {
+              final selected = _selectedShiftIdx == sIdx;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: InkWell(
+                  onTap: () => setState(() {
+                    _selectedShiftIdx = sIdx;
+                    _activePatientIdx = null;
+                  }),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                    decoration: BoxDecoration(
+                      color: selected ? _gold : _navy,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _gold, width: selected ? 1.8 : 1),
+                    ),
+                    child: Text(
+                      'الوردية ${sIdx + 1} (5 حالات)',
+                      style: TextStyle(
+                        color: selected ? _navyDark : Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.2,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }),
+          ),
+        ),
         const SizedBox(height: 14),
 
-        // 4 Live Ward Patient Cards
-        ...List.generate(_wardPatients.length, (i) {
-          final p = _wardPatients[i];
-          final resolved = _patientResolved[i] == true;
+        // 5 Live Ward Patient Cards for Selected Shift
+        ...List.generate(shiftPatients.length, (i) {
+          final p = shiftPatients[i];
+          final pKey = _patientKey(_selectedShiftIdx, i);
+          final resolved = _patientResolved[pKey] == true;
           final isOpen = _activePatientIdx == i;
           final actions = (p['actions'] as List).cast<Map<String, dynamic>>();
           final isCritical = (p['priority'] as int) == 1 && !resolved;
@@ -516,8 +467,10 @@ class _NursingDailyPracticeMasteryPageState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('${p['bed']} • ${p['name']}',
-                                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _navyDark)),
+                            Expanded(
+                              child: Text('${p['bed']} • ${p['name']}',
+                                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _navyDark)),
+                            ),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
                               decoration: BoxDecoration(
@@ -570,17 +523,19 @@ class _NursingDailyPracticeMasteryPageState
                                     ? null
                                     : () => setState(() {
                                           final ok = a['ok'] == true;
-                                          _patientFeedback[i] = a['fb'].toString();
+                                          _patientFeedback[pKey] = a['fb'].toString();
                                           if (ok) {
-                                            _patientResolved[i] = true;
-                                            _visitOrder++;
+                                            _patientResolved[pKey] = true;
+                                            final sKey = '$_selectedShiftIdx';
+                                            final nextOrder = (_visitOrderByShift[sKey] ?? 0) + 1;
+                                            _visitOrderByShift[sKey] = nextOrder;
                                             final expectedOrder = p['priority'] as int;
-                                            final bonus = (_visitOrder == expectedOrder) ? 25 : 20;
-                                            _shiftScore = (_shiftScore + bonus).clamp(0, 100);
-                                            _shiftLog.add('✓ ${p['bed']}: تم التدخل بنجاح (+$bonus نقطة)');
+                                            final bonus = (nextOrder == expectedOrder) ? 25 : 20;
+                                            _shiftScore += bonus;
+                                            _shiftLog.add('✓ الوردية ${_selectedShiftIdx + 1} (${p['bed']}): تدخل ناجح (+$bonus نقطة)');
                                           } else {
-                                            _shiftScore = (_shiftScore - 10).clamp(0, 100);
-                                            _shiftLog.add('⚠️ ${p['bed']}: قرار غير آمن (-10 نقاط)');
+                                            _shiftScore = (_shiftScore - 10).clamp(0, 9999);
+                                            _shiftLog.add('⚠️ الوردية ${_selectedShiftIdx + 1} (${p['bed']}): قرار غير آمن (-10 نقاط)');
                                           }
                                         }),
                                 style: ElevatedButton.styleFrom(
@@ -592,14 +547,14 @@ class _NursingDailyPracticeMasteryPageState
                                 child: Text(a['label'].toString(), textAlign: TextAlign.right, style: const TextStyle(fontSize: 12.2, fontWeight: FontWeight.w700)),
                               ),
                             )),
-                        if (_patientFeedback[i] != null)
+                        if (_patientFeedback[pKey] != null)
                           Container(
                             padding: const EdgeInsets.all(10),
                             decoration: BoxDecoration(
                               color: resolved ? Colors.green.shade50 : Colors.red.shade50,
                               borderRadius: BorderRadius.circular(10),
                             ),
-                            child: Text(_patientFeedback[i]!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
+                            child: Text(_patientFeedback[pKey]!, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                           ),
                       ],
                     ),
