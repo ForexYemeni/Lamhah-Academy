@@ -245,14 +245,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         subtitle: 'محاكاة حية لحالات الطوارئ والإنعاش القلبي الرئوي واتخاذ القرار السريع',
         icon: Icons.emergency_rounded,
         accent: const Color(0xFF991B1B),
-        page: const EmergencyCenterPage(),
+        page: const LamhahEmergencyCenterPage(),
       ),
       (
         title: 'مركز محاكاة العناية المركزة — ICU Simulation Center',
         subtitle: 'إدارة مرضى العناية المركزة، الشاشات الحيوية، المضخات والتنفس الصناعي',
         icon: Icons.monitor_heart_rounded,
         accent: const Color(0xFF0F766E),
-        page: const IcuSimulationCenterPage(),
+        page: const LamhahIcuSimulationCenterPage(),
       ),
       (
         title: 'بنك الحالات السريرية التفاعلية (50 حالة)',
