@@ -107,22 +107,9 @@ class LamhahApp extends StatelessWidget {
         ],
         theme: buildLamhahTheme(fontFamily: activeFont).copyWith(
           actionIconTheme: ActionIconThemeData(
-            backButtonIconBuilder: (context) => Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: const Color(0xFFF5D76E).withValues(alpha: 0.65),
-                  width: 1.2,
-                ),
-              ),
-              child: const Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: Color(0xFFF5D76E),
-                size: 16,
-              ),
+            backButtonIconBuilder: (context) => const Icon(
+              Icons.arrow_back_rounded,
+              size: 22,
             ),
           ),
           pageTransitionsTheme: const PageTransitionsTheme(
