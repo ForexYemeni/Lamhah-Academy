@@ -1191,14 +1191,3 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     );
   }
 }
- _tabCtrl,
-          children: [
-            const CoursesCatalogPage(embeddedInHub: true),
-            _buildInteractiveTab(),
-            _buildSimulationsTab(),
-          ],
-        ),
-      ),
-    );
-  }
-}
