@@ -429,9 +429,18 @@ class MainActivity : Activity() {
                     } catch (_: Exception) { false }
                 }
 
+                private var hasMainFrameError = false
+
+                override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    hasMainFrameError = false
+                }
+
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
+                        hasMainFrameError = true
+                        view.visibility = View.INVISIBLE
                         offlineOverlay.visibility = View.VISIBLE
                         dismissSplashSmoothly()
                     }
@@ -439,11 +448,18 @@ class MainActivity : Activity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
+                    if (hasMainFrameError) {
+                        view.visibility = View.INVISIBLE
+                        offlineOverlay.visibility = View.VISIBLE
+                        dismissSplashSmoothly()
+                        return
+                    }
                     // Feature #7: Save last visited Academy page
                     if (url.startsWith(ACADEMY_URL)) {
                         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                             .edit().putString(KEY_LAST_URL, url).apply()
                     }
+                    view.visibility = View.VISIBLE
                     offlineOverlay.visibility = View.GONE
                     pollUntilFlutterPainted(0)
                     mainHandler.postDelayed({ syncPushTokenWithSupabase() }, 3500L)
