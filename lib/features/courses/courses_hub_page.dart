@@ -6,6 +6,8 @@ import '../icu_simulation/icu_simulation_center_page.dart';
 import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
 import '../interactive_courses/cpr_mastery_page.dart';
 import '../interactive_courses/antibiotics_mastery_page.dart';
+import '../interactive_courses/nursing_mastery_page.dart';
+import '../interactive_courses/nursing_courses_data.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -551,6 +553,36 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                           children: [
                             Row(
                               children: [
+                                Container(
+                                  width: 34,
+                                  height: 34,
+                                  alignment: Alignment.center,
+                                  margin: const EdgeInsets.only(left: 8),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFFF5D76E),
+                                        Color(0xFFD4AF37),
+                                      ],
+                                    ),
+                                    borderRadius: BorderRadius.circular(11),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: const Color(0xFFD4AF37)
+                                            .withValues(alpha: 0.4),
+                                        blurRadius: 8,
+                                      ),
+                                    ],
+                                  ),
+                                  child: Text(
+                                    (i + 1).toString().padLeft(2, '0'),
+                                    style: const TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w900,
+                                      color: Color(0xFF07162B),
+                                    ),
+                                  ),
+                                ),
                                 Container(
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 10,
@@ -1145,6 +1177,17 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         ),
         body: TabBarView(
           controller: _tabCtrl,
+          children: [
+            const CoursesCatalogPage(embeddedInHub: true),
+            _buildInteractiveTab(),
+            _buildSimulationsTab(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+ _tabCtrl,
           children: [
             const CoursesCatalogPage(embeddedInHub: true),
             _buildInteractiveTab(),
