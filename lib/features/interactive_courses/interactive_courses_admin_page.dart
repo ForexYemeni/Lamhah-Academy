@@ -8,6 +8,7 @@ import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'anesthesia_pharmacology_mastery_page.dart';
 import 'cpr_mastery_page.dart';
+import 'antibiotics_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -267,9 +268,13 @@ class _InteractiveCoursesSectionWidgetState
                                       )
                                     : builtIn == 'cpr_mastery'
                                         ? CprMasteryInteractivePage(course: c)
-                                        : DynamicInteractiveCoursePage(
-                                            course: c,
-                                          ),
+                                        : builtIn == 'antibiotics_mastery'
+                                            ? AntibioticsMasteryInteractivePage(
+                                                course: c,
+                                              )
+                                            : DynamicInteractiveCoursePage(
+                                                course: c,
+                                              ),
                           ),
                         );
                       },

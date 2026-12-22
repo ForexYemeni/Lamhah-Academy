@@ -5,6 +5,7 @@ import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
 import '../interactive_courses/cpr_mastery_page.dart';
+import '../interactive_courses/antibiotics_mastery_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -701,9 +702,13 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                                 ? CprMasteryInteractivePage(
                                                     course: ic,
                                                   )
-                                                : DynamicInteractiveCoursePage(
-                                                    course: ic,
-                                                  ),
+                                                : builtIn == 'antibiotics_mastery'
+                                                    ? AntibioticsMasteryInteractivePage(
+                                                        course: ic,
+                                                      )
+                                                    : DynamicInteractiveCoursePage(
+                                                        course: ic,
+                                                      ),
                                   ),
                                 );
                               },
