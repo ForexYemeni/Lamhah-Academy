@@ -18,7 +18,7 @@ class TelegramMediaService {
   static Map<String, String> _authHeaders() {
     final token = supabase.auth.currentSession?.accessToken ?? '';
     return {
-      'apikey': supabaseAnonKey,
+      'apikey': supabaseKey,
       if (token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
   }
