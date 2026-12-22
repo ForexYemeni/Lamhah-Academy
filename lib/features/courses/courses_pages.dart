@@ -6987,6 +6987,8 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   bool isPreview = false;
   PlatformFile? selectedFile;
   bool saving = false;
+  double uploadProgress = 0.0;
+  String uploadStatus = '';
 
   // Lamhah 2.0: periodic in-video quiz settings (previously columns existed
   // with no instructor UI to configure them).
@@ -7162,6 +7164,13 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
             fileName: selectedFile!.name,
             mimeType: _guessMime(ext),
             mediaKind: contentType,
+            onProgress: (p, status) {
+              if (!mounted) return;
+              setState(() {
+                uploadProgress = p;
+                uploadStatus = status;
+              });
+            },
           );
           storagePath = null;
           extUrl = streamUrl;
@@ -7237,8 +7246,18 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
       if (mounted) {
         showMessage(context, 'تعذر حفظ الدرس: ${e.message}', isError: true);
       }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'تعذر رفع الملف: $e', isError: true);
+      }
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted) {
+        setState(() {
+          saving = false;
+          uploadProgress = 0.0;
+          uploadStatus = '';
+        });
+      }
     }
   }
 
@@ -7484,6 +7503,69 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    if (saving) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0F4FF),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: LamhahColors.navy.withOpacity(0.22),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    uploadStatus.isEmpty
+                                        ? 'جاري رفع وحفظ الدرس...'
+                                        : uploadStatus,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: LamhahColors.navy,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${(uploadProgress * 100).round()}%',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                    color: LamhahColors.blue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: uploadProgress > 0 ? uploadProgress : null,
+                                minHeight: 8,
+                                backgroundColor: Colors.white,
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  LamhahColors.blue,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'يستمر الرفع والحفظ تلقائياً في الخلفية حتى لو خرجت من هذه الشاشة.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     SizedBox(
                       height: 52,
                       child: FilledButton.icon(
