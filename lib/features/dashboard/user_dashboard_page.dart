@@ -10,7 +10,9 @@ import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
 import '../payments/admin_unified_payments_page.dart';
 import '../admin/admin_gift_access_page.dart';
+import '../admin/course_categories_admin_page.dart';
 import '../admin/telegram_channels_admin_page.dart';
+import '../courses/courses_hub_page.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -1863,6 +1865,14 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF0284C7),
             pageWidget: const TelegramChannelsAdminPage(),
           ),
+          _AdminSection(
+            id: 'course_categories_admin',
+            title: 'إدارة أقسام وتخصصات الدورات',
+            subtitle: 'إضافة أو تعديل أو حذف الأقسام الطبية (المختبرات، التمريض، العناية، القبالة...) للدورات العادية والتفاعلية',
+            icon: Icons.category_rounded,
+            accent: const Color(0xFF7C3AED),
+            pageWidget: const CourseCategoriesAdminPage(),
+          ),
         ],
       ),
       _AdminGroup(
@@ -2890,7 +2900,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.rate_review_rounded,
             accent: const Color(0xFFB45309),
             countLabel: avgRating > 0 ? '★ ${avgRating.toStringAsFixed(1)} من $ratingCount تقييم' : null,
-            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
+            onTap: () => _openAndRefreshSync(const CoursesHubPage()),
           ),
           if (PlatformConfig.instance.isSystemEnabled('ai_enabled'))
             PremiumSectionData(
@@ -2958,7 +2968,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.auto_stories_rounded,
             accent: const Color(0xFF1D4ED8),
             countLabel: '$enrolled دورة مسجّلة',
-            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
+            onTap: () => _openAndRefreshSync(const CoursesHubPage()),
           ),
           PremiumSectionData(
             id: 'my_library',
@@ -2994,7 +3004,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.card_giftcard_rounded,
             accent: const Color(0xFFB45309),
             countLabel: '$enrolled دورة',
-            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
+            onTap: () => _openAndRefreshSync(const CoursesHubPage()),
           ),
           if (application == null ||
               application!['status'] == 'rejected' ||
