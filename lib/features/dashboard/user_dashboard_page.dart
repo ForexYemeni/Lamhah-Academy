@@ -10,6 +10,7 @@ import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
 import '../payments/admin_unified_payments_page.dart';
 import '../admin/admin_gift_access_page.dart';
+import '../admin/admin_education_unified_hub_page.dart';
 import '../admin/course_categories_admin_page.dart';
 import '../admin/telegram_channels_admin_page.dart';
 import '../courses/courses_hub_page.dart';
@@ -1767,32 +1768,15 @@ class _UserDashboardState extends State<UserDashboard> {
         deep: const Color(0xFF0C274C),
         sections: [
           _AdminSection(
-            id: 'courses',
-            title: 'الدورات والدروس والمحتوى واعتمادها',
-            subtitle: 'إنشاء الدورات واعتمادها ومراجعة محتوى المدربين واعتماد النشر — إدارة الوحدات والدروس',
-            icon: Icons.ondemand_video_rounded,
+            id: 'education_unified_hub',
+            title: 'مركز إدارة المحتوى التعليمي الشامل',
+            subtitle: 'تحكم كلي من الألف إلى الياء: الدورات والدروس • الدورات التفاعلية • المحاكاة السريرية في واجهة ملكية واحدة',
+            icon: Icons.auto_awesome_mosaic_rounded,
             accent: const Color(0xFF1D4ED8),
             pendingCount: pendingCourses,
             pendingLabel: 'بانتظار النشر',
-            pageWidget: const ManageCoursesPage(isAdmin: true),
-          ),
-          _AdminSection(
-            id: 'ecg_mastery_admin',
-            title: 'إدارة الدورات التفاعلية والأسعار والتصاريح',
-            subtitle: 'إضافة دورة تفاعلية جديدة، تحديد السعر (\$ / ر.ي)، تعديل المحتوى والاختبارات، ومنح تصاريح المدربين',
-            icon: Icons.monitor_heart_rounded,
-            accent: const Color(0xFFDC2626),
-            countLabel: 'إدارة شاملة 100%',
-            pageWidget: const AdminInteractiveCoursesManagerPage(),
-          ),
-          _AdminSection(
-            id: 'lamhah_simulation_management',
-            title: 'LAMHAH SIMULATION MANAGEMENT — إدارة المحاكاة الطبية',
-            subtitle: 'مركز التحكم الموحد لجميع المحاكيات: الإحصائيات الحقيقية، الأسعار، التشغيل/الإيقاف، السيناريوهات، والمشتركون',
-            icon: Icons.monitor_heart_rounded,
-            accent: const Color(0xFF123B70),
-            countLabel: 'إدارة مركزية موحدة',
-            pageWidget: const LamhahSimulationManagementPage(),
+            countLabel: '3 أقسام موحدة',
+            pageWidget: const AdminEducationUnifiedHubPage(),
           ),
           _AdminSection(
             id: 'arabic_typography',
@@ -1804,12 +1788,12 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const AdminArabicTypographyPage(),
           ),
           _AdminSection(
-            id: 'categories',
-            title: 'التصنيفات والمجالات',
-            subtitle: 'تنظيم الأقسام والأقسام التخصصية وترتيب عرضها للطلاب',
+            id: 'course_categories_admin',
+            title: 'إدارة أقسام وتخصصات الدورات',
+            subtitle: 'إضافة أو تعديل أو حذف الأقسام الطبية (المختبرات، التمريض، العناية، القبالة...) للدورات العادية والتفاعلية',
             icon: Icons.category_rounded,
-            accent: const Color(0xFF0EA5E9),
-            pageWidget: const CategoriesPage(),
+            accent: const Color(0xFF7C3AED),
+            pageWidget: const CourseCategoriesAdminPage(),
           ),
           _AdminSection(
             id: 'applications',
@@ -1864,14 +1848,6 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.cloud_sync_rounded,
             accent: const Color(0xFF0284C7),
             pageWidget: const TelegramChannelsAdminPage(),
-          ),
-          _AdminSection(
-            id: 'course_categories_admin',
-            title: 'إدارة أقسام وتخصصات الدورات',
-            subtitle: 'إضافة أو تعديل أو حذف الأقسام الطبية (المختبرات، التمريض، العناية، القبالة...) للدورات العادية والتفاعلية',
-            icon: Icons.category_rounded,
-            accent: const Color(0xFF7C3AED),
-            pageWidget: const CourseCategoriesAdminPage(),
           ),
         ],
       ),
