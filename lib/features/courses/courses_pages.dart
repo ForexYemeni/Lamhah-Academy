@@ -7164,6 +7164,9 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
             fileName: selectedFile!.name,
             mimeType: _guessMime(ext),
             mediaKind: contentType,
+            lessonTitle: title,
+            courseId: widget.courseId,
+            sectionId: widget.sectionId,
             onProgress: (p, status) {
               if (!mounted) return;
               setState(() {

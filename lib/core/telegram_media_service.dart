@@ -30,12 +30,37 @@ class TelegramMediaService {
     required String fileName,
     required String mimeType,
     required String mediaKind,
+    String? lessonTitle,
+    String? courseId,
+    String? sectionId,
     void Function(double progress, String statusText)? onProgress,
   }) async {
     final totalSize = bytes.length;
     final totalChunks = (totalSize / chunkSize).ceil().clamp(1, 9999);
 
     onProgress?.call(0.02, 'جاري تهيئة الرفع السحابي...');
+
+    // Resolve course & section titles for rich Telegram channel captions
+    String courseTitle = '';
+    String sectionTitle = '';
+    try {
+      if (courseId != null && courseId.isNotEmpty) {
+        final cRow = await supabase
+            .from('courses')
+            .select('title')
+            .eq('id', courseId)
+            .maybeSingle();
+        courseTitle = (cRow?['title'] ?? '').toString().trim();
+      }
+      if (sectionId != null && sectionId.isNotEmpty) {
+        final sRow = await supabase
+            .from('course_sections')
+            .select('title')
+            .eq('id', sectionId)
+            .maybeSingle();
+        sectionTitle = (sRow?['title'] ?? '').toString().trim();
+      }
+    } catch (_) {}
 
     // 1) Init media record
     final initResp = await http.post(
@@ -83,13 +108,18 @@ class TelegramMediaService {
         ..headers.addAll(_authHeaders())
         ..fields['media_id'] = mediaId
         ..fields['chunk_index'] = '$i'
+        ..fields['total_chunks'] = '$totalChunks'
         ..fields['byte_start'] = '$start'
         ..fields['byte_end'] = '$endInclusive'
+        ..fields['lesson_title'] = (lessonTitle ?? '').trim()
+        ..fields['course_title'] = courseTitle
+        ..fields['section_title'] = sectionTitle
+        ..fields['display_file_name'] = fileName
         ..files.add(
           http.MultipartFile.fromBytes(
             'file',
             slice,
-            filename: '${mediaId}_part$i.bin',
+            filename: totalChunks <= 1 ? fileName : '${fileName}_part${i + 1}.bin',
           ),
         );
 
