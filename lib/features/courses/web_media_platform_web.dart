@@ -41,8 +41,8 @@ String _buildYtHtml(String videoId, String viewId, String origin, int resumeAt) 
       '<meta name="viewport" content="width=device-width,initial-scale=1">'
       '<style>*{margin:0;padding:0;border:0;overflow:hidden}'
       'html,body{width:100%;height:100%;background:#000}'
-      'iframe{border:0;width:100%;height:100%}'
-      '#player{position:absolute;top:0;left:0;width:100%;height:100%}</style>'
+      'iframe{border:0;width:100%;height:100%;pointer-events:none!important}'
+      '#player{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none!important}</style>'
       '</head><body><div id="player"></div>'
       '<script src="https://www.youtube.com/iframe_api"></script>'
       '<script>'
@@ -92,6 +92,7 @@ WebMediaHandle registerYoutubePlayer({
     ..style.width = '100%'
     ..style.height = '100%'
     ..style.backgroundColor = '#000'
+    ..style.pointerEvents = 'none'
     ..allow = 'autoplay; fullscreen; encrypted-media; picture-in-picture'
     ..setAttribute('allowfullscreen', '');
   _ytFrames[id] = el;
