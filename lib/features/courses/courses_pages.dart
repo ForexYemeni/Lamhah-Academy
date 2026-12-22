@@ -9,6 +9,7 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/telegram_media_service.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
@@ -7155,19 +7156,30 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
           return;
         }
         final ext = (selectedFile!.extension ?? 'bin').toLowerCase();
-        final objectPath =
-            '${widget.courseId}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+        if (['video', 'audio', 'pdf'].contains(contentType)) {
+          final streamUrl = await TelegramMediaService.uploadMedia(
+            bytes: selectedFile!.bytes!,
+            fileName: selectedFile!.name,
+            mimeType: _guessMime(ext),
+            mediaKind: contentType,
+          );
+          storagePath = null;
+          extUrl = streamUrl;
+        } else {
+          final objectPath =
+              '${widget.courseId}/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
-        await supabase.storage.from('lesson-content').uploadBinary(
-              objectPath,
-              selectedFile!.bytes!,
-              fileOptions: FileOptions(
-                upsert: true,
-                contentType: _guessMime(ext),
-              ),
-            );
-        storagePath = objectPath;
-        extUrl = null;
+          await supabase.storage.from('lesson-content').uploadBinary(
+                objectPath,
+                selectedFile!.bytes!,
+                fileOptions: FileOptions(
+                  upsert: true,
+                  contentType: _guessMime(ext),
+                ),
+              );
+          storagePath = objectPath;
+          extUrl = null;
+        }
       } else if (!useDirectUpload) {
         storagePath = null;
       }
