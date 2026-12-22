@@ -87,67 +87,82 @@ class TelegramMediaService {
       throw Exception('لم يتم استلام معرّف الملف من الخادم');
     }
 
-    // 2) Upload chunks sequentially (15 MB each)
-    for (int i = 0; i < totalChunks; i++) {
-      final start = i * chunkSize;
-      final endExclusive = (start + chunkSize > totalSize)
-          ? totalSize
-          : start + chunkSize;
-      final endInclusive = endExclusive - 1;
-      final slice = Uint8List.sublistView(bytes, start, endExclusive);
+    // 2) Upload chunks sequentially (15 MB each) with auto-rollback on failure
+    try {
+      for (int i = 0; i < totalChunks; i++) {
+        final start = i * chunkSize;
+        final endExclusive = (start + chunkSize > totalSize)
+            ? totalSize
+            : start + chunkSize;
+        final endInclusive = endExclusive - 1;
+        final slice = Uint8List.sublistView(bytes, start, endExclusive);
 
-      final label = totalChunks == 1
-          ? 'جاري رفع الملف إلى سحابة لمحة...'
-          : 'جاري رفع الجزء ${i + 1} من $totalChunks...';
-      onProgress?.call(
-        0.05 + (i / totalChunks) * 0.88,
-        label,
-      );
-
-      final req = http.MultipartRequest('POST', _endpoint('upload-chunk'))
-        ..headers.addAll(_authHeaders())
-        ..fields['media_id'] = mediaId
-        ..fields['chunk_index'] = '$i'
-        ..fields['total_chunks'] = '$totalChunks'
-        ..fields['byte_start'] = '$start'
-        ..fields['byte_end'] = '$endInclusive'
-        ..fields['lesson_title'] = (lessonTitle ?? '').trim()
-        ..fields['course_title'] = courseTitle
-        ..fields['section_title'] = sectionTitle
-        ..fields['display_file_name'] = fileName
-        ..files.add(
-          http.MultipartFile.fromBytes(
-            'file',
-            slice,
-            filename: totalChunks <= 1 ? fileName : '${fileName}_part${i + 1}.bin',
-          ),
+        final label = totalChunks == 1
+            ? 'جاري رفع الملف إلى سحابة لمحة...'
+            : 'جاري رفع الجزء ${i + 1} من $totalChunks...';
+        onProgress?.call(
+          0.05 + (i / totalChunks) * 0.88,
+          label,
         );
 
-      final streamed = await req.send();
-      final bodyStr = await streamed.stream.bytesToString();
-      if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
-        throw Exception(
-          'فشل رفع الجزء ${i + 1} (${streamed.statusCode}): $bodyStr',
-        );
+        final req = http.MultipartRequest('POST', _endpoint('upload-chunk'))
+          ..headers.addAll(_authHeaders())
+          ..fields['media_id'] = mediaId
+          ..fields['chunk_index'] = '$i'
+          ..fields['total_chunks'] = '$totalChunks'
+          ..fields['byte_start'] = '$start'
+          ..fields['byte_end'] = '$endInclusive'
+          ..fields['lesson_title'] = (lessonTitle ?? '').trim()
+          ..fields['course_title'] = courseTitle
+          ..fields['section_title'] = sectionTitle
+          ..fields['display_file_name'] = fileName
+          ..files.add(
+            http.MultipartFile.fromBytes(
+              'file',
+              slice,
+              filename: totalChunks <= 1 ? fileName : '${fileName}_part${i + 1}.bin',
+            ),
+          );
+
+        final streamed = await req.send();
+        final bodyStr = await streamed.stream.bytesToString();
+        if (streamed.statusCode < 200 || streamed.statusCode >= 300) {
+          throw Exception(
+            'فشل رفع الجزء ${i + 1} (${streamed.statusCode}): $bodyStr',
+          );
+        }
       }
-    }
 
-    // 3) Finalize
-    onProgress?.call(0.96, 'جاري إتمام الحفظ وتجهيز البث...');
-    final doneResp = await http.post(
-      _endpoint('complete'),
-      headers: {
-        ..._authHeaders(),
-        'Content-Type': 'application/json',
-      },
-      body: jsonEncode({'media_id': mediaId}),
-    );
-    if (doneResp.statusCode < 200 || doneResp.statusCode >= 300) {
-      throw Exception('فشل تأكيد اكتمال الرفع: ${doneResp.body}');
+      // 3) Finalize
+      onProgress?.call(0.96, 'جاري إتمام الحفظ وتجهيز البث...');
+      final doneResp = await http.post(
+        _endpoint('complete'),
+        headers: {
+          ..._authHeaders(),
+          'Content-Type': 'application/json',
+        },
+        body: jsonEncode({'media_id': mediaId}),
+      );
+      if (doneResp.statusCode < 200 || doneResp.statusCode >= 300) {
+        throw Exception('فشل تأكيد اكتمال الرفع: ${doneResp.body}');
+      }
+      final doneJson = jsonDecode(doneResp.body) as Map<String, dynamic>;
+      final streamUrl = (doneJson['stream_url'] ?? '').toString();
+      onProgress?.call(1.0, 'تم الرفع بنجاح!');
+      return streamUrl;
+    } catch (e) {
+      // Auto-rollback: remove any partial chunks from Telegram channel & DB
+      try {
+        await http.post(
+          _endpoint('abort'),
+          headers: {
+            ..._authHeaders(),
+            'Content-Type': 'application/json',
+          },
+          body: jsonEncode({'media_id': mediaId}),
+        );
+      } catch (_) {}
+      rethrow;
     }
-    final doneJson = jsonDecode(doneResp.body) as Map<String, dynamic>;
-    final streamUrl = (doneJson['stream_url'] ?? '').toString();
-    onProgress?.call(1.0, 'تم الرفع بنجاح!');
-    return streamUrl;
   }
 }
