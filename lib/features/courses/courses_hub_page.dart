@@ -575,7 +575,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                     ],
                                   ),
                                   child: Text(
-                                    (i + 1).toString().padLeft(2, '0'),
+                                    (idx + 1).toString().padLeft(2, '0'),
                                     style: const TextStyle(
                                       fontSize: 13,
                                       fontWeight: FontWeight.w900,
