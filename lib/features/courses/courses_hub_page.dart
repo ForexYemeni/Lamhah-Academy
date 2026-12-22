@@ -508,8 +508,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                         ((ic['categories'] as Map?)?['name'] ?? 'تخصص طبي')
                             .toString();
                     final status = _enrollStatus[cid] ?? '';
-                    final coursePaid =
-                        ic['is_paid'] == true || _access.interactiveCoursesPaid;
+                    final priceUsd =
+                        num.tryParse('${ic['price_usd'] ?? 0}') ?? 0;
+                    final coursePaid = ic['is_paid'] == true && priceUsd > 0;
                     final approved = status == 'approved';
                     final pending = status == 'pending';
                     final locked = coursePaid &&
