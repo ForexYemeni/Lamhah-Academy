@@ -10,6 +10,7 @@ import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
 import '../payments/admin_unified_payments_page.dart';
 import '../admin/admin_gift_access_page.dart';
+import '../admin/telegram_channels_admin_page.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -1853,6 +1854,14 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.card_giftcard_rounded,
             accent: const Color(0xFFC9A227),
             pageWidget: const AdminGiftAccessPage(),
+          ),
+          _AdminSection(
+            id: 'telegram_channels_cloud',
+            title: 'سحابة قنوات وبوتات تيليجرام (100 قناة)',
+            subtitle: 'إضافة حتى 100 قناة وبوت، قفل القنوات القديمة مع حفظ ملفاتها 100%، وحذف نهائي بكلمة المرور',
+            icon: Icons.cloud_sync_rounded,
+            accent: const Color(0xFF0284C7),
+            pageWidget: const TelegramChannelsAdminPage(),
           ),
         ],
       ),
