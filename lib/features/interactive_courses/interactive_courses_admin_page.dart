@@ -467,6 +467,12 @@ class _AdminInteractiveCoursesManagerPageState
     final usdCtrl = TextEditingController(text: '${existing?['price_usd'] ?? 0}');
     bool isPaid = existing?['is_paid'] == true;
     bool isPublished = existing == null ? true : existing['is_published'] != false;
+    final passPctCtrl = TextEditingController(
+      text: '${existing?['pass_percentage'] ?? 70}',
+    );
+    final retakeFeeCtrl = TextEditingController(
+      text: '${existing?['retake_fee_yer'] ?? 0}',
+    );
 
     final saved = await showDialog<bool>(
       context: context,
@@ -527,6 +533,22 @@ class _AdminInteractiveCoursesManagerPageState
                     ),
                   ),
                 ],
+                const SizedBox(height: 8),
+                TextField(
+                  controller: passPctCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'شرط النجاح وإصدار الشهادة (%) — مثال: 70',
+                  ),
+                ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: retakeFeeCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'رسوم إعادة الاختبار بالريال اليمني (0 = مجاني، مثال: 500)',
+                  ),
+                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('منشورة وتظهر للطلاب في الدورات'),
@@ -545,6 +567,8 @@ class _AdminInteractiveCoursesManagerPageState
                 if (t.isEmpty) return;
                 final usd = double.tryParse(usdCtrl.text.trim()) ?? 0;
                 final yer = PlatformConfig.instance.convertFromUsd(usd, 'YER').round();
+                final passPct = (int.tryParse(passPctCtrl.text.trim()) ?? 70).clamp(1, 100);
+                final retakeFee = (int.tryParse(retakeFeeCtrl.text.trim()) ?? 0).clamp(0, 1000000);
                 try {
                   if (existing == null) {
                     final slug = 'ic-${DateTime.now().millisecondsSinceEpoch}';
@@ -556,6 +580,8 @@ class _AdminInteractiveCoursesManagerPageState
                       'is_paid': isPaid,
                       'price_usd': isPaid ? usd : 0,
                       'price_yer': isPaid ? yer : 0,
+                      'pass_percentage': passPct,
+                      'retake_fee_yer': retakeFee,
                       'is_published': isPublished,
                       'created_by': supabase.auth.currentUser?.id,
                     });
@@ -567,6 +593,8 @@ class _AdminInteractiveCoursesManagerPageState
                       'is_paid': isPaid,
                       'price_usd': isPaid ? usd : 0,
                       'price_yer': isPaid ? yer : 0,
+                      'pass_percentage': passPct,
+                      'retake_fee_yer': retakeFee,
                       'is_published': isPublished,
                       'updated_at': DateTime.now().toIso8601String(),
                     }).eq('id', existing['id']);

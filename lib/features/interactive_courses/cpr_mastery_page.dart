@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/app_core.dart';
+import 'interactive_exam_widget.dart';
 
 class CprMasteryInteractivePage extends StatefulWidget {
   final Map<String, dynamic> course;
@@ -154,7 +155,12 @@ class _CprMasteryInteractivePageState extends State<CprMasteryInteractivePage>
             _buildSimulatorTab(),
             _buildCasesTab(),
             _buildFlashcardsTab(),
-            _buildExamTab(),
+            InteractiveExamWidget(
+              course: widget.course,
+              exam: _exam,
+              certificateNote:
+                  'شهادة إتمام تعليمية — أكاديمية لمحة الطبية (ليست اعتماداً رسمياً من AHA)',
+            ),
           ],
         ),
       ),
