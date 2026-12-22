@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 
@@ -196,7 +197,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
     if (!mounted) return;
     String selectedMethod = methods.isNotEmpty
-        ? '${methods.first['name'] ?? ''} — ${methods.first['account_number'] ?? ''}'
+        ? '${methods.first['name'] ?? ''} — ${methods.first['account_details'] ?? ''}'
         : 'تحويل بنكي / محفظة إلكترونية';
     final noteCtrl = TextEditingController();
     Uint8List? receiptBytes;
