@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../core/app_core.dart';
 
 class InteractiveExamWidget extends StatefulWidget {
@@ -17,7 +18,10 @@ class InteractiveExamWidget extends StatefulWidget {
   State<InteractiveExamWidget> createState() => _InteractiveExamWidgetState();
 }
 
-class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
+class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
   static const _navyDark = Color(0xFF07162B);
   static const _navy = Color(0xFF0F2A43);
   static const _blue = Color(0xFF173B5E);
@@ -147,6 +151,14 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
         : null;
 
     final uid = supabase.auth.currentUser?.id;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefKey('locked'), shouldLock);
+      await prefs.setBool(_prefKey('passed'), passed);
+      await prefs.setInt(_prefKey('score'), pct);
+      if (code != null) await prefs.setString(_prefKey('cert'), code);
+    } catch (_) {}
+
     if (uid != null && _courseId.isNotEmpty) {
       try {
         final inserted = await supabase
@@ -162,7 +174,9 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
             .select('id')
             .single();
         _latestAttemptId = inserted['id'].toString();
-      } catch (_) {}
+      } catch (e) {
+        debugPrint('interactive_exam_attempts insert error: $e');
+      }
     }
 
     if (!mounted) return;
@@ -349,6 +363,10 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
 
   Future<void> _consumeApprovedRetakeAndUnlock() async {
     try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_prefKey('locked'), false);
+    } catch (_) {}
+    try {
       if (_approvedRequestId != null) {
         await supabase
             .from('interactive_exam_retake_requests')
@@ -409,6 +427,29 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget> {
             const Icon(
               Icons.workspace_premium_rounded,
               color: _goldLight,
+              size: 52,
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'أكاديمية لمحة الطبية • LAMHAH ACADEMY',
+              style: TextStyle(
+                color: _goldLight,
+                fontWeight: FontWeight.w900,
+                fontSize: 12.5,
+                letterSpacing: 0.5,
+              ),
+            ),
+            const SizedBox(height: 6),
+            const Text(
+              'شهادة إتمام وتفوق',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 22,
+              ),
+            ),
+            const SizedBox(height: 12),
+         Light,
               size: 52,
             ),
             const SizedBox(height: 8),
