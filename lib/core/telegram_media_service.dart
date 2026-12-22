@@ -1,7 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'package:http/http.dart' as http;
-import 'supabase_config.dart';
+import 'app_core.dart';
 
 /// Uploads video/audio/PDF files to Lamhah's private Telegram channel via the
 /// `telegram-media` Supabase Edge Function, automatically splitting any file
