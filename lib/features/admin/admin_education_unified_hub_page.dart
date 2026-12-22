@@ -144,7 +144,7 @@ class _AdminEducationUnifiedHubPageState
           children: const [
             ManageCoursesPage(isAdmin: true),
             AdminInteractiveCoursesManagerPage(),
-            LamhahSimulationManagementPage(),
+            LamhahSimulationManagementPage(embedded: true),
           ],
         ),
       ),

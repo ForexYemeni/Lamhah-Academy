@@ -1975,11 +1975,19 @@ class _UserDashboardState extends State<UserDashboard> {
       _AdminGroup(
         id: 'systems',
         title: 'الذكاء الاصطناعي والأنظمة',
-        subtitle: 'الذكاء الاصطناعي ومفاتيح التشغيل والإعدادات العامة',
+        subtitle: 'الذكاء الاصطناعي، سحابة قنوات تيليجرام (100 قناة)، مفاتيح التشغيل والإعدادات العامة',
         icon: Icons.smart_toy_rounded,
         accent: const Color(0xFF4F46E5),
         deep: const Color(0xFF0C274C),
         sections: [
+          _AdminSection(
+            id: 'telegram_channels_cloud',
+            title: 'سحابة قنوات وبوتات تيليجرام (100 قناة)',
+            subtitle: 'إضافة حتى 100 قناة وبوت، قفل القنوات القديمة مع حفظ ملفاتها 100%، وحذف نهائي بكلمة المرور',
+            icon: Icons.cloud_sync_rounded,
+            accent: const Color(0xFF0284C7),
+            pageWidget: const TelegramChannelsAdminPage(),
+          ),
           _AdminSection(
             id: 'ai',
             title: 'إدارة الذكاء الاصطناعي',

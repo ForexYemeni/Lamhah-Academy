@@ -1049,7 +1049,8 @@ class _SimulationCheckoutPageState extends State<SimulationCheckoutPage> {
 // ADMIN UNIFIED HUB: LAMHAH SIMULATION MANAGEMENT
 // ============================================================================
 class LamhahSimulationManagementPage extends StatefulWidget {
-  const LamhahSimulationManagementPage({super.key});
+  final bool embedded;
+  const LamhahSimulationManagementPage({super.key, this.embedded = false});
 
   @override
   State<LamhahSimulationManagementPage> createState() =>
@@ -1068,7 +1069,7 @@ class _LamhahSimulationManagementPageState
   @override
   void initState() {
     super.initState();
-    _tabCtrl = TabController(length: 2, vsync: this);
+    _tabCtrl = TabController(length: 1, vsync: this);
     _loadAdminData();
   }
 
@@ -1338,30 +1339,24 @@ class _LamhahSimulationManagementPageState
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: const Color(0xFFF1F5F9),
-        appBar: AppBar(
-          backgroundColor: _kNavy,
-          foregroundColor: Colors.white,
-          title: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('LAMHAH SIMULATION MANAGEMENT',
-                  style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w900, color: _kGold)),
-              Text('الإدارة المركزية للأسعار والطلبات والإيرادات',
-                  style: TextStyle(fontSize: 11, color: Colors.white70)),
-            ],
-          ),
-          bottom: TabBar(
-            controller: _tabCtrl,
-            indicatorColor: _kGold,
-            labelColor: _kGold,
-            unselectedLabelColor: Colors.white70,
-            tabs: [
-              const Tab(text: 'المحاكيات والأسعار'),
-              Tab(text: 'طلبات الاشتراك ($pendingCount)'),
-            ],
-          ),
-        ),
+        appBar: widget.embedded
+            ? null
+            : AppBar(
+                backgroundColor: _kNavy,
+                foregroundColor: Colors.white,
+                title: const Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('LAMHAH SIMULATION MANAGEMENT',
+                        style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w900,
+                            color: _kGold)),
+                    Text('الإدارة المركزية للمحاكيات والأسعار',
+                        style: TextStyle(fontSize: 11, color: Colors.white70)),
+                  ],
+                ),
+              ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
             : TabBarView(
@@ -1498,144 +1493,6 @@ class _LamhahSimulationManagementPageState
                         }),
                       ],
                     ),
-                  ),
-                  // Subscriptions Review Tab
-                  RefreshIndicator(
-                    onRefresh: _loadAdminData,
-                    child: _subs.isEmpty
-                        ? const Center(
-                            child: Text('لا توجد طلبات اشتراك حالياً.',
-                                style: TextStyle(color: Color(0xFF64748B))))
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(16),
-                            itemCount: _subs.length,
-                            itemBuilder: (_, i) {
-                              final r = _subs[i];
-                              final uid = r['user_id'].toString();
-                              final studentName = _userNames[uid] ?? 'طالب';
-                              final simTitle = _configs[r['simulation_id']]
-                                      ?['title_ar'] ??
-                                  r['simulation_id'];
-                              final status = (r['status'] ?? '').toString();
-                              return Card(
-                                margin: const EdgeInsets.only(bottom: 12),
-                                shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14)),
-                                child: Padding(
-                                  padding: const EdgeInsets.all(14),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Expanded(
-                                            child: Text(studentName,
-                                                style: const TextStyle(
-                                                    fontWeight: FontWeight.w900,
-                                                    color: _kNavy,
-                                                    fontSize: 14)),
-                                          ),
-                                          Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: status == 'APPROVED'
-                                                  ? const Color(0xFFDCFCE7)
-                                                  : status == 'REJECTED'
-                                                      ? const Color(0xFFFEE2E2)
-                                                      : const Color(0xFFFEF3C7),
-                                              borderRadius:
-                                                  BorderRadius.circular(8),
-                                            ),
-                                            child: Text(status,
-                                                style: const TextStyle(
-                                                    fontSize: 10.5,
-                                                    fontWeight:
-                                                        FontWeight.w900)),
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 4),
-                                      Text(
-                                          'المحاكاة: $simTitle • المبلغ: ${r['amount']} ${r['currency']}',
-                                          style: const TextStyle(
-                                              fontWeight: FontWeight.w700,
-                                              fontSize: 12.5)),
-                                      Text(
-                                          'طريقة الدفع: ${r['payment_method_name'] ?? '—'} • التاريخ: ${_formatArabicDate(r['created_at'])}',
-                                          style: const TextStyle(
-                                              fontSize: 11.5,
-                                              color: Color(0xFF64748B))),
-                                      const SizedBox(height: 8),
-                                      Wrap(
-                                        spacing: 8,
-                                        runSpacing: 8,
-                                        children: [
-                                          OutlinedButton.icon(
-                                            onPressed: () {
-                                              Clipboard.setData(
-                                                  ClipboardData(text: uid));
-                                              ScaffoldMessenger.of(context)
-                                                  .showSnackBar(const SnackBar(
-                                                      content:
-                                                          Text('تم نسخ UUID')));
-                                            },
-                                            icon: const Icon(Icons.copy_rounded,
-                                                size: 14),
-                                            label: const Text('نسخ UUID',
-                                                style: TextStyle(fontSize: 11)),
-                                          ),
-                                          if (r['receipt_path'] != null)
-                                            OutlinedButton.icon(
-                                              onPressed: () => _viewReceipt(
-                                                  r['receipt_path'].toString()),
-                                              icon: const Icon(
-                                                  Icons.receipt_long_rounded,
-                                                  size: 15),
-                                              label: const Text('عرض الإيصال',
-                                                  style:
-                                                      TextStyle(fontSize: 11)),
-                                            ),
-                                          if (status == 'PENDING_REVIEW') ...[
-                                            ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      const Color(0xFF059669),
-                                                  foregroundColor:
-                                                      Colors.white),
-                                              onPressed: () => _approveSub(r),
-                                              icon: const Icon(
-                                                  Icons.check_rounded,
-                                                  size: 15),
-                                              label: const Text(
-                                                  'موافقة وتفعيل الاشتراك',
-                                                  style:
-                                                      TextStyle(fontSize: 11)),
-                                            ),
-                                            ElevatedButton.icon(
-                                              style: ElevatedButton.styleFrom(
-                                                  backgroundColor:
-                                                      const Color(0xFFDC2626),
-                                                  foregroundColor:
-                                                      Colors.white),
-                                              onPressed: () => _rejectSub(r),
-                                              icon: const Icon(
-                                                  Icons.close_rounded,
-                                                  size: 15),
-                                              label: const Text('رفض الطلب',
-                                                  style:
-                                                      TextStyle(fontSize: 11)),
-                                            ),
-                                          ],
-                                        ],
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
                   ),
                 ],
               ),
