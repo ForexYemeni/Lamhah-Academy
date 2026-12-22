@@ -11,6 +11,7 @@ import 'cpr_mastery_page.dart';
 import 'antibiotics_mastery_page.dart';
 import 'nursing_mastery_page.dart';
 import 'nursing_courses_data.dart';
+import 'nursing_daily_practice_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -274,6 +275,10 @@ class _InteractiveCoursesSectionWidgetState
                                             ? AntibioticsMasteryInteractivePage(
                                                 course: c,
                                               )
+                                            : builtIn == 'nursing_daily_practice'
+                                                ? NursingDailyPracticeMasteryPage(
+                                                    course: c,
+                                                  )
                                             : isNursingBuiltInCourse(builtIn)
                                                 ? NursingMasteryInteractivePage(
                                                     course: c,

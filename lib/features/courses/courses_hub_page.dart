@@ -8,6 +8,7 @@ import '../interactive_courses/cpr_mastery_page.dart';
 import '../interactive_courses/antibiotics_mastery_page.dart';
 import '../interactive_courses/nursing_mastery_page.dart';
 import '../interactive_courses/nursing_courses_data.dart';
+import '../interactive_courses/nursing_daily_practice_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -738,6 +739,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                                     ? AntibioticsMasteryInteractivePage(
                                                         course: ic,
                                                       )
+                                                    : builtIn == 'nursing_daily_practice'
+                                                        ? NursingDailyPracticeMasteryPage(
+                                                            course: ic,
+                                                          )
                                                     : isNursingBuiltInCourse(builtIn)
                                                         ? NursingMasteryInteractivePage(
                                                             course: ic,
