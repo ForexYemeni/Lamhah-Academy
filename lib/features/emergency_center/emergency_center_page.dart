@@ -742,9 +742,12 @@ class _EmergencyVirtualRoomPageState extends State<EmergencyVirtualRoomPage>
                 controller: _toolTabs,
                 isScrollable: true,
                 labelColor: _kErNavy,
+                unselectedLabelColor: const Color(0xFF475569),
                 indicatorColor: _kErBlue,
                 labelStyle:
                     const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                unselectedLabelStyle:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
                 tabs: const [
                   Tab(text: 'المريض & ABCDE'),
                   Tab(text: 'المختبر'),
