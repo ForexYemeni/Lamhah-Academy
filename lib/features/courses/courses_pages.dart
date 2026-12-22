@@ -4462,23 +4462,127 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   HtmlElementView(viewType: _webYtHandle!.viewType)
                 else
                   WebViewWidget(controller: _ytController!),
-                if (!_videoReady)
-                  const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
-                if (_videoReady && !playing)
-                  IconButton(
-                    iconSize: 64,
-                    onPressed: () {
-                      if (kIsWeb) {
-                        web_media.ytPlay(_webYtHandle);
+                // Full transparent interaction shield: blocks ALL clicks on
+                // YouTube channel name, Share button, YouTube logo, and external links.
+                // Tapping anywhere on the video cleanly toggles Play / Pause.
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (!_videoReady) return;
+                      if (playing) {
+                        if (kIsWeb) {
+                          web_media.ytPause(_webYtHandle);
+                        } else {
+                          _ytController?.runJavaScript(
+                              'if(player&&player.pauseVideo)player.pauseVideo();');
+                        }
                       } else {
-                        _ytController?.runJavaScript('if(typeof ytPlay==="function")ytPlay();');
+                        if (kIsWeb) {
+                          web_media.ytPlay(_webYtHandle);
+                        } else {
+                          _ytController?.runJavaScript(
+                              'if(typeof ytPlay==="function")ytPlay();');
+                        }
                       }
                     },
-                    icon: const Icon(
-                      Icons.play_circle_fill_rounded,
-                      color: Colors.white,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: (!_videoReady || !playing) ? 1.0 : 0.0,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xF507152E), Color(0xF50E2650)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                        ),
+                        child: Center(
+                          child: !_videoReady
+                              ? const Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircularProgressIndicator(
+                                      color: LamhahColors.gold,
+                                      strokeWidth: 3,
+                                    ),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'جاري تجهيز مشغّل أكاديمية لمحة...',
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: LamhahColors.gold,
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: ClipOval(
+                                        child: Image.asset(
+                                          'assets/images/lamhah_logo.jpg',
+                                          width: 54,
+                                          height: 54,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 18, vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: LamhahColors.gold,
+                                        borderRadius: BorderRadius.circular(24),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: LamhahColors.gold
+                                                .withOpacity(0.35),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.play_arrow_rounded,
+                                            color: Color(0xFF0A1D3D),
+                                            size: 22,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _currentPosition > 0
+                                                ? 'متابعة المشاهدة'
+                                                : 'تشغيل الدرس الآن',
+                                            style: const TextStyle(
+                                              color: Color(0xFF0A1D3D),
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
