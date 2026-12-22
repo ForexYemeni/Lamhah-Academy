@@ -272,7 +272,7 @@ class _InteractiveCoursesSectionWidgetState
                                             ? AntibioticsMasteryInteractivePage(
                                                 course: c,
                                               )
-                                            : kNursingCoursesData.containsKey(builtIn)
+                                            : isNursingBuiltInCourse(builtIn)
                                                 ? NursingMasteryInteractivePage(
                                                     course: c,
                                                   )

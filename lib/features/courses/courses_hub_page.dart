@@ -738,9 +738,13 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                                     ? AntibioticsMasteryInteractivePage(
                                                         course: ic,
                                                       )
-                                                    : DynamicInteractiveCoursePage(
-                                                        course: ic,
-                                                      ),
+                                                    : isNursingBuiltInCourse(builtIn)
+                                                        ? NursingMasteryInteractivePage(
+                                                            course: ic,
+                                                          )
+                                                        : DynamicInteractiveCoursePage(
+                                                            course: ic,
+                                                          ),
                                   ),
                                 );
                               },
