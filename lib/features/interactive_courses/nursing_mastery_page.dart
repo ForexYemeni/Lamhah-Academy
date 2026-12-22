@@ -40,8 +40,7 @@ class _NursingMasteryInteractivePageState
 
   String get _key => (widget.course['built_in_key'] ?? 'nursing_daily_practice').toString();
 
-  Map<String, dynamic> get _bundle =>
-      kNursingCoursesData[_key] ?? kNursingCoursesData.values.first;
+  late final Map<String, dynamic> _bundle;
 
   Map<String, dynamic> get _spec =>
       Map<String, dynamic>.from(_bundle['spec'] as Map);
