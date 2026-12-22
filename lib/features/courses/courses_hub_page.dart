@@ -8,9 +8,9 @@ import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 import 'courses_pages.dart';
 
 /// Luxury 3-Tab Courses Hub:
-/// 1) الدورات العادية (مع تصفية بالأقسام الطبية)
-/// 2) الدورات التفاعلية (مستقلة مع تصفية بالأقسام الطبية)
-/// 3) المحاكاة السريرية (مستقلة: المستشفى الافتراضي، الطوارئ، العناية، بنك الحالات)
+/// 1) الدورات العادية فقط (مع تصفية بالأقسام الطبية)
+/// 2) الدورات التفاعلية فقط (مع تصفية بالأقسام الطبية + شارة التخصص على كل بطاقة)
+/// 3) المحاكاة السريرية (تفتح وتعمل مباشرة داخل نفس الصفحة بشكل فاخر)
 class CoursesHubPage extends StatefulWidget {
   const CoursesHubPage({super.key});
 
@@ -25,6 +25,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> interactiveCourses = [];
   String? selectedInteractiveCatId;
+  int selectedSimIndex = 0;
 
   @override
   void initState() {
@@ -47,7 +48,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           .order('name', ascending: true);
       final ic = await supabase
           .from('interactive_courses')
-          .select('id, slug, title, description, price_usd, category_id')
+          .select('id, slug, title, subtitle, price_usd, category_id, categories(name)')
+          .eq('is_published', true)
           .order('created_at', ascending: true);
       if (!mounted) return;
       setState(() {
@@ -61,9 +63,54 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     }
   }
 
+  Widget _specialtyPill({
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(left: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? LamhahColors.navy : Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: selected
+                  ? const Color(0xFFD4AF37)
+                  : LamhahColors.navy.withValues(alpha: 0.22),
+              width: selected ? 1.5 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: LamhahColors.navy.withValues(alpha: selected ? 0.18 : 0.05),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Text(
+            label,
+            style: TextStyle(
+              color: selected ? const Color(0xFFF5D76E) : LamhahColors.navy,
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildInteractiveTab() {
     if (loadingInteractive) {
-      return const Center(child: CircularProgressIndicator());
+      return const Center(
+        child: CircularProgressIndicator(color: LamhahColors.navy),
+      );
     }
     final filtered = selectedInteractiveCatId == null
         ? interactiveCourses
@@ -73,49 +120,40 @@ class _CoursesHubPageState extends State<CoursesHubPage>
 
     return Column(
       children: [
-        SizedBox(
-          height: 52,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: ChoiceChip(
-                  label: Text('الكل (${interactiveCourses.length})'),
-                  selected: selectedInteractiveCatId == null,
-                  selectedColor: LamhahColors.navy,
-                  labelStyle: TextStyle(
-                    color: selectedInteractiveCatId == null ? Colors.white : LamhahColors.navy,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12,
-                  ),
-                  onSelected: (_) => setState(() => selectedInteractiveCatId = null),
-                ),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          decoration: BoxDecoration(
+            color: LamhahColors.scaffoldBg,
+            border: Border(
+              bottom: BorderSide(
+                color: LamhahColors.navy.withValues(alpha: 0.08),
               ),
-              ...categories.map((cat) {
-                final cid = cat['id'].toString();
-                final count = interactiveCourses
-                    .where((c) => c['category_id']?.toString() == cid)
-                    .length;
-                if (count == 0) return const SizedBox.shrink();
-                final isSel = selectedInteractiveCatId == cid;
-                return Padding(
-                  padding: const EdgeInsets.only(left: 8),
-                  child: ChoiceChip(
-                    label: Text('${cat['name']} ($count)'),
-                    selected: isSel,
-                    selectedColor: LamhahColors.navy,
-                    labelStyle: TextStyle(
-                      color: isSel ? Colors.white : LamhahColors.navy,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
-                    onSelected: (_) => setState(() => selectedInteractiveCatId = cid),
-                  ),
-                );
-              }),
-            ],
+            ),
+          ),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _specialtyPill(
+                  label: 'الكل (${interactiveCourses.length})',
+                  selected: selectedInteractiveCatId == null,
+                  onTap: () => setState(() => selectedInteractiveCatId = null),
+                ),
+                ...categories.map((cat) {
+                  final cid = cat['id'].toString();
+                  final count = interactiveCourses
+                      .where((c) => c['category_id']?.toString() == cid)
+                      .length;
+                  if (count == 0) return const SizedBox.shrink();
+                  return _specialtyPill(
+                    label: '${cat['name']} ($count)',
+                    selected: selectedInteractiveCatId == cid,
+                    onTap: () => setState(() => selectedInteractiveCatId = cid),
+                  );
+                }),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -123,28 +161,32 @@ class _CoursesHubPageState extends State<CoursesHubPage>
               ? const Center(
                   child: Text(
                     'لا توجد دورات تفاعلية في هذا القسم حالياً',
-                    style: TextStyle(color: Colors.black54),
+                    style: TextStyle(color: Colors.black54, fontSize: 14),
                   ),
                 )
               : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   itemCount: filtered.length,
                   itemBuilder: (_, idx) {
                     final ic = filtered[idx];
-                    final slug = (ic['slug'] ?? '').toString();
                     final title = (ic['title'] ?? '').toString();
-                    final desc = (ic['description'] ?? '').toString();
+                    final subtitle = (ic['subtitle'] ?? '').toString();
                     final price = (ic['price_usd'] as num?)?.toDouble() ?? 0;
+                    final catName =
+                        ((ic['categories'] as Map?)?['name'] ?? 'تخصص طبي')
+                            .toString();
                     return Card(
+                      elevation: 3,
+                      shadowColor: LamhahColors.navy.withValues(alpha: 0.12),
                       margin: const EdgeInsets.only(bottom: 12),
                       shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(18),
                         side: BorderSide(
-                          color: const Color(0xFFD4AF37).withOpacity(0.4),
+                          color: const Color(0xFFD4AF37).withValues(alpha: 0.5),
                         ),
                       ),
                       child: InkWell(
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(18),
                         onTap: () {
                           Navigator.push(
                             context,
@@ -158,13 +200,17 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                           child: Row(
                             children: [
                               Container(
-                                width: 52,
-                                height: 52,
+                                width: 54,
+                                height: 54,
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
                                     colors: [Color(0xFF0A1D3D), Color(0xFF1A3A73)],
                                   ),
                                   borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(
+                                    color: const Color(0xFFD4AF37)
+                                        .withValues(alpha: 0.6),
+                                  ),
                                 ),
                                 child: const Icon(
                                   Icons.auto_awesome_rounded,
@@ -177,6 +223,26 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 9,
+                                        vertical: 3,
+                                      ),
+                                      margin: const EdgeInsets.only(bottom: 6),
+                                      decoration: BoxDecoration(
+                                        color: LamhahColors.navy
+                                            .withValues(alpha: 0.09),
+                                        borderRadius: BorderRadius.circular(99),
+                                      ),
+                                      child: Text(
+                                        catName,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                          color: LamhahColors.navy,
+                                        ),
+                                      ),
+                                    ),
                                     Text(
                                       title,
                                       style: const TextStyle(
@@ -185,10 +251,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                         color: LamhahColors.navy,
                                       ),
                                     ),
-                                    if (desc.isNotEmpty) ...[
+                                    if (subtitle.isNotEmpty) ...[
                                       const SizedBox(height: 4),
                                       Text(
-                                        desc,
+                                        subtitle,
                                         maxLines: 2,
                                         overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
@@ -207,11 +273,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                   vertical: 6,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFD4AF37).withOpacity(0.18),
+                                  color: const Color(0xFFD4AF37)
+                                      .withValues(alpha: 0.2),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
                                 child: Text(
-                                  price <= 0 ? 'مجاني' : '\$${price.toStringAsFixed(0)}',
+                                  price <= 0
+                                      ? 'مجاني'
+                                      : '\$${price.toStringAsFixed(0)}',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w900,
                                     color: LamhahColors.navy,
@@ -234,121 +303,108 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   Widget _buildSimulationsTab() {
     final sims = [
       (
-        title: 'المستشفى الافتراضي — Lamhah Virtual Hospital',
-        subtitle: 'استقبال الحالات الحية، الفرز السريري، الفحوصات، التشخيص والعلاج التفاعلي',
+        label: 'المستشفى الافتراضي',
         icon: Icons.local_hospital_rounded,
         accent: const Color(0xFF0A1D3D),
         page: const LamhahVirtualHospitalPage(),
       ),
       (
-        title: 'مركز الطوارئ والإنعاش — Lamhah Emergency Center',
-        subtitle: 'محاكاة حية لحالات الطوارئ والإنعاش القلبي الرئوي واتخاذ القرار السريع',
+        label: 'مركز الطوارئ',
         icon: Icons.emergency_rounded,
         accent: const Color(0xFF991B1B),
         page: const LamhahEmergencyCenterPage(),
       ),
       (
-        title: 'مركز محاكاة العناية المركزة — ICU Simulation Center',
-        subtitle: 'إدارة مرضى العناية المركزة، الشاشات الحيوية، المضخات والتنفس الصناعي',
+        label: 'العناية المركزة ICU',
         icon: Icons.monitor_heart_rounded,
         accent: const Color(0xFF0F766E),
         page: const LamhahIcuSimulationCenterPage(),
       ),
       (
-        title: 'بنك الحالات السريرية التفاعلية (50 حالة)',
-        subtitle: 'تحديات سريرية حقيقية متعددة التخصصات مع تقييم فوري وشرح أكاديمي',
+        label: 'بنك الحالات السريرية',
         icon: Icons.biotech_rounded,
         accent: const Color(0xFF4338CA),
         page: const ClinicalCasesSimulatorPage(),
       ),
     ];
 
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-      itemCount: sims.length,
-      itemBuilder: (_, idx) {
-        final s = sims[idx];
-        return Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          decoration: BoxDecoration(
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: const BoxDecoration(
             gradient: LinearGradient(
-              colors: [s.accent, s.accent.withOpacity(0.82)],
+              colors: [Color(0xFF07152E), Color(0xFF0F274D)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFFD4AF37).withOpacity(0.65),
-              width: 1.2,
+            border: Border(
+              bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.4),
             ),
-            boxShadow: [
-              BoxShadow(
-                color: s.accent.withOpacity(0.22),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
-              ),
-            ],
           ),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(18),
-            onTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => s.page),
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withOpacity(0.14),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFFD4AF37).withOpacity(0.6),
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: List.generate(sims.length, (i) {
+                final s = sims[i];
+                final isSel = selectedSimIndex == i;
+                return Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(22),
+                    onTap: () => setState(() => selectedSimIndex = i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 9,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSel
+                            ? const Color(0xFFD4AF37)
+                            : Colors.white.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(
+                          color: isSel
+                              ? const Color(0xFFF5D76E)
+                              : Colors.white.withValues(alpha: 0.25),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            s.icon,
+                            size: 16,
+                            color: isSel
+                                ? const Color(0xFF07152E)
+                                : const Color(0xFFF5D76E),
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            s.label,
+                            style: TextStyle(
+                              color: isSel
+                                  ? const Color(0xFF07152E)
+                                  : Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                    child: Icon(s.icon, color: const Color(0xFFF5D76E), size: 30),
                   ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          s.title,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w900,
-                            fontSize: 15,
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          s.subtitle,
-                          style: TextStyle(
-                            color: Colors.white.withOpacity(0.86),
-                            fontSize: 12.5,
-                            height: 1.4,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.arrow_forward_ios_rounded,
-                    color: Color(0xFFF5D76E),
-                    size: 18,
-                  ),
-                ],
-              ),
+                );
+              }),
             ),
           ),
-        );
-      },
+        ),
+        Expanded(
+          child: sims[selectedSimIndex].page,
+        ),
+      ],
     );
   }
 
@@ -364,10 +420,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
             indicatorColor: const Color(0xFFD4AF37),
             indicatorWeight: 3,
             labelColor: const Color(0xFFF5D76E),
-            unselectedLabelColor: Colors.white70,
+            unselectedLabelColor: Colors.white,
             labelStyle: const TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 13,
+            ),
+            unselectedLabelStyle: const TextStyle(
+              fontWeight: FontWeight.w700,
+              fontSize: 12.5,
             ),
             tabs: const [
               Tab(text: 'الدورات العادية'),
@@ -379,7 +439,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         body: TabBarView(
           controller: _tabCtrl,
           children: [
-            const CoursesCatalogPage(),
+            const CoursesCatalogPage(embeddedInHub: true),
             _buildInteractiveTab(),
             _buildSimulationsTab(),
           ],

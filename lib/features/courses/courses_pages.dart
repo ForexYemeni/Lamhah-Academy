@@ -179,8 +179,13 @@ Widget defaultCourseCoverBanner(String category) {
 
 class CoursesCatalogPage extends StatefulWidget {
   final bool myLibraryOnly;
+  final bool embeddedInHub;
 
-  const CoursesCatalogPage({super.key, this.myLibraryOnly = false});
+  const CoursesCatalogPage({
+    super.key,
+    this.myLibraryOnly = false,
+    this.embeddedInHub = false,
+  });
 
   @override
   State<CoursesCatalogPage> createState() => _CoursesCatalogPageState();
@@ -601,7 +606,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               ],
                             ),
                           ),
-                          if (!widget.myLibraryOnly)
+                          if (!widget.myLibraryOnly && !widget.embeddedInHub)
                             const InteractiveCoursesSectionWidget(),
                           if (!widget.myLibraryOnly &&
                               categories.isNotEmpty) ...[
@@ -740,9 +745,20 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     return Padding(
       padding: const EdgeInsets.only(left: 8),
       child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 12)),
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: selected ? LamhahColors.navy : const Color(0xFF1E293B),
+          ),
+        ),
         selected: selected,
+        backgroundColor: Colors.white,
         selectedColor: LamhahColors.gold.withValues(alpha: 0.35),
+        side: BorderSide(
+          color: selected ? LamhahColors.gold : Colors.black12,
+        ),
         onSelected: (_) => setState(() => selectedLevel = val),
       ),
     );
