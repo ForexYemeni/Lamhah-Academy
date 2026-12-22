@@ -312,6 +312,36 @@ class _AdminUnifiedPaymentsHubPageState
           }
         } catch (_) {}
       }(),
+
+      // 8) Interactive Exam Retake Fee Requests
+      () async {
+        try {
+          final rows = await supabase
+              .from('interactive_exam_retake_requests')
+              .select('id, user_id, course_id, amount_yer, payment_method, receipt_note, receipt_url, status, created_at, interactive_courses(title)')
+              .order('created_at', ascending: false)
+              .limit(100);
+          for (final r in List<Map<String, dynamic>>.from(rows as List)) {
+            final uid = r['user_id']?.toString();
+            final courseMap = r['interactive_courses'] as Map<String, dynamic>?;
+            final courseTitle = (courseMap?['title'] ?? 'دورة تفاعلية').toString();
+            final amt = r['amount_yer'] ?? 0;
+            all.add(_AdminUnifiedOrder(
+              id: r['id'].toString(),
+              table: 'interactive_exam_retake_requests',
+              sourceGroup: 'courses',
+              sourceLabel: 'رسوم إعادة اختبار',
+              title: 'إعادة اختبار: $courseTitle',
+              userName: userNameOf(uid),
+              amountLabel: '$amt ريال',
+              status: _normStatus((r['status'] ?? 'pending').toString()),
+              createdAt: r['created_at']?.toString() ?? '',
+              receiptUrl: (r['receipt_url'] ?? '').toString(),
+              note: '${r['payment_method'] ?? ''} ${r['receipt_note'] ?? ''}'.trim(),
+            ));
+          }
+        } catch (_) {}
+      }(),
     ]);
 
     all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
