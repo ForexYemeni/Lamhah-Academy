@@ -13,6 +13,7 @@ import 'nursing_mastery_page.dart';
 import 'nursing_courses_data.dart';
 import 'nursing_daily_practice_page.dart';
 import 'medication_admin_mastery_page.dart';
+import 'iv_therapy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -282,6 +283,10 @@ class _InteractiveCoursesSectionWidgetState
                                                   )
                                             : builtIn == 'medication_administration'
                                                 ? MedicationAdminMasteryPage(
+                                                    course: c,
+                                                  )
+                                            : builtIn == 'iv_therapy_mastery'
+                                                ? IvTherapyMasteryPage(
                                                     course: c,
                                                   )
                                             : isNursingBuiltInCourse(builtIn)
