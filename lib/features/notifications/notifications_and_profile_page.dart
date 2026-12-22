@@ -164,10 +164,24 @@ class _NotificationsPageState extends State<NotificationsPage> {
               icon: const Icon(Icons.done_all_rounded),
             ),
           if (notifications.isNotEmpty)
-            IconButton(
-              tooltip: 'حذف جميع الإشعارات',
-              onPressed: deleteAll,
-              icon: Icon(Icons.delete_sweep_rounded, color: Colors.red.shade700),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+              child: TextButton.icon(
+                onPressed: deleteAll,
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.red.shade600.withOpacity(0.9),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                ),
+                icon: const Icon(Icons.delete_sweep_rounded, size: 18),
+                label: const Text(
+                  'حذف الكل',
+                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800),
+                ),
+              ),
             ),
         ],
       ),
