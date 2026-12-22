@@ -491,8 +491,9 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
       );
     }
 
-    final requiresPayment = _courseIsPaid || _access.interactiveCoursesPaid;
-    final canEnter = _access.isAdmin || !requiresPayment || _access.hasActiveDrugSub;
+    // Access control (is_paid + interactive_course_enrollments approval) is already enforced
+    // by CoursesHubPage before opening EcgMasteryInteractivePage.
+    const canEnter = true;
     if (!canEnter) {
       final priceStr = _coursePriceUsd > 0
           ? PlatformConfig.instance.formatPriceUsd(_coursePriceUsd)
