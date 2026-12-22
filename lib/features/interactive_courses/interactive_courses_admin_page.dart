@@ -9,6 +9,8 @@ import '../subscriptions/feature_subscriptions_page.dart';
 import 'anesthesia_pharmacology_mastery_page.dart';
 import 'cpr_mastery_page.dart';
 import 'antibiotics_mastery_page.dart';
+import 'nursing_mastery_page.dart';
+import 'nursing_courses_data.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
