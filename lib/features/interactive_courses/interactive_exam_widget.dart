@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 
 class InteractiveExamWidget extends StatefulWidget {
@@ -184,17 +187,20 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     List<Map<String, dynamic>> methods = [];
     try {
       final rows = await supabase
-          .from('payment_accounts')
-          .select('id, bank_name, account_name, account_number')
-          .eq('is_active', true);
+          .from('payment_methods')
+          .select()
+          .eq('is_active', true)
+          .order('sort_order');
       methods = List<Map<String, dynamic>>.from(rows as List);
     } catch (_) {}
 
     if (!mounted) return;
     String selectedMethod = methods.isNotEmpty
-        ? '${methods.first['bank_name']} — ${methods.first['account_number']}'
+        ? '${methods.first['name'] ?? ''} — ${methods.first['account_number'] ?? ''}'
         : 'تحويل بنكي / محفظة إلكترونية';
     final noteCtrl = TextEditingController();
+    Uint8List? receiptBytes;
+    String? receiptName;
     bool saving = false;
 
     await showModalBottomSheet(
@@ -236,7 +242,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'رسوم إعادة المحاولة: $_retakeFeeYer ريال يمني. اختر طريقة الدفع وأدخل رقم الحوالة/إثبات الدفع، وسيتم فتح الاختبار فور موافقة الإدارة.',
+                    'رسوم إعادة المحاولة: $_retakeFeeYer ريال يمني. اختر وسيلة الدفع المعتمدة، ارفع صورة إيصال الدفع، وسيتم إشعار الإدارة فوراً لفتح الاختبار.',
                     style: TextStyle(
                       color: Colors.white.withValues(alpha: 0.88),
                       fontSize: 12.5,
@@ -248,12 +254,13 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                     for (final m in methods)
                       RadioListTile<String>(
                         dense: true,
-                        value: '${m['bank_name']} — ${m['account_number']}',
+                        value:
+                            '${m['name'] ?? ''} — ${m['account_number'] ?? ''}',
                         groupValue: selectedMethod,
                         activeColor: _gold,
                         onChanged: (v) => setModal(() => selectedMethod = v!),
                         title: Text(
-                          '${m['bank_name']} (${m['account_name'] ?? ''})',
+                          '${m['name'] ?? ''}${(m['account_holder'] ?? '').toString().isNotEmpty ? ' (${m['account_holder']})' : ''}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 12.5,
@@ -261,7 +268,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                           ),
                         ),
                         subtitle: Text(
-                          'رقم الحساب: ${m['account_number']}',
+                          'رقم الحساب: ${m['account_number'] ?? m['details'] ?? ''}',
                           style: const TextStyle(
                             color: _goldLight,
                             fontSize: 11.5,
@@ -269,11 +276,44 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                         ),
                       ),
                   const SizedBox(height: 10),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final res = await FilePicker.platform.pickFiles(
+                        type: FileType.image,
+                        withData: true,
+                      );
+                      if (res != null &&
+                          res.files.isNotEmpty &&
+                          res.files.first.bytes != null) {
+                        setModal(() {
+                          receiptBytes = res.files.first.bytes;
+                          receiptName = res.files.first.name;
+                        });
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _goldLight,
+                      side: const BorderSide(color: _gold),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: Icon(
+                      receiptBytes != null
+                          ? Icons.check_circle_rounded
+                          : Icons.upload_file_rounded,
+                    ),
+                    label: Text(
+                      receiptBytes != null
+                          ? 'تم إرفاق الإيصال: $receiptName ✓'
+                          : 'رفع صورة إيصال الدفع (مطلوب)',
+                      style: const TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   TextField(
                     controller: noteCtrl,
                     style: const TextStyle(color: Colors.white),
                     decoration: InputDecoration(
-                      labelText: 'رقم الحوالة / إثبات الدفع / اسم المحوّل',
+                      labelText: 'رقم الحوالة / اسم المحوّل (اختياري)',
                       labelStyle: const TextStyle(color: Colors.white70),
                       filled: true,
                       fillColor: Colors.white.withValues(alpha: 0.08),
@@ -287,11 +327,12 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                     onPressed: saving
                         ? null
                         : () async {
-                            if (noteCtrl.text.trim().isEmpty) {
+                            if (receiptBytes == null &&
+                                noteCtrl.text.trim().isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'يرجى إدخال رقم الحوالة أو تفاصيل إثبات الدفع',
+                                    'يرجى رفع صورة إيصال الدفع أو إدخال رقم الحوالة',
                                   ),
                                 ),
                               );
@@ -301,6 +342,24 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                             if (uid == null) return;
                             setModal(() => saving = true);
                             try {
+                              String? receiptUrl;
+                              if (receiptBytes != null) {
+                                final path =
+                                    '$uid/retake_${_courseId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                                await supabase.storage
+                                    .from('receipts')
+                                    .uploadBinary(
+                                      path,
+                                      receiptBytes!,
+                                      fileOptions: const FileOptions(
+                                        upsert: true,
+                                        contentType: 'image/jpeg',
+                                      ),
+                                    );
+                                receiptUrl = supabase.storage
+                                    .from('receipts')
+                                    .getPublicUrl(path);
+                              }
                               await supabase
                                   .from('interactive_exam_retake_requests')
                                   .insert({
@@ -309,6 +368,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                                 'amount_yer': _retakeFeeYer,
                                 'payment_method': selectedMethod,
                                 'receipt_note': noteCtrl.text.trim(),
+                                'receipt_url': receiptUrl,
                                 'status': 'pending',
                               });
                               if (!ctx.mounted) return;
@@ -318,7 +378,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
                                   content: Text(
-                                    'تم إرسال إثبات الدفع — بانتظار موافقة الإدارة لفتح الاختبار',
+                                    'تم إرسال إيصال الدفع وإشعار الإدارة — سيُفتح الاختبار فور الموافقة',
                                   ),
                                 ),
                               );
@@ -338,8 +398,8 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                     icon: const Icon(Icons.send_rounded),
                     label: Text(
                       saving
-                          ? 'جاري الإرسال...'
-                          : 'إرسال إثبات الدفع ($_retakeFeeYer ريال)',
+                          ? 'جاري رفع الإيصال والإرسال...'
+                          : 'إرسال إيصال الدفع ($_retakeFeeYer ريال)',
                       style: const TextStyle(fontWeight: FontWeight.w900),
                     ),
                   ),
