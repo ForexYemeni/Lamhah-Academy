@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
+import 'anesthesia_pharmacology_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -259,7 +260,11 @@ class _InteractiveCoursesSectionWidgetState
                           MaterialPageRoute(
                             builder: (_) => builtIn == 'ecg_mastery'
                                 ? const EcgMasteryInteractivePage()
-                                : DynamicInteractiveCoursePage(course: c),
+                                : builtIn == 'anesthesia_pharmacology_mastery'
+                                    ? AnesthesiaPharmacologyMasteryPage(
+                                        course: c,
+                                      )
+                                    : DynamicInteractiveCoursePage(course: c),
                           ),
                         );
                       },
