@@ -950,9 +950,12 @@ class _VirtualPatientJourneyRoomPageState
                 controller: _toolTabs,
                 isScrollable: true,
                 labelColor: _kHospNavy,
+                unselectedLabelColor: const Color(0xFF475569),
                 indicatorColor: _kHospBlue,
                 labelStyle:
                     const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                unselectedLabelStyle:
+                    const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
                 tabs: const [
                   Tab(text: 'القرارات والنقل'),
                   Tab(text: 'ملف المريض'),
