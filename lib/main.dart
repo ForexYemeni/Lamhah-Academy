@@ -106,6 +106,24 @@ class LamhahApp extends StatelessWidget {
           GlobalCupertinoLocalizations.delegate,
         ],
         theme: buildLamhahTheme(fontFamily: activeFont).copyWith(
+          actionIconTheme: ActionIconThemeData(
+            backButtonIconBuilder: (context) => Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F2A43).withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: const Color(0xFFD4AF37).withValues(alpha: 0.55),
+                  width: 1.1,
+                ),
+              ),
+              child: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 17,
+              ),
+            ),
+          ),
           pageTransitionsTheme: const PageTransitionsTheme(
             builders: {
               TargetPlatform.android: _InstantPageTransitionsBuilder(),

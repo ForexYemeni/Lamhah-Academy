@@ -74,13 +74,26 @@ class _AdminEducationUnifiedHubPageState
                     padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                     child: Row(
                       children: [
-                        IconButton(
-                          icon: const Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            color: _goldLight,
-                            size: 20,
+                        InkWell(
+                          borderRadius: BorderRadius.circular(12),
+                          onTap: () => Navigator.of(context).maybePop(),
+                          child: Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.09),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: _goldLight.withValues(alpha: 0.55),
+                                width: 1.1,
+                              ),
+                            ),
+                            child: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: _goldLight,
+                              size: 18,
+                            ),
                           ),
-                          onPressed: () => Navigator.maybePop(context),
                         ),
                         const SizedBox(width: 4),
                         const Expanded(
