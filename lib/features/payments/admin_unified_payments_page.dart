@@ -343,6 +343,37 @@ class _AdminUnifiedPaymentsHubPageState
           }
         } catch (_) {}
       }(),
+
+      // 9) Interactive Course Enrollments (moved into Unified Payments)
+      () async {
+        try {
+          final rows = await supabase
+              .from('interactive_course_enrollments')
+              .select('id, user_id, course_id, amount_usd, payment_method, receipt_url, notes, status, created_at, interactive_courses(title)')
+              .order('created_at', ascending: false)
+              .limit(100);
+          for (final r in List<Map<String, dynamic>>.from(rows as List)) {
+            final uid = r['user_id']?.toString();
+            final courseMap = r['interactive_courses'] as Map<String, dynamic>?;
+            final courseTitle = (courseMap?['title'] ?? 'دورة تفاعلية').toString();
+            final amt = r['amount_usd'] ?? 0;
+            all.add(_AdminUnifiedOrder(
+              id: r['id'].toString(),
+              table: 'interactive_course_enrollments',
+              sourceGroup: 'courses',
+              categoryLabel: 'اشتراك دورة تفاعلية',
+              icon: Icons.auto_awesome_rounded,
+              title: courseTitle,
+              userName: userNameOf(uid),
+              amountLabel: '$amt USD',
+              status: _normStatus((r['status'] ?? 'pending').toString()),
+              createdAt: r['created_at']?.toString() ?? '',
+              receiptUrl: (r['receipt_url'] ?? '').toString(),
+              note: '${r['payment_method'] ?? ''} ${r['notes'] ?? ''}'.trim(),
+            ));
+          }
+        } catch (_) {}
+      }(),
     ]);
 
     all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
