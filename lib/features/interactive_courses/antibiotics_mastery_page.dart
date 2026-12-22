@@ -579,19 +579,36 @@ class _AntibioticsMasteryInteractivePageState
                 runSpacing: 8,
                 children: List.generate(modes.length, (i) {
                   final sel = _simMode == i;
-                  return ChoiceChip(
-                    selected: sel,
-                    selectedColor: _gold,
-                    backgroundColor: Colors.white12,
-                    label: Text(
-                      '${modes[i].$1} ${modes[i].$2}',
-                      style: TextStyle(
-                        color: sel ? _navyDark : Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onTap: () => setState(() => _simMode = i),
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: sel
+                            ? _gold
+                            : Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: sel
+                              ? _goldLight
+                              : _gold.withValues(alpha: 0.55),
+                          width: sel ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Text(
+                        '${modes[i].$1} ${modes[i].$2}',
+                        style: TextStyle(
+                          color: sel ? _navyDark : Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 12,
+                        ),
                       ),
                     ),
-                    onSelected: (_) => setState(() => _simMode = i),
                   );
                 }),
               ),
