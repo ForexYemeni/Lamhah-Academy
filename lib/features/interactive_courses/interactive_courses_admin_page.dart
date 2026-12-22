@@ -339,7 +339,7 @@ class _AdminInteractiveCoursesManagerPageState
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
+    _tabs = TabController(length: 3, vsync: this);
     _loadAll();
   }
 
@@ -635,11 +635,10 @@ class _AdminInteractiveCoursesManagerPageState
           indicatorColor: LamhahColors.gold,
           labelColor: LamhahColors.gold,
           unselectedLabelColor: Colors.white70,
-          tabs: [
-            const Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'الدورات والأسعار'),
-            Tab(icon: const Icon(Icons.receipt_long_rounded, size: 18), text: 'طلبات الاشتراك (${_enrollmentRequests.where((r) => r['status'] == 'pending').length})'),
-            const Tab(icon: Icon(Icons.verified_user_rounded, size: 18), text: 'تصاريح المدربين'),
-            const Tab(icon: Icon(Icons.tune_rounded, size: 18), text: 'الإعدادات العامة'),
+          tabs: const [
+            Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'الدورات والأسعار'),
+            Tab(icon: Icon(Icons.verified_user_rounded, size: 18), text: 'تصاريح المدربين'),
+            Tab(icon: Icon(Icons.tune_rounded, size: 18), text: 'الإعدادات العامة'),
           ],
         ),
       ),
@@ -656,7 +655,6 @@ class _AdminInteractiveCoursesManagerPageState
               controller: _tabs,
               children: [
                 _buildCoursesTab(),
-                _buildEnrollmentRequestsTab(),
                 _buildPermissionsTab(),
                 _buildGlobalTab(),
               ],
