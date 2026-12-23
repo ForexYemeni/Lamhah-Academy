@@ -5,6 +5,8 @@ import 'package:lamhah_academy/features/interactive_courses/icu_ventilation_asse
 import 'package:lamhah_academy/features/interactive_courses/interactive_exam_widget.dart';
 import 'package:lamhah_academy/features/interactive_courses/structured_lesson_view.dart';
 
+/// الدورة 6: إتقان تمريض العناية المركزة وأجهزة المراقبة والتنفس الصناعي
+/// Lamhah Academy Signature Royal Luxury Palette (matching Emergency Nursing Mastery)
 class IcuVentilationMasteryPage extends StatefulWidget {
   final Map<String, dynamic> course;
   const IcuVentilationMasteryPage({super.key, required this.course});
@@ -16,28 +18,23 @@ class IcuVentilationMasteryPage extends StatefulWidget {
 
 class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
     with TickerProviderStateMixin {
-  static const Color _bgDark = Color(0xFF07162B);
-  static const Color _navyCard = Color(0xFF0F2A43);
-  static const Color _navyLight = Color(0xFF173B5E);
-  static const Color _gold = Color(0xFFD4AF37);
-  static const Color _goldBright = Color(0xFFF5D76E);
+  // Exact Lamhah Academy Signature Royal Palette (matching Emergency Nursing Mastery)
+  static const _navyDark = Color(0xFF061326);
+  static const _navy = Color(0xFF0B2242);
+  static const _navyBright = Color(0xFF133B6E);
+  static const _gold = Color(0xFFD4AF37);
+  static const _goldLight = Color(0xFFF7DC6F);
+  static const _surface = Color(0xFFF3F6FB);
 
   late TabController _tabController;
   late AnimationController _waveController;
 
-  // Modules state
   int _selectedModuleIndex = 0;
   final Map<String, int> _quickCheckAnswers = {};
-
-  // Live ICU Simulator state
   int _simIndex = 0;
   final Map<int, int> _simSelected = {};
   int _simScore = 0;
-
-  // Clinical cases state
   final Map<int, int> _caseSelected = {};
-
-  // Flashcards state
   int _flashcardIndex = 0;
   bool _showFlashcardBack = false;
 
@@ -60,56 +57,53 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
 
   @override
   Widget build(BuildContext context) {
+    final title = (widget.course['title'] ??
+            'إتقان تمريض العناية المركزة وأجهزة المراقبة والتنفس الصناعي')
+        .toString();
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _bgDark,
+        backgroundColor: _surface,
         appBar: AppBar(
-          backgroundColor: _navyCard,
+          backgroundColor: _navyDark,
           foregroundColor: Colors.white,
           elevation: 0,
-          title: const Row(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.monitor_heart_rounded, color: _goldBright, size: 22),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'إتقان تمريض العناية المركزة والتنفس الصناعي',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: Colors.white,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+              Text(
+                '🫁 $title',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: _goldLight,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5),
+              ),
+              const Text(
+                'أكاديمية لمحة الطبية — الهوية الملكية | محاكي ICU والتنفس الصناعي الحي',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white70, fontSize: 10.5),
               ),
             ],
           ),
           bottom: TabBar(
             controller: _tabController,
             isScrollable: true,
-            indicatorColor: _goldBright,
-            indicatorWeight: 3,
-            labelColor: _goldBright,
+            indicatorColor: _gold,
+            indicatorWeight: 3.4,
+            labelColor: _goldLight,
             unselectedLabelColor: Colors.white70,
             labelStyle:
-                const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-            tabs: const [
-              Tab(
-                  icon: Icon(Icons.menu_book_rounded, size: 18),
-                  text: 'الوحدات (12)'),
-              Tab(
-                  icon: Icon(Icons.monitor_heart_outlined, size: 18),
-                  text: 'محاكي ICU الحي (10)'),
-              Tab(
-                  icon: Icon(Icons.medical_information_rounded, size: 18),
-                  text: 'الحالات السريرية (12)'),
-              Tab(
-                  icon: Icon(Icons.style_rounded, size: 18),
-                  text: 'البطاقات (25)'),
-              Tab(
-                  icon: Icon(Icons.workspace_premium_rounded, size: 18),
-                  text: 'الاختبار والشهادة (40)'),
+                const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2),
+            tabs: [
+              Tab(text: '📚 الوحدات (${kIcuVentModules.length})'),
+              Tab(text: '🖥️ محاكي ICU الحي (${kIcuSimulatorScenarios.length})'),
+              Tab(text: '🩺 الحالات (${kIcuClinicalCases.length})'),
+              Tab(text: '🃏 البطاقات (${kIcuFlashcards.length})'),
+              Tab(text: '🏆 الاختبار (${kIcuFinalExam.length})'),
             ],
           ),
         ),
@@ -141,10 +135,9 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
 
     return Column(
       children: [
-        // Module selector strip
         Container(
           height: 54,
-          color: _navyCard,
+          color: _navy,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -158,13 +151,13 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   label: Text(
                     'وحدة ${i + 1}',
                     style: TextStyle(
-                      color: selected ? _bgDark : Colors.white,
+                      color: selected ? _navyDark : Colors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                     ),
                   ),
-                  selectedColor: _goldBright,
-                  backgroundColor: _navyLight,
+                  selectedColor: _goldLight,
+                  backgroundColor: _navyBright,
                   onSelected: (_) => setState(() => _selectedModuleIndex = i),
                 ),
               );
@@ -175,17 +168,24 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // Header card
+              // Royal Hero Header Card
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [_navyLight, _navyCard],
+                    colors: [_navyDark, _navy, _navyBright],
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
                   ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: _gold.withOpacity(0.55)),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _gold.withOpacity(0.7), width: 1.4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navyDark.withOpacity(0.18),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -196,17 +196,16 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: _gold.withOpacity(0.2),
+                            color: _gold.withOpacity(0.22),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: _gold),
                           ),
                           child: Text(
                             mod['duration'] ?? '',
                             style: const TextStyle(
-                              color: _goldBright,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
+                                color: _goldLight,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -214,9 +213,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                           child: Text(
                             'المرجع: ${mod['reference']}',
                             style: const TextStyle(
-                              color: Colors.white70,
-                              fontSize: 11,
-                            ),
+                                color: Colors.white70, fontSize: 11),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -227,7 +224,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                       mod['title'] ?? '',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontSize: 17.5,
                         fontWeight: FontWeight.w900,
                         height: 1.4,
                       ),
@@ -236,37 +233,59 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     StructuredLessonView(
                       text: mod['summary'] ?? '',
                       textColor: Colors.white,
-                      bulletColor: _goldBright,
+                      bulletColor: _goldLight,
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Lessons
+              // Luxury White Lesson Cards
               ...lessons.map((l) => Container(
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: _navyCard,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.white12),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _gold.withOpacity(0.35)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _navyDark.withOpacity(0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l['heading'] ?? '',
-                          style: const TextStyle(
-                            color: _goldBright,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: _gold,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l['heading'] ?? '',
+                                style: const TextStyle(
+                                  color: _navyDark,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         StructuredLessonView(
                           text: l['body'] ?? '',
-                          textColor: Colors.white,
+                          textColor: _navyDark,
                           bulletColor: _gold,
                         ),
                       ],
@@ -274,14 +293,21 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   )),
 
               // Comparison Table
-              if (table != null) ...[
+              if (table != null)
                 Container(
                   margin: const EdgeInsets.only(bottom: 14),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: _navyCard,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: _gold.withOpacity(0.4)),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: _gold.withOpacity(0.55)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _navyDark.withOpacity(0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -289,26 +315,23 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                       const Text(
                         '📊 جدول المقارنة السريرية السريع',
                         style: TextStyle(
-                          color: _goldBright,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
+                            color: _navyDark,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14),
                       ),
                       const SizedBox(height: 10),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
-                          headingRowColor:
-                              WidgetStateProperty.all(_navyLight),
+                          headingRowColor: WidgetStateProperty.all(_navyDark),
                           columns: (table['headers'] as List)
                               .map((h) => DataColumn(
                                     label: Text(
                                       h.toString(),
                                       style: const TextStyle(
-                                        color: _goldBright,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
+                                          color: _goldLight,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12),
                                     ),
                                   ))
                               .toList(),
@@ -318,9 +341,9 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                                         .map((c) => DataCell(Text(
                                               c.toString(),
                                               style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
-                                              ),
+                                                  color: _navyDark,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600),
                                             )))
                                         .toList(),
                                   ))
@@ -330,24 +353,38 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     ],
                   ),
                 ),
-              ],
 
-              // Clinical Pearls, Red Flags, Mistakes
               _buildCalloutCard(
-                  '💡 لؤلؤة سريرية (Clinical Pearl)', pearls, _gold),
+                  '💡 لؤلؤة سريرية (Clinical Pearl)',
+                  pearls,
+                  const Color(0xFF9A7B0A),
+                  const Color(0xFFFFFBEB)),
               _buildCalloutCard(
-                  '🚨 علامات الخطر (Red Flags)', redFlags, Colors.redAccent),
+                  '🚨 علامات الخطر (Red Flags)',
+                  redFlags,
+                  const Color(0xFFB91C1C),
+                  const Color(0xFFFEF2F2)),
               _buildCalloutCard(
-                  '⚠️ أخطاء شائعة يجب تجنبها', mistakes, Colors.orangeAccent),
+                  '⚠️ أخطاء شائعة يجب تجنبها',
+                  mistakes,
+                  const Color(0xFFC2410C),
+                  const Color(0xFFFFF7ED)),
 
-              // Quick Check
+              // Quick Check Card
               Container(
                 margin: const EdgeInsets.only(top: 6, bottom: 24),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _navyLight,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _gold),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _gold, width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navyDark.withOpacity(0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -355,32 +392,30 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     const Text(
                       '✅ اختبار الفهم السريع',
                       style: TextStyle(
-                        color: _goldBright,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
-                      ),
+                          color: _navyDark,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       qc['question'] ?? '',
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
+                          color: _navy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14),
                     ),
                     const SizedBox(height: 10),
                     ...List.generate((qc['options'] as List).length, (idx) {
                       final isPicked = qcAns == idx;
                       final isCorrect = idx == qc['correct_index'];
-                      Color bg = _navyCard;
-                      Color border = Colors.white24;
+                      Color bg = _surface;
+                      Color border = Colors.black12;
                       if (qcAns != null) {
                         if (isCorrect) {
-                          bg = Colors.green.withOpacity(0.25);
-                          border = Colors.greenAccent;
+                          bg = const Color(0xFFDCFCE7);
+                          border = Colors.green;
                         } else if (isPicked) {
-                          bg = Colors.red.withOpacity(0.25);
+                          bg = const Color(0xFFFEE2E2);
                           border = Colors.redAccent;
                         }
                       }
@@ -399,19 +434,26 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                           child: Text(
                             (qc['options'] as List)[idx].toString(),
                             style: const TextStyle(
-                                color: Colors.white, fontSize: 13),
+                                color: _navyDark,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                       );
                     }),
                     if (qcAns != null) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        qc['explanation'] ?? '',
-                        style: const TextStyle(
-                          color: _goldBright,
-                          fontSize: 12,
-                          height: 1.5,
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _gold),
+                        ),
+                        child: Text(
+                          qc['explanation'] ?? '',
+                          style: const TextStyle(
+                              color: _navyDark, fontSize: 12.5, height: 1.5),
                         ),
                       ),
                     ],
@@ -425,27 +467,28 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
     );
   }
 
-  Widget _buildCalloutCard(String title, List<String> items, Color color) {
+  Widget _buildCalloutCard(
+      String title, List<String> items, Color accent, Color bg) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.5)),
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withOpacity(0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title,
               style: TextStyle(
-                  color: color, fontWeight: FontWeight.w800, fontSize: 13)),
+                  color: accent, fontWeight: FontWeight.w900, fontSize: 13.5)),
           const SizedBox(height: 6),
           ...items.map((e) => Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text('• $e',
                     style: const TextStyle(
-                        color: Colors.white, fontSize: 13, height: 1.5)),
+                        color: _navyDark, fontSize: 13, height: 1.5)),
               )),
         ],
       ),
@@ -475,18 +518,18 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        // Top Simulator Header & Score
+        // Royal Simulator Header
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_navyLight, _navyCard]),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _gold),
+            gradient: const LinearGradient(colors: [_navyDark, _navyBright]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _gold, width: 1.4),
           ),
           child: Row(
             children: [
               const Icon(Icons.monitor_heart_rounded,
-                  color: _goldBright, size: 28),
+                  color: _goldLight, size: 28),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(
@@ -495,11 +538,9 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     const Text(
                       'ICU LIVE CLINICAL SIMULATOR',
                       style: TextStyle(
-                        color: _goldBright,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 13,
-                        letterSpacing: 0.6,
-                      ),
+                          color: _goldLight,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 13),
                     ),
                     Text(
                       'سيناريو ${_simIndex + 1} من ${kIcuSimulatorScenarios.length}  •  الدرجة: $_simScore / ${kIcuSimulatorScenarios.length}',
@@ -514,31 +555,31 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     ? () => setState(() => _simIndex--)
                     : null,
                 icon: const Icon(Icons.arrow_back_ios_rounded,
-                    color: _goldBright, size: 18),
+                    color: _goldLight, size: 18),
               ),
               IconButton(
                 onPressed: _simIndex < kIcuSimulatorScenarios.length - 1
                     ? () => setState(() => _simIndex++)
                     : null,
                 icon: const Icon(Icons.arrow_forward_ios_rounded,
-                    color: _goldBright, size: 18),
+                    color: _goldLight, size: 18),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
 
-        // 1. LIVE ICU PATIENT MONITOR SCREEN
+        // 1. LIVE ICU PATIENT MONITOR (Authentic Dark Medical Hardware Screen)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFF040D18),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isSolvedCorrectly
                   ? Colors.greenAccent
                   : (isAlarm ? Colors.redAccent : _gold),
-              width: 1.5,
+              width: 1.8,
             ),
           ),
           child: Column(
@@ -550,10 +591,9 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   const Text(
                     '🖥️ ICU PATIENT MONITOR — شاشة المراقبة الحية',
                     style: TextStyle(
-                      color: Colors.greenAccent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
+                        color: Colors.greenAccent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12),
                   ),
                   Container(
                     padding:
@@ -578,7 +618,6 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                 ],
               ),
               const SizedBox(height: 8),
-              // Animated ECG Waveform
               SizedBox(
                 height: 62,
                 width: double.infinity,
@@ -586,9 +625,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   animation: _waveController,
                   builder: (_, __) => CustomPaint(
                     painter: _LiveEcgPainter(
-                      phase: _waveController.value,
-                      ecgType: ecgType,
-                    ),
+                        phase: _waveController.value, ecgType: ecgType),
                   ),
                 ),
               ),
@@ -603,10 +640,10 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                       'MAP', '${monitor['map']} mmHg', Colors.orangeAccent),
                   _vitalTile('SpO2', '${monitor['spo2']}%', Colors.cyanAccent),
                   _vitalTile('RR', '${monitor['rr']}/m', Colors.yellowAccent),
+                  _vitalTile('EtCO2', '${monitor['etco2']} mmHg', Colors.white),
                   _vitalTile(
-                      'EtCO2', '${monitor['etco2']} mmHg', Colors.white),
-                  _vitalTile('CVP', '${monitor['cvp']} mmHg', Colors.purpleAccent),
-                  _vitalTile('Temp', '${monitor['temp']}°C', _goldBright),
+                      'CVP', '${monitor['cvp']} mmHg', Colors.purpleAccent),
+                  _vitalTile('Temp', '${monitor['temp']}°C', _goldLight),
                 ],
               ),
             ],
@@ -619,10 +656,10 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFF061322),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isAlarm ? Colors.redAccent : Colors.cyanAccent,
-              width: 1.5,
+              width: 1.8,
             ),
           ),
           child: Column(
@@ -634,10 +671,9 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   Text(
                     '🫁 VENTILATOR (${vent['mode']})',
                     style: const TextStyle(
-                      color: Colors.cyanAccent,
-                      fontWeight: FontWeight.w800,
-                      fontSize: 12,
-                    ),
+                        color: Colors.cyanAccent,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12),
                   ),
                   Container(
                     padding:
@@ -667,9 +703,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   animation: _waveController,
                   builder: (_, __) => CustomPaint(
                     painter: _LiveVentWavePainter(
-                      phase: _waveController.value,
-                      waveType: ventWave,
-                    ),
+                        phase: _waveController.value, waveType: ventWave),
                   ),
                 ),
               ),
@@ -681,10 +715,18 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   _vitalTile('FiO2', '${vent['fio2']}%', Colors.cyanAccent),
                   _vitalTile('PEEP', '${vent['peep']}', Colors.lightBlueAccent),
                   _vitalTile('Vt', '${vent['vt']} mL', Colors.white),
-                  _vitalTile('PIP', '${vent['pip']}',
-                      (vent['pip'] as num) > 35 ? Colors.redAccent : Colors.greenAccent),
-                  _vitalTile('Pplat', '${vent['pplat']}',
-                      (vent['pplat'] as num) > 30 ? Colors.redAccent : _goldBright),
+                  _vitalTile(
+                      'PIP',
+                      '${vent['pip']}',
+                      (vent['pip'] as num) > 35
+                          ? Colors.redAccent
+                          : Colors.greenAccent),
+                  _vitalTile(
+                      'Pplat',
+                      '${vent['pplat']}',
+                      (vent['pplat'] as num) > 30
+                          ? Colors.redAccent
+                          : _goldLight),
                   _vitalTile('MV', '${vent['mv']} L/m', Colors.yellowAccent),
                 ],
               ),
@@ -693,13 +735,13 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
         ),
         const SizedBox(height: 12),
 
-        // 3. ABG BAR
+        // 3. ABG BAR (Luxury White Card)
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _gold.withOpacity(0.5)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _gold.withOpacity(0.6)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,67 +749,65 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
               Text(
                 '🩸 ABG:  pH ${abg['ph']}  |  PaCO2 ${abg['paco2']}  |  HCO3 ${abg['hco3']}  |  PaO2 ${abg['pao2']}',
                 style: const TextStyle(
-                  color: _goldBright,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 12,
-                ),
+                    color: _navyDark,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5),
               ),
               const SizedBox(height: 4),
               Text(
                 'التفسير السريري: ${abg['interp']}',
-                style: const TextStyle(color: Colors.white70, fontSize: 12),
+                style: const TextStyle(color: _navy, fontSize: 12.5),
               ),
             ],
           ),
         ),
         const SizedBox(height: 12),
 
-        // 4. CLINICAL DECISION CARD
+        // 4. CLINICAL DECISION CARD (Luxury White Card)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.white12),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _gold.withOpacity(0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: _navyDark.withOpacity(0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                sim['title'] ?? '',
-                style: const TextStyle(
-                  color: _goldBright,
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
-                ),
-              ),
+              Text(sim['title'] ?? '',
+                  style: const TextStyle(
+                      color: _navyDark,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15)),
               const SizedBox(height: 6),
-              Text(
-                sim['summary'] ?? '',
-                style: const TextStyle(
-                    color: Colors.white, fontSize: 13, height: 1.6),
-              ),
+              Text(sim['summary'] ?? '',
+                  style: const TextStyle(
+                      color: _navy, fontSize: 13, height: 1.6)),
               const SizedBox(height: 10),
-              Text(
-                sim['question'] ?? '',
-                style: const TextStyle(
-                  color: Colors.cyanAccent,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
-                ),
-              ),
+              Text(sim['question'] ?? '',
+                  style: const TextStyle(
+                      color: _navyBright,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5)),
               const SizedBox(height: 10),
               ...List.generate((sim['options'] as List).length, (idx) {
                 final isPicked = picked == idx;
                 final isCorrect = idx == sim['correct_index'];
-                Color bg = _navyLight;
-                Color border = Colors.white24;
+                Color bg = _surface;
+                Color border = Colors.black12;
                 if (picked != null) {
                   if (isCorrect) {
-                    bg = Colors.green.withOpacity(0.25);
-                    border = Colors.greenAccent;
+                    bg = const Color(0xFFDCFCE7);
+                    border = Colors.green;
                   } else if (isPicked) {
-                    bg = Colors.red.withOpacity(0.25);
+                    bg = const Color(0xFFFEE2E2);
                     border = Colors.redAccent;
                   }
                 }
@@ -792,7 +832,10 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     child: Text(
                       (sim['options'] as List)[idx].toString(),
                       style: const TextStyle(
-                          color: Colors.white, fontSize: 13, height: 1.4),
+                          color: _navyDark,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          height: 1.4),
                     ),
                   ),
                 );
@@ -802,17 +845,14 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                 Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: _gold.withOpacity(0.15),
+                    color: const Color(0xFFFFFBEB),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _gold),
                   ),
                   child: Text(
                     'التعليل السريري: ${sim['rationale']}',
                     style: const TextStyle(
-                      color: _goldBright,
-                      fontSize: 12,
-                      height: 1.5,
-                    ),
+                        color: _navyDark, fontSize: 12.5, height: 1.5),
                   ),
                 ),
               ],
@@ -828,7 +868,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
+        color: Colors.white.withOpacity(0.06),
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: color.withOpacity(0.45)),
       ),
@@ -860,40 +900,47 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _gold.withOpacity(0.4)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _gold.withOpacity(0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: _navyDark.withOpacity(0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(c['title'] ?? '',
                   style: const TextStyle(
-                      color: _goldBright,
+                      color: _navyDark,
                       fontWeight: FontWeight.w900,
                       fontSize: 15)),
               const SizedBox(height: 6),
               Text(c['scenario'] ?? '',
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 13, height: 1.5)),
+                      color: _navy, fontSize: 13, height: 1.5)),
               const SizedBox(height: 8),
               Text(c['question'] ?? '',
                   style: const TextStyle(
-                      color: Colors.cyanAccent,
-                      fontWeight: FontWeight.w700,
+                      color: _navyBright,
+                      fontWeight: FontWeight.w800,
                       fontSize: 13)),
               const SizedBox(height: 10),
               ...List.generate((c['options'] as List).length, (idx) {
                 final isPicked = picked == idx;
                 final isCorrect = idx == c['correct_index'];
-                Color bg = _navyLight;
-                Color border = Colors.white24;
+                Color bg = _surface;
+                Color border = Colors.black12;
                 if (picked != null) {
                   if (isCorrect) {
-                    bg = Colors.green.withOpacity(0.25);
-                    border = Colors.greenAccent;
+                    bg = const Color(0xFFDCFCE7);
+                    border = Colors.green;
                   } else if (isPicked) {
-                    bg = Colors.red.withOpacity(0.25);
+                    bg = const Color(0xFFFEE2E2);
                     border = Colors.redAccent;
                   }
                 }
@@ -909,15 +956,25 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                       border: Border.all(color: border),
                     ),
                     child: Text((c['options'] as List)[idx].toString(),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13)),
+                        style: const TextStyle(
+                            color: _navyDark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
                   ),
                 );
               }),
               if (picked != null)
-                Text('الشرح: ${c['explanation']}',
-                    style: const TextStyle(
-                        color: _goldBright, fontSize: 12, height: 1.5)),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _gold),
+                  ),
+                  child: Text('الشرح: ${c['explanation']}',
+                      style: const TextStyle(
+                          color: _navyDark, fontSize: 12.5, height: 1.5)),
+                ),
             ],
           ),
         );
@@ -937,9 +994,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
             Text(
               'بطاقة ${_flashcardIndex + 1} من ${kIcuFlashcards.length}',
               style: const TextStyle(
-                  color: _goldBright,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14),
+                  color: _navyDark, fontWeight: FontWeight.w900, fontSize: 14),
             ),
             const SizedBox(height: 16),
             InkWell(
@@ -947,16 +1002,23 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                   setState(() => _showFlashcardBack = !_showFlashcardBack),
               child: Container(
                 width: double.infinity,
-                constraints: const BoxConstraints(minHeight: 220),
+                constraints: const BoxConstraints(minHeight: 230),
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: _showFlashcardBack
-                        ? [_navyCard, _navyLight]
-                        : [_navyLight, _navyCard],
+                        ? [_navy, _navyBright]
+                        : [_navyDark, _navy],
                   ),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: _gold, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navyDark.withOpacity(0.22),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -964,7 +1026,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     Text(
                       _showFlashcardBack ? 'الإجابة النموذجية' : 'سؤال المراجعة',
                       style: const TextStyle(
-                          color: _goldBright,
+                          color: _goldLight,
                           fontWeight: FontWeight.w800,
                           fontSize: 12),
                     ),
@@ -982,10 +1044,8 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'اضغط على البطاقة لقلبها',
-                      style: TextStyle(color: Colors.white54, fontSize: 11),
-                    ),
+                    const Text('اضغط على البطاقة لقلبها',
+                        style: TextStyle(color: Colors.white54, fontSize: 11)),
                   ],
                 ),
               ),
@@ -996,7 +1056,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
               children: [
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _navyLight,
+                    backgroundColor: _navy,
                     foregroundColor: Colors.white,
                   ),
                   onPressed: _flashcardIndex > 0
@@ -1012,7 +1072,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _gold,
-                    foregroundColor: _bgDark,
+                    foregroundColor: _navyDark,
                   ),
                   onPressed: _flashcardIndex < kIcuFlashcards.length - 1
                       ? () => setState(() {
@@ -1042,11 +1102,9 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
   }
 }
 
-// ==================== LIVE ECG WAVEFORM PAINTER ====================
 class _LiveEcgPainter extends CustomPainter {
   final double phase;
   final String ecgType;
-
   _LiveEcgPainter({required this.phase, required this.ecgType});
 
   @override
@@ -1094,11 +1152,9 @@ class _LiveEcgPainter extends CustomPainter {
       oldDelegate.phase != phase || oldDelegate.ecgType != ecgType;
 }
 
-// ==================== LIVE VENTILATOR WAVEFORM PAINTER ====================
 class _LiveVentWavePainter extends CustomPainter {
   final double phase;
   final String waveType;
-
   _LiveVentWavePainter({required this.phase, required this.waveType});
 
   @override
@@ -1130,14 +1186,14 @@ class _LiveVentWavePainter extends CustomPainter {
         if (t < 0.30) {
           y = baseY - (t / 0.30) * (size.height * 0.55);
         } else {
-          // Never returns to baseline (Auto-PEEP)
           y = baseY -
               size.height * 0.18 -
               (1 - (t - 0.30) / 0.70) * (size.height * 0.35);
         }
       } else {
         if (t < 0.35) {
-          y = baseY - math.sin((t / 0.35) * math.pi * 0.5) * (size.height * 0.52);
+          y = baseY -
+              math.sin((t / 0.35) * math.pi * 0.5) * (size.height * 0.52);
         } else if (t < 0.50) {
           y = baseY - size.height * 0.42;
         } else {
