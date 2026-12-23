@@ -960,7 +960,7 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                             onTap: () => Navigator.push(
                               context,
                               MaterialPageRoute(
-                                builder: (_) => const CareerTracksAdminPage(initialTab: 1),
+                                builder: (_) => const CareerTracksAdminPage(enrollmentsOnly: true),
                               ),
                             ),
                           ),
