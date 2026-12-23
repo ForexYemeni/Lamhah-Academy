@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'interactive_exam_widget.dart';
+import 'structured_lesson_view.dart';
 import 'emergency_nursing_data.dart';
 
 /// الدورة 5: تمريض الطوارئ والفرز والاستجابة الحرجة
@@ -225,7 +226,7 @@ class _EmergencyNursingMasteryPageState
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(color: const Color(0xFFEEF4FC), borderRadius: BorderRadius.circular(13)),
-                  child: Text(m['summary'].toString(), style: const TextStyle(fontSize: 12.6, height: 1.6, color: _navyDark)),
+                  child: StructuredLessonView(text: m['summary'].toString()),
                 ),
                 const SizedBox(height: 10),
                 if (objectives.isNotEmpty) ...[
@@ -243,7 +244,7 @@ class _EmergencyNursingMasteryPageState
                         children: [
                           Text(sec['heading'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _navyBright)),
                           const SizedBox(height: 5),
-                          Text(sec['body'].toString(), style: const TextStyle(fontSize: 12.4, height: 1.6)),
+                          StructuredLessonView(text: sec['body'].toString()),
                         ],
                       ),
                     )),
