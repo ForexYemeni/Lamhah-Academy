@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'dart:math';
 import 'dart:typed_data';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
@@ -32,6 +34,10 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   static const _goldLight = Color(0xFF22D3EE);
 
   final Map<int, int> _answers = {};
+  List<Map<String, dynamic>> _shuffledExam = [];
+  Timer? _examTimer;
+  int _remainingSeconds = 0;
+  DateTime? _cooldownUntil;
   bool _loadingInit = true;
   bool _submitted = false;
   bool _examLocked = false;
@@ -62,7 +68,48 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   @override
   void initState() {
     super.initState();
+    _prepareShuffledExam();
     _loadState();
+  }
+
+  @override
+  void dispose() {
+    _examTimer?.cancel();
+    super.dispose();
+  }
+
+  void _prepareShuffledExam() {
+    final rng = Random();
+    final copy = widget.exam.map((q) {
+      final opts = List<String>.from((q['options'] as List?) ?? const []);
+      final origCorrect = (q['correct_index'] as num?)?.toInt() ?? 0;
+      final indexed = opts.asMap().entries.toList()..shuffle(rng);
+      final newOpts = indexed.map((e) => e.value).toList();
+      final newCorrect = indexed.indexWhere((e) => e.key == origCorrect);
+      return {
+        ...q,
+        'options': newOpts,
+        'correct_index': newCorrect >= 0 ? newCorrect : 0,
+      };
+    }).toList()
+      ..shuffle(rng);
+    _shuffledExam = copy;
+    _remainingSeconds = (_shuffledExam.length * 60).clamp(60, 3600);
+    _examTimer?.cancel();
+    if (_shuffledExam.isNotEmpty) {
+      _examTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted || _submitted || _passedPersisted || _examLocked || _cooldownUntil != null) {
+          return;
+        }
+        if (_remainingSeconds <= 1) {
+          t.cancel();
+          setState(() => _remainingSeconds = 0);
+          _submitExam(forceTimeout: true);
+        } else {
+          setState(() => _remainingSeconds--);
+        }
+      });
+    }
   }
 
   Future<void> _loadState() async {
@@ -83,7 +130,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
       final attRows = await supabase
           .from('interactive_exam_attempts')
-          .select('id, score_pct, passed, locked, certificate_code')
+          .select('id, score_pct, passed, locked, certificate_code, created_at')
           .eq('user_id', uid)
           .eq('course_id', _courseId)
           .order('created_at', ascending: false)
@@ -102,6 +149,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
       if (!mounted) return;
       setState(() {
+        _cooldownUntil = null;
         if (attList.isNotEmpty) {
           final a = attList.first;
           _latestAttemptId = a['id'].toString();
@@ -109,6 +157,15 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
           _passedPersisted = a['passed'] == true;
           _examLocked = a['locked'] == true && !_passedPersisted;
           _certCode = a['certificate_code']?.toString();
+          if (!_passedPersisted && !_examLocked) {
+            final dt = DateTime.tryParse((a['created_at'] ?? '').toString());
+            if (dt != null) {
+              final until = dt.toLocal().add(const Duration(hours: 24));
+              if (until.isAfter(DateTime.now())) {
+                _cooldownUntil = until;
+              }
+            }
+          }
         }
         if (reqList.isNotEmpty) {
           _retakeStatus = (reqList.first['status'] ?? '').toString();
@@ -126,27 +183,29 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     }
   }
 
-  Future<void> _submitExam() async {
-    if (_answers.length < widget.exam.length) {
+  Future<void> _submitExam({bool forceTimeout = false}) async {
+    final activeExam = _shuffledExam.isNotEmpty ? _shuffledExam : widget.exam;
+    if (!forceTimeout && _answers.length < activeExam.length) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
-            'يرجى الإجابة على جميع الأسئلة أولاً (${_answers.length}/${widget.exam.length})',
+            'يرجى الإجابة على جميع الأسئلة أولاً (${_answers.length}/${activeExam.length})',
           ),
         ),
       );
       return;
     }
 
+    _examTimer?.cancel();
     var correctCount = 0;
-    for (var i = 0; i < widget.exam.length; i++) {
+    for (var i = 0; i < activeExam.length; i++) {
       final ans = _answers[i];
-      final corr = (widget.exam[i]['correct_index'] as num?)?.toInt() ?? 0;
+      final corr = (activeExam[i]['correct_index'] as num?)?.toInt() ?? 0;
       if (ans != null && ans == corr) correctCount++;
     }
-    final pct = widget.exam.isEmpty
+    final pct = activeExam.isEmpty
         ? 0
-        : ((correctCount / widget.exam.length) * 100).round();
+        : ((correctCount / activeExam.length) * 100).round();
     final passed = pct >= _passPct;
     final shouldLock = !passed && _retakeFeeYer > 0;
     final code = passed
@@ -811,32 +870,101 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
             ],
           ),
         ),
-        if (_submitted && !_passedPersisted && _retakeFeeYer <= 0)
+        if (_cooldownUntil != null && _cooldownUntil!.isAfter(DateTime.now())) ...[
           Container(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(20),
             margin: const EdgeInsets.only(bottom: 14),
             decoration: BoxDecoration(
-              color: const Color(0xFF991B1B),
-              borderRadius: BorderRadius.circular(16),
+              color: const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: Colors.amber.withValues(alpha: 0.7)),
             ),
-            child: Text(
-              'لم تجتز الاختبار — نتيجتك $_lastScorePct% (شرط النجاح $_passPct% فأعلى). لا تُعرض الإجابات الصحيحة عند الرسوب.',
-              textAlign: TextAlign.center,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 13.5,
-              ),
+            child: Column(
+              children: [
+                const Icon(Icons.lock_clock_rounded, color: Colors.amber, size: 42),
+                const SizedBox(height: 10),
+                const Text(
+                  'فترة مراجعة إلزامية (24 ساعة) — نظام منع التخمين',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Builder(
+                  builder: (_) {
+                    final diff = _cooldownUntil!.difference(DateTime.now());
+                    final hrs = diff.inHours;
+                    final mins = diff.inMinutes.remainder(60);
+                    return Text(
+                      'نتيجتك السابقة $_lastScorePct% (المطلوب $_passPct%). يُرجى مراجعة الدروس ثم إعادة المحاولة بعد: $hrs ساعة و $mins دقيقة.',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white70, fontSize: 13),
+                    );
+                  },
+                ),
+              ],
             ),
           ),
-        for (var i = 0; i < widget.exam.length; i++)
-          Builder(
-            builder: (_) {
-              final q = widget.exam[i];
-              final opts =
-                  List<String>.from((q['options'] as List?) ?? const []);
-              final sel = _answers[i];
-              return Card(
+        ] else ...[
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            margin: const EdgeInsets.only(bottom: 10),
+            decoration: BoxDecoration(
+              color: _remainingSeconds < 120
+                  ? const Color(0xFF991B1B)
+                  : const Color(0xFF0B1120),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF22D3EE).withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.timer_rounded, color: Color(0xFF22D3EE), size: 18),
+                const SizedBox(width: 8),
+                Text(
+                  'الوقت المتبقي: ${(_remainingSeconds ~/ 60).toString().padLeft(2, '0')}:${(_remainingSeconds % 60).toString().padLeft(2, '0')}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
+                const Spacer(),
+                const Text(
+                  'الأسئلة والخيارات مخلوطة عشوائياً 🔒',
+                  style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11),
+                ),
+              ],
+            ),
+          ),
+          if (_submitted && !_passedPersisted && _retakeFeeYer <= 0)
+            Container(
+              padding: const EdgeInsets.all(16),
+              margin: const EdgeInsets.only(bottom: 14),
+              decoration: BoxDecoration(
+                color: const Color(0xFF991B1B),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: Text(
+                'لم تجتز الاختبار — نتيجتك $_lastScorePct% (شرط النجاح $_passPct% فأعلى). لا تُعرض الإجابات الصحيحة عند الرسوب، وتُفتح الإعادة بعد 24 ساعة.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13.5,
+                ),
+              ),
+            ),
+          for (var i = 0; i < (_shuffledExam.isNotEmpty ? _shuffledExam.length : widget.exam.length); i++)
+            Builder(
+              builder: (_) {
+                final q = _shuffledExam.isNotEmpty ? _shuffledExam[i] : widget.exam[i];
+                final opts =
+                    List<String>.from((q['options'] as List?) ?? const []);
+                final sel = _answers[i];
+                return Card(
                 margin: const EdgeInsets.only(bottom: 10),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
@@ -891,10 +1019,14 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
           )
         else
           ElevatedButton.icon(
-            onPressed: () => setState(() {
-              _submitted = false;
-              _answers.clear();
-            }),
+            onPressed: () {
+              setState(() {
+                _submitted = false;
+                _answers.clear();
+              });
+              _prepareShuffledExam();
+              _loadState();
+            },
             style: ElevatedButton.styleFrom(
               backgroundColor: _navyDark,
               foregroundColor: _goldLight,
@@ -902,10 +1034,11 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
             ),
             icon: const Icon(Icons.refresh_rounded),
             label: const Text(
-              'إعادة الاختبار',
+              'تحديث حالة الاختبار',
               style: TextStyle(fontWeight: FontWeight.w900),
             ),
           ),
+        ],
       ],
     );
   }
