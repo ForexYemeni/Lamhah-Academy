@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lamhah_academy/features/interactive_courses/clinical_midwifery_data.dart';
 import 'package:lamhah_academy/features/interactive_courses/clinical_midwifery_assessments_data.dart';
+import 'package:lamhah_academy/features/interactive_courses/midwifery_extra_simulators_data.dart';
 import 'package:lamhah_academy/features/interactive_courses/interactive_exam_widget.dart';
 import 'package:lamhah_academy/features/interactive_courses/structured_lesson_view.dart';
 
@@ -34,6 +35,10 @@ class _ClinicalMidwiferyMasteryPageState
   int _patternIndex = 0;
   String? _activeEvent;
   final Set<String> _appliedResus = {};
+  List<Map<String, dynamic>> get _allCtgPatterns => [
+        ...kMidwiferyCtgPatterns,
+        ...kMidwiferyExtraCtgPatterns,
+      ];
   final Map<int, int> _caseSelected = {};
   int _flashcardIndex = 0;
   bool _showFlashcardBack = false;
@@ -100,7 +105,7 @@ class _ClinicalMidwiferyMasteryPageState
                 const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2),
             tabs: [
               Tab(text: '📚 الوحدات (${kMidwiferyModules.length})'),
-              Tab(text: '💓 محاكي CTG الحي (${kMidwiferyCtgPatterns.length})'),
+              Tab(text: '💓 محاكي CTG الحي (${_allCtgPatterns.length})'),
               Tab(text: '🩺 الطوارئ (${kMidwiferyClinicalCases.length})'),
               Tab(text: '🃏 البطاقات (${kMidwiferyFlashcards.length})'),
               Tab(text: '🏆 الاختبار (${kMidwiferyFinalExam.length})'),
@@ -551,7 +556,8 @@ class _ClinicalMidwiferyMasteryPageState
 
   // ==================== TAB 2: LIVE CTG & LABOR MONITOR SIMULATOR ====================
   Widget _buildCtgSimulatorTab() {
-    final pat = kMidwiferyCtgPatterns[_patternIndex];
+    final patterns = _allCtgPatterns;
+    final pat = patterns[_patternIndex];
     final maternal = pat['maternal'] as Map<String, dynamic>;
     final isStabilized = _appliedResus.length >= 2 &&
         pat['id'] != 'normal' &&
@@ -581,9 +587,9 @@ class _ClinicalMidwiferyMasteryPageState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '📡 CTG & LABOR MONITOR SIMULATOR — اختر نمط التخطيط (10 أنماط):',
-                style: TextStyle(
+              Text(
+                '📡 CTG & LABOR MONITOR SIMULATOR — اختر المحاكاة (${patterns.length} حالة):',
+                style: const TextStyle(
                     color: _goldLight,
                     fontWeight: FontWeight.w900,
                     fontSize: 12.5),
@@ -591,6 +597,7 @@ class _ClinicalMidwiferyMasteryPageState
               const SizedBox(height: 8),
               DropdownButtonFormField<int>(
                 value: _patternIndex,
+                isExpanded: true,
                 dropdownColor: _navyDark,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
@@ -604,10 +611,13 @@ class _ClinicalMidwiferyMasteryPageState
                   ),
                 ),
                 items: List.generate(
-                  kMidwiferyCtgPatterns.length,
+                  patterns.length,
                   (i) => DropdownMenuItem(
                     value: i,
-                    child: Text(kMidwiferyCtgPatterns[i]['name'].toString()),
+                    child: Text(
+                      patterns[i]['name'].toString(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
                   ),
                 ),
                 onChanged: (v) {
@@ -857,6 +867,24 @@ class _ClinicalMidwiferyMasteryPageState
                       color: _navyDark,
                       fontWeight: FontWeight.w900,
                       fontSize: 14)),
+              if ((pat['workup'] ?? '').toString().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('🔬 الفحوصات المطلوبة: ${pat['workup']}',
+                    style: const TextStyle(
+                        color: _navyBright,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                        height: 1.5)),
+              ],
+              if ((pat['medications'] ?? '').toString().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text('💊 الأدوية والجرعات: ${pat['medications']}',
+                    style: const TextStyle(
+                        color: Color(0xFF15803D),
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12.5,
+                        height: 1.5)),
+              ],
               const SizedBox(height: 8),
               Text('🧬 الفيزيولوجيا: ${pat['physiology']}',
                   style: const TextStyle(
