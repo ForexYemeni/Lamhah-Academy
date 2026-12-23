@@ -24,7 +24,7 @@ class InteractiveExamWidget extends StatefulWidget {
 }
 
 class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin, WidgetsBindingObserver {
   @override
   bool get wantKeepAlive => true;
   static const _navyDark = Color(0xFF07162B);
@@ -38,6 +38,10 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   Timer? _examTimer;
   int _remainingSeconds = 0;
   DateTime? _cooldownUntil;
+  bool _examStarted = false;
+  bool _handlingViolation = false;
+  String? _activeAttemptId;
+  String? _failureReason;
   bool _loadingInit = true;
   bool _submitted = false;
   bool _examLocked = false;
@@ -68,17 +72,120 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _prepareShuffledExam();
     _loadState();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _examTimer?.cancel();
     super.dispose();
   }
 
-  void _prepareShuffledExam() {
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_examStarted || _submitted || _passedPersisted || _examLocked || _handlingViolation) {
+      return;
+    }
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached) {
+      _failForCheating('الخروج من شاشة الاختبار أو تبديل التطبيق/التبويب (محاولة غش)');
+    }
+  }
+
+  Future<void> _startStrictExam() async {
+    final uid = supabase.auth.currentUser?.id;
+    _prepareShuffledExam(startTimer: true);
+    String? insertedId;
+    if (uid != null && _courseId.isNotEmpty) {
+      try {
+        final row = await supabase
+            .from('interactive_exam_attempts')
+            .insert({
+              'user_id': uid,
+              'course_id': _courseId,
+              'score_pct': 0,
+              'passed': false,
+              'locked': false,
+              'status': 'in_progress',
+            })
+            .select('id')
+            .single();
+        insertedId = row['id']?.toString();
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    setState(() {
+      _activeAttemptId = insertedId;
+      _examStarted = true;
+      _submitted = false;
+      _failureReason = null;
+      _answers.clear();
+    });
+  }
+
+  Future<void> _failForCheating(String reason) async {
+    if (_handlingViolation || _submitted || _passedPersisted) return;
+    _handlingViolation = true;
+    _examTimer?.cancel();
+    final uid = supabase.auth.currentUser?.id;
+    final shouldLock = _retakeFeeYer > 0;
+    try {
+      if (uid != null && _courseId.isNotEmpty) {
+        if (_activeAttemptId != null) {
+          await supabase
+              .from('interactive_exam_attempts')
+              .update({
+                'score_pct': 0,
+                'passed': false,
+                'locked': shouldLock,
+                'status': 'cheating_violation',
+                'failure_reason': reason,
+              })
+              .eq('id', _activeAttemptId!);
+        } else {
+          final row = await supabase
+              .from('interactive_exam_attempts')
+              .insert({
+                'user_id': uid,
+                'course_id': _courseId,
+                'score_pct': 0,
+                'passed': false,
+                'locked': shouldLock,
+                'status': 'cheating_violation',
+                'failure_reason': reason,
+              })
+              .select('id')
+              .single();
+          _latestAttemptId = row['id']?.toString();
+        }
+        if (_approvedRequestId != null) {
+          await supabase
+              .from('interactive_exam_retake_requests')
+              .update({'used': true})
+              .eq('id', _approvedRequestId!);
+        }
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _examStarted = false;
+      _submitted = true;
+      _passedPersisted = false;
+      _lastScorePct = 0;
+      _examLocked = shouldLock;
+      _failureReason = reason;
+      _latestAttemptId = _activeAttemptId ?? _latestAttemptId;
+      _activeAttemptId = null;
+      _handlingViolation = false;
+    });
+  }
+
+  void _prepareShuffledExam({bool startTimer = false}) {
     final rng = Random();
     final copy = widget.exam.map((q) {
       final opts = List<String>.from((q['options'] as List?) ?? const []);
@@ -98,9 +205,9 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     _shuffledExam = copy;
     _remainingSeconds = (_shuffledExam.length * 60).clamp(60, 3600);
     _examTimer?.cancel();
-    if (_shuffledExam.isNotEmpty) {
+    if (startTimer && _shuffledExam.isNotEmpty) {
       _examTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!mounted || _submitted || _passedPersisted || _examLocked || _cooldownUntil != null) {
+        if (!mounted || !_examStarted || _submitted || _passedPersisted || _examLocked || _cooldownUntil != null) {
           return;
         }
         if (_remainingSeconds <= 1) {
@@ -132,12 +239,36 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
       final attRows = await supabase
           .from('interactive_exam_attempts')
-          .select('id, score_pct, passed, locked, certificate_code, created_at')
+          .select('id, score_pct, passed, locked, certificate_code, created_at, status, failure_reason')
           .eq('user_id', uid)
           .eq('course_id', _courseId)
           .order('created_at', ascending: false)
           .limit(1);
       final attList = List<Map<String, dynamic>>.from(attRows as List);
+
+      // Detect abandoned / refreshed in_progress exam attempt -> auto-fail!
+      if (attList.isNotEmpty && (attList.first['status'] ?? '') == 'in_progress') {
+        final abandonedId = attList.first['id'].toString();
+        const reason = 'إغلاق أو تحديث صفحة الاختبار أثناء الحل (محاولة غش)';
+        final shouldLock = _retakeFeeYer > 0;
+        try {
+          await supabase
+              .from('interactive_exam_attempts')
+              .update({
+                'score_pct': 0,
+                'passed': false,
+                'locked': shouldLock,
+                'status': 'cheating_violation',
+                'failure_reason': reason,
+              })
+              .eq('id', abandonedId);
+          attList[0]['score_pct'] = 0;
+          attList[0]['passed'] = false;
+          attList[0]['locked'] = shouldLock;
+          attList[0]['status'] = 'cheating_violation';
+          attList[0]['failure_reason'] = reason;
+        } catch (_) {}
+      }
 
       final reqRows = await supabase
           .from('interactive_exam_retake_requests')
@@ -159,6 +290,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
           _passedPersisted = a['passed'] == true;
           _examLocked = a['locked'] == true && !_passedPersisted;
           _certCode = a['certificate_code']?.toString();
+          _failureReason = a['failure_reason']?.toString();
           if (!_passedPersisted && !_examLocked) {
             final dt = DateTime.tryParse((a['created_at'] ?? '').toString());
             if (dt != null) {
@@ -215,33 +347,58 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
         : null;
 
     final uid = supabase.auth.currentUser?.id;
+    final failReason = passed
+        ? null
+        : (forceTimeout
+            ? 'انتهاء الوقت المحدد للاختبار'
+            : 'درجة أقل من شرط النجاح ($_passPct%)');
     if (uid != null && _courseId.isNotEmpty) {
       try {
-        final inserted = await supabase
-            .from('interactive_exam_attempts')
-            .insert({
-              'user_id': uid,
-              'course_id': _courseId,
-              'score_pct': pct,
-              'passed': passed,
-              'locked': shouldLock,
-              'certificate_code': code,
-            })
-            .select('id')
-            .single();
-        _latestAttemptId = inserted['id'].toString();
+        if (_activeAttemptId != null) {
+          await supabase
+              .from('interactive_exam_attempts')
+              .update({
+                'score_pct': pct,
+                'passed': passed,
+                'locked': shouldLock,
+                'certificate_code': code,
+                'status': passed ? 'passed' : 'failed',
+                'failure_reason': failReason,
+              })
+              .eq('id', _activeAttemptId!);
+          _latestAttemptId = _activeAttemptId;
+        } else {
+          final inserted = await supabase
+              .from('interactive_exam_attempts')
+              .insert({
+                'user_id': uid,
+                'course_id': _courseId,
+                'score_pct': pct,
+                'passed': passed,
+                'locked': shouldLock,
+                'certificate_code': code,
+                'status': passed ? 'passed' : 'failed',
+                'failure_reason': failReason,
+              })
+              .select('id')
+              .single();
+          _latestAttemptId = inserted['id'].toString();
+        }
       } catch (e) {
-        debugPrint('interactive_exam_attempts insert error: $e');
+        debugPrint('interactive_exam_attempts save error: $e');
       }
     }
 
     if (!mounted) return;
     setState(() {
+      _examStarted = false;
+      _activeAttemptId = null;
       _submitted = true;
       _lastScorePct = pct;
       _passedPersisted = passed;
       _examLocked = shouldLock;
       _certCode = code;
+      _failureReason = failReason;
     });
   }
 
@@ -757,6 +914,26 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                   fontSize: 18,
                 ),
               ),
+              if (_failureReason != null && _failureReason!.trim().isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF991B1B).withValues(alpha: 0.45),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.7)),
+                  ),
+                  child: Text(
+                    '🚫 سبب الرسوب: $_failureReason',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5,
+                    ),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Text(
                 'نتيجتك السابقة: $_lastScorePct% (شرط النجاح وإصدار الشهادة: $_passPct% فأعلى).\nلإعادة فتح الاختبار، يرجى دفع رسوم الإعادة ($_retakeFeeYer ريال) وانتظار موافقة الإدارة.',
@@ -843,8 +1020,117 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
       );
     }
 
-    // 3. ACTIVE EXAM
-    return ListView(
+    // 3. PRE-EXAM STRICT PROCTORING GATE
+    if (!_examStarted &&
+        (_cooldownUntil == null || !_cooldownUntil!.isAfter(DateTime.now()))) {
+      return ListView(
+        padding: const EdgeInsets.fromLTRB(16, 18, 16, 28),
+        children: [
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0B1120), Color(0xFF172554)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: _gold.withValues(alpha: 0.6)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Icon(Icons.shield_rounded, color: Color(0xFF22D3EE), size: 46),
+                const SizedBox(height: 10),
+                const Text(
+                  'الاختبار النهائي المراقَب إلكترونياً 🔒',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 17,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'عدد الأسئلة: ${widget.exam.length} • المدة: ${widget.exam.length} دقيقة • النجاح: $_passPct% فأعلى${_retakeFeeYer > 0 ? ' • رسوم الإعادة: $_retakeFeeYer ريال' : ''}',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.5),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF991B1B).withValues(alpha: 0.35),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.redAccent.withValues(alpha: 0.7)),
+                  ),
+                  child: const Text(
+                    '⚠️ تنبيه صارم — نظام منع الغش:\n'
+                    '• فعّل وضع عدم الإزعاج قبل البدء.\n'
+                    '• أي خروج من التطبيق (زر الهوم) أو تبديل تبويب/تطبيق أو إغلاق/تحديث للصفحة أو رجوع للخلف سيُنهي الاختبار فوراً ويُسجّلك راسباً بسبب الخروج/محاولة الغش.',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.5,
+                      height: 1.55,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: _startStrictExam,
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF06B6D4),
+                    foregroundColor: const Color(0xFF0B1120),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  icon: const Icon(Icons.play_arrow_rounded),
+                  label: const Text(
+                    'أوافق — ابدأ الاختبار الآن 🔒',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    // 4. ACTIVE EXAM (PROTECTED WITH PopScope AGAINST BACK BUTTON)
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop || !_examStarted || _submitted || _passedPersisted) return;
+        final leave = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('⚠️ تحذير: مغادرة الاختبار'),
+            content: const Text(
+              'الخروج الآن سيُنهي الاختبار فوراً ويُسجّلك راسباً بسبب الخروج من الاختبار. هل تريد المغادرة فعلاً؟',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('البقاء وإكمال الاختبار'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('خروج وتسجيل الرسوب', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          ),
+        );
+        if (leave == true) {
+          await _failForCheating('الخروج من الاختبار عبر زر الرجوع أثناء الحل (محاولة غش)');
+        }
+      },
+      child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
         Container(
@@ -1042,6 +1328,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
           ),
         ],
       ],
+      ),
     );
   }
 }
