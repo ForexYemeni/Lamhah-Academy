@@ -50,9 +50,58 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
         'verify_certificate_code',
         params: {'p_code': code},
       );
+      Map<String, dynamic> resultMap =
+          Map<String, dynamic>.from(res as Map);
+
+      if (resultMap['valid'] != true) {
+        try {
+          final icRow = await supabase
+              .from('interactive_exam_attempts')
+              .select(
+                'certificate_code, score_pct, created_at, user_id, interactive_courses(title)',
+              )
+              .eq('certificate_code', code)
+              .eq('passed', true)
+              .maybeSingle();
+          if (icRow != null) {
+            String sName = 'متدرب أكاديمية لمحة';
+            try {
+              final prof = await supabase
+                  .from('profiles')
+                  .select('full_name')
+                  .eq('id', icRow['user_id'].toString())
+                  .maybeSingle();
+              if (prof != null &&
+                  (prof['full_name'] ?? '').toString().trim().isNotEmpty) {
+                sName = prof['full_name'].toString().trim();
+              }
+            } catch (_) {}
+            final rawTitle =
+                ((icRow['interactive_courses'] as Map?)?['title'] ??
+                        'دورة طبية متقدمة')
+                    .toString();
+            final cleanTitle = rawTitle
+                .replaceAll('دورة تفاعلية', '')
+                .replaceAll('التفاعلية', '')
+                .replaceAll('التفاعلي', '')
+                .replaceAll(RegExp(r'\s+'), ' ')
+                .trim();
+            resultMap = {
+              'valid': true,
+              'student_name': sName,
+              'course_title': cleanTitle,
+              'certificate_number': code,
+              'verification_code': code,
+              'issued_at': icRow['created_at']?.toString() ?? '',
+              'score_pct': icRow['score_pct'],
+            };
+          }
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
-        verificationResult = Map<String, dynamic>.from(res as Map);
+        verificationResult = resultMap;
       });
     } catch (_) {
       if (mounted) {
@@ -291,9 +340,54 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
           .eq('student_id', uid)
           .order('issued_at', ascending: false);
 
+      final combined = List<Map<String, dynamic>>.from(rows);
+
+      // Also load passed Interactive Course certificates from interactive_exam_attempts
+      try {
+        final icRows = await supabase
+            .from('interactive_exam_attempts')
+            .select(
+              'id, score_pct, certificate_code, created_at, interactive_courses(title)',
+            )
+            .eq('user_id', uid)
+            .eq('passed', true)
+            .order('created_at', ascending: false);
+
+        final seenCodes = <String>{};
+        for (final r in List<Map<String, dynamic>>.from(icRows as List)) {
+          final code = (r['certificate_code'] ?? '').toString().trim();
+          if (code.isEmpty || seenCodes.contains(code)) continue;
+          seenCodes.add(code);
+          final rawTitle =
+              ((r['interactive_courses'] as Map?)?['title'] ?? 'دورة طبية')
+                  .toString();
+          final cleanTitle = rawTitle
+              .replaceAll('دورة تفاعلية', '')
+              .replaceAll('التفاعلية', '')
+              .replaceAll('التفاعلي', '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
+          combined.add({
+            'id': r['id'],
+            'certificate_number': code,
+            'verification_code': code,
+            'issued_at': r['created_at'],
+            'score_pct': r['score_pct'],
+            'is_interactive': true,
+            'courses': {'title': cleanTitle},
+          });
+        }
+      } catch (_) {}
+
+      combined.sort((a, b) {
+        final da = (a['issued_at'] ?? '').toString();
+        final db = (b['issued_at'] ?? '').toString();
+        return db.compareTo(da);
+      });
+
       if (!mounted) return;
       setState(() {
-        certificates = List<Map<String, dynamic>>.from(rows);
+        certificates = combined;
         loading = false;
       });
     } catch (_) {
