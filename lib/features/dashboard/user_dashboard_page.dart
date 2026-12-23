@@ -3047,7 +3047,7 @@ class _UserDashboardState extends State<UserDashboard> {
         accent: const Color(0xFF0F766E),
         deep: const Color(0xFF0D9488),
         sections: [
-          if (_altAccess?.systemEnabled == true)
+          if (_altAccess != null && _altAccess!.status != 'disabled')
             PremiumSectionData(
               id: 'alt_vip_system',
               title: 'الاشتراك الشامل VIP — الوصول الكامل',
