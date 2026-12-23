@@ -99,6 +99,27 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
         } catch (_) {}
       }
 
+      if (resultMap['valid'] != true) {
+        try {
+          final dipRow = await supabase
+              .from('diploma_certificates')
+              .select('certificate_code, student_name, track_title, average_score, issued_at, hours_count')
+              .eq('certificate_code', code)
+              .maybeSingle();
+          if (dipRow != null) {
+            resultMap = {
+              'valid': true,
+              'student_name': dipRow['student_name']?.toString() ?? 'متدرب أكاديمية لمحة',
+              'course_title': '🎓 ${dipRow['track_title'] ?? 'دبلوم مهني معتمد'} (${dipRow['hours_count'] ?? 40} ساعة)',
+              'certificate_number': code,
+              'verification_code': code,
+              'issued_at': dipRow['issued_at']?.toString() ?? '',
+              'score_pct': dipRow['average_score'],
+            };
+          }
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
         verificationResult = resultMap;

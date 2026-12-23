@@ -1,0 +1,520 @@
+import 'package:flutter/material.dart';
+import '../../core/supabase_client.dart';
+
+class CareerTracksAdminPage extends StatefulWidget {
+  final int initialTab;
+  const CareerTracksAdminPage({super.key, this.initialTab = 0});
+
+  @override
+  State<CareerTracksAdminPage> createState() => _CareerTracksAdminPageState();
+}
+
+class _CareerTracksAdminPageState extends State<CareerTracksAdminPage> with SingleTickerProviderStateMixin {
+  late TabController _tabCtrl;
+  bool _loading = true;
+  List<Map<String, dynamic>> _tracks = [];
+  List<Map<String, dynamic>> _allCourses = [];
+  Map<String, List<String>> _trackCourseIds = {};
+  List<Map<String, dynamic>> _enrollments = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this, initialIndex: widget.initialTab.clamp(0, 1));
+    _load();
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    try {
+      final tracksRes = await supabase.from('career_tracks').select('*').order('sort_order', ascending: true);
+      final coursesRes = await supabase.from('interactive_courses').select('id, title, price_yer, is_paid').order('sort_order', ascending: true);
+      final linksRes = await supabase.from('career_track_courses').select('track_id, course_id, step_order').order('step_order', ascending: true);
+      final enrRes = await supabase
+          .from('career_track_enrollments')
+          .select('*, career_tracks(title), profiles:user_id(full_name, email)')
+          .order('created_at', ascending: false);
+
+      final map = <String, List<String>>{};
+      for (final l in List<Map<String, dynamic>>.from(linksRes)) {
+        final tid = l['track_id'].toString();
+        map.putIfAbsent(tid, () => []).add(l['course_id'].toString());
+      }
+
+      if (mounted) {
+        setState(() {
+          _tracks = List<Map<String, dynamic>>.from(tracksRes);
+          _allCourses = List<Map<String, dynamic>>.from(coursesRes);
+          _trackCourseIds = map;
+          _enrollments = List<Map<String, dynamic>>.from(enrRes);
+          _loading = false;
+        });
+      }
+    } catch (e) {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _openTrackEditor({Map<String, dynamic>? existing}) async {
+    final isEdit = existing != null;
+    final titleCtrl = TextEditingController(text: existing?['title']?.toString() ?? '');
+    final subtitleCtrl = TextEditingController(text: existing?['subtitle']?.toString() ?? '');
+    final descCtrl = TextEditingController(text: existing?['description']?.toString() ?? '');
+    final slugCtrl = TextEditingController(text: existing?['slug']?.toString() ?? 'diploma-${DateTime.now().millisecondsSinceEpoch}');
+    final badgeCtrl = TextEditingController(text: existing?['badge_label']?.toString() ?? 'دبلوم مهني معتمد 🎓');
+    final discountCtrl = TextEditingController(text: existing?['discount_label']?.toString() ?? 'وفّر 35% ✨');
+    final priceYerCtrl = TextEditingController(text: (existing?['price_yer'] ?? 9000).toString());
+    final origYerCtrl = TextEditingController(text: (existing?['original_price_yer'] ?? 14000).toString());
+    final priceUsdCtrl = TextEditingController(text: (existing?['price_usd'] ?? 17).toString());
+    final hoursCtrl = TextEditingController(text: (existing?['hours_count'] ?? 50).toString());
+    final sortCtrl = TextEditingController(text: (existing?['sort_order'] ?? (_tracks.length + 1)).toString());
+    bool isPublished = existing?['is_published'] ?? true;
+    final selectedCourseIds = List<String>.from(existing != null ? (_trackCourseIds[existing['id'].toString()] ?? []) : []);
+    bool saving = false;
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF111827),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(18, 18, 18, MediaQuery.of(ctx).viewInsets.bottom + 24),
+            child: SizedBox(
+              height: MediaQuery.of(ctx).size.height * 0.85,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    isEdit ? 'تعديل الدبلوم ودوراته' : 'إضافة دبلوم مهني جديد',
+                    style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  const SizedBox(height: 12),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        _field(titleCtrl, 'عنوان الدبلوم (بالعربية)'),
+                        _field(subtitleCtrl, 'العنوان الفرعي (بالإنجليزية)'),
+                        _field(descCtrl, 'الوصف التفصيلي', maxLines: 3),
+                        if (!isEdit) _field(slugCtrl, 'الرابط المختصر (slug)'),
+                        Row(
+                          children: [
+                            Expanded(child: _field(priceYerCtrl, 'السعر بالريال', isNumber: true)),
+                            const SizedBox(width: 10),
+                            Expanded(child: _field(origYerCtrl, 'السعر قبل الخصم', isNumber: true)),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(child: _field(priceUsdCtrl, 'السعر بالدولار', isNumber: true)),
+                            const SizedBox(width: 10),
+                            Expanded(child: _field(hoursCtrl, 'عدد الساعات', isNumber: true)),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(child: _field(badgeCtrl, 'الشارة (Badge)')),
+                            const SizedBox(width: 10),
+                            Expanded(child: _field(discountCtrl, 'نص الخصم')),
+                          ],
+                        ),
+                        Row(
+                          children: [
+                            Expanded(child: _field(sortCtrl, 'الترتيب', isNumber: true)),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SwitchListTile(
+                                value: isPublished,
+                                onChanged: (v) => setSheet(() => isPublished = v),
+                                title: const Text('منشور', style: TextStyle(color: Colors.white, fontSize: 13)),
+                                activeColor: const Color(0xFF22D3EE),
+                                contentPadding: EdgeInsets.zero,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Text(
+                          'اختر الدورات المضمّنة في الدبلوم (${selectedCourseIds.length} مختارة):',
+                          style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w800),
+                        ),
+                        const SizedBox(height: 6),
+                        ..._allCourses.map((c) {
+                          final cid = c['id'].toString();
+                          final checked = selectedCourseIds.contains(cid);
+                          return CheckboxListTile(
+                            value: checked,
+                            onChanged: (v) {
+                              setSheet(() {
+                                if (v == true) {
+                                  if (!selectedCourseIds.contains(cid)) selectedCourseIds.add(cid);
+                                } else {
+                                  selectedCourseIds.remove(cid);
+                                }
+                              });
+                            },
+                            title: Text((c['title'] ?? '').toString(), style: const TextStyle(color: Colors.white, fontSize: 13)),
+                            activeColor: const Color(0xFF22D3EE),
+                            checkColor: const Color(0xFF0B1120),
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              if (titleCtrl.text.trim().isEmpty) return;
+                              setSheet(() => saving = true);
+                              try {
+                                final payload = {
+                                  'title': titleCtrl.text.trim(),
+                                  'subtitle': subtitleCtrl.text.trim(),
+                                  'description': descCtrl.text.trim(),
+                                  'badge_label': badgeCtrl.text.trim(),
+                                  'discount_label': discountCtrl.text.trim(),
+                                  'price_yer': int.tryParse(priceYerCtrl.text.trim()) ?? 0,
+                                  'original_price_yer': int.tryParse(origYerCtrl.text.trim()) ?? 0,
+                                  'price_usd': double.tryParse(priceUsdCtrl.text.trim()) ?? 0,
+                                  'hours_count': int.tryParse(hoursCtrl.text.trim()) ?? 40,
+                                  'sort_order': int.tryParse(sortCtrl.text.trim()) ?? 1,
+                                  'is_published': isPublished,
+                                  'updated_at': DateTime.now().toIso8601String(),
+                                };
+                                String trackId;
+                                if (isEdit) {
+                                  trackId = existing['id'].toString();
+                                  await supabase.from('career_tracks').update(payload).eq('id', trackId);
+                                } else {
+                                  payload['slug'] = slugCtrl.text.trim();
+                                  final ins = await supabase.from('career_tracks').insert(payload).select('id').single();
+                                  trackId = ins['id'].toString();
+                                }
+                                // Replace linked courses
+                                await supabase.from('career_track_courses').delete().eq('track_id', trackId);
+                                if (selectedCourseIds.isNotEmpty) {
+                                  final rows = selectedCourseIds.asMap().entries.map((e) => {
+                                        'track_id': trackId,
+                                        'course_id': e.value,
+                                        'step_order': e.key + 1,
+                                      }).toList();
+                                  await supabase.from('career_track_courses').insert(rows);
+                                }
+                                if (ctx.mounted) Navigator.pop(ctx);
+                                _load();
+                              } catch (e) {
+                                setSheet(() => saving = false);
+                                if (ctx.mounted) {
+                                  ScaffoldMessenger.of(ctx).showSnackBar(
+                                    SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.redAccent),
+                                  );
+                                }
+                              }
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF22D3EE),
+                        foregroundColor: const Color(0xFF0B1120),
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text(saving ? 'جاري الحفظ...' : 'حفظ الدبلوم والدورات ✅', style: const TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _field(TextEditingController c, String label, {int maxLines = 1, bool isNumber = false}) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TextField(
+        controller: c,
+        maxLines: maxLines,
+        keyboardType: isNumber ? TextInputType.number : TextInputType.text,
+        style: const TextStyle(color: Colors.white, fontSize: 13.5),
+        decoration: InputDecoration(
+          labelText: label,
+          labelStyle: const TextStyle(color: Colors.white60, fontSize: 12.5),
+          filled: true,
+          fillColor: const Color(0xFF1F2937),
+          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _updateEnrollmentStatus(String id, String status, {String? note}) async {
+    try {
+      await supabase.from('career_track_enrollments').update({
+        'status': status,
+        'admin_note': note,
+        'reviewed_at': DateTime.now().toIso8601String(),
+      }).eq('id', id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(status == 'approved'
+                ? '✅ تمت الموافقة وفتح جميع دورات الدبلوم تلقائياً + إرسال إشعار للطالب!'
+                : 'تم رفض الطلب وإشعار الطالب.'),
+            backgroundColor: status == 'approved' ? const Color(0xFF10B981) : Colors.orange,
+          ),
+        );
+      }
+      _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.redAccent));
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pendingCount = _enrollments.where((e) => e['status'] == 'pending').length;
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B1120),
+        appBar: AppBar(
+          backgroundColor: const Color(0xFF0B1120),
+          foregroundColor: Colors.white,
+          title: const Text('إدارة الدبلومات ومسارات التخصص', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+          bottom: TabBar(
+            controller: _tabCtrl,
+            indicatorColor: const Color(0xFF22D3EE),
+            labelColor: const Color(0xFF22D3EE),
+            unselectedLabelColor: Colors.white60,
+            tabs: [
+              Tab(text: 'الدبلومات (${_tracks.length})'),
+              Tab(text: 'طلبات الاشتراك ($pendingCount جديد)'),
+            ],
+          ),
+        ),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () => _openTrackEditor(),
+          backgroundColor: const Color(0xFF22D3EE),
+          foregroundColor: const Color(0xFF0B1120),
+          icon: const Icon(Icons.add_rounded),
+          label: const Text('إضافة دبلوم', style: TextStyle(fontWeight: FontWeight.w900)),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE)))
+            : TabBarView(
+                controller: _tabCtrl,
+                children: [
+                  _buildTracksList(),
+                  _buildEnrollmentsList(),
+                ],
+              ),
+      ),
+    );
+  }
+
+  Widget _buildTracksList() {
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+        itemCount: _tracks.length,
+        itemBuilder: (_, i) {
+          final t = _tracks[i];
+          final id = t['id'].toString();
+          final count = (_trackCourseIds[id] ?? []).length;
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111827),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white12),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        (t['title'] ?? '').toString(),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 15),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (t['is_published'] == true ? const Color(0xFF10B981) : Colors.grey).withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        t['is_published'] == true ? 'منشور' : 'مخفي',
+                        style: TextStyle(
+                          color: t['is_published'] == true ? const Color(0xFF34D399) : Colors.white54,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '$count دورات • ${t['price_yer']} ريال (قبل الخصم: ${t['original_price_yer']}) • ${t['hours_count']} ساعة',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12.5),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: () => _openTrackEditor(existing: t),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF22D3EE),
+                        side: const BorderSide(color: Color(0xFF22D3EE)),
+                      ),
+                      icon: const Icon(Icons.edit_rounded, size: 16),
+                      label: const Text('تعديل الدبلوم والدورات'),
+                    ),
+                    const Spacer(),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent),
+                      onPressed: () async {
+                        await supabase.from('career_tracks').delete().eq('id', id);
+                        _load();
+                      },
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildEnrollmentsList() {
+    if (_enrollments.isEmpty) {
+      return const Center(
+        child: Text('لا توجد طلبات اشتراك دبلومات حتى الآن.', style: TextStyle(color: Colors.white60)),
+      );
+    }
+    return RefreshIndicator(
+      onRefresh: _load,
+      child: ListView.builder(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 90),
+        itemCount: _enrollments.length,
+        itemBuilder: (_, i) {
+          final e = _enrollments[i];
+          final status = (e['status'] ?? 'pending').toString();
+          final trackTitle = (e['career_tracks'] is Map) ? e['career_tracks']['title']?.toString() ?? '' : '';
+          final prof = (e['profiles'] is Map) ? e['profiles'] : null;
+          final studentName = prof?['full_name']?.toString() ?? prof?['email']?.toString() ?? 'طالب';
+          final receipt = (e['receipt_url'] ?? '').toString();
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF111827),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: status == 'pending'
+                    ? Colors.amber.withOpacity(0.5)
+                    : status == 'approved'
+                        ? const Color(0xFF10B981).withOpacity(0.4)
+                        : Colors.redAccent.withOpacity(0.4),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(studentName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800)),
+                    ),
+                    Text(
+                      status == 'approved' ? '✅ مفعّل' : status == 'rejected' ? '❌ مرفوض' : '⏳ قيد المراجعة',
+                      style: TextStyle(
+                        color: status == 'approved'
+                            ? const Color(0xFF34D399)
+                            : status == 'rejected'
+                                ? Colors.redAccent
+                                : Colors.amber,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text('الدبلوم: $trackTitle', style: const TextStyle(color: Color(0xFF22D3EE), fontSize: 13)),
+                Text(
+                  'المبلغ: ${e['amount_yer']} ريال • الطريقة: ${e['payment_method_name'] ?? '-'}',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                if (receipt.startsWith('http')) ...[
+                  const SizedBox(height: 8),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Image.network(receipt, height: 140, width: double.infinity, fit: BoxFit.cover),
+                  ),
+                ] else if (receipt.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text('مرجع/ملاحظة الإيصال: $receipt', style: const TextStyle(color: Colors.white60, fontSize: 12)),
+                ],
+                if (status == 'pending') ...[
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () => _updateEnrollmentStatus(e['id'].toString(), 'approved'),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFF10B981),
+                            foregroundColor: Colors.white,
+                          ),
+                          icon: const Icon(Icons.check_circle_rounded, size: 17),
+                          label: const Text('موافقة وفتح كل الدورات ✅', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      OutlinedButton(
+                        onPressed: () => _updateEnrollmentStatus(e['id'].toString(), 'rejected'),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: Colors.redAccent,
+                          side: const BorderSide(color: Colors.redAccent),
+                        ),
+                        child: const Text('رفض'),
+                      ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
