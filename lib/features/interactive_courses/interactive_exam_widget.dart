@@ -1130,7 +1130,8 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
           await _failForCheating('الخروج من الاختبار عبر زر الرجوع أثناء الحل (محاولة غش)');
         }
       },
-      child: ListView(
+      child: SelectionContainer.disabled(
+        child: ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
         Container(
