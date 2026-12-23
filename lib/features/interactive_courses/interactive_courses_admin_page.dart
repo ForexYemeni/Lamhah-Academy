@@ -15,6 +15,7 @@ import 'nursing_daily_practice_page.dart';
 import 'medication_admin_mastery_page.dart';
 import 'iv_therapy_mastery_page.dart';
 import 'patient_assessment_mastery_page.dart';
+import 'emergency_nursing_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -292,6 +293,10 @@ class _InteractiveCoursesSectionWidgetState
                                                   )
                                             : builtIn == 'patient_assessment'
                                                 ? PatientAssessmentMasteryPage(
+                                                    course: c,
+                                                  )
+                                            : builtIn == 'nursing_emergency_response'
+                                                ? EmergencyNursingMasteryPage(
                                                     course: c,
                                                   )
                                             : isNursingBuiltInCourse(builtIn)
