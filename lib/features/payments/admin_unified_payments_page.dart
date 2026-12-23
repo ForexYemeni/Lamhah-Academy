@@ -211,8 +211,10 @@ class _AdminUnifiedPaymentsHubPageState
               amountLabel: '$amt $cur',
               status: _normStatus((r['status'] ?? 'pending').toString()),
               createdAt: r['created_at']?.toString() ?? '',
-              receiptUrl: '',
-              note: (r['rejection_reason'] ?? '').toString(),
+              receiptUrl: (r['receipt_path'] ?? r['receipt_url'] ?? '').toString(),
+              note: [r['payment_method_name'], r['rejection_reason']]
+                  .where((e) => e != null && e.toString().trim().isNotEmpty)
+                  .join(' • '),
             ));
           }
         } catch (_) {}
@@ -241,7 +243,7 @@ class _AdminUnifiedPaymentsHubPageState
               status: _normStatus((r['status'] ?? 'pending').toString()),
               createdAt: r['created_at']?.toString() ?? '',
               receiptUrl: (r['receipt_url'] ?? '').toString(),
-              note: '',
+              note: (r['payment_method_name'] ?? '').toString(),
             ));
           }
         } catch (_) {}
@@ -349,7 +351,7 @@ class _AdminUnifiedPaymentsHubPageState
         try {
           final rows = await supabase
               .from('interactive_course_enrollments')
-              .select('id, user_id, course_id, amount_usd, payment_method, receipt_url, notes, status, created_at, interactive_courses(title)')
+              .select('id, user_id, course_id, amount_usd, payment_method_name, receipt_url, status, created_at, interactive_courses(title)')
               .order('created_at', ascending: false)
               .limit(100);
           for (final r in List<Map<String, dynamic>>.from(rows as List)) {
@@ -369,7 +371,7 @@ class _AdminUnifiedPaymentsHubPageState
               status: _normStatus((r['status'] ?? 'pending').toString()),
               createdAt: r['created_at']?.toString() ?? '',
               receiptUrl: (r['receipt_url'] ?? '').toString(),
-              note: '${r['payment_method'] ?? ''} ${r['notes'] ?? ''}'.trim(),
+              note: (r['payment_method_name'] ?? '').toString().trim(),
             ));
           }
         } catch (_) {}
