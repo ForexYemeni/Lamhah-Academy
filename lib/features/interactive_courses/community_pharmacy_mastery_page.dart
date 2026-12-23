@@ -74,7 +74,7 @@ class _CommunityPharmacyMasteryPageState
             unselectedLabelColor: Colors.white70,
             labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
             tabs: const [
-              Tab(icon: Icon(Icons.menu_book_rounded, size: 18), text: 'المنهج (20 درساً)'),
+              Tab(icon: Icon(Icons.menu_book_rounded, size: 18), text: 'المنهج (34 درساً)'),
               Tab(icon: Icon(Icons.local_pharmacy_rounded, size: 18), text: 'محاكي الكاونتر'),
               Tab(icon: Icon(Icons.medical_services_rounded, size: 18), text: 'الحالات السريرية'),
               Tab(icon: Icon(Icons.style_rounded, size: 18), text: 'البطاقات الذكية'),
@@ -120,7 +120,7 @@ class _CommunityPharmacyMasteryPageState
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   const Text(
-                    '💊 تقدمك في الصيدلة المجتمعية (10 وحدات • 20 درساً)',
+                    '💊 تقدمك في الصيدلة المجتمعية (17 وحدة • 34 درساً)',
                     style: TextStyle(color: _cyanLight, fontWeight: FontWeight.w900, fontSize: 13),
                   ),
                   Text(
