@@ -16,7 +16,7 @@ import 'drug_interactions_mastery_page.dart' deferred as _drug_inter;
 import 'clinical_toxicology_mastery_page.dart' deferred as _toxicology;
 import 'community_pharmacy_mastery_page.dart' deferred as _comm_pharm;
 import 'ecg_mastery_page.dart' deferred as _ecg;
-import 'interactive_courses_admin_page.dart' deferred as _dynamic_course;
+import 'interactive_courses_admin_page.dart';
 
 /// Central deferred-loading router for all interactive courses.
 /// Splits the 18 built-in interactive course pages into separate JS chunks
@@ -137,15 +137,13 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
       await _nursing_data.loadLibrary();
       if (_nursing_data.isNursingBuiltInCourse(builtIn)) {
         await _nursing_mastery.loadLibrary();
-      } else {
-        await _dynamic_course.loadLibrary();
       }
     },
     builder: () {
       if (_nursing_data.isNursingBuiltInCourse(builtIn)) {
         return _nursing_mastery.NursingMasteryInteractivePage(course: ic);
       }
-      return _dynamic_course.DynamicInteractiveCoursePage(course: ic);
+      return DynamicInteractiveCoursePage(course: ic);
     },
   );
 }
