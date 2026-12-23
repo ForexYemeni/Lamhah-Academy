@@ -6,6 +6,7 @@ import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'structured_lesson_view.dart';
 import 'ecg_mastery_modules_data.dart';
+import 'interactive_exam_widget.dart';
 
 /// Interactive Course #1: ECG Mastery (إتقان قراءة تخطيط القلب التفاعلي)
 /// Goes far beyond static text:
@@ -28,6 +29,12 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
   FeatureAccessState _access = const FeatureAccessState();
   bool _courseIsPaid = false;
   double _coursePriceUsd = 0;
+  Map<String, dynamic> _courseRow = {
+    'id': '56ca936a-804b-45c1-aaa2-ef62e2b4aad9',
+    'title': 'إتقان قراءة تخطيط القلب (ECG Mastery)',
+    'pass_percentage': 70,
+    'retake_fee_yer': 500,
+  };
 
   // Tab 2: Selected rhythm
   int _selectedRhythmIdx = 0;
@@ -432,13 +439,20 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
     final acc = await FeatureAccessService.load();
     bool coursePaid = false;
     double courseUsd = 0;
+    Map<String, dynamic> fetchedCourse = {
+      'id': '56ca936a-804b-45c1-aaa2-ef62e2b4aad9',
+      'title': 'إتقان قراءة تخطيط القلب (ECG Mastery)',
+      'pass_percentage': 70,
+      'retake_fee_yer': 500,
+    };
     try {
       final row = await supabase
           .from('interactive_courses')
-          .select('is_paid, price_usd')
+          .select('id, title, is_paid, price_usd, pass_percentage, retake_fee_yer')
           .eq('slug', 'ecg-mastery')
           .maybeSingle();
       if (row != null) {
+        fetchedCourse = Map<String, dynamic>.from(row);
         coursePaid = row['is_paid'] == true;
         courseUsd = double.tryParse('${row['price_usd'] ?? 0}') ?? 0;
       }
@@ -446,6 +460,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
     if (!mounted) return;
     setState(() {
       _access = acc;
+      _courseRow = fetchedCourse;
       _courseIsPaid = coursePaid;
       _coursePriceUsd = courseUsd;
       _loadingAccess = false;
@@ -1412,6 +1427,22 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
 
   // ==================== TAB 5: COMPREHENSIVE 15-QUESTION FINAL EXAM ====================
   Widget _buildFinalExamTab() {
+    final mappedExam = _finalExamQuestions
+        .map((q) => {
+              'question': q.question,
+              'options': q.options,
+              'correct_index': q.correctIndex,
+              'explanation': q.explanation,
+            })
+        .toList();
+    return InteractiveExamWidget(
+      course: _courseRow,
+      exam: mappedExam,
+    );
+  }
+
+  // Legacy exam helper kept unused for reference
+  Widget _buildLegacyFinalExamTab() {
     final total = _finalExamQuestions.length;
     if (_examFinished) {
       int correct = 0;
