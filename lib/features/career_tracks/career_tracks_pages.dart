@@ -586,12 +586,12 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
         try {
           final attempts = await supabase
               .from('interactive_exam_attempts')
-              .select('course_id, percentage, passed')
+              .select('course_id, score_pct, passed')
               .eq('user_id', uid)
               .eq('passed', true);
           for (final a in List<Map<String, dynamic>>.from(attempts)) {
             final cid = a['course_id'].toString();
-            final pct = (a['percentage'] as num?)?.toDouble() ?? 0;
+            final pct = (a['score_pct'] as num?)?.toDouble() ?? 0;
             if (!bestScores.containsKey(cid) || pct > bestScores[cid]!) {
               bestScores[cid] = pct;
             }
@@ -629,46 +629,19 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
     if (user == null || _track == null) return;
     setState(() => _issuingCert = true);
     try {
-      String studentName = user.email?.split('@').first ?? 'طالب لمحة';
-      try {
-        final prof = await supabase
-            .from('profiles')
-            .select('full_name')
-            .eq('id', user.id)
-            .maybeSingle();
-        if (prof != null && (prof['full_name'] ?? '').toString().trim().isNotEmpty) {
-          studentName = prof['full_name'].toString().trim();
-        }
-      } catch (_) {}
-
-      final scores = _courses.map((c) => _bestScores[c['id'].toString()] ?? 0.0).toList();
-      final avg = scores.isEmpty ? 0.0 : scores.reduce((a, b) => a + b) / scores.length;
-      final rand = Random();
-      final code = 'LAMHAH-DIP-${100000 + rand.nextInt(899999)}';
-
-      final inserted = await supabase
-          .from('diploma_certificates')
-          .insert({
-            'user_id': user.id,
-            'track_id': widget.trackId,
-            'student_name': studentName,
-            'track_title': _track!['title'].toString(),
-            'certificate_code': code,
-            'average_score': double.parse(avg.toStringAsFixed(1)),
-            'completed_courses_count': _courses.length,
-            'hours_count': (_track!['hours_count'] as num?)?.toInt() ?? 40,
-          })
-          .select()
-          .single();
-
+      final res = await supabase.rpc(
+        'issue_diploma_certificate',
+        params: {'p_track_id': widget.trackId},
+      );
+      final issued = Map<String, dynamic>.from(res as Map);
       if (mounted) {
         setState(() {
-          _diplomaCert = inserted;
+          _diplomaCert = issued;
           _issuingCert = false;
         });
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('🎉 تم إصدار شهادة الدبلوم المجمّعة بنجاح!'),
+            content: Text('🎉 تم إصدار شهادة الدبلوم المجمّعة الموثّقة من السيرفر بنجاح!'),
             backgroundColor: Color(0xFF10B981),
           ),
         );
