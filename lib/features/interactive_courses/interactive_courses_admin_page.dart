@@ -6,24 +6,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
-import 'anesthesia_pharmacology_mastery_page.dart';
 import 'interactive_exam_widget.dart';
-import 'cpr_mastery_page.dart';
-import 'antibiotics_mastery_page.dart';
-import 'nursing_mastery_page.dart';
-import 'nursing_courses_data.dart';
-import 'nursing_daily_practice_page.dart';
-import 'medication_admin_mastery_page.dart';
-import 'iv_therapy_mastery_page.dart';
-import 'patient_assessment_mastery_page.dart';
-import 'emergency_nursing_mastery_page.dart';
-import 'icu_ventilation_mastery_page.dart';
-import 'clinical_midwifery_mastery_page.dart';
-import 'infectious_diseases_mastery_page.dart';
-import 'drug_interactions_mastery_page.dart';
-import 'clinical_toxicology_mastery_page.dart';
-import 'community_pharmacy_mastery_page.dart';
-import 'ecg_mastery_page.dart';
+import 'deferred_course_router.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 
@@ -274,69 +258,8 @@ class _InteractiveCoursesSectionWidgetState
                         final builtIn = (c['built_in_key'] ?? '').toString();
                         Navigator.of(context).push(
                           MaterialPageRoute(
-                            builder: (_) => builtIn == 'ecg_mastery'
-                                ? const EcgMasteryInteractivePage()
-                                : builtIn == 'anesthesia_pharmacology_mastery'
-                                    ? AnesthesiaPharmacologyMasteryPage(
-                                        course: c,
-                                      )
-                                    : builtIn == 'cpr_mastery'
-                                        ? CprMasteryInteractivePage(course: c)
-                                        : builtIn == 'antibiotics_mastery'
-                                            ? AntibioticsMasteryInteractivePage(
-                                                course: c,
-                                              )
-                                            : builtIn == 'nursing_daily_practice'
-                                                ? NursingDailyPracticeMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'medication_administration'
-                                                ? MedicationAdminMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'iv_therapy_mastery'
-                                                ? IvTherapyMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'patient_assessment'
-                                                ? PatientAssessmentMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'nursing_emergency_response'
-                                                ? EmergencyNursingMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'icu_nursing_monitoring_ventilation'
-                                                ? IcuVentilationMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'clinical_midwifery_mastery'
-                                                ? ClinicalMidwiferyMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'clinical_infectious_diseases_mastery'
-                                                ? InfectiousDiseasesMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'clinical_drug_interactions_mastery'
-                                                ? DrugInteractionsMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'clinical_toxicology_mastery'
-                                                ? ClinicalToxicologyMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : builtIn == 'community_pharmacy_mastery'
-                                                ? CommunityPharmacyMasteryPage(
-                                                    course: c,
-                                                  )
-                                            : isNursingBuiltInCourse(builtIn)
-                                                ? NursingMasteryInteractivePage(
-                                                    course: c,
-                                                  )
-                                                : DynamicInteractiveCoursePage(
-                                                    course: c,
-                                                  ),
+                            builder: (_) =>
+                                buildDeferredInteractiveCoursePage(c),
                           ),
                         );
                       },
@@ -858,9 +781,7 @@ class _AdminInteractiveCoursesManagerPageState
                     OutlinedButton.icon(
                       onPressed: () => Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => builtIn == 'ecg_mastery'
-                              ? const EcgMasteryInteractivePage()
-                              : DynamicInteractiveCoursePage(course: c),
+                          builder: (_) => buildDeferredInteractiveCoursePage(c),
                         ),
                       ),
                       icon: const Icon(Icons.visibility_rounded, size: 17),
