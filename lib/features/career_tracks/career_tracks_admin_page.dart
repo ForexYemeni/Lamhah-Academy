@@ -568,6 +568,27 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
     );
   }
 
+  InputDecoration _darkFieldDeco(String label) => InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: Color(0xFF94A3B8), fontSize: 12.5),
+        floatingLabelStyle: const TextStyle(
+          color: Color(0xFF22D3EE),
+          fontWeight: FontWeight.w800,
+          fontSize: 13,
+        ),
+        filled: true,
+        fillColor: const Color(0xFF1E293B),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.14)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: Color(0xFF22D3EE), width: 1.5),
+        ),
+      );
+
   Future<void> _openCapstoneManager(Map<String, dynamic> track) async {
     bool enabled = track['capstone_enabled'] != false;
     final countCtrl = TextEditingController(
@@ -614,11 +635,8 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                   TextField(
                     controller: qCtrl,
                     maxLines: 3,
-                    style: const TextStyle(color: Colors.white),
-                    decoration: const InputDecoration(
-                      labelText: 'نص السؤال',
-                      labelStyle: TextStyle(color: Colors.white70),
-                    ),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    decoration: _darkFieldDeco('نص السؤال'),
                   ),
                   const SizedBox(height: 8),
                   if (isTrueFalse) ...[
@@ -729,63 +747,54 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                 const SizedBox(height: 10),
                 SwitchListTile(
                   value: enabled,
+                  activeThumbColor: const Color(0xFF22D3EE),
                   onChanged: (v) => setSheet(() => enabled = v),
+                  contentPadding: EdgeInsets.zero,
                   title: const Text(
                     'تفعيل الاختبار الشامل النهائي للدبلوم',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                   ),
                 ),
+                const SizedBox(height: 10),
                 Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: countCtrl,
                         keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: 'عدد الأسئلة (حتى 100)',
-                          labelStyle: TextStyle(color: Colors.white70),
-                        ),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                        decoration: _darkFieldDeco('عدد الأسئلة (حتى 100)'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: TextField(
                         controller: passCtrl,
                         keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: 'نسبة النجاح (%)',
-                          labelStyle: TextStyle(color: Colors.white70),
-                        ),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                        decoration: _darkFieldDeco('نسبة النجاح (%)'),
                       ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Row(
                   children: [
                     Expanded(
                       child: TextField(
                         controller: durCtrl,
                         keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: 'الوقت (بالدقائق)',
-                          labelStyle: TextStyle(color: Colors.white70),
-                        ),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                        decoration: _darkFieldDeco('الوقت (بالدقائق)'),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: TextField(
                         controller: feeCtrl,
                         keyboardType: TextInputType.number,
-                        style: const TextStyle(color: Colors.white),
-                        decoration: const InputDecoration(
-                          labelText: 'رسوم الإعادة (ريال)',
-                          labelStyle: TextStyle(color: Colors.white70),
-                        ),
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                        decoration: _darkFieldDeco('رسوم الإعادة (ريال)'),
                       ),
                     ),
                   ],
