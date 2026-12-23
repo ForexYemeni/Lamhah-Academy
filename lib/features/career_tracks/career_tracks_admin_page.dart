@@ -747,11 +747,78 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                   style: const TextStyle(color: Colors.white70, fontSize: 12),
                 ),
                 if (receipt.startsWith('http')) ...[
-                  const SizedBox(height: 8),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Image.network(receipt,
-                        height: 140, width: double.infinity, fit: BoxFit.cover),
+                  const SizedBox(height: 10),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => showDialog(
+                      context: context,
+                      builder: (_) => Dialog(
+                        backgroundColor: const Color(0xFF0B1120),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: InteractiveViewer(
+                                  child: Image.network(receipt, fit: BoxFit.contain),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              TextButton(
+                                onPressed: () => Navigator.pop(context),
+                                child: const Text('إغلاق', style: TextStyle(color: Color(0xFF22D3EE))),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F172A),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF22D3EE).withOpacity(0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              receipt,
+                              height: 62,
+                              width: 62,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'صورة إيصال التحويل المرفقة',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'اضغط للمعاينة بالحجم الكامل',
+                                  style: TextStyle(color: Color(0xFF22D3EE), fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Icon(Icons.zoom_in_rounded, color: Color(0xFF22D3EE), size: 20),
+                        ],
+                      ),
+                    ),
                   ),
                 ] else if (receipt.isNotEmpty) ...[
                   const SizedBox(height: 4),

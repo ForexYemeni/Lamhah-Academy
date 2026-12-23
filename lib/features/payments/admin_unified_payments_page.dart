@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import 'payments_and_wallet_page.dart';
+import '../career_tracks/career_tracks_admin_page.dart';
 
 /// Unified Luxury Admin Financial & Payments Hub:
 /// ONE single comprehensive screen for ALL Financial Management:
@@ -35,6 +36,7 @@ class _AdminUnifiedPaymentsHubPageState
   String _statusFilter = 'pending'; // all | pending | approved | rejected
   String _sourceFilter = 'all'; // all | course | ai | simulation | plan
   List<_AdminUnifiedOrder> _orders = [];
+  int _pendingDiplomaCount = 0;
 
   // Financial settings state
   List<Map<String, dynamic>> _methods = [];
@@ -87,6 +89,17 @@ class _AdminUnifiedPaymentsHubPageState
     final List<_AdminUnifiedOrder> all = [];
     List<Map<String, dynamic>> methodsList = [];
     List<Map<String, dynamic>> currenciesList = [];
+
+    // Preload pending diploma enrollments count
+    int pendingDip = 0;
+    try {
+      final dRows = await supabase
+          .from('career_track_enrollments')
+          .select('id')
+          .eq('status', 'pending');
+      pendingDip = List.from(dRows).length;
+    } catch (_) {}
+    _pendingDiplomaCount = pendingDip;
 
     // Preload user profiles map for names/emails
     final Map<String, Map<String, dynamic>> profileMap = {};
@@ -1136,6 +1149,79 @@ class _AdminUnifiedPaymentsHubPageState
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
         children: [
+          Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0B1120), Color(0xFF1E1B4B)],
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(
+                color: _pendingDiplomaCount > 0
+                    ? Colors.amber.withOpacity(0.75)
+                    : const Color(0xFF22D3EE).withOpacity(0.45),
+              ),
+            ),
+            child: ListTile(
+              leading: CircleAvatar(
+                backgroundColor: _pendingDiplomaCount > 0
+                    ? Colors.amber
+                    : const Color(0xFF22D3EE),
+                child: const Icon(
+                  Icons.workspace_premium_rounded,
+                  color: Color(0xFF0B1120),
+                ),
+              ),
+              title: Row(
+                children: [
+                  const Expanded(
+                    child: Text(
+                      '🎓 طلبات اشتراك الدبلومات المعتمدة',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13.5,
+                      ),
+                    ),
+                  ),
+                  if (_pendingDiplomaCount > 0)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: Colors.amber,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$_pendingDiplomaCount جديد',
+                        style: const TextStyle(
+                          color: Color(0xFF0B1120),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              subtitle: const Text(
+                'مراجعة إيصالات الدبلومات والموافقة بضغطة زر لفتح جميع الدورات تلقائياً',
+                style: TextStyle(color: Colors.white70, fontSize: 11.5),
+              ),
+              trailing: const Icon(
+                Icons.arrow_forward_ios_rounded,
+                color: Color(0xFF22D3EE),
+                size: 15,
+              ),
+              onTap: () async {
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const CareerTracksAdminPage(enrollmentsOnly: true),
+                  ),
+                );
+                _loadAllData();
+              },
+            ),
+          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(

@@ -791,16 +791,71 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                             }
                           },
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF22D3EE),
-                            side: const BorderSide(color: Color(0xFF22D3EE)),
+                            foregroundColor: uploadedReceiptUrl != null
+                                ? const Color(0xFF34D399)
+                                : const Color(0xFF22D3EE),
+                            side: BorderSide(
+                              color: uploadedReceiptUrl != null
+                                  ? const Color(0xFF34D399)
+                                  : const Color(0xFF22D3EE),
+                            ),
                             padding: const EdgeInsets.symmetric(vertical: 12),
                           ),
-                          icon: Icon(uploadedReceiptUrl != null ? Icons.check_circle : Icons.upload_file_rounded),
-                          label: Text(uploadedReceiptUrl != null ? 'تم رفع صورة الإيصال ✅' : 'رفع صورة إيصال التحويل'),
+                          icon: Icon(uploadedReceiptUrl != null
+                              ? Icons.check_circle_rounded
+                              : Icons.upload_file_rounded),
+                          label: Text(uploadedReceiptUrl != null
+                              ? 'تم رفع صورة الإيصال بنجاح ✅ (اضغط للتغيير)'
+                              : 'رفع صورة إيصال التحويل'),
                         ),
                       ),
                     ],
                   ),
+                  if (uploadedReceiptUrl != null) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF064E3B).withOpacity(0.35),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFF34D399).withOpacity(0.6)),
+                      ),
+                      child: Row(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.network(
+                              uploadedReceiptUrl!,
+                              width: 54,
+                              height: 54,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          const Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '✅ تم إرفاق صورة إثبات الدفع',
+                                  style: TextStyle(
+                                    color: Color(0xFF34D399),
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 12.5,
+                                  ),
+                                ),
+                                SizedBox(height: 2),
+                                Text(
+                                  'جاهزة للإرسال للمراجعة في قسم المدفوعات',
+                                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 10),
                   TextField(
                     controller: receiptNoteCtrl,
