@@ -57,9 +57,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
             .order('name', ascending: true),
         supabase
             .from('interactive_courses')
-            .select(
-              'id, slug, title, subtitle, category, cover_asset, category_id, built_in_key, is_paid, price_usd, price_yer, original_price_yer, discount_label, is_most_popular, pass_percentage, retake_fee_yer, exam_duration_minutes, sort_order, is_published, created_at, categories(name)',
-            )
+            .select('*, categories(name)')
             .eq('is_published', true)
             .order('sort_order', ascending: true)
             .order('created_at', ascending: true),
