@@ -1503,10 +1503,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           title: const Text('الدورات والمحاكاة السريرية'),
           bottom: TabBar(
             controller: _tabCtrl,
-            indicatorColor: const Color(0xFFD4AF37),
+            indicatorColor: const Color(0xFF22D3EE),
             indicatorWeight: 3,
-            labelColor: const Color(0xFFF5D76E),
-            unselectedLabelColor: Colors.white,
+            labelColor: const Color(0xFF22D3EE),
+            unselectedLabelColor: Colors.white70,
             labelStyle: const TextStyle(
               fontWeight: FontWeight.w900,
               fontSize: 13,

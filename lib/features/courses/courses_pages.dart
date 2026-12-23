@@ -511,15 +511,23 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
                               gradient: const LinearGradient(
-                                colors: [LamhahColors.navy, LamhahColors.blue],
+                                colors: [
+                                  Color(0xFF0B1120),
+                                  Color(0xFF1E1B4B),
+                                  Color(0xFF0F172A),
+                                ],
                                 begin: Alignment.topRight,
                                 end: Alignment.bottomLeft,
                               ),
+                              border: Border.all(
+                                color: const Color(0xFF06B6D4)
+                                    .withValues(alpha: 0.35),
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color:
-                                      LamhahColors.navy.withValues(alpha: 0.18),
-                                  blurRadius: 16,
+                                  color: const Color(0xFF0B1120)
+                                      .withValues(alpha: 0.25),
+                                  blurRadius: 18,
                                   offset: const Offset(0, 8),
                                 ),
                               ],
@@ -532,15 +540,19 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.14),
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            Color(0xFF4F46E5),
+                                            Color(0xFF06B6D4),
+                                          ],
+                                        ),
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Icon(
                                         widget.myLibraryOnly
                                             ? Icons.local_library_rounded
                                             : Icons.auto_awesome_rounded,
-                                        color: LamhahColors.gold,
+                                        color: Colors.white,
                                         size: 26,
                                       ),
                                     ),
@@ -721,16 +733,23 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? LamhahColors.navy : Colors.white,
+            gradient: selected
+                ? const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF06B6D4)],
+                  )
+                : null,
+            color: selected ? null : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? LamhahColors.navy : Colors.black12,
+              color: selected
+                  ? const Color(0xFF06B6D4)
+                  : const Color(0xFFCBD5E1),
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : LamhahColors.navy,
+              color: selected ? Colors.white : const Color(0xFF0F172A),
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
@@ -750,14 +769,14 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: selected ? LamhahColors.navy : const Color(0xFF1E293B),
+            color: selected ? Colors.white : const Color(0xFF1E293B),
           ),
         ),
         selected: selected,
         backgroundColor: Colors.white,
-        selectedColor: LamhahColors.gold.withValues(alpha: 0.35),
+        selectedColor: const Color(0xFF0B1120),
         side: BorderSide(
-          color: selected ? LamhahColors.gold : Colors.black12,
+          color: selected ? const Color(0xFF22D3EE) : Colors.black12,
         ),
         onSelected: (_) => setState(() => selectedLevel = val),
       ),
@@ -822,16 +841,16 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                     )
                   else
                     defaultCourseCoverBanner(catName),
-                  // Royal navy-gold gradient overlay
+                  // Modern Obsidian-Cyan gradient overlay
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          LamhahColors.royalDark.withValues(alpha: 0.42),
+                          const Color(0xFF0B1120).withValues(alpha: 0.45),
                           Colors.transparent,
-                          LamhahColors.royalDark.withValues(alpha: 0.78),
+                          const Color(0xFF0B1120).withValues(alpha: 0.85),
                         ],
                       ),
                     ),
@@ -846,10 +865,10 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: const Color(0xFF0B1120).withValues(alpha: 0.78),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: LamhahColors.gold.withValues(alpha: 0.45),
+                          color: const Color(0xFF22D3EE).withValues(alpha: 0.55),
                         ),
                       ),
                       child: Text(
