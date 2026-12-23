@@ -5,6 +5,8 @@ import 'package:lamhah_academy/features/interactive_courses/clinical_midwifery_a
 import 'package:lamhah_academy/features/interactive_courses/interactive_exam_widget.dart';
 import 'package:lamhah_academy/features/interactive_courses/structured_lesson_view.dart';
 
+/// الدورة 7: إتقان القبالة السريرية — Clinical Midwifery Mastery
+/// Lamhah Academy Signature Royal Luxury Palette (matching Emergency Nursing Mastery)
 class ClinicalMidwiferyMasteryPage extends StatefulWidget {
   final Map<String, dynamic> course;
   const ClinicalMidwiferyMasteryPage({super.key, required this.course});
@@ -16,28 +18,23 @@ class ClinicalMidwiferyMasteryPage extends StatefulWidget {
 
 class _ClinicalMidwiferyMasteryPageState
     extends State<ClinicalMidwiferyMasteryPage> with TickerProviderStateMixin {
-  static const Color _bgDark = Color(0xFF07162B);
-  static const Color _navyCard = Color(0xFF0F2A43);
-  static const Color _navyLight = Color(0xFF173B5E);
-  static const Color _gold = Color(0xFFD4AF37);
-  static const Color _goldBright = Color(0xFFF5D76E);
+  // Exact Lamhah Academy Signature Royal Palette (matching Emergency Nursing Mastery)
+  static const _navyDark = Color(0xFF061326);
+  static const _navy = Color(0xFF0B2242);
+  static const _navyBright = Color(0xFF133B6E);
+  static const _gold = Color(0xFFD4AF37);
+  static const _goldLight = Color(0xFFF7DC6F);
+  static const _surface = Color(0xFFF3F6FB);
 
   late TabController _tabController;
   late AnimationController _waveController;
 
-  // Modules state
   int _selectedModuleIndex = 0;
   final Map<String, int> _quickCheckAnswers = {};
-
-  // Live CTG Simulator state
   int _patternIndex = 0;
   String? _activeEvent;
   final Set<String> _appliedResus = {};
-
-  // Clinical cases state
   final Map<int, int> _caseSelected = {};
-
-  // Flashcards state
   int _flashcardIndex = 0;
   bool _showFlashcardBack = false;
 
@@ -60,56 +57,53 @@ class _ClinicalMidwiferyMasteryPageState
 
   @override
   Widget build(BuildContext context) {
+    final title = (widget.course['title'] ??
+            'إتقان القبالة السريرية — Clinical Midwifery Mastery')
+        .toString();
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: _bgDark,
+        backgroundColor: _surface,
         appBar: AppBar(
-          backgroundColor: _navyCard,
+          backgroundColor: _navyDark,
           foregroundColor: Colors.white,
           elevation: 0,
-          title: const Row(
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.pregnant_woman_rounded, color: _goldBright, size: 22),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'إتقان القبالة السريرية — Clinical Midwifery Mastery',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 15,
-                    color: Colors.white,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
+              Text(
+                '🤰 $title',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: _goldLight,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14.5),
+              ),
+              const Text(
+                'أكاديمية لمحة الطبية — الهوية الملكية | محاكي CTG الحي + 10 طوارئ توليدية',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: Colors.white70, fontSize: 10.5),
               ),
             ],
           ),
           bottom: TabBar(
             controller: _tabController,
             isScrollable: true,
-            indicatorColor: _goldBright,
-            indicatorWeight: 3,
-            labelColor: _goldBright,
+            indicatorColor: _gold,
+            indicatorWeight: 3.4,
+            labelColor: _goldLight,
             unselectedLabelColor: Colors.white70,
             labelStyle:
-                const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
-            tabs: const [
-              Tab(
-                  icon: Icon(Icons.menu_book_rounded, size: 18),
-                  text: 'الوحدات (10)'),
-              Tab(
-                  icon: Icon(Icons.monitor_heart_rounded, size: 18),
-                  text: 'محاكي CTG الحي (10)'),
-              Tab(
-                  icon: Icon(Icons.emergency_rounded, size: 18),
-                  text: 'حالات الطوارئ (10)'),
-              Tab(
-                  icon: Icon(Icons.style_rounded, size: 18),
-                  text: 'البطاقات (20)'),
-              Tab(
-                  icon: Icon(Icons.workspace_premium_rounded, size: 18),
-                  text: 'الاختبار والشهادة (25)'),
+                const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2),
+            tabs: [
+              Tab(text: '📚 الوحدات (${kMidwiferyModules.length})'),
+              Tab(text: '💓 محاكي CTG الحي (${kMidwiferyCtgPatterns.length})'),
+              Tab(text: '🩺 الطوارئ (${kMidwiferyClinicalCases.length})'),
+              Tab(text: '🃏 البطاقات (${kMidwiferyFlashcards.length})'),
+              Tab(text: '🏆 الاختبار (${kMidwiferyFinalExam.length})'),
             ],
           ),
         ),
@@ -142,7 +136,7 @@ class _ClinicalMidwiferyMasteryPageState
       children: [
         Container(
           height: 54,
-          color: _navyCard,
+          color: _navy,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
@@ -156,13 +150,13 @@ class _ClinicalMidwiferyMasteryPageState
                   label: Text(
                     'وحدة ${i + 1}',
                     style: TextStyle(
-                      color: selected ? _bgDark : Colors.white,
+                      color: selected ? _navyDark : Colors.white,
                       fontWeight: FontWeight.w800,
                       fontSize: 12,
                     ),
                   ),
-                  selectedColor: _goldBright,
-                  backgroundColor: _navyLight,
+                  selectedColor: _goldLight,
+                  backgroundColor: _navyBright,
                   onSelected: (_) => setState(() => _selectedModuleIndex = i),
                 ),
               );
@@ -173,20 +167,26 @@ class _ClinicalMidwiferyMasteryPageState
           child: ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              // Golden 4 Stages of Labor Timeline (shown on Module 2)
               if (_selectedModuleIndex == 1) _buildLaborTimelineBanner(),
 
-              // Module Header
+              // Royal Hero Header Card
               Container(
                 padding: const EdgeInsets.all(18),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [_navyLight, _navyCard],
+                    colors: [_navyDark, _navy, _navyBright],
                     begin: Alignment.topRight,
                     end: Alignment.bottomLeft,
                   ),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: _gold.withOpacity(0.6)),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _gold.withOpacity(0.7), width: 1.4),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navyDark.withOpacity(0.18),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,17 +197,16 @@ class _ClinicalMidwiferyMasteryPageState
                           padding: const EdgeInsets.symmetric(
                               horizontal: 10, vertical: 4),
                           decoration: BoxDecoration(
-                            color: _gold.withOpacity(0.2),
+                            color: _gold.withOpacity(0.22),
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(color: _gold),
                           ),
                           child: Text(
                             mod['duration'] ?? '',
                             style: const TextStyle(
-                              color: _goldBright,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 11,
-                            ),
+                                color: _goldLight,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 11),
                           ),
                         ),
                         const SizedBox(width: 8),
@@ -226,7 +225,7 @@ class _ClinicalMidwiferyMasteryPageState
                       mod['title'] ?? '',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 18,
+                        fontSize: 17.5,
                         fontWeight: FontWeight.w900,
                         height: 1.4,
                       ),
@@ -235,37 +234,59 @@ class _ClinicalMidwiferyMasteryPageState
                     StructuredLessonView(
                       text: mod['summary'] ?? '',
                       textColor: Colors.white,
-                      bulletColor: _goldBright,
+                      bulletColor: _goldLight,
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 16),
 
-              // Lessons
+              // Luxury White Lesson Cards
               ...lessons.map((l) => Container(
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: _navyCard,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: Colors.white12),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _gold.withOpacity(0.35)),
+                      boxShadow: [
+                        BoxShadow(
+                          color: _navyDark.withOpacity(0.06),
+                          blurRadius: 10,
+                          offset: const Offset(0, 4),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l['heading'] ?? '',
-                          style: const TextStyle(
-                            color: _goldBright,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                          ),
+                        Row(
+                          children: [
+                            Container(
+                              width: 4,
+                              height: 18,
+                              decoration: BoxDecoration(
+                                color: _gold,
+                                borderRadius: BorderRadius.circular(4),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                l['heading'] ?? '',
+                                style: const TextStyle(
+                                  color: _navyDark,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         StructuredLessonView(
                           text: l['body'] ?? '',
-                          textColor: Colors.white,
+                          textColor: _navyDark,
                           bulletColor: _gold,
                         ),
                       ],
@@ -278,9 +299,16 @@ class _ClinicalMidwiferyMasteryPageState
                   margin: const EdgeInsets.only(bottom: 14),
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: _navyCard,
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: _gold.withOpacity(0.4)),
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: _gold.withOpacity(0.55)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _navyDark.withOpacity(0.06),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -288,26 +316,23 @@ class _ClinicalMidwiferyMasteryPageState
                       const Text(
                         '📊 جدول المقارنة السريرية التفاضلي',
                         style: TextStyle(
-                          color: _goldBright,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 14,
-                        ),
+                            color: _navyDark,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14),
                       ),
                       const SizedBox(height: 10),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: DataTable(
-                          headingRowColor:
-                              WidgetStateProperty.all(_navyLight),
+                          headingRowColor: WidgetStateProperty.all(_navyDark),
                           columns: (table['headers'] as List)
                               .map((h) => DataColumn(
                                     label: Text(
                                       h.toString(),
                                       style: const TextStyle(
-                                        color: _goldBright,
-                                        fontWeight: FontWeight.bold,
-                                        fontSize: 12,
-                                      ),
+                                          color: _goldLight,
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12),
                                     ),
                                   ))
                               .toList(),
@@ -317,9 +342,9 @@ class _ClinicalMidwiferyMasteryPageState
                                         .map((c) => DataCell(Text(
                                               c.toString(),
                                               style: const TextStyle(
-                                                color: Colors.white,
-                                                fontSize: 12,
-                                              ),
+                                                  color: _navyDark,
+                                                  fontSize: 12,
+                                                  fontWeight: FontWeight.w600),
                                             )))
                                         .toList(),
                                   ))
@@ -331,20 +356,31 @@ class _ClinicalMidwiferyMasteryPageState
                 ),
 
               _buildCalloutCard(
-                  '💡 لآلئ سريرية رقمية (Clinical Pearls)', pearls, _gold),
+                  '💡 لآلئ سريرية رقمية (Clinical Pearls)',
+                  pearls,
+                  const Color(0xFF9A7B0A),
+                  const Color(0xFFFFFBEB)),
               _buildCalloutCard(
                   '🚨 علامات الخطر الرقمية (Red Flags)',
                   redFlags,
-                  Colors.redAccent),
+                  const Color(0xFFB91C1C),
+                  const Color(0xFFFEF2F2)),
 
-              // Quick Check
+              // Quick Check Card
               Container(
                 margin: const EdgeInsets.only(top: 6, bottom: 24),
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _navyLight,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _gold),
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _gold, width: 1.5),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navyDark.withOpacity(0.08),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -352,32 +388,30 @@ class _ClinicalMidwiferyMasteryPageState
                     const Text(
                       '✅ سؤال التحقق السريع',
                       style: TextStyle(
-                        color: _goldBright,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 14,
-                      ),
+                          color: _navyDark,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 14),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       qc['question'] ?? '',
                       style: const TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
+                          color: _navy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 14),
                     ),
                     const SizedBox(height: 10),
                     ...List.generate((qc['options'] as List).length, (idx) {
                       final isPicked = qcAns == idx;
                       final isCorrect = idx == qc['correct_index'];
-                      Color bg = _navyCard;
-                      Color border = Colors.white24;
+                      Color bg = _surface;
+                      Color border = Colors.black12;
                       if (qcAns != null) {
                         if (isCorrect) {
-                          bg = Colors.green.withOpacity(0.25);
-                          border = Colors.greenAccent;
+                          bg = const Color(0xFFDCFCE7);
+                          border = Colors.green;
                         } else if (isPicked) {
-                          bg = Colors.red.withOpacity(0.25);
+                          bg = const Color(0xFFFEE2E2);
                           border = Colors.redAccent;
                         }
                       }
@@ -396,19 +430,26 @@ class _ClinicalMidwiferyMasteryPageState
                           child: Text(
                             (qc['options'] as List)[idx].toString(),
                             style: const TextStyle(
-                                color: Colors.white, fontSize: 13),
+                                color: _navyDark,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600),
                           ),
                         ),
                       );
                     }),
                     if (qcAns != null) ...[
                       const SizedBox(height: 6),
-                      Text(
-                        qc['explanation'] ?? '',
-                        style: const TextStyle(
-                          color: _goldBright,
-                          fontSize: 12,
-                          height: 1.5,
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _gold),
+                        ),
+                        child: Text(
+                          qc['explanation'] ?? '',
+                          style: const TextStyle(
+                              color: _navyDark, fontSize: 12.5, height: 1.5),
                         ),
                       ),
                     ],
@@ -433,9 +474,9 @@ class _ClinicalMidwiferyMasteryPageState
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: _navyCard,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _gold),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _gold, width: 1.4),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,7 +484,7 @@ class _ClinicalMidwiferyMasteryPageState
           const Text(
             '✨ الخط الزمني الذهبي لمراحل الولادة الأربع',
             style: TextStyle(
-                color: _goldBright, fontWeight: FontWeight.w900, fontSize: 13),
+                color: _navyDark, fontWeight: FontWeight.w900, fontSize: 13.5),
           ),
           const SizedBox(height: 10),
           Row(
@@ -453,22 +494,22 @@ class _ClinicalMidwiferyMasteryPageState
                         margin: const EdgeInsets.symmetric(horizontal: 3),
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: _gold.withOpacity(0.12),
+                          color: const Color(0xFFFFFBEB),
                           borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: _gold.withOpacity(0.5)),
+                          border: Border.all(color: _gold.withOpacity(0.6)),
                         ),
                         child: Column(
                           children: [
                             Text(s.$1,
                                 style: const TextStyle(
-                                    color: _goldBright,
+                                    color: _navyDark,
                                     fontWeight: FontWeight.w900,
                                     fontSize: 11)),
                             const SizedBox(height: 4),
                             Text(s.$2,
                                 textAlign: TextAlign.center,
                                 style: const TextStyle(
-                                    color: Colors.white70, fontSize: 10)),
+                                    color: _navy, fontSize: 10)),
                           ],
                         ),
                       ),
@@ -480,27 +521,28 @@ class _ClinicalMidwiferyMasteryPageState
     );
   }
 
-  Widget _buildCalloutCard(String title, List<String> items, Color color) {
+  Widget _buildCalloutCard(
+      String title, List<String> items, Color accent, Color bg) {
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: color.withOpacity(0.1),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: color.withOpacity(0.5)),
+        color: bg,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: accent.withOpacity(0.45)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(title,
               style: TextStyle(
-                  color: color, fontWeight: FontWeight.w800, fontSize: 13)),
+                  color: accent, fontWeight: FontWeight.w900, fontSize: 13.5)),
           const SizedBox(height: 6),
           ...items.map((e) => Padding(
                 padding: const EdgeInsets.only(bottom: 4),
                 child: Text('• $e',
                     style: const TextStyle(
-                        color: Colors.white, fontSize: 13, height: 1.5)),
+                        color: _navyDark, fontSize: 13, height: 1.5)),
               )),
         ],
       ),
@@ -522,20 +564,19 @@ class _ClinicalMidwiferyMasteryPageState
             : (_activeEvent == 'hypotension'
                 ? 'late_decel'
                 : pat['id'] as String));
-
     final isCat3 =
         pat['category'].toString().contains('Category III') && !isStabilized;
 
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        // Pattern Selector
+        // Royal Pattern Selector
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _gold),
+            gradient: const LinearGradient(colors: [_navyDark, _navyBright]),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _gold, width: 1.4),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -543,18 +584,18 @@ class _ClinicalMidwiferyMasteryPageState
               const Text(
                 '📡 CTG & LABOR MONITOR SIMULATOR — اختر نمط التخطيط (10 أنماط):',
                 style: TextStyle(
-                    color: _goldBright,
+                    color: _goldLight,
                     fontWeight: FontWeight.w900,
-                    fontSize: 12),
+                    fontSize: 12.5),
               ),
               const SizedBox(height: 8),
               DropdownButtonFormField<int>(
                 value: _patternIndex,
-                dropdownColor: _navyCard,
+                dropdownColor: _navyDark,
                 style: const TextStyle(color: Colors.white, fontSize: 13),
                 decoration: InputDecoration(
                   filled: true,
-                  fillColor: _navyLight,
+                  fillColor: _navy,
                   contentPadding:
                       const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   border: OutlineInputBorder(
@@ -584,12 +625,12 @@ class _ClinicalMidwiferyMasteryPageState
         ),
         const SizedBox(height: 12),
 
-        // LIVE CTG MONITOR SCREEN
+        // LIVE CTG HARDWARE SCREEN
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: const Color(0xFF040D18),
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: isStabilized
                   ? Colors.greenAccent
@@ -631,7 +672,7 @@ class _ClinicalMidwiferyMasteryPageState
                       style: TextStyle(
                         color: isStabilized
                             ? Colors.greenAccent
-                            : (isCat3 ? Colors.redAccent : _goldBright),
+                            : (isCat3 ? Colors.redAccent : _goldLight),
                         fontWeight: FontWeight.w900,
                         fontSize: 10,
                       ),
@@ -640,7 +681,6 @@ class _ClinicalMidwiferyMasteryPageState
                 ],
               ),
               const SizedBox(height: 8),
-              // FHR Upper Trace
               const Text('Fetal Heart Rate (FHR — bpm)',
                   style: TextStyle(color: Colors.white54, fontSize: 10)),
               SizedBox(
@@ -650,14 +690,12 @@ class _ClinicalMidwiferyMasteryPageState
                   animation: _waveController,
                   builder: (_, __) => CustomPaint(
                     painter: _LiveCtgFhrPainter(
-                      phase: _waveController.value,
-                      patternId: effectivePatternId,
-                    ),
+                        phase: _waveController.value,
+                        patternId: effectivePatternId),
                   ),
                 ),
               ),
               const Divider(color: Colors.white12, height: 12),
-              // TOCO Lower Trace
               Text(
                 'Uterine Contractions (Toco — ${pat['toco_freq']})',
                 style: const TextStyle(color: Colors.white54, fontSize: 10),
@@ -677,7 +715,6 @@ class _ClinicalMidwiferyMasteryPageState
                 ),
               ),
               const SizedBox(height: 10),
-              // Maternal Vitals
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
@@ -685,7 +722,7 @@ class _ClinicalMidwiferyMasteryPageState
                   _vitalChip('BP', maternal['bp'].toString(), Colors.redAccent),
                   _vitalChip('HR', '${maternal['hr']} bpm', Colors.greenAccent),
                   _vitalChip('SpO2', '${maternal['spo2']}%', Colors.cyanAccent),
-                  _vitalChip('Temp', '${maternal['temp']}°C', _goldBright),
+                  _vitalChip('Temp', '${maternal['temp']}°C', _goldLight),
                   _vitalChip('RR', '${maternal['rr']}/m', Colors.yellowAccent),
                 ],
               ),
@@ -694,13 +731,13 @@ class _ClinicalMidwiferyMasteryPageState
         ),
         const SizedBox(height: 12),
 
-        // Trigger Obstetric Events
+        // Trigger Obstetric Events (Luxury White Card)
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.orangeAccent.withOpacity(0.5)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.orange.withOpacity(0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -708,9 +745,9 @@ class _ClinicalMidwiferyMasteryPageState
               const Text(
                 '⚡ تحفيز حدث توليدي (Trigger Obstetric Event):',
                 style: TextStyle(
-                    color: Colors.orangeAccent,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12),
+                    color: Color(0xFFC2410C),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -720,7 +757,7 @@ class _ClinicalMidwiferyMasteryPageState
                   _actionChip(
                       'Maternal Hypotension',
                       _activeEvent == 'hypotension',
-                      Colors.orangeAccent,
+                      const Color(0xFFC2410C),
                       () => setState(() {
                             _activeEvent = 'hypotension';
                             _appliedResus.clear();
@@ -728,7 +765,7 @@ class _ClinicalMidwiferyMasteryPageState
                   _actionChip(
                       'Oxytocin Hyperstimulation',
                       _activeEvent == 'hyperstim',
-                      Colors.redAccent,
+                      const Color(0xFFB91C1C),
                       () => setState(() {
                             _activeEvent = 'hyperstim';
                             _appliedResus.clear();
@@ -736,7 +773,7 @@ class _ClinicalMidwiferyMasteryPageState
                   _actionChip(
                       'Reset Event',
                       _activeEvent == null,
-                      Colors.white70,
+                      _navy,
                       () => setState(() {
                             _activeEvent = null;
                             _appliedResus.clear();
@@ -748,13 +785,13 @@ class _ClinicalMidwiferyMasteryPageState
         ),
         const SizedBox(height: 10),
 
-        // Apply Intrauterine Resuscitation (5 interventions)
+        // Apply Intrauterine Resuscitation (Luxury White Card)
         Container(
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: Colors.greenAccent.withOpacity(0.5)),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: Colors.green.withOpacity(0.45)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -762,9 +799,9 @@ class _ClinicalMidwiferyMasteryPageState
               const Text(
                 '🩺 تطبيق الإنعاش داخل الرحم (Intrauterine Resuscitation):',
                 style: TextStyle(
-                    color: Colors.greenAccent,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 12),
+                    color: Color(0xFF15803D),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12.5),
               ),
               const SizedBox(height: 8),
               Wrap(
@@ -781,7 +818,7 @@ class _ClinicalMidwiferyMasteryPageState
                     _actionChip(
                       step,
                       _appliedResus.contains(step),
-                      Colors.greenAccent,
+                      const Color(0xFF15803D),
                       () => setState(() {
                         if (_appliedResus.contains(step)) {
                           _appliedResus.remove(step);
@@ -797,38 +834,45 @@ class _ClinicalMidwiferyMasteryPageState
         ),
         const SizedBox(height: 12),
 
-        // Instant Clinical Feedback
+        // Instant Clinical Feedback (Luxury White Card)
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _navyLight,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _gold),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _gold, width: 1.5),
+            boxShadow: [
+              BoxShadow(
+                color: _navyDark.withOpacity(0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('🎯 التشخيص: ${pat['diagnosis']}',
                   style: const TextStyle(
-                      color: _goldBright,
+                      color: _navyDark,
                       fontWeight: FontWeight.w900,
                       fontSize: 14)),
               const SizedBox(height: 8),
               Text('🧬 الفيزيولوجيا: ${pat['physiology']}',
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 13, height: 1.5)),
+                      color: _navy, fontSize: 13, height: 1.5)),
               const SizedBox(height: 8),
               Text('🚑 الخطوة الإسعافية الأولى: ${pat['first_action']}',
                   style: const TextStyle(
-                      color: Colors.cyanAccent,
-                      fontWeight: FontWeight.w700,
+                      color: _navyBright,
+                      fontWeight: FontWeight.w800,
                       fontSize: 13,
                       height: 1.5)),
               const SizedBox(height: 8),
               Text('🏥 قرار الولادة: ${pat['delivery_decision']}',
                   style: const TextStyle(
-                      color: Colors.greenAccent,
-                      fontWeight: FontWeight.w800,
+                      color: Color(0xFF15803D),
+                      fontWeight: FontWeight.w900,
                       fontSize: 13)),
             ],
           ),
@@ -858,16 +902,16 @@ class _ClinicalMidwiferyMasteryPageState
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: active ? color.withOpacity(0.28) : _navyLight,
+          color: active ? color.withOpacity(0.15) : _surface,
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: active ? color : Colors.white24),
+          border: Border.all(color: active ? color : Colors.black12),
         ),
         child: Text(
           active ? '✓ $label' : label,
           style: TextStyle(
-            color: active ? color : Colors.white,
-            fontWeight: FontWeight.w700,
-            fontSize: 11,
+            color: active ? color : _navyDark,
+            fontWeight: FontWeight.w800,
+            fontSize: 11.5,
           ),
         ),
       ),
@@ -886,48 +930,55 @@ class _ClinicalMidwiferyMasteryPageState
           margin: const EdgeInsets.only(bottom: 14),
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: _navyCard,
-            borderRadius: BorderRadius.circular(16),
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
             border: Border.all(color: _gold.withOpacity(0.45)),
+            boxShadow: [
+              BoxShadow(
+                color: _navyDark.withOpacity(0.06),
+                blurRadius: 10,
+                offset: const Offset(0, 4),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(c['title'] ?? '',
                   style: const TextStyle(
-                      color: _goldBright,
+                      color: _navyDark,
                       fontWeight: FontWeight.w900,
                       fontSize: 15)),
               const SizedBox(height: 4),
               Text('المريضة: ${c['patient']}',
-                  style: const TextStyle(color: Colors.white70, fontSize: 12)),
+                  style: const TextStyle(color: Colors.black54, fontSize: 12)),
               Text('العلامات الحيوية: ${c['vitals']}',
                   style: const TextStyle(
-                      color: Colors.cyanAccent,
-                      fontWeight: FontWeight.w700,
+                      color: _navyBright,
+                      fontWeight: FontWeight.w800,
                       fontSize: 12)),
               const SizedBox(height: 8),
               Text(c['finding'] ?? '',
                   style: const TextStyle(
-                      color: Colors.white, fontSize: 13, height: 1.5)),
+                      color: _navy, fontSize: 13, height: 1.5)),
               const SizedBox(height: 8),
               Text(c['question'] ?? '',
                   style: const TextStyle(
-                      color: _goldBright,
+                      color: _navyDark,
                       fontWeight: FontWeight.w800,
                       fontSize: 13)),
               const SizedBox(height: 10),
               ...List.generate((c['options'] as List).length, (idx) {
                 final isPicked = picked == idx;
                 final isCorrect = idx == c['correct_index'];
-                Color bg = _navyLight;
-                Color border = Colors.white24;
+                Color bg = _surface;
+                Color border = Colors.black12;
                 if (picked != null) {
                   if (isCorrect) {
-                    bg = Colors.green.withOpacity(0.25);
-                    border = Colors.greenAccent;
+                    bg = const Color(0xFFDCFCE7);
+                    border = Colors.green;
                   } else if (isPicked) {
-                    bg = Colors.red.withOpacity(0.25);
+                    bg = const Color(0xFFFEE2E2);
                     border = Colors.redAccent;
                   }
                 }
@@ -943,15 +994,25 @@ class _ClinicalMidwiferyMasteryPageState
                       border: Border.all(color: border),
                     ),
                     child: Text((c['options'] as List)[idx].toString(),
-                        style:
-                            const TextStyle(color: Colors.white, fontSize: 13)),
+                        style: const TextStyle(
+                            color: _navyDark,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600)),
                   ),
                 );
               }),
               if (picked != null)
-                Text('التعليل السريري: ${c['explanation']}',
-                    style: const TextStyle(
-                        color: _goldBright, fontSize: 12, height: 1.5)),
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: _gold),
+                  ),
+                  child: Text('التعليل السريري: ${c['explanation']}',
+                      style: const TextStyle(
+                          color: _navyDark, fontSize: 12.5, height: 1.5)),
+                ),
             ],
           ),
         );
@@ -971,9 +1032,7 @@ class _ClinicalMidwiferyMasteryPageState
             Text(
               'بطاقة ${_flashcardIndex + 1} من ${kMidwiferyFlashcards.length}',
               style: const TextStyle(
-                  color: _goldBright,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14),
+                  color: _navyDark, fontWeight: FontWeight.w900, fontSize: 14),
             ),
             const SizedBox(height: 16),
             InkWell(
@@ -981,16 +1040,23 @@ class _ClinicalMidwiferyMasteryPageState
                   setState(() => _showFlashcardBack = !_showFlashcardBack),
               child: Container(
                 width: double.infinity,
-                constraints: const BoxConstraints(minHeight: 220),
+                constraints: const BoxConstraints(minHeight: 230),
                 padding: const EdgeInsets.all(24),
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: _showFlashcardBack
-                        ? [_navyCard, _navyLight]
-                        : [_navyLight, _navyCard],
+                        ? [_navy, _navyBright]
+                        : [_navyDark, _navy],
                   ),
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(24),
                   border: Border.all(color: _gold, width: 2),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _navyDark.withOpacity(0.22),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
                 ),
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -998,7 +1064,7 @@ class _ClinicalMidwiferyMasteryPageState
                     Text(
                       _showFlashcardBack ? 'الإجابة النموذجية' : 'سؤال المراجعة',
                       style: const TextStyle(
-                          color: _goldBright,
+                          color: _goldLight,
                           fontWeight: FontWeight.w800,
                           fontSize: 12),
                     ),
@@ -1016,10 +1082,8 @@ class _ClinicalMidwiferyMasteryPageState
                       ),
                     ),
                     const SizedBox(height: 16),
-                    const Text(
-                      'اضغط على البطاقة لقلبها',
-                      style: TextStyle(color: Colors.white54, fontSize: 11),
-                    ),
+                    const Text('اضغط على البطاقة لقلبها',
+                        style: TextStyle(color: Colors.white54, fontSize: 11)),
                   ],
                 ),
               ),
@@ -1030,7 +1094,7 @@ class _ClinicalMidwiferyMasteryPageState
               children: [
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: _navyLight,
+                    backgroundColor: _navy,
                     foregroundColor: Colors.white,
                   ),
                   onPressed: _flashcardIndex > 0
@@ -1046,7 +1110,7 @@ class _ClinicalMidwiferyMasteryPageState
                 ElevatedButton.icon(
                   style: ElevatedButton.styleFrom(
                     backgroundColor: _gold,
-                    foregroundColor: _bgDark,
+                    foregroundColor: _navyDark,
                   ),
                   onPressed: _flashcardIndex < kMidwiferyFlashcards.length - 1
                       ? () => setState(() {
@@ -1076,11 +1140,9 @@ class _ClinicalMidwiferyMasteryPageState
   }
 }
 
-// ==================== LIVE CTG FHR PAINTER ====================
 class _LiveCtgFhrPainter extends CustomPainter {
   final double phase;
   final String patternId;
-
   _LiveCtgFhrPainter({required this.phase, required this.patternId});
 
   @override
@@ -1100,8 +1162,6 @@ class _LiveCtgFhrPainter extends CustomPainter {
     for (double x = 0; x <= size.width; x += 2) {
       final t = ((x / size.width) * 2.0 + phase * 2.0) % 1.0;
       double y = size.height * 0.45;
-
-      // Beat-to-beat variability jitter
       final varAmp = (patternId == 'absent_var' ||
               patternId == 'cat3_emergency' ||
               patternId == 'sinusoidal')
@@ -1114,7 +1174,8 @@ class _LiveCtgFhrPainter extends CustomPainter {
       } else if (patternId == 'bradycardia') {
         y = size.height * 0.78 + jitter * 0.4;
       } else if (patternId == 'sinusoidal') {
-        y = size.height * 0.50 + math.sin(t * 6 * math.pi) * (size.height * 0.22);
+        y = size.height * 0.50 +
+            math.sin(t * 6 * math.pi) * (size.height * 0.22);
       } else if (patternId == 'early_decel') {
         final dip = (t > 0.25 && t < 0.65)
             ? math.sin(((t - 0.25) / 0.40) * math.pi) * (size.height * 0.30)
@@ -1134,7 +1195,6 @@ class _LiveCtgFhrPainter extends CustomPainter {
         final dip = (t > 0.15 && t < 0.85) ? size.height * 0.40 : 0.0;
         y = size.height * 0.38 + dip + jitter * 0.4;
       } else {
-        // Normal with mild acceleration
         final accel = (t > 0.20 && t < 0.40)
             ? math.sin(((t - 0.20) / 0.20) * math.pi) * 12
             : 0.0;
@@ -1155,11 +1215,9 @@ class _LiveCtgFhrPainter extends CustomPainter {
       oldDelegate.phase != phase || oldDelegate.patternId != patternId;
 }
 
-// ==================== LIVE CTG TOCO PAINTER ====================
 class _LiveCtgTocoPainter extends CustomPainter {
   final double phase;
   final bool hyperstim;
-
   _LiveCtgTocoPainter({required this.phase, required this.hyperstim});
 
   @override
