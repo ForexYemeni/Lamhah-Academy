@@ -635,25 +635,20 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                       title: const Text('الإجابة الصحيحة: خطأ', style: TextStyle(color: Colors.white)),
                     ),
                   ] else ...[
-                    for (final entry in [
-                      (0, o1, 'الخيار 1'),
-                      (1, o2, 'الخيار 2'),
-                      (2, o3, 'الخيار 3'),
-                      (3, o4, 'الخيار 4'),
-                    ])
+                    for (int idx = 0; idx < 4; idx++)
                       Row(
                         children: [
                           Radio<int>(
-                            value: entry.$1,
+                            value: idx,
                             groupValue: correctIdx,
                             onChanged: (v) => setDlg(() => correctIdx = v ?? 0),
                           ),
                           Expanded(
                             child: TextField(
-                              controller: entry.$2,
+                              controller: [o1, o2, o3, o4][idx],
                               style: const TextStyle(color: Colors.white),
                               decoration: InputDecoration(
-                                labelText: entry.$3,
+                                labelText: 'الخيار ${idx + 1}',
                                 labelStyle: const TextStyle(color: Colors.white70),
                               ),
                             ),
