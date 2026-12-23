@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'antibiotics_mastery_data.dart';
+import 'antibiotics_mastery_modules_data.dart';
 import 'interactive_exam_widget.dart';
+import 'structured_lesson_view.dart';
 
 /// إتقان المضادات الحيوية السريرية | Antibiotics Mastery
 /// Royal Luxury Interactive Medical Course — Lamhah Academy
@@ -17,9 +19,9 @@ class AntibioticsMasteryInteractivePage extends StatefulWidget {
 class _AntibioticsMasteryInteractivePageState
     extends State<AntibioticsMasteryInteractivePage>
     with TickerProviderStateMixin {
-  static const _navyDark = Color(0xFF07162B);
-  static const _navy = Color(0xFF0F2A43);
-  static const _blue = Color(0xFF173B5E);
+  static const _navyDark = Color(0xFF0B1120);
+  static const _navy = Color(0xFF1E1B4B);
+  static const _blue = Color(0xFF0F172A);
   static const _gold = Color(0xFF06B6D4);
   static const _goldLight = Color(0xFF22D3EE);
 
@@ -28,6 +30,7 @@ class _AntibioticsMasteryInteractivePageState
   // Modules state
   final Set<int> _completedModules = {};
   final Map<int, int> _quickCheckAnswers = {};
+  final Map<String, int> _abxLessonReviewAnswers = {};
 
   // Simulator state (6 interactive clinical labs)
   int _simMode = 0; // 0: Selection, 1: Culture, 2: Dosing, 3: Interactions, 4: Stewardship, 5: Allergy
@@ -225,6 +228,221 @@ class _AntibioticsMasteryInteractivePageState
 
   // ===================== TAB 1: MODULES (8) =====================
   Widget _buildModulesTab() {
+    final totalUnits = kAntibioticsMasteryDeepUnits.length;
+    final progress = totalUnits == 0 ? 0.0 : _completedModules.length / totalUnits;
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [_navyDark, _navy, _blue]),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _gold.withValues(alpha: 0.7)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text(
+                    '📊 تقدمك في المنهج الموسّع (8 وحدات • 16 درساً)',
+                    style: TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 13.5),
+                  ),
+                  Text(
+                    '${_completedModules.length} / $totalUnits',
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: progress,
+                  minHeight: 8,
+                  backgroundColor: Colors.white12,
+                  color: _gold,
+                ),
+              ),
+            ],
+          ),
+        ),
+        ...List.generate(totalUnits, (i) {
+          final unit = kAntibioticsMasteryDeepUnits[i];
+          final unitId = (unit['id'] ?? 'abx${i + 1}').toString();
+          final lessons = List<Map<String, dynamic>>.from(unit['lessons'] as List);
+          final done = _completedModules.contains(i);
+
+          return Container(
+            margin: const EdgeInsets.only(bottom: 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: done ? const Color(0xFF10B981) : _gold.withValues(alpha: 0.35),
+                width: 1.2,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: _navyDark.withValues(alpha: 0.06),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ExpansionTile(
+              tilePadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+              leading: CircleAvatar(
+                backgroundColor: done ? const Color(0xFF10B981) : _navyDark,
+                child: done
+                    ? const Icon(Icons.check, color: Colors.white, size: 18)
+                    : Text(
+                        '${i + 1}'.padLeft(2, '0'),
+                        style: const TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 12),
+                      ),
+              ),
+              title: Text(
+                (unit['title'] ?? '').toString(),
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: _navyDark),
+              ),
+              subtitle: Text(
+                '${lessons.length} دروس عميقة • المرجع: ${unit['reference'] ?? ''}',
+                style: const TextStyle(fontSize: 11, color: Colors.black54),
+              ),
+              children: [
+                ...lessons.asMap().entries.map((entry) {
+                  final li = entry.key;
+                  final l = entry.value;
+                  final lKey = '${unitId}_L$li';
+                  final revQ = l['review_question'] as Map<String, dynamic>?;
+                  final revAns = _abxLessonReviewAnswers[lKey];
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _gold.withValues(alpha: 0.25)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (l['heading'] ?? '').toString(),
+                          style: const TextStyle(
+                            color: _navyDark,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        StructuredLessonView(text: (l['body'] ?? '').toString()),
+                        if (revQ != null) ...[
+                          const Divider(height: 20),
+                          const Text(
+                            '📝 سؤال مراجعة نهاية الدرس:',
+                            style: TextStyle(
+                              color: Color(0xFF4F46E5),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            (revQ['question'] ?? '').toString(),
+                            style: const TextStyle(
+                              color: _navyDark,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          ...List.generate(
+                            (revQ['options'] as List).length,
+                            (idx) {
+                              final isPicked = revAns == idx;
+                              final isCorrect = idx == revQ['correct_index'];
+                              Color bg = Colors.white;
+                              Color border = Colors.black12;
+                              if (revAns != null) {
+                                if (isCorrect) {
+                                  bg = const Color(0xFFDCFCE7);
+                                  border = const Color(0xFF10B981);
+                                } else if (isPicked) {
+                                  bg = const Color(0xFFFEE2E2);
+                                  border = Colors.redAccent;
+                                }
+                              }
+                              return InkWell(
+                                onTap: () => setState(() => _abxLessonReviewAnswers[lKey] = idx),
+                                child: Container(
+                                  width: double.infinity,
+                                  margin: const EdgeInsets.only(bottom: 6),
+                                  padding: const EdgeInsets.all(9),
+                                  decoration: BoxDecoration(
+                                    color: bg,
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: border),
+                                  ),
+                                  child: Text(
+                                    (revQ['options'] as List)[idx].toString(),
+                                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          if (revAns != null)
+                            Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFECFDF5),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: const Color(0xFF10B981)),
+                              ),
+                              child: Text(
+                                'التعليل: ${revQ['explanation'] ?? ''}',
+                                style: const TextStyle(fontSize: 11.8, height: 1.45),
+                              ),
+                            ),
+                        ],
+                      ],
+                    ),
+                  );
+                }),
+                const SizedBox(height: 4),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () => setState(() {
+                      if (done) {
+                        _completedModules.remove(i);
+                      } else {
+                        _completedModules.add(i);
+                      }
+                    }),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: done ? const Color(0xFF10B981) : _navyDark,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: Icon(done ? Icons.check_circle_rounded : Icons.task_alt_rounded),
+                    label: Text(done ? 'تم إكمال الوحدة ✓' : 'تحديد الوحدة كمكتملة'),
+                  ),
+                ),
+              ],
+            ),
+          );
+        }),
+      ],
+    );
+  }
+
+  Widget _buildLegacyModulesTabUnused() {
     if (_modules.isEmpty) {
       return const Center(child: Text('جاري تحميل الوحدات التعليمية...'));
     }
