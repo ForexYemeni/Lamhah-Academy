@@ -113,6 +113,7 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
   bool _loading = true;
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _paymentMethods = [];
+  List<Map<String, dynamic>> _myRequests = [];
   double _sarRate = 3.75;
   double _yerRate = 530.0;
 
@@ -151,6 +152,16 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
         if (code == 'SAR' && rate != null && rate > 0) sar = rate;
         if (code == 'YER' && rate != null && rate > 0) yer = rate;
       }
+      final uid = supabase.auth.currentUser?.id;
+      if (uid != null) {
+        final rRes = await supabase
+            .from('alt_subscription_requests')
+            .select('id, status')
+            .eq('user_id', uid)
+            .order('created_at', ascending: false)
+            .limit(10);
+        _myRequests = (rRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      }
     } catch (_) {}
     if (!mounted) return;
     setState(() {
@@ -160,6 +171,38 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
       _yerRate = yer;
       _loading = false;
     });
+  }
+
+  Widget _vipFeatureChip(String label, bool dark) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: dark ? Colors.white.withOpacity(0.10) : LamhahColors.navy.withOpacity(0.07),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: dark ? const Color(0xFF22D3EE).withOpacity(0.35) : LamhahColors.navy.withOpacity(0.15),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.check_circle_rounded,
+            size: 13,
+            color: dark ? const Color(0xFF34D399) : const Color(0xFF059669),
+          ),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: dark ? Colors.white : LamhahColors.navy,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   String _formatDuration(int minutes) {
@@ -449,47 +492,179 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
                   ),
                 ..._plans.map((p) {
                   final usd = double.tryParse((p['price_usd'] ?? '0').toString()) ?? 0;
+                  final origUsd = double.tryParse((p['original_price_usd'] ?? '0').toString()) ?? 0;
+                  final discountLabel = (p['discount_label'] ?? '').toString().trim();
+                  final isPopular = p['is_most_popular'] == true;
+                  final incCourses = p['includes_courses'] != false;
+                  final incInteractive = p['includes_interactive_courses'] != false;
+                  final incDrug = p['includes_drug_guide'] != false;
+                  final incSim = p['includes_simulations'] != false;
                   final mins = (p['duration_minutes'] as int?) ?? 43200;
+                  final yer = (usd * _yerRate).round();
+                  final hasPending = _myRequests.any((r) => (r['status'] ?? '').toString() == 'pending');
                   return Container(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: LamhahColors.gold.withOpacity(0.6), width: 1.4),
+                      gradient: isPopular
+                          ? const LinearGradient(
+                              colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF172554)],
+                              begin: Alignment.topRight,
+                              end: Alignment.bottomLeft,
+                            )
+                          : null,
+                      color: isPopular ? null : Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(
+                        color: isPopular ? const Color(0xFF22D3EE) : LamhahColors.gold.withOpacity(0.65),
+                        width: isPopular ? 2.0 : 1.4,
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: (isPopular ? const Color(0xFF22D3EE) : LamhahColors.navy).withOpacity(0.12),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (isPopular || discountLabel.isNotEmpty) ...[
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 6,
+                            children: [
+                              if (isPopular)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: LamhahColors.gold,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: const Text(
+                                    '⭐ الأكثر طلباً',
+                                    style: TextStyle(color: Color(0xFF07162B), fontWeight: FontWeight.w900, fontSize: 11),
+                                  ),
+                                ),
+                              if (discountLabel.isNotEmpty)
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF10B981),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    discountLabel,
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 11),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Expanded(
                               child: Text(
                                 (p['title'] ?? '').toString(),
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: LamhahColors.navy),
+                                style: TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w900,
+                                  color: isPopular ? Colors.white : LamhahColors.navy,
+                                ),
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(color: LamhahColors.navy, borderRadius: BorderRadius.circular(99)),
-                              child: Text(
-                                '\$${usd.toStringAsFixed(0)} / ${_formatDuration(mins)}',
-                                style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w800, fontSize: 12),
-                              ),
+                            Column(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (origUsd > usd)
+                                  Text(
+                                    '\$${origUsd.toStringAsFixed(0)}',
+                                    style: TextStyle(
+                                      color: isPopular ? Colors.white54 : Colors.black45,
+                                      decoration: TextDecoration.lineThrough,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                                  decoration: BoxDecoration(
+                                    color: isPopular ? const Color(0xFF22D3EE) : LamhahColors.navy,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    '\$${usd.toStringAsFixed(0)} / ${_formatDuration(mins)}',
+                                    style: TextStyle(
+                                      color: isPopular ? const Color(0xFF07162B) : LamhahColors.gold,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  '≈ $yer ريال يمني',
+                                  style: TextStyle(
+                                    color: isPopular ? Colors.white70 : Colors.black54,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
                         const SizedBox(height: 8),
-                        Text((p['description'] ?? '').toString(), style: const TextStyle(color: Colors.black87)),
-                        const SizedBox(height: 12),
+                        Text(
+                          (p['description'] ?? '').toString(),
+                          style: TextStyle(color: isPopular ? Colors.white70 : Colors.black87, height: 1.4),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            if (incCourses) _vipFeatureChip('الدورات العادية', isPopular),
+                            if (incInteractive) _vipFeatureChip('الدورات التفاعلية', isPopular),
+                            if (incDrug) _vipFeatureChip('دليل الأدوية + PDF', isPopular),
+                            if (incSim) _vipFeatureChip('المحاكيات الطبية', isPopular),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            onPressed: () => _openPaymentSheet(p),
-                            style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
-                            icon: const Icon(Icons.workspace_premium, color: LamhahColors.gold),
-                            label: const Text('اشترك الآن في هذه الباقة'),
+                            onPressed: hasPending ? null : () => _openPaymentSheet(p),
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: hasPending
+                                  ? const Color(0xFF92400E)
+                                  : isPopular
+                                      ? const Color(0xFF22D3EE)
+                                      : LamhahColors.navy,
+                              disabledBackgroundColor: const Color(0xFF92400E),
+                              foregroundColor: isPopular ? const Color(0xFF07162B) : Colors.white,
+                              disabledForegroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                            icon: Icon(
+                              hasPending ? Icons.hourglass_top_rounded : Icons.workspace_premium,
+                              color: hasPending
+                                  ? LamhahColors.gold
+                                  : isPopular
+                                      ? const Color(0xFF07162B)
+                                      : LamhahColors.gold,
+                            ),
+                            label: Text(
+                              hasPending
+                                  ? 'طلبك قيد المراجعة — بانتظار موافقة الإدارة ⏳'
+                                  : 'اشترك الآن في هذه الباقة',
+                              style: const TextStyle(fontWeight: FontWeight.w900),
+                            ),
                           ),
                         ),
                       ],
@@ -612,31 +787,85 @@ class _AdminAltSystemPageState extends State<AdminAltSystemPage> {
     final priceCtrl = TextEditingController(text: (existing?['price_usd'] ?? '10').toString());
     final minsCtrl = TextEditingController(text: (existing?['duration_minutes'] ?? '43200').toString());
 
+    final origPriceCtrl = TextEditingController(
+      text: (existing?['original_price_usd'] ?? '').toString() == '0'
+          ? ''
+          : (existing?['original_price_usd'] ?? '').toString(),
+    );
+    final discountCtrl = TextEditingController(
+      text: (existing?['discount_label'] ?? '').toString(),
+    );
+    bool isPopular = existing?['is_most_popular'] == true;
+    bool incCourses = existing?['includes_courses'] != false;
+    bool incInteractive = existing?['includes_interactive_courses'] != false;
+    bool incDrug = existing?['includes_drug_guide'] != false;
+    bool incSim = existing?['includes_simulations'] != false;
+
     final ok = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(existing == null ? 'إضافة باقة شاملة جديدة' : 'تعديل الباقة الشاملة'),
-        content: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'اسم الباقة')),
-              TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'الوصف')),
-              TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر بالدولار (USD)')),
-              TextField(
-                controller: minsCtrl,
-                keyboardType: TextInputType.number,
-                decoration: const InputDecoration(
-                  labelText: 'المدة بالدقائق (مثال: 5 للتجربة، 1440 ليوم، 43200 لشهر)',
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => AlertDialog(
+          title: Text(existing == null ? 'إضافة باقة شاملة VIP جديدة' : 'تعديل الباقة الشاملة VIP'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'اسم الباقة')),
+                TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'الوصف')),
+                TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر الحالي بالدولار (USD)')),
+                TextField(controller: origPriceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر قبل الخصم (USD) — اختياري')),
+                TextField(controller: discountCtrl, decoration: const InputDecoration(labelText: 'شارة الخصم (مثال: وفّر 35% أو عرض خاص)')),
+                TextField(
+                  controller: minsCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'المدة بالدقائق (مثال: 5 للتجربة، 1440 ليوم، 43200 لشهر)',
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('تمييز كـ "الأكثر طلباً ⭐"'),
+                  value: isPopular,
+                  onChanged: (v) => setDlg(() => isPopular = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('تشمل الدورات العادية'),
+                  value: incCourses,
+                  onChanged: (v) => setDlg(() => incCourses = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('تشمل الدورات التفاعلية'),
+                  value: incInteractive,
+                  onChanged: (v) => setDlg(() => incInteractive = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('تشمل دليل الأدوية + PDF'),
+                  value: incDrug,
+                  onChanged: (v) => setDlg(() => incDrug = v),
+                ),
+                SwitchListTile(
+                  dense: true,
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('تشمل المحاكيات الطبية'),
+                  value: incSim,
+                  onChanged: (v) => setDlg(() => incSim = v),
+                ),
+              ],
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
+            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ الباقة')),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
-        ],
       ),
     );
     if (ok != true) return;
@@ -644,6 +873,13 @@ class _AdminAltSystemPageState extends State<AdminAltSystemPage> {
       'title': titleCtrl.text.trim(),
       'description': descCtrl.text.trim(),
       'price_usd': double.tryParse(priceCtrl.text.trim()) ?? 10,
+      'original_price_usd': double.tryParse(origPriceCtrl.text.trim()) ?? 0,
+      'discount_label': discountCtrl.text.trim(),
+      'is_most_popular': isPopular,
+      'includes_courses': incCourses,
+      'includes_interactive_courses': incInteractive,
+      'includes_drug_guide': incDrug,
+      'includes_simulations': incSim,
       'duration_minutes': int.tryParse(minsCtrl.text.trim()) ?? 43200,
       'is_active': true,
     };
