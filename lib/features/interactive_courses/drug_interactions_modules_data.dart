@@ -397,123 +397,193 @@ const List<Map<String, dynamic>> kDrugInteractionsModules = [
   {
     "id": "di5",
     "title": "الوحدة 05: تداخلات أدوية القلب والأوعية الدموية (Cardiovascular Drug Interactions)",
-    "duration": "65 دقيقة",
-    "reference": "ACC/AHA Guidelines (2023/2024), ESC & BNF (2024)",
-    "summary": "تداخلات ACEi/ARBs، حاصرات بيتا مع CCBs غير الديهيدروبيريدينية (Verapamil/Diltiazem)، الستاتينات مع مثبطات CYP3A4، Clopidogrel + Omeprazole، وAmiodarone + Digoxin.",
+    "duration": "95 دقيقة",
+    "reference": "ACC/AHA Guidelines (2023/2024), ESC AF & HF Guidelines, Stockley's & BNF (2024)",
+    "summary": "منهج أكاديمي وسريري شامل لتداخلات مضادات التخثر (Warfarin & DOACs)، الستاتينات (Simvastatin vs Pravastatin/Rosuvastatin)، الـ Triple Whammy الكلوي، حاصرات بيتا، وAmiodarone/Digoxin.",
     "lessons": [
       {
-        "heading": "5.1 Beta-Blockers + Verapamil/Diltiazem وStatins + CYP3A4",
-        "body": "• Beta-blocker + Verapamil/Diltiazem: بطء قلب شديد وإحصار أذيني بطيني كامل (Complete AV Block) وهبوط ضغط — تجنب الجمع خاصة وريدياً!\n• Simvastatin / Lovastatin + Clarithromycin / Itraconazole / Amiodarone: تثبيط CYP3A4 يرفع الستاتين بشدة ويسبب انحلال العضلات المخططة (Rhabdomyolysis — ألم عضلي + CK > 10× + فشل كلوي!). مع Amiodarone الحد الأقصى لـ Simvastatin هو 20 mg/day، والأكثر أماناً Rosuvastatin أو Pravastatin!"
+        "heading": "الدرس 5.1: تداخلات Warfarin وDOACs (Apixaban, Rivaroxaban, Dabigatran) ومضادات الصفائح",
+        "body": "【1. المقدمة العلمية الموسعة】\nتتصدر مضادات التخثر قائمة الأدوية المسببة لدخول الطوارئ بسبب النزيف الدوائي في العالم؛ وفهم تداخلاتها مع المضادات الحيوية ومضادات الفطريات وNSAIDs هو مهارة إنقاذ حياة يومية.\n\n【2. التعريف والمفهوم العلمي】\nWarfarin يثبط تصنيع عوامل التخثر المعتمدة على فيتامين K (II, VII, IX, X) ويُستقلب بشدة عبر CYP2C9 (المصاوغ S الأقوى!)؛ أما DOACs فتعتمد على مضخة P-gp وCYP3A4 (باستثناء Dabigatran: P-gp فقط) وتصفية الكلى.\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nتثبيط CYP2C9 (بـ Fluconazole, Metronidazole, TMP-SMX, Amiodarone) يرفع INR خلال 3–5 أيام إلى مستويات نازفة (> 5–10)! بينما تحفيز CYP (بـ Rifampin, Carbamazepine, Phenytoin, St. John's Wort) يهبط بـ INR ويسبب جلطة!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\nالجمع بين Warfarin أو DOAC مع NSAIDs يضرب التخثر من جهتين: تثبيط الصفائح + تقرح الغشاء المخاطي للمعدة ← نزيف هضمي قاتل! ومع DOACs يُمنع جمع مثبطات CYP3A4+P-gp القوية (Ketoconazole, Ritonavir) أو المحفزات القوية (Rifampin, Carbamazepine).\n\n【5. التصنيف والأنواع والمراحل】\n• تداخلات ترفع INR بشدة: Metronidazole, TMP-SMX, Fluconazole, Amiodarone, Ciprofloxacin, Cranberries (كميات كبيرة).\n• تداخلات تخفض INR: Rifampin, Carbamazepine, Phenytoin, الخضار الورقية المفاجئة (Vitamin K — نثبّت الكمية ولا نمنعها!).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nكدمات واسعة، نزيف لثة، بول دموي، براز أسود (Melena)، أو صداع مفاجئ وتغيّر وعي (نزيف دماغي!).\n\n【7. التقييم والفحص السريري】\nفحص علامات النزيف والضغط والنبض، ومراجعة آخر قراءة INR وجميع الأدوية المضافة خلال الأسبوعين الماضيين.\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nINR (الهدف 2–3 للرجفان الأذيني و2.5–3.5 للصمام الميترالي الميكانيكي)، CBC (Hb)، وCrCl لـ DOACs.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) عند إضافة Metronidazole/TMP-SMX/Fluconazole لمريض Warfarin: فكّر ببديل لا يتداخل أولاً، أو خفض Warfarin 25–50% استباقياً وافحص INR بعد 3–5 أيام!\n2) عند INR > 10 بدون نزيف: أوقف Warfarin وأعطِ Vitamin K1 فموي (2.5–5 mg)!\n3) عند نزيف مهدد للحياة مع Warfarin: 4-Factor PCC + Vitamin K IV فوراً! (ومع Dabigatran: Idarucizumab؛ ومع Apixaban/Rivaroxaban: Andexanet alfa أو 4F-PCC).\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nجدولة فحص INR الاستباقي وتثقيف مريض Warfarin حول ثبات تناول الخضار الورقية (Consistent Intake) بدلاً من منعها.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نستخدم 4-Factor PCC بدلاً من FFP في النزيف المهدد للحياة بـ Warfarin؟ لأن 4F-PCC يعكس INR خلال دقائق وبحجم سائل صغير دون خطر التحميل الزائد للسوائل (TACO)!\n• متى نخفض Warfarin استباقياً؟ عند بدء Amiodarone (خفض 30–50%!) أو Fluconazole أو TMP-SMX.\n• متى لا نمنع مريض Warfarin من أكل السبانخ تماماً؟ المنع التام غير صحي ويجعل INR متذبذباً؛ القاعدة هي «ثبات الكمية الأسبوعية»!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nصرف TMP-SMX (Bactrim) أو Metronidazole لمريض Warfarin دون تعديل الجرعة أو طلب INR بعد 3–5 أيام!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nنزيف داخل الجمجمة (ICH) أو نزيف هضمي غزير مع INR > 5.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند INR > 4.5 أو أي نزيف نشط أو وصف مضاد حيوي/فطري متداخل مع Warfarin/DOAC.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض 70 سنة على Warfarin (INR مستقر = 2.4) وُصف له TMP-SMX (Bactrim) لالتهاب مسالك بولية؛ بعد 5 أيام حضر ببول دموي وINR = 8.9!\n• التحليل: TMP-SMX يثبط CYP2C9 بشدة فرفع Warfarin للسمية!\n• القرار: إيقاف TMP-SMX (استبداله بـ Nitrofurantoin إذا CrCl ≥ 30 أو Cefalexin) + إيقاف Warfarin + Vitamin K حسب شدة النزيف.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• TMP-SMX وMetronidazole وFluconazole وAmiodarone = أخطر رافعات INR!\n• عند بدء Amiodarone مع Warfarin: خفض Warfarin 30–50% استباقياً!\n• مريض Warfarin يثبّت كمية الخضار الورقية ولا يمنعها!\n• الترياق السريع للنزيف المهدد للحياة بـ Warfarin: 4-Factor PCC + Vitamin K IV!\n\n【17. الملخص العلمي الشامل】\nاستباق تداخلات Warfarin وDOACs قبل الصرف يمنع النزيف الدماغي والهضمي القاتل.",
+        "review_question": {
+          "question": "مريض مستقر على Warfarin (INR = 2.5) وُصف له Fluconazole لمدة أسبوعين. ما الإجراء الصيدلاني الأكثر أماناً؟",
+          "options": [
+            "خفض جرعة Warfarin استباقياً بنسبة 25–50% ومراقبة INR خلال 3–5 أيام (أو اقتراح بديل لا يثبط CYP2C9)",
+            "زيادة جرعة Warfarin",
+            "إلغاء فحص INR لمدة شهر",
+            "الفصل بينهما بساعتين فقط"
+          ],
+          "correct_index": 0,
+          "explanation": "Fluconazole مثبط قوي لـ CYP2C9 فيرفع INR بشدة خلال أيام؛ لذا يجب التعديل الاستباقي ومراقبة INR عن قرب."
+        }
       },
       {
-        "heading": "5.2 Clopidogrel + Omeprazole وAmiodarone + Digoxin",
-        "body": "• Clopidogrel (دواء أولي يحتاج CYP2C19) + Omeprazole/Esomeprazole (مثبطات CYP2C19): يُضعف التأثير المضاد للصفيحات ويرفع خطر تجلط الدعامة القلبية ← استبدل Omeprazole بـ Pantoprazole!\n• Amiodarone + Digoxin: تثبيط P-gp يرفع Digoxin بنسبة 70–100% ← خفّض جرعة Digoxin للنصف (50%) فوراً!"
+        "heading": "الدرس 5.2: تداخلات الستاتينات (Statins)، الـ Triple Whammy الكلوي، وحاصرات بيتا",
+        "body": "【1. المقدمة العلمية الموسعة】\nيمثل انحلال العضلات (Rhabdomyolysis) الناتج عن تداخل الستاتينات والفشل الكلوي الحاد الناتج عن الـ Triple Whammy اثنين من أشهر التداخلات القلبية القابلة للمنع بنسبة 100%!\n\n【2. التعريف والمفهوم العلمي】\n• الستاتينات: تختلف بشدة في استقلابها عبر CYP3A4؛ Simvastatin وLovastatin تعتمد بشدة على CYP3A4، Atorvastatin بدرجة متوسطة، بينما Pravastatin وRosuvastatin وPitavastatin لا تعتمد على CYP3A4!\n• Triple Whammy: الجمع الثلاثي لـ (ACEi/ARB + Diuretic + NSAID)!\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nفي الـ Triple Whammy: يوسّع ACEi/ARB الشريان الصادر (Efferent) ويقبّض NSAID الشريان الوارد (Afferent) ويُجفّف المدرّ البول ← ينهار ضغط الرشح الكبيبي (GFR) فجأة ويحدث AKI!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\nتثبيط CYP3A4 (بـ Clarithromycin, Erythromycin, Itraconazole, Ritonavir, Amlodipine/Diltiazem/Amiodarone بجرعات عالية) يرفع تركيز Simvastatin 10 أضعاف ← آلام عضلية، ارتفاع CK > 10×، بول بلون الشاي (Myoglobinuria)، وفشل كلوي حاد! كما أن Gemfibrozil (وليس Fenofibrate) يضاعف هذا الخطر مع جميع الستاتينات!\n\n【5. التصنيف والأنواع والمراحل】\n• حدود جرعة Simvastatin حسب FDA: الحد الأقصى 20 mg مع Amiodarone أو Amlodipine أو Ranolazine؛ و10 mg مع Diltiazem أو Verapamil؛ وممنوع تماماً (0 mg) مع Clarithromycin وItraconazole وGemfibrozil!\n\n【6. العلامات والأعراض والمظاهر السريرية】\nآلام وضعف عضلي شديد وبول داكن (Rhabdomyolysis)؛ أو قلة بول وارتفاع سريع بالكرياتينين (Triple Whammy).\n\n【7. التقييم والفحص السريري】\nفحص آلام العضلات القريبة (الفخذين/الكتفين)، ولون البول، وحالة الإماهة والضغط.\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nCreatine Kinase (CK)، وظائف الكلى (Cr/BUN/K+)، وMyoglobin في البول.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) عند وصف Clarithromycin لمريض على Simvastatin: استبدل بـ Azithromycin أو أوقف Simvastatin طوال مدة الكورس!\n2) عند الحاجة لـ Fibrate مع Statin: اختر Fenofibrate وتجنب Gemfibrozil!\n3) في مريض على ACEi/ARB + Diuretic: امنع NSAIDs واستخدم Paracetamol أو مسكن موضعي!\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nتطبيق حدود جرعات Simvastatin وفق FDA ومراجعة قائمة مسكنات الألم الـ OTC لكل مريض ضغط وقلب.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نفضّل Pravastatin أو Rosuvastatin في مرضى تعدد الأدوية؟ لأنها لا تُستقلب عبر CYP3A4 فلا تتداخل مع Clarithromycin أو Amlodipine أو Amiodarone!\n• متى نوقف Statin فوراً؟ عند ألم عضلي شديد مع ارتفاع CK > 10× الحد الأعلى أو بول داكن!\n• متى نمنع Beta-blocker غير الانتقائي (Propranolol)؟ في مريض الربو (تشنج قصبي قاتل) أو مع Verapamil/Diltiazem (حصار قلب!).\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nوصف Ibuprofen أو Diclofenac لمريض ضغط يتناول Lisinopril + Hydrochlorothiazide (Triple Whammy!).\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nانحلال عضلات (CK > 10,000) وفشل كلوي حاد؛ أو حصار قلب تام بجمع Verapamil + Metoprolol.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند شكاوى عضلية شديدة مع Statin أو ارتفاع Cr > 30% بعد إضافة NSAID.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض 68 سنة يتناول Simvastatin 40mg + Amlodipine 10mg، وُصف له Clarithromycin 500mg BID لالتهاب رئوي.\n• الأخطاء: 1) Simvastatin 40mg يتجاوز الحد الأقصى مع Amlodipine (20mg)! 2) Clarithromycin ممنوع تماماً مع Simvastatin!\n• القرار: استبدال Clarithromycin بـ Azithromycin، وتحويل Simvastatin إلى Rosuvastatin 10mg أو خفضه لـ 20mg.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• Simvastatin: الحد الأقصى 20mg مع Amlodipine/Amiodarone، و10mg مع Diltiazem/Verapamil، وممنوع مع Clarithromycin وGemfibrozil!\n• Pravastatin وRosuvastatin الأكثر أماناً ضد تداخلات CYP3A4!\n• Triple Whammy = ACEi/ARB + Diuretic + NSAID ← فشل كلوي حاد (AKI)!\n• Fenofibrate آمن مع Statins؛ Gemfibrozil ممنوع مع Simvastatin!\n\n【17. الملخص العلمي الشامل】\nاختيار الستاتين الآمن وحماية الكلية من الـ Triple Whammy يمنع أخطر سميات أدوية القلب المزمنة.",
+        "review_question": {
+          "question": "ما الحد الأقصى الآمن لجرعة Simvastatin يومياً عند تناوله مع Amlodipine أو Amiodarone وفق FDA؟",
+          "options": [
+            "20 mg يومياً",
+            "80 mg يومياً",
+            "40 mg يومياً",
+            "لا يوجد حد أقصى"
+          ],
+          "correct_index": 0,
+          "explanation": "حددت FDA الحد الأقصى لـ Simvastatin بـ 20 mg يومياً مع Amlodipine أو Amiodarone لتجنب انحلال العضلات (Rhabdomyolysis)."
+        }
       }
     ],
     "comparison_table": {
       "headers": [
-        "الجمع القلبي",
-        "الآلية والتأثير",
-        "الخيار الآمن للمراجعة"
+        "الدواء القلبي",
+        "التداخل الخطير",
+        "الخطر السريري",
+        "الحل/البديل الآمن"
       ],
       "rows": [
         [
-          "Clopidogrel + Omeprazole",
-          "تثبيط CYP2C19 ← فشل Clopidogrel",
-          "استبدال Omeprazole بـ Pantoprazole"
+          "Warfarin",
+          "TMP-SMX / Metronidazole / Fluconazole",
+          "قفزة INR ونزيف حاد",
+          "بديل غير متداخل أو خفض 25–50% + INR"
         ],
         [
-          "Simvastatin + Clarithromycin",
-          "تثبيط CYP3A4 ← Rhabdomyolysis",
-          "إيقاف Simvastatin مؤقتاً أو استخدام Azithromycin"
+          "Simvastatin",
+          "Clarithromycin / Gemfibrozil / Amlodipine",
+          "انحلال عضلات (Rhabdo)",
+          "Azithromycin / Fenofibrate / Max 20mg مع Amlodipine"
         ],
         [
-          "Amiodarone + Digoxin",
-          "تثبيط P-gp ← سمية Digoxin",
-          "خفض جرعة Digoxin بنسبة 50% + TDM"
+          "ACEi/ARB + Diuretic",
+          "NSAIDs (Triple Whammy)",
+          "فشل كلوي حاد (AKI)",
+          "منع NSAIDs واستخدام Paracetamol"
+        ],
+        [
+          "Digoxin",
+          "Amiodarone / Verapamil / نقص K+",
+          "سمية Digoxin واضطراب نظم",
+          "خفض Digoxin 50% + تصحيح K+"
         ]
       ]
     },
     "clinical_pearls": [
-      "Pantoprazole هو مثبط مضخة البروتون المفضل مع Clopidogrel لعدم تثبيطه لـ CYP2C19.",
-      "عند إضافة Amiodarone لمريض يتناول Digoxin، خفّض جرعة Digoxin بنسبة 50% منذ اليوم الأول!",
-      "Rosuvastatin وPravastatin لا يعتمدان على CYP3A4 لذا هما الأكثر أماناً مع مثبطات CYP3A4."
+      "TMP-SMX وMetronidazole وFluconazole وAmiodarone ترفع INR بقوة مع Warfarin.",
+      "Simvastatin: الحد الأقصى 20mg مع Amlodipine/Amiodarone، و10mg مع Diltiazem/Verapamil، وممنوع مع Clarithromycin.",
+      "Triple Whammy (ACEi/ARB + Diuretic + NSAID) سبب شهير للفشل الكلوي الحاد.",
+      "Pravastatin وRosuvastatin لا تُستقلب عبر CYP3A4 وهي الأفضل لمرضى تعدد الأدوية.",
+      "ترياق النزيف المهدد للحياة بـ Warfarin: 4-Factor PCC + Vitamin K IV."
     ],
     "red_flags": [
-      "ألم عضلي شديد مع بول داكن (لون الشاي) وارتفاع CK في مريض ستاتين + ماكرولايد (Rhabdomyolysis!).",
-      "الجمع بين Beta-blocker وVerapamil IV (توقف قلب/إحصار كامل!)."
+      "جمع Simvastatin 40–80mg مع Clarithromycin أو Gemfibrozil.",
+      "وصف NSAID لمريض يتناول ACEi/ARB + مدر بول (Triple Whammy).",
+      "عدم طلب INR خلال 3–5 أيام بعد إضافة مضاد حيوي متداخل لمريض Warfarin."
     ],
     "quick_check": {
-      "question": "أي مثبط لمضخة البروتون (PPI) يُعد الخيار الأكثر أماناً مع Clopidogrel لتجنب تثبيط إنزيم CYP2C19؟",
+      "question": "ما المقصود بالضربة الثلاثية للكلية (Triple Whammy) التي تسبب فشلاً كلوياً حاداً (AKI)؟",
       "options": [
-        "Pantoprazole",
-        "Omeprazole",
-        "Esomeprazole",
-        "لا يوجد فرق"
+        "جمع ACEi/ARB + مدر بول (Diuretic) + NSAID",
+        "جمع Paracetamol + فيتامين C + ماء",
+        "جمع Statin + Aspirin + PPI",
+        "جمع Metformin + Insulin + Glimepiride"
       ],
       "correct_index": 0,
-      "explanation": "Omeprazole وEsomeprazole يثبطان CYP2C19 ويضعفان تنشيط Clopidogrel، بينما Pantoprazole تأثيره ضئيل جداً."
+      "explanation": "تقبّض NSAID الشريان الوارد وتوسّع ACEi/ARB الشريان الصادر مع الجفاف بالمدرّ فينهار الرشح الكبيبي فجأة."
     }
   },
   {
     "id": "di6",
-    "title": "الوحدة 06: المضادات الحيوية ومضادات العدوى (Antibiotics & Stewardship)",
-    "duration": "65 دقيقة",
-    "reference": "Sanford Guide (2024), IDSA & BNF (2024)",
-    "summary": "تداخلات Macrolides، Fluoroquinolones (التمخلب مع الكالسيوم والحديد والمغنيسيوم)، Linezolid + SSRIs، Metronidazole + Alcohol/Warfarin، Vancomycin + Pip-Tazo، وAzoles.",
+    "title": "الوحدة 06: تداخلات المضادات الحيوية ومضادات الميكروبات (Antimicrobial Drug Interactions)",
+    "duration": "90 دقيقة",
+    "reference": "IDSA Guidelines (2024), Sanford Guide to Antimicrobial Therapy (2024), BNF & Stockley's",
+    "summary": "منهج أكاديمي وسريري شامل لأخطر تداخلات المضادات الحيوية ومضادات الفطريات والسل: Macrolides, Fluoroquinolones, Rifampin, Azoles, Vancomycin + Piperacillin-Tazobactam، وMetronidazole + Alcohol.",
     "lessons": [
       {
-        "heading": "6.1 تداخلات الامتصاص (Chelation) وتداخلات الأيض في المضادات",
-        "body": "• التمخلب (Chelation): Fluoroquinolones (Ciprofloxacin, Levofloxacin) وTetracyclines (Doxycycline) ترتبط بأيونات الكالسيوم والحديد والمغنيسيوم والألمنيوم (مضادات الحموضة/الحليب) مما يُهبط امتصاصها بنسبة > 50–80%! الحل: الفصل الزمني (2 ساعة قبل أو 4–6 ساعات بعد!).\n• Macrolides: Clarithromycin وErythromycin مثبطان قويان لـ CYP3A4 (عكس Azithromycin الأقل تداخلاً!)، وجميعها تطيل QT.\n• Metronidazole + Warfarin (يرفع INR بشدة!) و+ Alcohol (تفاعل شبيه بـ Disulfiram)."
+        "heading": "الدرس 6.1: تداخلات Macrolides وFluoroquinolones وLinezolid وMetronidazole",
+        "body": "【1. المقدمة العلمية الموسعة】\nتُصرف المضادات الحيوية لمدة قصيرة (5–10 أيام) لكنها قادرة خلال هذه الأيام القليلة على تفجير تداخلات قاتلة مع الأدوية المزمنة للمريض!\n\n【2. التعريف والمفهوم العلمي】\n• Macrolides: Clarithromycin وErythromycin مثبطان قويان لـ CYP3A4 وP-gp ومطيلان لـ QT؛ بينما Azithromycin لا يثبط CYP3A4 (لكنه يطيل QT!).\n• Fluoroquinolones (Ciprofloxacin, Levofloxacin): تتمخلب مع المعادن (Ca/Fe/Mg/Al/Zn)، وتطيل QT، وCiprofloxacin يثبط CYP1A2 (يرفع Theophylline وTizanidine وCaffeine!).\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nتثبيط CYP1A2 بواسطة Ciprofloxacin يرفع تركيز Tizanidine بـ 10 أضعاف (هبوط ضغط وتخدير شديد — ممنوع تماماً!) ويرفع Theophylline للتشنجات! أما Metronidazole فيثبط CYP2C9 (يرفع Warfarin) ويسبب تفاعل شبيه بـ Disulfiram مع الكحول (غثيان، قيء عنيف، احمرار، تسرع قلب — يُمنع الكحول أثناء العلاج و48–72 ساعة بعده!).\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\n• Vancomycin + Piperacillin-Tazobactam (Zosyn): يضاعف خطر الفشل الكلوي الحاد (AKI) بمقدار 2–3 أضعاف مقارنة بـ Vancomycin + Cefepime أو Meropenem! (يُفضل استبدال Pip-Tazo بـ Cefepime عند الحاجة لتغطية MRSA + Pseudomonas!).\n\n【5. التصنيف والأنواع والمراحل】\n• تداخلات قاتلة: Ciprofloxacin + Tizanidine (ممنوع)، Clarithromycin + Simvastatin/Colchicine (ممنوع!)، Linezolid + SSRI (متلازمة سيروتونين!)، Vancomycin + Pip-Tazo (سمية كلوية!).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nتشنجات وتسرع قلب (سمية Theophylline مع Ciprofloxacin)، ارتفاع سريع بـ Cr (Vancomycin + Pip-Tazo)، أو قيء شديد (Metronidazole + Alcohol).\n\n【7. التقييم والفحص السريري】\nراجع دائماً الأدوية المزمنة للمريض قبل صرف أي مضاد حيوي (خاصة Warfarin, Statins, Colchicine, SSRIs, Theophylline, Antiarrhythmics).\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nوظائف الكلى اليومية (Cr/BUN) مع Vancomycin، ومراقبة AUC/MIC، وQTc مع Macrolides/Fluoroquinolones.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) استبدل Clarithromycin بـ Azithromycin عند وجود Statin أو Colchicine أو DOAC، 2) استبدل Pip-Tazo بـ Cefepime مع Vancomycin لتقليل AKI، 3) افصل Ciprofloxacin/Doxycycline ساعتين قبل أو 4–6 ساعات بعد الكالسيوم والحديد ومضادات الحموضة!\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nإعداد خطة توقيت دوائي واضحة للمريض عند صرف Fluoroquinolones أو Tetracyclines مع المكملات المعدنية.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا يُمنع جمع Clarithromycin مع Colchicine خاصة في مرضى الكلى أو الكبد؟ لأن Clarithromycin يثبط CYP3A4 وP-gp فيتراكم Colchicine مسبباً سمية قاتلة (فشل نخاع عظمي وتوقف متعدد الأعضاء)!\n• متى نختار Cefepime بدلاً من Pip-Tazo؟ عند الجمع التجريبي مع Vancomycin في الإنتان لحماية الكلى!\n• متى نمنع Tizanidine؟ مع Ciprofloxacin أو Fluvoxamine تماماً!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nصرف Colchicine لنوبة نقرس لمريض يتناول Clarithromycin — تداخل موثق بوفيات!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nسمية Colchicine القاتلة، فشل كلوي حاد مع Vancomycin + Pip-Tazo، أو تمزق وتر أخيل مع Fluoroquinolones + Corticosteroids في كبار السن!\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند وصف Clarithromycin + Colchicine أو Ciprofloxacin + Tizanidine أو Vancomycin + Pip-Tazo مع ارتفاع Cr.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض 72 سنة في الطوارئ أُدخل بإنتان رئوي وُصف له Vancomycin + Piperacillin-Tazobactam؛ خلال 48 ساعة ارتفع Cr من 1.0 إلى 2.4!\n• التحليل: السمية الكلوية التآزرية لـ Vancomycin + Pip-Tazo!\n• القرار: استبدال Pip-Tazo بـ Cefepime فوراً وضبط جرعة Vancomycin حسب AUC/MIC.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• Clarithromycin + Colchicine في مريض CKD = قاتل!\n• Vancomycin + Cefepime أكثر أماناً للكلية من Vancomycin + Pip-Tazo!\n• Ciprofloxacin + Tizanidine ممنوع تماماً (CYP1A2)!\n• Fluoroquinolones + Corticosteroids في كبار السن تضاعف خطر تمزق وتر أخيل!\n\n【17. الملخص العلمي الشامل】\nمراجعة التداخلات قبل صرف المضادات الحيوية القصيرة تمنع كوارث كلوية وقلبية وعصبية حادة.",
+        "review_question": {
+          "question": "أي توليفة تجريبية ضد MRSA وPseudomonas أكثر أماناً على الكلى لتجنب الفشل الكلوي الحاد (AKI)؟",
+          "options": [
+            "Vancomycin + Cefepime",
+            "Vancomycin + Piperacillin-Tazobactam",
+            "Vancomycin + Gentamicin + NSAID",
+            "Vancomycin + Colistin"
+          ],
+          "correct_index": 0,
+          "explanation": "أثبتت الدراسات السريرية أن Vancomycin + Piperacillin-Tazobactam يرفع خطر AKI بمقدار 2–3 أضعاف مقارنة بـ Vancomycin + Cefepime."
+        }
       },
       {
-        "heading": "6.2 السميات التآزرية (Vancomycin + Pip-Tazo) ومضادات الفطريات (Azoles)",
-        "body": "• Vancomycin + Piperacillin-Tazobactam: يضاعف خطر الإصابة الكلوية الحادة (AKI) مقارنة بـ Vancomycin + Cefepime!\n• Azoles (Voriconazole, Fluconazole, Itraconazole): مثبطات قوية لـ CYP3A4/2C9 — ترفع Warfarin وTacrolimus وStatins وتطيل QT.\n• Rifampicin: محفّز جبار لـ CYP450 يخفض مستويات معظم الأدوية المرافقة."
+        "heading": "الدرس 6.2: تداخلات Rifampin (أقوى محفز) ومضادات الفطريات Azoles (أقوى مثبطات)",
+        "body": "【1. المقدمة العلمية الموسعة】\nيمثل Rifampin وVoriconazole/Itraconazole/Fluconazole طرفَي النقيض في علم التداخلات الدوائية: الأول يدمّر تركيز عشرات الأدوية بالتحفيز، والثانية تفجّر سميتها بالتثبيط!\n\n【2. التعريف والمفهوم العلمي】\n• Rifampin (Rifampicin): أقوى محفز لـ CYP3A4 وCYP2C9 وCYP2C19 وP-gp على الإطلاق.\n• Azoles (Ketoconazole, Itraconazole, Voriconazole, Posaconazole, Fluconazole): مثبطات قوية/متوسطة لـ CYP3A4 وCYP2C9 وCYP2C19 ومطيلة لـ QT.\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nيخفض Rifampin تركيز حبوب منع الحمل الفموية (فشل منع الحمل!)، Warfarin، DOACs، أدوية زراعة الأعضاء (Tacrolimus/Cyclosporine ← رفض العضو المزروع!)، وأدوية HIV بنسبة 70–95%! وبالمقابل فإن Voriconazole وPosaconazole ترفع Tacrolimus وSirolimus لسمية كلوية وعصبية مدمرة!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\nفي مرضى زراعة الأعضاء (Transplant)، يؤدي إضافة Fluconazole أو Voriconazole دون خفض جرعة Tacrolimus بنسبة 50–66% استباقياً إلى فشل كلوي حاد وتشنجات (PRES)! بينما إضافة Rifampin تسبب رفضاً حاداً للكلية أو الكبد المزروع!\n\n【5. التصنيف والأنواع والمراحل】\n• أقوى مثبطات Azoles: Ketoconazole/Itraconazole/Posaconazole (CYP3A4 قوي)، Voriconazole (CYP2C19/2C9/3A4 قوي)، Fluconazole (CYP2C9/2C19 قوي وCYP3A4 متوسط).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nرفض عضو مزروع أو حمل غير مخطط (Rifampin)؛ أو سمية كلوية ورعشة وتشنجات (Azole + Tacrolimus) أو إطالة QT.\n\n【7. التقييم والفحص السريري】\nمراجعة كاملة لقائمة الأدوية قبل بدء علاج السل (RIPE) أو مضادات الفطريات الجهازية.\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nمستويات TDM لـ Tacrolimus/Cyclosporine خلال 48–72 ساعة، LFTs، وQTc.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) مع Rifampin: استخدم وسيلة منع حمل غير هرمونية (لولب نحاسي/واقي ذكري)، واستبدل Rifampin بـ Rifabutin عند وجود أدوية HIV أو زراعة أعضاء!\n2) مع Azoles + Tacrolimus: خفّض جرعة Tacrolimus استباقياً 50–66% وراقب Trough كل 2–3 أيام!\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nالتنسيق المباشر مع فريق زراعة الأعضاء والأمراض المعدية قبل إضافة أي Azole أو Rifamycin.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نستخدم Rifabutin بدلاً من Rifampin في مرضى HIV وزراعة الأعضاء؟ لأن Rifabutin تحفيزه لـ CYP3A4 أضعف بكثير من Rifampin!\n• متى نخفض Tacrolimus 66%؟ فور بدء Voriconazole!\n• متى يُمنع Voriconazole؟ مع Rifampin أو Carbamazepine أو Sirolimus (ممنوع تماماً!).\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nصرف Rifampin لمريضة تستخدم حبوب منع الحمل الفموية دون تحذيرها من فشل منع الحمل!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nرفض حاد لعضو مزروع (Rifampin)، أو سمية Tacrolimus العصبية والكلوية (Voriconazole).\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ فريق زراعة الأعضاء أو الأمراض المعدية فوراً قبل صرف أي Rifamycin أو Azole.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض زراعة كلية على Tacrolimus (مستوى مستقر = 7 ng/mL) أُصيب بفطر الرشاشيات ووُصف له Voriconazole.\n• الإجراء القياسي: خفض جرعة Tacrolimus بنسبة 66% (الثلثين!) فوراً عند بدء Voriconazole ومراقبة مستوى Tacrolimus خلال 48 ساعة.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• Rifampin يبطل مفعول حبوب منع الحمل وDOACs وTacrolimus — استبدله بـ Rifabutin عند اللزوم!\n• عند بدء Voriconazole مع Tacrolimus: خفض Tacrolimus بـ 66% فوراً!\n• Fluconazole وVoriconazole يطيلان QT ويرفعان Warfarin بقوة!\n\n【17. الملخص العلمي الشامل】\nالتعامل الاستباقي مع Rifampin وAzoles يحمي مرضى السل والفطريات وزراعة الأعضاء من أخطر التداخلات الدوائية.",
+        "review_question": {
+          "question": "مريضة تتناول حبوب منع الحمل الفموية المركبة (OCP) شُخّصت بالسل الرئوي وستبدأ نظام RIPE (يحتوي Rifampin). ما التوجيه الصيدلاني الصحيح؟",
+          "options": [
+            "Rifampin يبطل مفعول حبوب منع الحمل بقوة؛ يجب استخدام وسيلة بديلة غير متأثرة (مثل اللولب النحاسي أو العازل) طوال العلاج ولمدة شهر بعده",
+            "لا يوجد أي تداخل بينهما",
+            "يكفي الفصل بينهما بساعتين",
+            "تضاعف جرعة Rifampin"
+          ],
+          "correct_index": 0,
+          "explanation": "Rifampin أقوى محفز لـ CYP3A4 فيسرّع استقلاب الإستروجين والبروجستين ويسبب فشلاً في منع الحمل."
+        }
       }
     ],
     "comparison_table": {
       "headers": [
-        "المضاد الحيوي",
-        "التداخل الأشيع",
-        "التدبير الصيدلاني"
+        "المضاد الحيوي/الفطري",
+        "الآلية",
+        "أخطر دواء يتداخل معه",
+        "التصرف السريري"
       ],
       "rows": [
         [
-          "Ciprofloxacin / Doxycycline",
-          "الكالسيوم/الحديد/مضادات الحموضة (Chelation)",
-          "فصل الجرعات (2س قبل أو 4–6س بعد)"
+          "Clarithromycin",
+          "مثبط CYP3A4 & P-gp + QT",
+          "Simvastatin / Colchicine / DOACs",
+          "استبدل بـ Azithromycin"
+        ],
+        [
+          "Ciprofloxacin",
+          "مثبط CYP1A2 + Chelation + QT",
+          "Tizanidine (ممنوع) / Theophylline / Fe-Ca",
+          "منع Tizanidine + فصل المعادن 2–6 ساعات"
         ],
         [
           "Vancomycin + Pip-Tazo",
-          "ارتفاع خطر AKI بمقدار 2–3×",
-          "مراجعة استبدال Pip-Tazo بـ Cefepime"
+          "سمية كلوية تآزرية",
+          "ارتفاع AKI 2–3×",
+          "استبدل Pip-Tazo بـ Cefepime"
         ],
         [
-          "Linezolid + SSRIs",
-          "متلازمة السيروتونين (تثبيط MAO)",
-          "تجنب الجمع أو المراقبة اللصيقة"
+          "Rifampin",
+          "أقوى محفز CYP/P-gp",
+          "OCP / Warfarin / DOACs / Tacrolimus",
+          "وسيلة منع حمل بديلة / استبدل بـ Rifabutin"
         ]
       ]
     },
     "clinical_pearls": [
-      "Azithromycin هو الماكرولايد الأكثر أماناً من حيث تداخلات CYP3A4 مقارنة بـ Clarithromycin.",
-      "افصل دائماً بين Ciprofloxacin/Doxycycline ومكملات الحديد والكالسيوم بفاصل 2–6 ساعات!",
-      "استبدال Pip-Tazo بـ Cefepime عند الجمع مع Vancomycin يقلل الفشل الكلوي الحاد بشكل ملموس."
+      "Vancomycin + Cefepime أكثر أماناً للكلية من Vancomycin + Piperacillin-Tazobactam.",
+      "Clarithromycin + Colchicine في القصور الكلوي أو الكبدي تداخل قاتل.",
+      "Ciprofloxacin + Tizanidine ممنوع تماماً (CYP1A2).",
+      "Rifampin يبطل حبوب منع الحمل الفموية وأدوية زراعة الأعضاء (بديله الأقل تداخلاً: Rifabutin).",
+      "عند بدء Voriconazole لمريض على Tacrolimus: خفّض Tacrolimus بـ 66% استباقياً!"
     ],
     "red_flags": [
-      "ارتفاع Creatinine ≥ 0.3 mg/dL خلال 48 ساعة أثناء Vancomycin + Pip-Tazo.",
-      "فشل علاج التهاب رئوي أو بولي بـ Ciprofloxacin بسبب تناوله مع مكمل حديد أو كالسيوم!"
+      "وصف Clarithromycin مع Colchicine أو Simvastatin.",
+      "وصف Linezolid مع SSRI/SNRI (متلازمة سيروتونين).",
+      "وصف Fluoroquinolones + Corticosteroids في كبار السن (تمزق وتر أخيل!)."
     ],
     "quick_check": {
-      "question": "كيف نمنع تداخل التمخلب (Chelation) بين Ciprofloxacin ومكملات الحديد أو الكالسيوم؟",
+      "question": "أي مضاد حيوي من فئة Macrolides لا يثبط إنزيم CYP3A4 وبالتالي يُعد البديل الأكثر أماناً مع Simvastatin وColchicine؟",
       "options": [
-        "الفصل الزمني (إعطاء Ciprofloxacin قبل المكمل بساعتين أو بعده بـ 4–6 ساعات)",
-        "إعطاؤهما معاً مع كوب حليب",
-        "مضاعفة جرعة الحديد",
-        "إيقاف Ciprofloxacin دائماً"
+        "Azithromycin",
+        "Clarithromycin",
+        "Erythromycin",
+        "Telithromycin"
       ],
       "correct_index": 0,
-      "explanation": "الأيونات ثنائية/ثلاثية التكافؤ ترتبط بـ Ciprofloxacin في الأمعاء وتمنع امتصاصه؛ الفصل الزمني يحل المشكلة تماماً."
+      "explanation": "Azithromycin لا يثبط CYP3A4 بخلاف Clarithromycin وErythromycin، مع الانتباه إلى أنه ما يزال يطيل QT."
     }
   },
   {
