@@ -498,6 +498,51 @@ class _AdminUnifiedPaymentsHubPageState
     }
   }
 
+  Future<String> _resolveReceiptUrl(String rawUrl) async {
+    final trimmed = rawUrl.trim();
+    if (trimmed.isEmpty) return '';
+
+    // 1) If it's a Supabase Storage URL, try creating a fresh signed URL
+    // so private buckets (e.g. receipts / payment-receipts / simulation-receipts) load reliably.
+    final storageMatch = RegExp(
+      r'/storage/v1/object/(?:public/|sign/|authenticated/)?([^/]+)/(.+)',
+    ).firstMatch(trimmed);
+    if (storageMatch != null) {
+      final bucket = storageMatch.group(1)!;
+      final objectPath = Uri.decodeComponent(storageMatch.group(2)!.split('?').first);
+      try {
+        final signed = await supabase.storage
+            .from(bucket)
+            .createSignedUrl(objectPath, 3600);
+        if (signed.isNotEmpty) return signed;
+      } catch (_) {}
+      return trimmed;
+    }
+
+    // 2) If it's already a full http/https URL (external), return as-is.
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return trimmed;
+    }
+
+    // 3) Relative storage path (e.g. from medical_simulation_subscriptions.receipt_path)
+    final cleanPath = trimmed.startsWith('/') ? trimmed.substring(1) : trimmed;
+    const buckets = [
+      'payment-receipts',
+      'receipts',
+      'simulation-receipts',
+      'payment_receipts',
+    ];
+    for (final bucket in buckets) {
+      try {
+        final signed = await supabase.storage
+            .from(bucket)
+            .createSignedUrl(cleanPath, 3600);
+        if (signed.isNotEmpty) return signed;
+      } catch (_) {}
+    }
+    return supabase.storage.from('payment-receipts').getPublicUrl(cleanPath);
+  }
+
   void _showReceiptPreview(String url) {
     showDialog(
       context: context,
@@ -506,18 +551,64 @@ class _AdminUnifiedPaymentsHubPageState
         insetPadding: const EdgeInsets.all(16),
         child: Stack(
           children: [
-            InteractiveViewer(
-              child: Center(
-                child: Image.network(
-                  url,
-                  fit: BoxFit.contain,
-                  errorBuilder: (_, __, ___) => const Padding(
+            FutureBuilder<String>(
+              future: _resolveReceiptUrl(url),
+              builder: (ctx, snap) {
+                if (snap.connectionState == ConnectionState.waiting) {
+                  return const SizedBox(
+                    height: 300,
+                    child: Center(
+                      child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
+                    ),
+                  );
+                }
+                final resolved = (snap.data ?? url).trim();
+                if (resolved.isEmpty) {
+                  return const Padding(
                     padding: EdgeInsets.all(24),
-                    child: Text('تعذر تحميل صورة الإيصال',
+                    child: Text('لا يوجد رابط إيصال مرفق',
                         style: TextStyle(color: Colors.white)),
+                  );
+                }
+                return InteractiveViewer(
+                  child: Center(
+                    child: Image.network(
+                      resolved,
+                      fit: BoxFit.contain,
+                      loadingBuilder: (context, child, progress) {
+                        if (progress == null) return child;
+                        return const SizedBox(
+                          height: 300,
+                          child: Center(
+                            child: CircularProgressIndicator(
+                                color: Color(0xFFD4AF37)),
+                          ),
+                        );
+                      },
+                      errorBuilder: (_, __, ___) => Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.broken_image_rounded,
+                                color: Colors.white54, size: 48),
+                            const SizedBox(height: 12),
+                            const Text('تعذر تحميل صورة الإيصال',
+                                style: TextStyle(color: Colors.white)),
+                            const SizedBox(height: 8),
+                            SelectableText(
+                              resolved,
+                              style: const TextStyle(
+                                  color: Colors.white54, fontSize: 11),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-              ),
+                );
+              },
             ),
             Positioned(
               top: 8,
