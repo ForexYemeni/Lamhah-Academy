@@ -87,7 +87,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
             : Future.value(<dynamic>[]),
       ]);
 
-      final acc = results[0] as FeatureAccess;
+      final acc = results[0];
       final cats = results[1] as List;
       final ic = results[2] as List;
       final enr = results[3] as List;
