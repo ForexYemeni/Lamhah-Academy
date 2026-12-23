@@ -3,24 +3,7 @@ import '../../core/app_core.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
-import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
-import '../interactive_courses/cpr_mastery_page.dart';
-import '../interactive_courses/antibiotics_mastery_page.dart';
-import '../interactive_courses/nursing_mastery_page.dart';
-import '../interactive_courses/nursing_courses_data.dart';
-import '../interactive_courses/nursing_daily_practice_page.dart';
-import '../interactive_courses/medication_admin_mastery_page.dart';
-import '../interactive_courses/iv_therapy_mastery_page.dart';
-import '../interactive_courses/patient_assessment_mastery_page.dart';
-import '../interactive_courses/emergency_nursing_mastery_page.dart';
-import '../interactive_courses/icu_ventilation_mastery_page.dart';
-import '../interactive_courses/clinical_midwifery_mastery_page.dart';
-import '../interactive_courses/infectious_diseases_mastery_page.dart';
-import '../interactive_courses/drug_interactions_mastery_page.dart';
-import '../interactive_courses/clinical_toxicology_mastery_page.dart';
-import '../interactive_courses/community_pharmacy_mastery_page.dart';
-import '../interactive_courses/ecg_mastery_page.dart';
-import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../interactive_courses/deferred_course_router.dart';
 import '../career_tracks/career_tracks_pages.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
@@ -1143,75 +1126,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                     Navigator.push(
                                       context,
                                       MaterialPageRoute(
-                                        builder: (_) => builtIn == 'ecg_mastery'
-                                            ? const EcgMasteryInteractivePage()
-                                            : builtIn ==
-                                                    'anesthesia_pharmacology_mastery'
-                                                ? AnesthesiaPharmacologyMasteryPage(
-                                                    course: ic,
-                                                  )
-                                                : builtIn == 'cpr_mastery'
-                                                    ? CprMasteryInteractivePage(
-                                                        course: ic,
-                                                      )
-                                                    : builtIn ==
-                                                            'antibiotics_mastery'
-                                                        ? AntibioticsMasteryInteractivePage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'nursing_daily_practice'
-                                                        ? NursingDailyPracticeMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'medication_administration'
-                                                        ? MedicationAdminMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'iv_therapy_mastery'
-                                                        ? IvTherapyMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'patient_assessment'
-                                                        ? PatientAssessmentMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'nursing_emergency_response'
-                                                        ? EmergencyNursingMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'icu_nursing_monitoring_ventilation'
-                                                        ? IcuVentilationMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'clinical_midwifery_mastery'
-                                                        ? ClinicalMidwiferyMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'clinical_infectious_diseases_mastery'
-                                                        ? InfectiousDiseasesMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'clinical_drug_interactions_mastery'
-                                                        ? DrugInteractionsMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'clinical_toxicology_mastery'
-                                                        ? ClinicalToxicologyMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : builtIn == 'community_pharmacy_mastery'
-                                                        ? CommunityPharmacyMasteryPage(
-                                                            course: ic,
-                                                          )
-                                                    : isNursingBuiltInCourse(builtIn)
-                                                        ? NursingMasteryInteractivePage(
-                                                            course: ic,
-                                                          )
-                                                        : DynamicInteractiveCoursePage(
-                                                            course: ic,
-                                                          ),
-                                  ),
-                                );
+                                        builder: (_) =>
+                                            buildDeferredInteractiveCoursePage(ic),
+                                      ),
+                                    );
                               },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: Colors.transparent,

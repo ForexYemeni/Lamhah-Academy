@@ -6,72 +6,11 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../../core/web_download.dart';
 import '../certificates/certificate_pdf.dart' as cert_pdf;
-import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_exam_widget.dart';
-import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
-import '../interactive_courses/cpr_mastery_page.dart';
-import '../interactive_courses/antibiotics_mastery_page.dart';
-import '../interactive_courses/nursing_mastery_page.dart';
-import '../interactive_courses/nursing_courses_data.dart';
-import '../interactive_courses/nursing_daily_practice_page.dart';
-import '../interactive_courses/medication_admin_mastery_page.dart';
-import '../interactive_courses/iv_therapy_mastery_page.dart';
-import '../interactive_courses/patient_assessment_mastery_page.dart';
-import '../interactive_courses/emergency_nursing_mastery_page.dart';
-import '../interactive_courses/icu_ventilation_mastery_page.dart';
-import '../interactive_courses/clinical_midwifery_mastery_page.dart';
-import '../interactive_courses/infectious_diseases_mastery_page.dart';
-import '../interactive_courses/drug_interactions_mastery_page.dart';
-import '../interactive_courses/clinical_toxicology_mastery_page.dart';
-import '../interactive_courses/community_pharmacy_mastery_page.dart';
-import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../interactive_courses/deferred_course_router.dart';
 
-Widget _buildDirectCoursePage(Map<String, dynamic> ic) {
-  final builtIn = (ic['built_in_key'] ?? '').toString();
-  if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
-  if (builtIn == 'anesthesia_pharmacology_mastery') {
-    return AnesthesiaPharmacologyMasteryPage(course: ic);
-  }
-  if (builtIn == 'cpr_mastery') return CprMasteryInteractivePage(course: ic);
-  if (builtIn == 'antibiotics_mastery') {
-    return AntibioticsMasteryInteractivePage(course: ic);
-  }
-  if (builtIn == 'nursing_daily_practice') {
-    return NursingDailyPracticeMasteryPage(course: ic);
-  }
-  if (builtIn == 'medication_administration') {
-    return MedicationAdminMasteryPage(course: ic);
-  }
-  if (builtIn == 'iv_therapy_mastery') return IvTherapyMasteryPage(course: ic);
-  if (builtIn == 'patient_assessment') {
-    return PatientAssessmentMasteryPage(course: ic);
-  }
-  if (builtIn == 'nursing_emergency_response') {
-    return EmergencyNursingMasteryPage(course: ic);
-  }
-  if (builtIn == 'icu_nursing_monitoring_ventilation') {
-    return IcuVentilationMasteryPage(course: ic);
-  }
-  if (builtIn == 'clinical_midwifery_mastery') {
-    return ClinicalMidwiferyMasteryPage(course: ic);
-  }
-  if (builtIn == 'clinical_infectious_diseases_mastery') {
-    return InfectiousDiseasesMasteryPage(course: ic);
-  }
-  if (builtIn == 'clinical_drug_interactions_mastery') {
-    return DrugInteractionsMasteryPage(course: ic);
-  }
-  if (builtIn == 'clinical_toxicology_mastery') {
-    return ClinicalToxicologyMasteryPage(course: ic);
-  }
-  if (builtIn == 'community_pharmacy_mastery') {
-    return CommunityPharmacyMasteryPage(course: ic);
-  }
-  if (isNursingBuiltInCourse(builtIn)) {
-    return NursingMasteryInteractivePage(course: ic);
-  }
-  return DynamicInteractiveCoursePage(course: ic);
-}
+Widget _buildDirectCoursePage(Map<String, dynamic> ic) =>
+    buildDeferredInteractiveCoursePage(ic);
 
 Color _parseHexColor(String? hex, {Color fallback = const Color(0xFF22D3EE)}) {
   if (hex == null || hex.isEmpty) return fallback;
