@@ -101,13 +101,13 @@ class _AdminUnifiedPaymentsHubPageState
     } catch (_) {}
     _pendingDiplomaCount = pendingDip;
 
-    // Preload user profiles map for names/emails
+    // Preload user profiles map for names/phones
     final Map<String, Map<String, dynamic>> profileMap = {};
     try {
       final pRows = await supabase
           .from('profiles')
-          .select('id, full_name, email')
-          .limit(500);
+          .select('id, full_name, phone')
+          .limit(1000);
       for (final p in List<Map<String, dynamic>>.from(pRows)) {
         profileMap[p['id'].toString()] = p;
       }
@@ -596,47 +596,57 @@ class _AdminUnifiedPaymentsHubPageState
     showDialog(
       context: context,
       builder: (_) => Dialog(
-        backgroundColor: Colors.black,
-        insetPadding: const EdgeInsets.all(16),
-        child: Stack(
-          children: [
-            FutureBuilder<String>(
-              future: _resolveReceiptUrl(url),
-              builder: (ctx, snap) {
-                if (snap.connectionState == ConnectionState.waiting) {
-                  return const SizedBox(
-                    height: 300,
-                    child: Center(
-                      child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
-                    ),
-                  );
-                }
-                final resolved = (snap.data ?? url).trim();
-                if (resolved.isEmpty) {
-                  return const Padding(
-                    padding: EdgeInsets.all(24),
-                    child: Text('لا يوجد رابط إيصال مرفق',
-                        style: TextStyle(color: Colors.white)),
-                  );
-                }
-                return InteractiveViewer(
-                  child: Center(
-                    child: Image.network(
-                      resolved,
-                      fit: BoxFit.contain,
-                      loadingBuilder: (context, child, progress) {
-                        if (progress == null) return child;
-                        return const SizedBox(
-                          height: 300,
-                          child: Center(
-                            child: CircularProgressIndicator(
-                                color: Color(0xFFD4AF37)),
-                          ),
-                        );
-                      },
-                      errorBuilder: (_, __, ___) => Padding(
-                        padding: const EdgeInsets.all(24),
-                        child: Column(
+        backgroundColor: const Color(0xFF0B1120),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: const Color(0xFF22D3EE).withOpacity(0.45)),
+        ),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 340, maxHeight: 420),
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: FutureBuilder<String>(
+                  future: _resolveReceiptUrl(url),
+                  builder: (ctx, snap) {
+                    if (snap.connectionState == ConnectionState.waiting) {
+                      return const SizedBox(
+                        height: 220,
+                        child: Center(
+                          child: CircularProgressIndicator(color: Color(0xFF22D3EE)),
+                        ),
+                      );
+                    }
+                    final resolved = (snap.data ?? url).trim();
+                    if (resolved.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Text('لا يوجد رابط إيصال مرفق',
+                            style: TextStyle(color: Colors.white)),
+                      );
+                    }
+                    return ClipRRect(
+                      borderRadius: BorderRadius.circular(14),
+                      child: InteractiveViewer(
+                        child: Center(
+                          child: Image.network(
+                            resolved,
+                            fit: BoxFit.contain,
+                            loadingBuilder: (context, child, progress) {
+                              if (progress == null) return child;
+                              return const SizedBox(
+                                height: 220,
+                                child: Center(
+                                  child: CircularProgressIndicator(
+                                      color: Color(0xFF22D3EE)),
+                                ),
+                              );
+                            },
+                            errorBuilder: (_, __, ___) => Padding(
+                              padding: const EdgeInsets.all(24),
+                              child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             const Icon(Icons.broken_image_rounded,
@@ -656,18 +666,26 @@ class _AdminUnifiedPaymentsHubPageState
                       ),
                     ),
                   ),
-                );
+                ),
+                    );
               },
             ),
+              ),
             Positioned(
-              top: 8,
-              right: 8,
-              child: IconButton(
-                icon: const Icon(Icons.close, color: Colors.white, size: 28),
-                onPressed: () => Navigator.pop(context),
+              top: 6,
+              right: 6,
+              child: CircleAvatar(
+                radius: 16,
+                backgroundColor: Colors.black54,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.close, color: Colors.white, size: 18),
+                  onPressed: () => Navigator.pop(context),
+                ),
               ),
             ),
           ],
+        ),
         ),
       ),
     );
