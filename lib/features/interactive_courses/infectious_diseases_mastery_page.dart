@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:lamhah_academy/features/interactive_courses/infectious_diseases_data.dart';
 import 'package:lamhah_academy/features/interactive_courses/infectious_diseases_assessments_data.dart';
 import 'package:lamhah_academy/features/interactive_courses/interactive_exam_widget.dart';
@@ -27,6 +28,9 @@ class _InfectiousDiseasesMasteryPageState
   late TabController _tabController;
 
   int _selectedModuleIndex = 0;
+  int _selectedLessonIndex = 0;
+  final Set<String> _completedLessons = {};
+  final Map<String, int> _lessonReviewAnswers = {};
   final Map<String, int> _quickCheckAnswers = {};
 
   // Live Sepsis & Antimicrobial Simulator (30 scenarios)
@@ -43,6 +47,28 @@ class _InfectiousDiseasesMasteryPageState
   void initState() {
     super.initState();
     _tabController = TabController(length: 5, vsync: this);
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      _selectedModuleIndex = (prefs.getInt('id8_last_module') ?? 0)
+          .clamp(0, kInfectiousModules.length - 1);
+      _selectedLessonIndex = prefs.getInt('id8_last_lesson') ?? 0;
+      _completedLessons
+        ..clear()
+        ..addAll(prefs.getStringList('id8_completed_lessons') ?? const []);
+    });
+  }
+
+  Future<void> _saveProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('id8_last_module', _selectedModuleIndex);
+    await prefs.setInt('id8_last_lesson', _selectedLessonIndex);
+    await prefs.setStringList(
+        'id8_completed_lessons', _completedLessons.toList());
   }
 
   @override
@@ -153,7 +179,13 @@ class _InfectiousDiseasesMasteryPageState
                   ),
                   selectedColor: _goldLight,
                   backgroundColor: _navyBright,
-                  onSelected: (_) => setState(() => _selectedModuleIndex = i),
+                  onSelected: (_) {
+                    setState(() {
+                      _selectedModuleIndex = i;
+                      _selectedLessonIndex = 0;
+                    });
+                    _saveProgress();
+                  },
                 ),
               );
             },
@@ -235,15 +267,88 @@ class _InfectiousDiseasesMasteryPageState
                   ],
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
 
-              ...lessons.map((l) => Container(
+              // Interactive Lesson Index & Progress Saver
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _gold.withOpacity(0.55)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          '📑 فهرس دروس الوحدة (حفظ التقدم تلقائياً)',
+                          style: TextStyle(
+                              color: _navyDark,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13),
+                        ),
+                        Text(
+                          'المكتمل: ${lessons.asMap().entries.where((e) => _completedLessons.contains('${modId}_L${e.key}')).length}/${lessons.length}',
+                          style: const TextStyle(
+                              color: Color(0xFF15803D),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: List.generate(lessons.length, (li) {
+                        final key = '${modId}_L$li';
+                        final isDone = _completedLessons.contains(key);
+                        final isCur = _selectedLessonIndex == li;
+                        return ChoiceChip(
+                          selected: isCur,
+                          label: Text(
+                            '${isDone ? '✅ ' : ''}درس ${li + 1}',
+                            style: TextStyle(
+                              color: isCur ? _navyDark : _navy,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                          selectedColor: _goldLight,
+                          backgroundColor: _surface,
+                          onSelected: (_) {
+                            setState(() => _selectedLessonIndex = li);
+                            _saveProgress();
+                          },
+                        );
+                      }),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              ...lessons.asMap().entries.map((entry) {
+                final li = entry.key;
+                final l = entry.value;
+                final lKey = '${modId}_L$li';
+                final isDone = _completedLessons.contains(lKey);
+                final revQ = l['review_question'] as Map<String, dynamic>?;
+                final revAns = _lessonReviewAnswers[lKey];
+                return Container(
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _gold.withOpacity(0.35)),
+                      border: Border.all(
+                          color: _selectedLessonIndex == li
+                              ? _gold
+                              : _gold.withOpacity(0.35),
+                          width: _selectedLessonIndex == li ? 1.8 : 1.0),
                       boxShadow: [
                         BoxShadow(
                           color: _navyDark.withOpacity(0.06),
@@ -276,6 +381,43 @@ class _InfectiousDiseasesMasteryPageState
                                 ),
                               ),
                             ),
+                            InkWell(
+                              onTap: () {
+                                setState(() {
+                                  if (isDone) {
+                                    _completedLessons.remove(lKey);
+                                  } else {
+                                    _completedLessons.add(lKey);
+                                  }
+                                  _selectedLessonIndex = li;
+                                });
+                                _saveProgress();
+                              },
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: isDone
+                                      ? const Color(0xFFDCFCE7)
+                                      : _surface,
+                                  borderRadius: BorderRadius.circular(8),
+                                  border: Border.all(
+                                      color: isDone
+                                          ? Colors.green
+                                          : Colors.black12),
+                                ),
+                                child: Text(
+                                  isDone ? '✅ مكتمل' : 'إتمام الدرس',
+                                  style: TextStyle(
+                                    color: isDone
+                                        ? const Color(0xFF15803D)
+                                        : _navy,
+                                    fontWeight: FontWeight.w800,
+                                    fontSize: 11,
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                         const SizedBox(height: 10),
@@ -284,9 +426,76 @@ class _InfectiousDiseasesMasteryPageState
                           textColor: _navyDark,
                           bulletColor: _gold,
                         ),
+                        if (revQ != null) ...[
+                          const Divider(height: 22),
+                          const Text('📝 سؤال مراجعة نهاية الدرس:',
+                              style: TextStyle(
+                                  color: _navyBright,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13)),
+                          const SizedBox(height: 6),
+                          Text(revQ['question'] ?? '',
+                              style: const TextStyle(
+                                  color: _navyDark,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13)),
+                          const SizedBox(height: 8),
+                          ...List.generate((revQ['options'] as List).length,
+                              (idx) {
+                            final isPicked = revAns == idx;
+                            final isCorrect = idx == revQ['correct_index'];
+                            Color bg = _surface;
+                            Color border = Colors.black12;
+                            if (revAns != null) {
+                              if (isCorrect) {
+                                bg = const Color(0xFFDCFCE7);
+                                border = Colors.green;
+                              } else if (isPicked) {
+                                bg = const Color(0xFFFEE2E2);
+                                border = Colors.redAccent;
+                              }
+                            }
+                            return InkWell(
+                              onTap: () => setState(
+                                  () => _lessonReviewAnswers[lKey] = idx),
+                              child: Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Text(
+                                    (revQ['options'] as List)[idx].toString(),
+                                    style: const TextStyle(
+                                        color: _navyDark,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                            );
+                          }),
+                          if (revAns != null)
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFBEB),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _gold),
+                              ),
+                              child: Text(
+                                  'التعليل: ${revQ['explanation'] ?? ''}',
+                                  style: const TextStyle(
+                                      color: _navyDark,
+                                      fontSize: 12,
+                                      height: 1.5)),
+                            ),
+                        ],
                       ],
                     ),
-                  )),
+                  );
+              }),
 
               if (table != null)
                 Container(
