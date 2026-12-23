@@ -10,9 +10,9 @@ import '../simulations/lamhah_simulation_platform_page.dart';
 import 'virtual_patient_engine.dart';
 import 'hospital_triage_mindmaps_page.dart';
 
-const Color _kHospNavy = Color(0xFF123B70);
-const Color _kHospBlue = Color(0xFF2475B9);
-const Color _kHospGold = Color(0xFFE7C77A);
+const Color _kHospNavy = Color(0xFF0B1120);
+const Color _kHospBlue = Color(0xFF0F766E);
+const Color _kHospGold = Color(0xFF22D3EE);
 
 // ============================================================================
 // MAIN PAGE: LAMHAH VIRTUAL HOSPITAL

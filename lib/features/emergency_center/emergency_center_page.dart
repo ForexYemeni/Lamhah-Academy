@@ -7,9 +7,9 @@ import '../../core/app_core.dart';
 import 'emergency_models.dart';
 import 'emergency_cases_data.dart';
 
-const Color _kErNavy = Color(0xFF123B70);
-const Color _kErBlue = Color(0xFF2475B9);
-const Color _kErGold = Color(0xFFE7C77A);
+const Color _kErNavy = Color(0xFF0B1120);
+const Color _kErBlue = Color(0xFFE11D48);
+const Color _kErGold = Color(0xFF22D3EE);
 
 // ============================================================================
 // MAIN HUB: LAMHAH ADVANCED EMERGENCY & RESUSCITATION SIMULATION CENTER

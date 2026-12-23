@@ -94,7 +94,7 @@ Widget defaultCourseCoverBanner(String category) {
   return Container(
     decoration: const BoxDecoration(
       gradient: LinearGradient(
-        colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
+        colors: [Color(0xFF0B1120), LamhahColors.navy, LamhahColors.blue],
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
       ),
@@ -113,7 +113,7 @@ Widget defaultCourseCoverBanner(String category) {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: LamhahColors.gold.withValues(alpha: 0.22),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.22),
                 width: 14,
               ),
             ),
@@ -128,7 +128,7 @@ Widget defaultCourseCoverBanner(String category) {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: LamhahColors.gold.withValues(alpha: 0.16),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                 width: 18,
               ),
             ),
@@ -140,16 +140,16 @@ Widget defaultCourseCoverBanner(String category) {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: LamhahColors.gold.withValues(alpha: 0.16),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: LamhahColors.gold.withValues(alpha: 0.55),
+                  color: Color(0xFF22D3EE).withValues(alpha: 0.55),
                 ),
               ),
               child: const Icon(
                 Icons.school_rounded,
                 size: 34,
-                color: LamhahColors.gold,
+                color: Color(0xFF22D3EE),
               ),
             ),
             const SizedBox(height: 8),
@@ -165,7 +165,7 @@ Widget defaultCourseCoverBanner(String category) {
             const Text(
               'أكاديمية لمحة للتعليم والتدريب',
               style: TextStyle(
-                color: LamhahColors.gold,
+                color: Color(0xFF22D3EE),
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -930,7 +930,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             ),
                           ],
                           border: Border.all(
-                            color: LamhahColors.gold.withValues(alpha: 0.65),
+                            color: Color(0xFF22D3EE).withValues(alpha: 0.65),
                           ),
                         ),
                         child: Column(
@@ -943,7 +943,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                 const Icon(
                                   Icons.local_offer_rounded,
                                   size: 14,
-                                  color: LamhahColors.gold,
+                                  color: Color(0xFF22D3EE),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -960,7 +960,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               Text(
                                 discountLabel,
                                 style: const TextStyle(
-                                  color: LamhahColors.gold,
+                                  color: Color(0xFF22D3EE),
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -999,8 +999,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                       )
                                     : const LinearGradient(
                                         colors: [
-                                          LamhahColors.gold,
-                                          Color(0xFFD4AF37),
+                                          Color(0xFF22D3EE),
+                                          Color(0xFF06B6D4),
                                         ],
                                       ),
                             borderRadius: BorderRadius.circular(13),
@@ -1066,7 +1066,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                         Text(
                                           cfg.formatPriceUsd(price),
                                           style: const TextStyle(
-                                            color: LamhahColors.royalDark,
+                                            color: Color(0xFF0B1120),
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13.5,
                                           ),
@@ -1145,12 +1145,12 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             decoration: BoxDecoration(
                               color: isCompleted
                                   ? Colors.green.withValues(alpha: 0.14)
-                                  : LamhahColors.gold.withValues(alpha: 0.2),
+                                  : Color(0xFF22D3EE).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isCompleted
                                     ? Colors.green.withValues(alpha: 0.4)
-                                    : LamhahColors.goldDeep
+                                    : Color(0xFF22D3EE)Deep
                                         .withValues(alpha: 0.5),
                               ),
                             ),
@@ -1163,7 +1163,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               style: TextStyle(
                                 color: isCompleted
                                     ? Colors.green.shade700
-                                    : LamhahColors.goldDeep,
+                                    : Color(0xFF22D3EE)Deep,
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1180,7 +1180,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   isCompleted
                                       ? Colors.green.shade600
-                                      : LamhahColors.goldDeep,
+                                      : Color(0xFF22D3EE)Deep,
                                 ),
                               ),
                             ),
@@ -1210,7 +1210,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               colors: [LamhahColors.navy, LamhahColors.blue],
                             ),
                             border: Border.all(
-                              color: LamhahColors.gold,
+                              color: Color(0xFF22D3EE),
                               width: 1.2,
                             ),
                           ),
@@ -1219,7 +1219,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: LamhahColors.gold,
+                              color: Color(0xFF22D3EE),
                             ),
                           ),
                         ),
@@ -1302,7 +1302,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             size: 18,
                             color: enrolled
                                 ? Colors.white
-                                : LamhahColors.gold,
+                                : Color(0xFF22D3EE),
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -1718,10 +1718,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    LamhahColors.royalDark
+                                    Color(0xFF0B1120)
                                         .withValues(alpha: 0.35),
                                     Colors.transparent,
-                                    LamhahColors.royalDark
+                                    Color(0xFF0B1120)
                                         .withValues(alpha: 0.55),
                                   ],
                                 ),
@@ -1759,7 +1759,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                       ),
                                     ],
                                     border: Border.all(
-                                      color: LamhahColors.gold
+                                      color: Color(0xFF22D3EE)
                                           .withValues(alpha: 0.7),
                                     ),
                                   ),
@@ -1773,7 +1773,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                           const Icon(
                                             Icons.local_offer_rounded,
                                             size: 16,
-                                            color: LamhahColors.gold,
+                                            color: Color(0xFF22D3EE),
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
@@ -1790,7 +1790,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                         Text(
                                           discountLabel,
                                           style: const TextStyle(
-                                            color: LamhahColors.gold,
+                                            color: Color(0xFF22D3EE),
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -1812,7 +1812,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   color: Colors.black.withValues(alpha: 0.55),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: LamhahColors.gold
+                                    color: Color(0xFF22D3EE)
                                         .withValues(alpha: 0.45),
                                   ),
                                 ),
@@ -1822,7 +1822,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                     const Icon(
                                       Icons.person_rounded,
                                       size: 14,
-                                      color: LamhahColors.gold,
+                                      color: Color(0xFF22D3EE),
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
@@ -1885,7 +1885,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                             Text(
                               'تقديم المدرب: ${widget.instructorName}',
                               style: const TextStyle(
-                                color: LamhahColors.gold,
+                                color: Color(0xFF22D3EE),
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
                               ),
@@ -1951,11 +1951,11 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                           ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: LamhahColors.goldDeep.withValues(alpha: 0.45),
+                            color: Color(0xFF22D3EE)Deep.withValues(alpha: 0.45),
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: LamhahColors.goldDeep
+                              color: Color(0xFF22D3EE)Deep
                                   .withValues(alpha: 0.14),
                               blurRadius: 12,
                               offset: const Offset(0, 5),
@@ -1970,13 +1970,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                 Container(
                                   padding: const EdgeInsets.all(9),
                                   decoration: BoxDecoration(
-                                    color: LamhahColors.gold
+                                    color: Color(0xFF22D3EE)
                                         .withValues(alpha: 0.25),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Icon(
                                     Icons.payments_rounded,
-                                    color: LamhahColors.goldDeep,
+                                    color: Color(0xFF22D3EE)Deep,
                                     size: 22,
                                   ),
                                 ),
@@ -2069,7 +2069,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                       ),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
-                                        color: LamhahColors.gold
+                                        color: Color(0xFF22D3EE)
                                             .withValues(alpha: 0.6),
                                       ),
                                     ),
@@ -2200,7 +2200,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                       },
                       icon: const Icon(
                         Icons.play_arrow_rounded,
-                        color: LamhahColors.gold,
+                        color: Color(0xFF22D3EE),
                       ),
                       label: Text(
                         doneCount == 0
@@ -2398,7 +2398,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                               '$sIndex',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: LamhahColors.gold,
+                                color: Color(0xFF22D3EE),
                                 fontSize: 16,
                               ),
                             ),
@@ -2699,7 +2699,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? LamhahColors.gold : Colors.black54,
+                color: selected ? Color(0xFF22D3EE) : Colors.black54,
               ),
               const SizedBox(width: 5),
               Flexible(
@@ -3694,7 +3694,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 borderRadius: BorderRadius.circular(22),
               ),
               child: const Center(
-                child: CircularProgressIndicator(color: LamhahColors.gold),
+                child: CircularProgressIndicator(color: Color(0xFF22D3EE)),
               ),
             )
           else if (cType == 'video' && resolvedMediaUrl != null)
@@ -3796,7 +3796,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                           end: Alignment.bottomLeft,
                         ),
                         borderRadius: BorderRadius.circular(16),
-                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.45), width: 1),
+                        border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.45), width: 1),
                         boxShadow: [
                           BoxShadow(
                             color: LamhahColors.navy.withValues(alpha: 0.14),
@@ -3814,7 +3814,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              const Icon(Icons.auto_stories_rounded, size: 17, color: LamhahColors.gold),
+                              const Icon(Icons.auto_stories_rounded, size: 17, color: Color(0xFF22D3EE)),
                               const SizedBox(width: 6),
                               const Text(
                                 'المادة العلمية',
@@ -3836,7 +3836,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                                   style: const TextStyle(
                                     fontSize: 11,
                                     fontWeight: FontWeight.bold,
-                                    color: LamhahColors.gold,
+                                    color: Color(0xFF22D3EE),
                                   ),
                                 ),
                               ),
@@ -3863,7 +3863,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                                         color: entry.$2,
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: _articleTheme == entry.$1 ? LamhahColors.gold : Colors.white38,
+                                          color: _articleTheme == entry.$1 ? Color(0xFF22D3EE) : Colors.white38,
                                           width: _articleTheme == entry.$1 ? 2.4 : 1,
                                         ),
                                       ),
@@ -3913,7 +3913,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                         borderRadius: BorderRadius.circular(20),
                         border: Border.all(
                           color: _articleTheme == 2
-                              ? LamhahColors.gold.withValues(alpha: 0.35)
+                              ? Color(0xFF22D3EE).withValues(alpha: 0.35)
                               : (_articleTheme == 1 ? const Color(0xFFE7D7B1) : const Color(0xFFE8EEF5)),
                         ),
                         boxShadow: [
@@ -3953,7 +3953,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   value: (_watchProgressPct/100).clamp(0.0, 1.0),
                   minHeight: 8,
                   backgroundColor: Colors.white,
-                  valueColor: AlwaysStoppedAnimation<Color>(_watchProgressPct>=95 ? Colors.green : LamhahColors.gold),
+                  valueColor: AlwaysStoppedAnimation<Color>(_watchProgressPct>=95 ? Colors.green : Color(0xFF22D3EE)),
                 )),
                 if (!isDone && _watchProgressPct < 95)
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text(
@@ -3985,7 +3985,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   value: (_textReadPercent/100).clamp(0.0, 1.0),
                   minHeight: 8,
                   backgroundColor: Colors.white,
-                  valueColor: AlwaysStoppedAnimation<Color>(_textReadPercent>=95 ? Colors.green : LamhahColors.gold),
+                  valueColor: AlwaysStoppedAnimation<Color>(_textReadPercent>=95 ? Colors.green : Color(0xFF22D3EE)),
                 )),
                 if (!isDone && _textReadPercent < 95)
                   const Padding(padding: EdgeInsets.only(top: 6), child: Text(
@@ -4009,7 +4009,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   ),
                   borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: LamhahColors.gold.withValues(alpha: 0.65),
+                    color: Color(0xFF22D3EE).withValues(alpha: 0.65),
                     width: 1.4,
                   ),
                   boxShadow: [
@@ -4029,12 +4029,12 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                         color: Colors.white.withValues(alpha: 0.16),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: LamhahColors.gold.withValues(alpha: 0.7),
+                          color: Color(0xFF22D3EE).withValues(alpha: 0.7),
                         ),
                       ),
                       child: const Icon(
                         Icons.verified_rounded,
-                        color: LamhahColors.gold,
+                        color: Color(0xFF22D3EE),
                         size: 26,
                       ),
                     ),
@@ -4162,7 +4162,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                           icon: const Icon(
                             Icons.arrow_forward_rounded,
                             size: 19,
-                            color: LamhahColors.gold,
+                            color: Color(0xFF22D3EE),
                           ),
                           label: const Text(
                             'الدرس التالي',
@@ -4267,7 +4267,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                     ctrl,
                     allowScrubbing: true,
                     colors: const VideoProgressColors(
-                      playedColor: LamhahColors.gold,
+                      playedColor: Color(0xFF22D3EE),
                       bufferedColor: Colors.white38,
                       backgroundColor: Colors.white12,
                     ),
@@ -4352,7 +4352,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           Icon(
             _videoError != null ? Icons.error_outline_rounded : Icons.ondemand_video_rounded,
             size: 56,
-            color: LamhahColors.gold,
+            color: Color(0xFF22D3EE),
           ),
           const SizedBox(height: 10),
           Text(
@@ -4458,14 +4458,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       return Container(
         height: 220,
         decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+        child: const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
       );
     }
     if (!_webSafeAndroidReady()) {
       return Container(
         height: 220,
         decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+        child: const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
       );
     }
     if (_videoError != null) {
@@ -4539,7 +4539,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     CircularProgressIndicator(
-                                      color: LamhahColors.gold,
+                                      color: Color(0xFF22D3EE),
                                       strokeWidth: 3,
                                     ),
                                     SizedBox(height: 12),
@@ -4561,7 +4561,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                                       decoration: BoxDecoration(
                                         shape: BoxShape.circle,
                                         border: Border.all(
-                                          color: LamhahColors.gold,
+                                          color: Color(0xFF22D3EE),
                                           width: 2,
                                         ),
                                       ),
@@ -4579,11 +4579,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                                       padding: const EdgeInsets.symmetric(
                                           horizontal: 18, vertical: 9),
                                       decoration: BoxDecoration(
-                                        color: LamhahColors.gold,
+                                        color: Color(0xFF22D3EE),
                                         borderRadius: BorderRadius.circular(24),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: LamhahColors.gold
+                                            color: Color(0xFF22D3EE)
                                                 .withOpacity(0.35),
                                             blurRadius: 14,
                                             offset: const Offset(0, 4),
@@ -4633,7 +4633,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   value: (pct / 100).clamp(0.0, 1.0),
                   minHeight: 5,
                   backgroundColor: Colors.white12,
-                  valueColor: const AlwaysStoppedAnimation<Color>(LamhahColors.gold),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF22D3EE)),
                 ),
                 Row(children: [
                   IconButton(
@@ -4683,7 +4683,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   ),
                   Text(
                     '  مشاهدة فعلية ${pct.toStringAsFixed(0)}%',
-                    style: const TextStyle(color: LamhahColors.gold, fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: Color(0xFF22D3EE), fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ]),
               ],
@@ -4736,7 +4736,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 ),
                 child: const Icon(
                   Icons.headphones_rounded,
-                  color: LamhahColors.gold,
+                  color: Color(0xFF22D3EE),
                   size: 32,
                 ),
               ),
@@ -4767,7 +4767,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               ),
               IconButton.filled(
                 style: IconButton.styleFrom(
-                  backgroundColor: LamhahColors.gold,
+                  backgroundColor: Color(0xFF22D3EE),
                   foregroundColor: LamhahColors.navy,
                 ),
                 iconSize: 32,
@@ -4799,7 +4799,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           Slider(
             value: curSec,
             max: maxSec,
-            activeColor: LamhahColors.gold,
+            activeColor: Color(0xFF22D3EE),
             inactiveColor: Colors.white24,
             onChanged: (v) {
               // Anti-cheat: seeking is clamped when the course/lesson enables
@@ -4837,7 +4837,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
     final isDark = _articleTheme == 2;
     final textColor = isDark ? const Color(0xFFEAF1F8) : (_articleTheme == 1 ? const Color(0xFF3A2E1F) : Colors.black87);
-    final headingColor = isDark ? LamhahColors.gold : LamhahColors.navy;
+    final headingColor = isDark ? Color(0xFF22D3EE) : LamhahColors.navy;
 
     TextSpan parseInlineBold(String text, TextStyle base) {
       final parts = text.split('**');
@@ -4886,7 +4886,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           child: Container(
             padding: const EdgeInsets.only(bottom: 4),
             decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: LamhahColors.gold, width: 2)),
+              border: Border(bottom: BorderSide(color: Color(0xFF22D3EE), width: 2)),
             ),
             child: Text(
               clean,
@@ -5125,7 +5125,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: LamhahColors.gold,
+        backgroundColor: Color(0xFF22D3EE),
         foregroundColor: LamhahColors.navy,
         onPressed: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
         child: Icon(c.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
@@ -5211,7 +5211,7 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
           else if (_ctrl != null && !_error)
             WebViewWidget(controller: _ctrl!),
           if (_loading && (kIsWeb ? _webHandle == null : _ctrl != null))
-            const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+            const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
           if (_error)
             Center(child: Padding(
               padding: const EdgeInsets.all(24),
@@ -5257,7 +5257,7 @@ class _InlineWebViewer extends StatelessWidget {
       openExternalLink(context, url);
       Navigator.pop(context);
     });
-    return const Scaffold(body: Center(child: CircularProgressIndicator(color: LamhahColors.gold)));
+    return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))));
   }
 }
 
@@ -5450,7 +5450,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [
-                          LamhahColors.royalDark,
+                          Color(0xFF0B1120),
                           LamhahColors.navy,
                           LamhahColors.blue
                         ],
@@ -5461,7 +5461,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                       boxShadow: [
                         BoxShadow(
                           color:
-                              LamhahColors.royalDark.withValues(alpha: 0.2),
+                              Color(0xFF0B1120).withValues(alpha: 0.2),
                           blurRadius: 14,
                           offset: const Offset(0, 6),
                         ),
@@ -5519,7 +5519,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
               color: Colors.white.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: LamhahColors.gold, size: 20),
+            child: Icon(icon, color: Color(0xFF22D3EE), size: 20),
           ),
           const SizedBox(height: 6),
           Text(
@@ -5588,9 +5588,9 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        LamhahColors.royalDark.withValues(alpha: 0.35),
+                        Color(0xFF0B1120).withValues(alpha: 0.35),
                         Colors.transparent,
-                        LamhahColors.royalDark.withValues(alpha: 0.82),
+                        Color(0xFF0B1120).withValues(alpha: 0.82),
                       ],
                     ),
                   ),
@@ -5638,7 +5638,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                           bottomRight: Radius.circular(12),
                         ),
                         border: Border.all(
-                          color: LamhahColors.gold.withValues(alpha: 0.65),
+                          color: Color(0xFF22D3EE).withValues(alpha: 0.65),
                         ),
                       ),
                       child: Row(
@@ -5647,7 +5647,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                           const Icon(
                             Icons.local_offer_rounded,
                             size: 13,
-                            color: LamhahColors.gold,
+                            color: Color(0xFF22D3EE),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -5739,16 +5739,16 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: LamhahColors.gold.withValues(alpha: 0.16),
+                        color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(11),
                         border: Border.all(
-                          color: LamhahColors.goldDeep.withValues(alpha: 0.4),
+                          color: Color(0xFF22D3EE)Deep.withValues(alpha: 0.4),
                         ),
                       ),
                       child: Text(
                         'حصة المدرب ${PlatformConfig.instance.formatNumberSmart(instructorRate.toDouble())}% • الأكاديمية ${PlatformConfig.instance.formatNumberSmart(academyRate)}%',
                         style: const TextStyle(
-                          color: LamhahColors.goldDeep,
+                          color: Color(0xFF22D3EE)Deep,
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                         ),
@@ -5924,7 +5924,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
+          colors: [Color(0xFF0B1120), LamhahColors.navy, LamhahColors.blue],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -5936,7 +5936,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
           const Icon(
             Icons.school_rounded,
             size: 26,
-            color: LamhahColors.gold,
+            color: Color(0xFF22D3EE),
           ),
           const SizedBox(width: 8),
           Text(
@@ -6158,7 +6158,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                       decoration: BoxDecoration(
                         color: LamhahColors.softBlue.withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
+                        border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.4)),
                       ),
                       child: Column(children: [
                         SwitchListTile(
@@ -6166,7 +6166,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                           title: const Text('القفل التسلسلي للدروس', style: TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: const Text('الطالب يجب أن يكمل كل درس مطلوب لفتح ما بعده — مفروضة من الخادم', style: TextStyle(fontSize: 11.5)),
                           value: sequentialLock,
-                          activeColor: LamhahColors.gold,
+                          activeColor: Color(0xFF22D3EE),
                           onChanged: (v) => setState(() => sequentialLock = v),
                         ),
                         SwitchListTile(
@@ -6174,7 +6174,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                           title: const Text('منع التخطي في الفيديو والصوت', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                           subtitle: const Text('يمنع سحب شريط التقدم إلى ما بعد آخر موضع تمت مشاهدته فعلاً', style: TextStyle(fontSize: 11.5)),
                           value: preventSeek,
-                          activeColor: LamhahColors.gold,
+                          activeColor: Color(0xFF22D3EE),
                           onChanged: (v) => setState(() => preventSeek = v),
                         ),
                       ]),
@@ -6240,7 +6240,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                         ),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: LamhahColors.goldDeep.withValues(alpha: 0.4),
+                          color: Color(0xFF22D3EE)Deep.withValues(alpha: 0.4),
                         ),
                       ),
                       child: Column(
@@ -6250,7 +6250,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                             children: [
                               Icon(
                                 Icons.local_offer_rounded,
-                                color: LamhahColors.goldDeep,
+                                color: Color(0xFF22D3EE)Deep,
                                 size: 20,
                               ),
                               SizedBox(width: 8),
@@ -6297,7 +6297,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                               color: Colors.white.withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: LamhahColors.goldDeep
+                                color: Color(0xFF22D3EE)Deep
                                     .withValues(alpha: 0.3),
                               ),
                             ),
