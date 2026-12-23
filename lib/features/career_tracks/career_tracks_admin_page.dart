@@ -568,6 +568,329 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
     );
   }
 
+  Future<void> _openCapstoneManager(Map<String, dynamic> track) async {
+    bool enabled = track['capstone_enabled'] != false;
+    final countCtrl = TextEditingController(
+      text: '${track['capstone_question_count'] ?? 25}',
+    );
+    final passCtrl = TextEditingController(
+      text: '${track['capstone_pass_percentage'] ?? 75}',
+    );
+    final durCtrl = TextEditingController(
+      text: '${track['capstone_duration_minutes'] ?? 30}',
+    );
+    final feeCtrl = TextEditingController(
+      text: '${track['capstone_retake_fee_yer'] ?? 1000}',
+    );
+    final List<Map<String, dynamic>> questions =
+        List<Map<String, dynamic>>.from(
+      ((track['capstone_questions_json'] as List?) ?? const [])
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e)),
+    );
+    bool saving = false;
+
+    Future<void> addQuestionDialog(StateSetter setSheet, bool isTrueFalse) async {
+      final qCtrl = TextEditingController();
+      final o1 = TextEditingController(text: isTrueFalse ? 'صح' : '');
+      final o2 = TextEditingController(text: isTrueFalse ? 'خطأ' : '');
+      final o3 = TextEditingController();
+      final o4 = TextEditingController();
+      int correctIdx = 0;
+
+      await showDialog(
+        context: context,
+        builder: (ctx) => StatefulBuilder(
+          builder: (ctx, setDlg) => AlertDialog(
+            backgroundColor: const Color(0xFF0F172A),
+            title: Text(
+              isTrueFalse ? 'إضافة سؤال (صح / خطأ)' : 'إضافة سؤال (اختيار من متعدد)',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextField(
+                    controller: qCtrl,
+                    maxLines: 3,
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(
+                      labelText: 'نص السؤال',
+                      labelStyle: TextStyle(color: Colors.white70),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  if (isTrueFalse) ...[
+                    RadioListTile<int>(
+                      value: 0,
+                      groupValue: correctIdx,
+                      onChanged: (v) => setDlg(() => correctIdx = v ?? 0),
+                      title: const Text('الإجابة الصحيحة: صح', style: TextStyle(color: Colors.white)),
+                    ),
+                    RadioListTile<int>(
+                      value: 1,
+                      groupValue: correctIdx,
+                      onChanged: (v) => setDlg(() => correctIdx = v ?? 1),
+                      title: const Text('الإجابة الصحيحة: خطأ', style: TextStyle(color: Colors.white)),
+                    ),
+                  ] else ...[
+                    for (final entry in [
+                      (0, o1, 'الخيار 1'),
+                      (1, o2, 'الخيار 2'),
+                      (2, o3, 'الخيار 3'),
+                      (3, o4, 'الخيار 4'),
+                    ])
+                      Row(
+                        children: [
+                          Radio<int>(
+                            value: entry.$1,
+                            groupValue: correctIdx,
+                            onChanged: (v) => setDlg(() => correctIdx = v ?? 0),
+                          ),
+                          Expanded(
+                            child: TextField(
+                              controller: entry.$2,
+                              style: const TextStyle(color: Colors.white),
+                              decoration: InputDecoration(
+                                labelText: entry.$3,
+                                labelStyle: const TextStyle(color: Colors.white70),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  if (qCtrl.text.trim().isEmpty) return;
+                  final opts = isTrueFalse
+                      ? ['صح', 'خطأ']
+                      : [o1.text.trim(), o2.text.trim(), o3.text.trim(), o4.text.trim()]
+                          .where((s) => s.isNotEmpty)
+                          .toList();
+                  if (opts.length < 2) return;
+                  setSheet(() {
+                    questions.add({
+                      'type': isTrueFalse ? 'true_false' : 'mcq',
+                      'question': qCtrl.text.trim(),
+                      'options': opts,
+                      'correct_index': correctIdx.clamp(0, opts.length - 1),
+                    });
+                  });
+                  Navigator.pop(ctx);
+                },
+                child: const Text('إضافة السؤال'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: const Color(0xFF0F172A),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            18,
+            18,
+            18,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  '📝 إعدادات وبنك أسئلة الاختبار الشامل — ${track['title']}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SwitchListTile(
+                  value: enabled,
+                  onChanged: (v) => setSheet(() => enabled = v),
+                  title: const Text(
+                    'تفعيل الاختبار الشامل النهائي للدبلوم',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                  ),
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: countCtrl,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'عدد الأسئلة (حتى 100)',
+                          labelStyle: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: passCtrl,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'نسبة النجاح (%)',
+                          labelStyle: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: durCtrl,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'الوقت (بالدقائق)',
+                          labelStyle: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: feeCtrl,
+                        keyboardType: TextInputType.number,
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'رسوم الإعادة (ريال)',
+                          labelStyle: TextStyle(color: Colors.white70),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => addQuestionDialog(setSheet, true),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF34D399),
+                          side: const BorderSide(color: Color(0xFF34D399)),
+                        ),
+                        icon: const Icon(Icons.check_box_rounded, size: 16),
+                        label: const Text('+ صح / خطأ'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () => addQuestionDialog(setSheet, false),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF22D3EE),
+                          side: const BorderSide(color: Color(0xFF22D3EE)),
+                        ),
+                        icon: const Icon(Icons.list_alt_rounded, size: 16),
+                        label: const Text('+ اختيار متعدد'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Text(
+                  'بنك أسئلة الدبلوم المضافة يدوياً (${questions.length} سؤال) — يُكمل النظام تلقائياً من دورات الدبلوم حتى العدد المطلوب:',
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                for (int i = 0; i < questions.length; i++)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.05),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${i + 1}. [${questions[i]['type'] == 'true_false' ? 'صح/خطأ' : 'متعدد'}] ${questions[i]['question']}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white, fontSize: 12),
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.delete_outline, color: Colors.redAccent, size: 18),
+                          onPressed: () => setSheet(() => questions.removeAt(i)),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 14),
+                ElevatedButton.icon(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setSheet(() => saving = true);
+                          try {
+                            await supabase.from('career_tracks').update({
+                              'capstone_enabled': enabled,
+                              'capstone_question_count':
+                                  (int.tryParse(countCtrl.text.trim()) ?? 25).clamp(1, 100),
+                              'capstone_pass_percentage':
+                                  (int.tryParse(passCtrl.text.trim()) ?? 75).clamp(50, 100),
+                              'capstone_duration_minutes':
+                                  (int.tryParse(durCtrl.text.trim()) ?? 30).clamp(5, 180),
+                              'capstone_retake_fee_yer':
+                                  (int.tryParse(feeCtrl.text.trim()) ?? 1000).clamp(0, 100000),
+                              'capstone_questions_json': questions,
+                            }).eq('id', track['id']);
+                            if (ctx.mounted) Navigator.pop(ctx);
+                            await _load();
+                          } catch (e) {
+                            setSheet(() => saving = false);
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: const Color(0xFF06B6D4),
+                    foregroundColor: const Color(0xFF0B1120),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                  ),
+                  icon: const Icon(Icons.save_rounded),
+                  label: Text(
+                    saving ? 'جاري الحفظ...' : 'حفظ إعدادات وبنك الاختبار الشامل',
+                    style: const TextStyle(fontWeight: FontWeight.w900),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTracksList() {
     if (_tracks.isEmpty) {
       return const Center(
@@ -648,6 +971,16 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                       ),
                       icon: const Icon(Icons.edit_rounded, size: 16),
                       label: const Text('تعديل الدبلوم والدورات'),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: () => _openCapstoneManager(t),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF6366F1),
+                        foregroundColor: Colors.white,
+                      ),
+                      icon: const Icon(Icons.quiz_rounded, size: 16),
+                      label: const Text('الاختبار الشامل'),
                     ),
                     const Spacer(),
                     IconButton(

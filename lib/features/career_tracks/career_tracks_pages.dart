@@ -733,24 +733,59 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
   }
 
   Future<void> _openDiplomaCapstoneExam() async {
-    final List<Map<String, dynamic>> pool = [];
-    for (final c in _courses) {
-      final ex = (c['exam_json'] as List?) ?? const [];
-      for (final item in ex) {
-        if (item is Map) {
-          pool.add(Map<String, dynamic>.from(item));
-        }
+    final targetCount = ((_track?['capstone_question_count'] as num?)?.toInt() ?? 25).clamp(1, 100);
+    final passPct = ((_track?['capstone_pass_percentage'] as num?)?.toInt() ?? 75).clamp(50, 100);
+    final durationMins = ((_track?['capstone_duration_minutes'] as num?)?.toInt() ?? 30).clamp(5, 180);
+    final retakeFee = ((_track?['capstone_retake_fee_yer'] as num?)?.toInt() ?? 1000).clamp(0, 100000);
+
+    // 1. Admin custom Capstone questions (True/False + MCQ)
+    final List<Map<String, dynamic>> selected = [];
+    final customQs = (_track?['capstone_questions_json'] as List?) ?? const [];
+    for (final item in customQs) {
+      if (item is Map) {
+        selected.add(Map<String, dynamic>.from(item));
       }
     }
-    if (pool.isEmpty) {
+
+    // 2. Round-robin balanced pull from every course inside the diploma
+    final rng = Random();
+    final List<List<Map<String, dynamic>>> perCoursePools = [];
+    for (final c in _courses) {
+      final ex = (c['exam_json'] as List?) ?? const [];
+      final courseList = <Map<String, dynamic>>[];
+      for (final item in ex) {
+        if (item is Map) {
+          courseList.add(Map<String, dynamic>.from(item));
+        }
+      }
+      if (courseList.isNotEmpty) {
+        courseList.shuffle(rng);
+        perCoursePools.add(courseList);
+      }
+    }
+    int round = 0;
+    while (selected.length < targetCount && perCoursePools.isNotEmpty) {
+      bool addedAny = false;
+      for (final pool in perCoursePools) {
+        if (round < pool.length && selected.length < targetCount) {
+          selected.add(pool[round]);
+          addedAny = true;
+        }
+      }
+      if (!addedAny) break;
+      round++;
+    }
+
+    if (selected.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('الاختبار الشامل جاهز — يمكنك إصدار الشهادة مباشرة الآن!')),
       );
       return;
     }
-    pool.shuffle(Random());
-    final selected = pool.take(25).toList();
-    final passed = await Navigator.push<bool>(
+
+    selected.shuffle(rng);
+    final finalQuestions = selected.take(targetCount).toList();
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => Scaffold(
@@ -763,18 +798,25 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
           body: InteractiveExamWidget(
             course: {
               'id': '',
-              'title': '${_track?['title'] ?? 'الدبلوم'} (Capstone)',
-              'pass_percentage': 75,
-              'retake_fee_yer': 0,
+              'title': '${_track?['title'] ?? 'الدبلوم'} (الاختبار الشامل)',
+              'pass_percentage': passPct,
+              'exam_duration_minutes': durationMins,
+              'retake_fee_yer': retakeFee,
             },
-            exam: selected,
+            exam: finalQuestions,
+            onExamPassed: (scorePct) async {
+              try {
+                await supabase.rpc(
+                  'submit_diploma_capstone',
+                  params: {'p_track_id': widget.trackId, 'p_score_pct': scorePct},
+                );
+              } catch (_) {}
+            },
           ),
         ),
       ),
     );
-    if (passed == true) {
-      await _load();
-    }
+    await _load();
   }
 
   Future<void> _issueDiplomaCertificate() async {

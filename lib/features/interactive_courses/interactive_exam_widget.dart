@@ -203,7 +203,11 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     }).toList()
       ..shuffle(rng);
     _shuffledExam = copy;
-    _remainingSeconds = (_shuffledExam.length * 60).clamp(60, 3600);
+    final customMins = (widget.course['exam_duration_minutes'] as num?)?.toInt();
+    final totalSecs = (customMins != null && customMins > 0)
+        ? customMins * 60
+        : _shuffledExam.length * 60;
+    _remainingSeconds = totalSecs.clamp(60, 10800);
     _examTimer?.cancel();
     if (startTimer && _shuffledExam.isNotEmpty) {
       _examTimer = Timer.periodic(const Duration(seconds: 1), (t) {
@@ -387,6 +391,10 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
       } catch (e) {
         debugPrint('interactive_exam_attempts save error: $e');
       }
+    }
+
+    if (passed) {
+      widget.onExamPassed?.call(pct);
     }
 
     if (!mounted) return;
@@ -1053,7 +1061,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'عدد الأسئلة: ${widget.exam.length} • المدة: ${widget.exam.length} دقيقة • النجاح: $_passPct% فأعلى${_retakeFeeYer > 0 ? ' • رسوم الإعادة: $_retakeFeeYer ريال' : ''}',
+                  'عدد الأسئلة: ${widget.exam.length} • المدة: ${((widget.course['exam_duration_minutes'] as num?)?.toInt() ?? widget.exam.length)} دقيقة • النجاح: $_passPct% فأعلى${_retakeFeeYer > 0 ? ' • رسوم الإعادة: $_retakeFeeYer ريال' : ''}',
                   textAlign: TextAlign.center,
                   style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12.5),
                 ),
