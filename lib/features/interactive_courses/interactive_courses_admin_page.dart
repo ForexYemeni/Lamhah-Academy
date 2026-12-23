@@ -1598,7 +1598,9 @@ class _DynamicInteractiveCoursePageState
                         ),
                         alignment: Alignment.center,
                         child: Text(
-                          _flipped ? '${cards[_cardIdx]['a'] ?? ''}' : '${cards[_cardIdx]['q'] ?? ''}',
+                          _flipped
+                              ? '${cards[_cardIdx]['a'] ?? cards[_cardIdx]['back'] ?? cards[_cardIdx]['answer'] ?? cards[_cardIdx]['definition'] ?? ''}'
+                              : '${cards[_cardIdx]['q'] ?? cards[_cardIdx]['front'] ?? cards[_cardIdx]['question'] ?? cards[_cardIdx]['term'] ?? ''}',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: _flipped ? LamhahColors.navy : Colors.white,
