@@ -1150,7 +1150,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               border: Border.all(
                                 color: isCompleted
                                     ? Colors.green.withValues(alpha: 0.4)
-                                    : Color(0xFF22D3EE)Deep
+                                    : Color(0xFF0891B2)
                                         .withValues(alpha: 0.5),
                               ),
                             ),
@@ -1163,7 +1163,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               style: TextStyle(
                                 color: isCompleted
                                     ? Colors.green.shade700
-                                    : Color(0xFF22D3EE)Deep,
+                                    : Color(0xFF0891B2),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1180,7 +1180,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   isCompleted
                                       ? Colors.green.shade600
-                                      : Color(0xFF22D3EE)Deep,
+                                      : Color(0xFF0891B2),
                                 ),
                               ),
                             ),
@@ -1951,11 +1951,11 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                           ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: Color(0xFF22D3EE)Deep.withValues(alpha: 0.45),
+                            color: Color(0xFF0891B2).withValues(alpha: 0.45),
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: Color(0xFF22D3EE)Deep
+                              color: Color(0xFF0891B2)
                                   .withValues(alpha: 0.14),
                               blurRadius: 12,
                               offset: const Offset(0, 5),
@@ -1976,7 +1976,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   ),
                                   child: const Icon(
                                     Icons.payments_rounded,
-                                    color: Color(0xFF22D3EE)Deep,
+                                    color: Color(0xFF0891B2),
                                     size: 22,
                                   ),
                                 ),
@@ -5742,13 +5742,13 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                         color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(11),
                         border: Border.all(
-                          color: Color(0xFF22D3EE)Deep.withValues(alpha: 0.4),
+                          color: Color(0xFF0891B2).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Text(
                         'حصة المدرب ${PlatformConfig.instance.formatNumberSmart(instructorRate.toDouble())}% • الأكاديمية ${PlatformConfig.instance.formatNumberSmart(academyRate)}%',
                         style: const TextStyle(
-                          color: Color(0xFF22D3EE)Deep,
+                          color: Color(0xFF0891B2),
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                         ),
@@ -6240,7 +6240,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                         ),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: Color(0xFF22D3EE)Deep.withValues(alpha: 0.4),
+                          color: Color(0xFF0891B2).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Column(
@@ -6250,7 +6250,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                             children: [
                               Icon(
                                 Icons.local_offer_rounded,
-                                color: Color(0xFF22D3EE)Deep,
+                                color: Color(0xFF0891B2),
                                 size: 20,
                               ),
                               SizedBox(width: 8),
@@ -6297,7 +6297,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                               color: Colors.white.withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: Color(0xFF22D3EE)Deep
+                                color: Color(0xFF0891B2)
                                     .withValues(alpha: 0.3),
                               ),
                             ),
