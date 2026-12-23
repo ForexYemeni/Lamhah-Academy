@@ -462,6 +462,8 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
   bool _loading = true;
   Map<String, dynamic>? _track;
   List<Map<String, dynamic>> _courses = [];
+  static final Map<String, Map<String, dynamic>> _detailCache = {};
+
   Map<String, dynamic>? _enrollment;
   Map<String, double> _bestScores = {}; // course_id -> best score %
   Set<String> _unlockedCourses = {};
@@ -471,24 +473,73 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
   @override
   void initState() {
     super.initState();
-    _load();
+    final cached = _detailCache[widget.trackId];
+    if (cached != null) {
+      _track = cached['track'] as Map<String, dynamic>?;
+      _courses = List<Map<String, dynamic>>.from(cached['courses'] as List);
+      _enrollment = cached['enrollment'] as Map<String, dynamic>?;
+      _bestScores = Map<String, double>.from(cached['bestScores'] as Map);
+      _unlockedCourses = Set<String>.from(cached['unlocked'] as Set);
+      _diplomaCert = cached['cert'] as Map<String, dynamic>?;
+      _loading = false;
+    }
+    _load(silent: cached != null);
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool silent = false}) async {
+    if (!silent && mounted) setState(() => _loading = true);
     try {
-      final track = await supabase
-          .from('career_tracks')
-          .select('*')
-          .eq('id', widget.trackId)
-          .single();
+      final uid = supabase.auth.currentUser?.id;
 
-      final links = await supabase
-          .from('career_track_courses')
-          .select('step_order, interactive_courses(*)')
-          .eq('track_id', widget.trackId)
-          .order('step_order', ascending: true);
+      final results = await Future.wait<dynamic>([
+        supabase
+            .from('career_tracks')
+            .select('*')
+            .eq('id', widget.trackId)
+            .single(),
+        supabase
+            .from('career_track_courses')
+            .select('step_order, interactive_courses(*)')
+            .eq('track_id', widget.trackId)
+            .order('step_order', ascending: true),
+        uid != null
+            ? supabase
+                .from('career_track_enrollments')
+                .select('*')
+                .eq('user_id', uid)
+                .eq('track_id', widget.trackId)
+                .maybeSingle()
+                .catchError((_) => null)
+            : Future.value(null),
+        uid != null
+            ? supabase
+                .from('interactive_course_enrollments')
+                .select('course_id, status')
+                .eq('user_id', uid)
+                .eq('status', 'approved')
+                .catchError((_) => <dynamic>[])
+            : Future.value(<dynamic>[]),
+        uid != null
+            ? supabase
+                .from('interactive_exam_attempts')
+                .select('course_id, score_pct, passed')
+                .eq('user_id', uid)
+                .eq('passed', true)
+                .catchError((_) => <dynamic>[])
+            : Future.value(<dynamic>[]),
+        uid != null
+            ? supabase
+                .from('diploma_certificates')
+                .select('*')
+                .eq('user_id', uid)
+                .eq('track_id', widget.trackId)
+                .maybeSingle()
+                .catchError((_) => null)
+            : Future.value(null),
+      ]);
 
+      final track = results[0] as Map<String, dynamic>;
+      final links = results[1] as List;
       final courses = <Map<String, dynamic>>[];
       for (final row in List<Map<String, dynamic>>.from(links)) {
         final c = row['interactive_courses'];
@@ -497,58 +548,31 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
         }
       }
 
-      Map<String, dynamic>? enrollment;
-      final bestScores = <String, double>{};
+      final enrollment = results[2] as Map<String, dynamic>?;
       final unlocked = <String>{};
-      Map<String, dynamic>? cert;
-
-      final uid = supabase.auth.currentUser?.id;
-      if (uid != null) {
-        try {
-          final enr = await supabase
-              .from('career_track_enrollments')
-              .select('*')
-              .eq('user_id', uid)
-              .eq('track_id', widget.trackId)
-              .maybeSingle();
-          enrollment = enr;
-        } catch (_) {}
-
-        try {
-          final ice = await supabase
-              .from('interactive_course_enrollments')
-              .select('course_id, status')
-              .eq('user_id', uid)
-              .eq('status', 'approved');
-          for (final r in List<Map<String, dynamic>>.from(ice)) {
-            unlocked.add(r['course_id'].toString());
-          }
-        } catch (_) {}
-
-        try {
-          final attempts = await supabase
-              .from('interactive_exam_attempts')
-              .select('course_id, score_pct, passed')
-              .eq('user_id', uid)
-              .eq('passed', true);
-          for (final a in List<Map<String, dynamic>>.from(attempts)) {
-            final cid = a['course_id'].toString();
-            final pct = (a['score_pct'] as num?)?.toDouble() ?? 0;
-            if (!bestScores.containsKey(cid) || pct > bestScores[cid]!) {
-              bestScores[cid] = pct;
-            }
-          }
-        } catch (_) {}
-
-        try {
-          cert = await supabase
-              .from('diploma_certificates')
-              .select('*')
-              .eq('user_id', uid)
-              .eq('track_id', widget.trackId)
-              .maybeSingle();
-        } catch (_) {}
+      for (final r in List<Map<String, dynamic>>.from(results[3] as List)) {
+        unlocked.add(r['course_id'].toString());
       }
+
+      final bestScores = <String, double>{};
+      for (final a in List<Map<String, dynamic>>.from(results[4] as List)) {
+        final cid = a['course_id'].toString();
+        final pct = (a['score_pct'] as num?)?.toDouble() ?? 0;
+        if (!bestScores.containsKey(cid) || pct > bestScores[cid]!) {
+          bestScores[cid] = pct;
+        }
+      }
+
+      final cert = results[5] as Map<String, dynamic>?;
+
+      _detailCache[widget.trackId] = {
+        'track': track,
+        'courses': courses,
+        'enrollment': enrollment,
+        'bestScores': bestScores,
+        'unlocked': unlocked,
+        'cert': cert,
+      };
 
       if (mounted) {
         setState(() {
