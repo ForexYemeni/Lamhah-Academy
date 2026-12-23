@@ -1144,8 +1144,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         subtitle: 'بيئة مستشفى ذكية متكاملة تضم 12 قسماً سريرياً و70 سيناريو تفاعلي مع خرائط الفرز ورحلة المريض الكاملة.',
         badge: '12 قسماً • 70 سيناريو',
         tags: ['🗺️ خرائط الفرز', '🩺 رحلة المريض', '🏆 شهادة تدريب'],
-        colors: [const Color(0xFF061529), const Color(0xFF0C2B4E), const Color(0xFF103F5C)],
-        accent: const Color(0xFFD4AF37),
+        colors: [const Color(0xFF0B1120), const Color(0xFF0F292E), const Color(0xFF134E4A)],
+        accent: const Color(0xFF10B981),
+        btnColors: [const Color(0xFF10B981), const Color(0xFF06B6D4)],
         page: const LamhahVirtualHospitalPage(),
       ),
       (
@@ -1155,8 +1156,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         subtitle: '14 حالة طوارئ حرجة مصمّمة لتدريبك على تقييم ABCDE واتخاذ قرارات الإنقاذ السريعة تحت ضغط الوقت.',
         badge: '14 حالة طوارئ حرجة',
         tags: ['⚡ تقييم ABCDE', '🚨 إنعاش فوري', '📊 تقييم الأداء'],
-        colors: [const Color(0xFF120B1F), const Color(0xFF28122E), const Color(0xFF3E1834)],
-        accent: const Color(0xFFF5C16C),
+        colors: [const Color(0xFF0B1120), const Color(0xFF2B1224), const Color(0xFF4C1D3D)],
+        accent: const Color(0xFFFB7185),
+        btnColors: [const Color(0xFFF43F5E), const Color(0xFFFB923C)],
         page: const LamhahEmergencyCenterPage(),
       ),
       (
@@ -1166,8 +1168,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         subtitle: '12 غرفة عناية مركزة بمونيتور حي متكامل، جهاز التنفس الصناعي، مختبر ABG، وجرعات الأدوية والتسريب.',
         badge: 'مونيتور حي • 12 غرفة',
         tags: ['📈 مونيتور حي', '🫁 جهاز التنفس', '🧪 مختبر ABG'],
-        colors: [const Color(0xFF061428), const Color(0xFF0D2547), const Color(0xFF153864)],
-        accent: const Color(0xFF63D2FF),
+        colors: [const Color(0xFF0B1120), const Color(0xFF0F1E3D), const Color(0xFF163A5F)],
+        accent: const Color(0xFF22D3EE),
+        btnColors: [const Color(0xFF0284C7), const Color(0xFF06B6D4)],
         page: const LamhahIcuSimulationCenterPage(),
       ),
       (
@@ -1177,8 +1180,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         subtitle: 'حالات سريرية متدرّجة في الطوارئ والقلب وECG والمختبرات مع تحليل فوري لقراراتك ونسبة دقة التشخيص.',
         badge: '50+ حالة سريرية',
         tags: ['💓 القلب وECG', '🔬 المختبرات', '🎯 دقة التشخيص'],
-        colors: [const Color(0xFF0D1126), const Color(0xFF1B1F42), const Color(0xFF2A2B5E)],
-        accent: const Color(0xFFE7C77A),
+        colors: [const Color(0xFF0B1120), const Color(0xFF1E1B4B), const Color(0xFF312E81)],
+        accent: const Color(0xFFA78BFA),
+        btnColors: [const Color(0xFF4F46E5), const Color(0xFF7C3AED)],
         page: const ClinicalCasesSimulatorPage(),
       ),
     ];
@@ -1286,12 +1290,12 @@ class _CoursesHubPageState extends State<CoursesHubPage>
               ),
               borderRadius: BorderRadius.circular(24),
               border: Border.all(
-                color: const Color(0xFFD4AF37).withValues(alpha: 0.72),
+                color: s.accent.withValues(alpha: 0.55),
                 width: 1.4,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: s.colors.first.withValues(alpha: 0.32),
+                  color: s.colors.first.withValues(alpha: 0.35),
                   blurRadius: 16,
                   offset: const Offset(0, 8),
                 ),
@@ -1313,7 +1317,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                           color: Colors.white.withValues(alpha: 0.08),
                           borderRadius: BorderRadius.circular(18),
                           border: Border.all(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.75),
+                            color: s.accent.withValues(alpha: 0.65),
                             width: 1.3,
                           ),
                           boxShadow: [
@@ -1333,16 +1337,16 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                                color: s.accent.withValues(alpha: 0.16),
                                 borderRadius: BorderRadius.circular(99),
                                 border: Border.all(
-                                  color: const Color(0xFFD4AF37).withValues(alpha: 0.55),
+                                  color: s.accent.withValues(alpha: 0.55),
                                 ),
                               ),
                               child: Text(
                                 s.badge,
-                                style: const TextStyle(
-                                  color: Color(0xFFF5D76E),
+                                style: TextStyle(
+                                  color: s.accent,
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -1411,13 +1415,13 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                   const SizedBox(height: 16),
                   Container(
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFFF5D76E), Color(0xFFD4AF37), Color(0xFFC59B27)],
+                      gradient: LinearGradient(
+                        colors: s.btnColors,
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                          color: s.accent.withValues(alpha: 0.35),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -1436,12 +1440,12 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
                               Icon(Icons.play_circle_filled_rounded,
-                                  color: Color(0xFF061529), size: 22),
+                                  color: Colors.white, size: 22),
                               SizedBox(width: 8),
                               Text(
                                 'دخول المحاكاة الآن',
                                 style: TextStyle(
-                                  color: Color(0xFF061529),
+                                  color: Colors.white,
                                   fontWeight: FontWeight.w900,
                                   fontSize: 14.5,
                                 ),
@@ -1469,14 +1473,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           color: Colors.white.withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+            color: const Color(0xFF06B6D4).withValues(alpha: 0.4),
           ),
         ),
         child: Column(
           children: [
             Text('$emoji $value',
                 style: const TextStyle(
-                  color: Color(0xFFF5D76E),
+                  color: Color(0xFF22D3EE),
                   fontWeight: FontWeight.w900,
                   fontSize: 12.5,
                 )),
