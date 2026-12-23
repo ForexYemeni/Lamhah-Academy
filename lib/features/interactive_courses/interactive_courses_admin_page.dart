@@ -17,6 +17,7 @@ import 'iv_therapy_mastery_page.dart';
 import 'patient_assessment_mastery_page.dart';
 import 'emergency_nursing_mastery_page.dart';
 import 'icu_ventilation_mastery_page.dart';
+import 'clinical_midwifery_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -302,6 +303,10 @@ class _InteractiveCoursesSectionWidgetState
                                                   )
                                             : builtIn == 'icu_nursing_monitoring_ventilation'
                                                 ? IcuVentilationMasteryPage(
+                                                    course: c,
+                                                  )
+                                            : builtIn == 'clinical_midwifery_mastery'
+                                                ? ClinicalMidwiferyMasteryPage(
                                                     course: c,
                                                   )
                                             : isNursingBuiltInCourse(builtIn)
