@@ -7,9 +7,9 @@ import 'icu_models.dart';
 import 'icu_scenarios_data.dart';
 import 'icu_tools_widgets.dart';
 
-const Color kIcuNavy = Color(0xFF123B70);
-const Color kIcuBlue = Color(0xFF2475B9);
-const Color kIcuGold = Color(0xFFE7C77A);
+const Color kIcuNavy = Color(0xFF0B1120);
+const Color kIcuBlue = Color(0xFF0284C7);
+const Color kIcuGold = Color(0xFF22D3EE);
 
 // ============================================================================
 // MAIN CENTER: LAMHAH ICU SIMULATION CENTER

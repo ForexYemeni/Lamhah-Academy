@@ -148,7 +148,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
           if (_isAdmin)
             IconButton(
               tooltip: 'إدارة محاكي الحالات وطلبات الاشتراك',
-              icon: const Icon(Icons.admin_panel_settings_rounded, color: LamhahColors.gold),
+              icon: const Icon(Icons.admin_panel_settings_rounded, color: Color(0xFF22D3EE)),
               onPressed: () async {
                 await Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const AdminClinicalCasesControlPage()),
@@ -158,7 +158,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
             ),
           IconButton(
             tooltip: 'حالة عشوائية سريعة',
-            icon: const Icon(Icons.shuffle_rounded, color: LamhahColors.gold),
+            icon: const Icon(Icons.shuffle_rounded, color: Color(0xFF22D3EE)),
             onPressed: list.isEmpty
                 ? null
                 : () => setState(() => _activeIndex = Random().nextInt(list.length)),
@@ -177,7 +177,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                     children: [
                       Row(
                         children: [
-                          _statPill('🏥 الإجمالي: ${_allCases.length}', LamhahColors.gold),
+                          _statPill('🏥 الإجمالي: ${_allCases.length}', Color(0xFF22D3EE)),
                           const SizedBox(width: 8),
                           _statPill('✅ المحلولة: ${_answers.length}', const Color(0xFF34D399)),
                           const SizedBox(width: 8),
@@ -197,7 +197,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                         decoration: InputDecoration(
                           hintText: 'ابحث بالتشخيص، الدواء، أو التخصص...',
                           hintStyle: const TextStyle(color: Colors.white60, fontSize: 13),
-                          prefixIcon: const Icon(Icons.search_rounded, color: LamhahColors.gold),
+                          prefixIcon: const Icon(Icons.search_rounded, color: Color(0xFF22D3EE)),
                           filled: true,
                           fillColor: Colors.white.withValues(alpha: 0.1),
                           contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 12),
@@ -231,10 +231,10 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
                                 decoration: BoxDecoration(
-                                  color: active ? LamhahColors.gold : const Color(0xFF173B5E),
+                                  color: active ? Color(0xFF22D3EE) : const Color(0xFF173B5E),
                                   borderRadius: BorderRadius.circular(999),
                                   border: Border.all(
-                                    color: active ? LamhahColors.gold : LamhahColors.gold.withValues(alpha: 0.45),
+                                    color: active ? Color(0xFF22D3EE) : Color(0xFF22D3EE).withValues(alpha: 0.45),
                                   ),
                                 ),
                                 child: Row(
@@ -246,7 +246,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                                         child: Icon(
                                           Icons.lock_rounded,
                                           size: 13,
-                                          color: active ? LamhahColors.navy : LamhahColors.gold,
+                                          color: active ? LamhahColors.navy : Color(0xFF22D3EE),
                                         ),
                                       ),
                                     Text(
@@ -311,7 +311,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [Color(0xFF07162B), Color(0xFF0F2A43)]),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: LamhahColors.gold, width: 1.6),
+            border: Border.all(color: Color(0xFF22D3EE), width: 1.6),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -319,7 +319,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
               Icon(
                 _userSubStatus == 'pending' ? Icons.hourglass_top_rounded : Icons.lock_rounded,
                 size: 56,
-                color: LamhahColors.gold,
+                color: Color(0xFF22D3EE),
               ),
               const SizedBox(height: 12),
               Text(
@@ -351,7 +351,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                       _loadAll();
                     },
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: LamhahColors.gold,
+                      backgroundColor: Color(0xFF22D3EE),
                       foregroundColor: LamhahColors.navy,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
@@ -388,7 +388,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
               end: Alignment.bottomLeft,
             ),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: LamhahColors.gold, width: 1.6),
+            border: Border.all(color: Color(0xFF22D3EE), width: 1.6),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -414,12 +414,12 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                     decoration: BoxDecoration(
-                      color: LamhahColors.gold.withValues(alpha: 0.2),
+                      color: Color(0xFF22D3EE).withValues(alpha: 0.2),
                       borderRadius: BorderRadius.circular(999),
                     ),
                     child: Text(
                       '${c['specialty'] ?? ''}',
-                      style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 11),
+                      style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 11),
                     ),
                   ),
                 ],
@@ -472,7 +472,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                       decoration: BoxDecoration(
                         color: Colors.black.withValues(alpha: 0.45),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.45)),
+                        border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.45)),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -491,7 +491,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
               // Clinical Question
               Text(
                 '🎯 ${c['question'] ?? ''}',
-                style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 14, height: 1.5),
+                style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 14, height: 1.5),
               ),
               const SizedBox(height: 10),
 
@@ -545,7 +545,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                     children: [
                       Text(
                         '🩺 التشخيص المؤكد: ${c['diagnosis'] ?? ''}',
-                        style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 14),
+                        style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 14),
                       ),
                       const SizedBox(height: 10),
                       const Text(
@@ -559,7 +559,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Text('• ', style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900)),
+                              const Text('• ', style: TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900)),
                               Expanded(
                                 child: Text(m, style: const TextStyle(color: Colors.white, fontSize: 13, height: 1.5, fontWeight: FontWeight.w700)),
                               ),
@@ -604,7 +604,7 @@ class _ClinicalCasesSimulatorPageState extends State<ClinicalCasesSimulatorPage>
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                icon: const Icon(Icons.chevron_left_rounded, color: LamhahColors.gold),
+                icon: const Icon(Icons.chevron_left_rounded, color: Color(0xFF22D3EE)),
                 label: const Text('الحالة التالية', style: TextStyle(fontWeight: FontWeight.w900)),
               ),
             ),
@@ -770,8 +770,8 @@ class _ClinicalCasesCheckoutPageState extends State<ClinicalCasesCheckoutPage> {
                   children: [
                     Container(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(color: LamhahColors.navy, borderRadius: BorderRadius.circular(16), border: Border.all(color: LamhahColors.gold)),
-                      child: Text('الاشتراك الكامل في محاكي 500 حالة سريرية — $priceStr (\$${widget.priceUsd})', style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15)),
+                      decoration: BoxDecoration(color: LamhahColors.navy, borderRadius: BorderRadius.circular(16), border: Border.all(color: Color(0xFF22D3EE))),
+                      child: Text('الاشتراك الكامل في محاكي 500 حالة سريرية — $priceStr (\$${widget.priceUsd})', style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 15)),
                     ),
                     const SizedBox(height: 14),
                     for (final m in _methods)
