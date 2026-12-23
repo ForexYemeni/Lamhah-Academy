@@ -11,17 +11,25 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
+  static final Map<String, List<Map<String, dynamic>>> _notifCache = {};
+
   bool loading = true;
   List<Map<String, dynamic>> notifications = [];
 
   @override
   void initState() {
     super.initState();
-    loadNotifications();
+    final uid = supabase.auth.currentUser?.id;
+    final cached = uid != null ? _notifCache[uid] : null;
+    if (cached != null) {
+      notifications = List<Map<String, dynamic>>.from(cached);
+      loading = false;
+    }
+    loadNotifications(silent: cached != null);
   }
 
-  Future<void> loadNotifications() async {
-    setState(() => loading = true);
+  Future<void> loadNotifications({bool silent = false}) async {
+    if (!silent && mounted) setState(() => loading = true);
     try {
       final uid = supabase.auth.currentUser!.id;
       final rows = await supabase
@@ -31,15 +39,19 @@ class _NotificationsPageState extends State<NotificationsPage> {
           .order('created_at', ascending: false)
           .limit(60);
 
+      final list = List<Map<String, dynamic>>.from(rows);
+      _notifCache[uid] = list;
       if (!mounted) return;
       setState(() {
-        notifications = List<Map<String, dynamic>>.from(rows);
+        notifications = list;
         loading = false;
       });
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل الإشعارات', isError: true);
+      if (!silent) {
+        showMessage(context, 'تعذر تحميل الإشعارات', isError: true);
+      }
     }
   }
 
