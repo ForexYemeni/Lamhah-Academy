@@ -651,12 +651,12 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                             ),
                           ),
                           Expanded(
-                            child: TextField(
-                              controller: [o1, o2, o3, o4][idx],
-                              style: const TextStyle(color: Colors.white),
-                              decoration: InputDecoration(
-                                labelText: 'الخيار ${idx + 1}',
-                                labelStyle: const TextStyle(color: Colors.white70),
+                            child: Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: TextField(
+                                controller: [o1, o2, o3, o4][idx],
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                decoration: _darkFieldDeco('الخيار ${idx + 1}'),
                               ),
                             ),
                           ),
