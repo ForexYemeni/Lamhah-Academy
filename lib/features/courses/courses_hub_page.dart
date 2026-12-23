@@ -4,6 +4,7 @@ import '../clinical_cases/clinical_cases_simulator_page.dart';
 import '../emergency_center/emergency_center_page.dart';
 import '../icu_simulation/icu_simulation_center_page.dart';
 import '../interactive_courses/deferred_course_router.dart';
+import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../career_tracks/career_tracks_pages.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
