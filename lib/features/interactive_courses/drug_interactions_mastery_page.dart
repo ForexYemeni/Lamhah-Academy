@@ -21,8 +21,8 @@ class _DrugInteractionsMasteryPageState
   static const _navyDark = Color(0xFF07162B);
   static const _navy = Color(0xFF0F2A43);
   static const _navyBright = Color(0xFF173B5E);
-  static const _gold = Color(0xFFD4AF37);
-  static const _goldLight = Color(0xFFF5D76E);
+  static const _gold = Color(0xFF06B6D4);
+  static const _goldLight = Color(0xFF22D3EE);
   static const _surface = Color(0xFFF3F6FB);
 
   late TabController _tabController;

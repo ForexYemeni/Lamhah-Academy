@@ -163,7 +163,7 @@ class _InteractiveCoursesSectionWidgetState
               ),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: LamhahColors.gold.withValues(alpha: 0.78),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.78),
                 width: 1.5,
               ),
               boxShadow: [
@@ -182,7 +182,7 @@ class _InteractiveCoursesSectionWidgetState
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: LamhahColors.gold,
+                        color: Color(0xFF22D3EE),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
@@ -200,12 +200,12 @@ class _InteractiveCoursesSectionWidgetState
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(999),
-                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.6)),
+                        border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.6)),
                       ),
                       child: Text(
                         _priceLabel(c),
                         style: const TextStyle(
-                          color: LamhahColors.gold,
+                          color: Color(0xFF22D3EE),
                           fontWeight: FontWeight.w900,
                           fontSize: 11.5,
                         ),
@@ -339,7 +339,7 @@ class _InteractiveCoursesSectionWidgetState
                             ? const Color(0xFFFEF3C7)
                             : locked
                                 ? Colors.white
-                                : LamhahColors.gold,
+                                : Color(0xFF22D3EE),
                         foregroundColor: const Color(0xFF07162B),
                         padding: const EdgeInsets.symmetric(vertical: 12),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -586,7 +586,7 @@ class _AdminInteractiveCoursesManagerPageState
                     decoration: BoxDecoration(
                       color: const Color(0xFFFDF6E3),
                       borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: LamhahColors.gold),
+                      border: Border.all(color: Color(0xFF22D3EE)),
                     ),
                     child: Text(
                       'المعادل التلقائي بسعر الصرف الحالي: $autoYerText',
@@ -693,8 +693,8 @@ class _AdminInteractiveCoursesManagerPageState
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          indicatorColor: LamhahColors.gold,
-          labelColor: LamhahColors.gold,
+          indicatorColor: Color(0xFF22D3EE),
+          labelColor: Color(0xFF22D3EE),
           unselectedLabelColor: Colors.white70,
           tabs: const [
             Tab(icon: Icon(Icons.auto_stories_rounded, size: 18), text: 'الدورات والأسعار'),
@@ -707,7 +707,7 @@ class _AdminInteractiveCoursesManagerPageState
         backgroundColor: LamhahColors.navy,
         foregroundColor: Colors.white,
         onPressed: () => _openCourseForm(),
-        icon: const Icon(Icons.add_rounded, color: LamhahColors.gold),
+        icon: const Icon(Icons.add_rounded, color: Color(0xFF22D3EE)),
         label: const Text('إضافة دورة تفاعلية', style: TextStyle(fontWeight: FontWeight.w800)),
       ),
       body: _loading
@@ -788,7 +788,7 @@ class _AdminInteractiveCoursesManagerPageState
                     ElevatedButton.icon(
                       onPressed: () => _openCourseForm(existing: c),
                       style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
-                      icon: const Icon(Icons.price_change_rounded, size: 17, color: LamhahColors.gold),
+                      icon: const Icon(Icons.price_change_rounded, size: 17, color: Color(0xFF22D3EE)),
                       label: const Text('تعديل السعر والبيانات', style: TextStyle(fontSize: 12)),
                     ),
                     OutlinedButton.icon(
@@ -1077,7 +1077,7 @@ class _AdminInteractiveCoursesManagerPageState
               SwitchListTile(
                 title: const Text('جعل الدورات التفاعلية مدفوعة (باقات VIP)', style: TextStyle(fontWeight: FontWeight.w800)),
                 subtitle: const Text('عند التفعيل تتطلب اشتراكاً فعالاً أو فترة تجربة/اشتراك في النظام الآخر.'),
-                activeThumbColor: LamhahColors.gold,
+                activeThumbColor: Color(0xFF22D3EE),
                 value: _globalPaid,
                 onChanged: (v) => _saveGlobal(paid: v),
               ),
@@ -1311,14 +1311,14 @@ class _InteractiveCourseContentEditorPageState
           if (_saving)
             const Padding(
               padding: EdgeInsets.all(14),
-              child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: LamhahColors.gold)),
+              child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF22D3EE))),
             ),
         ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          indicatorColor: LamhahColors.gold,
-          labelColor: LamhahColors.gold,
+          indicatorColor: Color(0xFF22D3EE),
+          labelColor: Color(0xFF22D3EE),
           unselectedLabelColor: Colors.white70,
           tabs: [
             Tab(text: 'الوحدات (${_modules.length})'),
@@ -1386,7 +1386,7 @@ class _InteractiveCourseContentEditorPageState
             foregroundColor: Colors.white,
             padding: const EdgeInsets.symmetric(vertical: 13),
           ),
-          icon: const Icon(Icons.add_circle_rounded, color: LamhahColors.gold),
+          icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF22D3EE)),
           label: Text(addLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
         ),
         const SizedBox(height: 12),
@@ -1469,8 +1469,8 @@ class _DynamicInteractiveCoursePageState
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          indicatorColor: LamhahColors.gold,
-          labelColor: LamhahColors.gold,
+          indicatorColor: Color(0xFF22D3EE),
+          labelColor: Color(0xFF22D3EE),
           unselectedLabelColor: Colors.white70,
           tabs: [
             Tab(text: 'المنهج (${mods.length})'),
@@ -1543,7 +1543,7 @@ class _DynamicInteractiveCoursePageState
                         decoration: BoxDecoration(
                           color: _flipped ? const Color(0xFFFDF6E3) : LamhahColors.navy,
                           borderRadius: BorderRadius.circular(20),
-                          border: Border.all(color: LamhahColors.gold, width: 1.5),
+                          border: Border.all(color: Color(0xFF22D3EE), width: 1.5),
                         ),
                         alignment: Alignment.center,
                         child: Text(
@@ -1744,7 +1744,7 @@ class _DynamicInteractiveCoursePageState
                     backgroundColor: revealed ? const Color(0xFF0F766E) : LamhahColors.navy,
                     foregroundColor: Colors.white,
                   ),
-                  icon: Icon(revealed ? Icons.visibility_off_rounded : Icons.lightbulb_rounded, size: 18, color: LamhahColors.gold),
+                  icon: Icon(revealed ? Icons.visibility_off_rounded : Icons.lightbulb_rounded, size: 18, color: Color(0xFF22D3EE)),
                   label: Text(revealed ? 'إخفاء التشخيص والحل' : 'كشف التشخيص والحل السريري'),
                 ),
                 if (revealed && ans.isNotEmpty) ...[
@@ -1986,7 +1986,7 @@ class _InteractiveCourseCheckoutPageState
                       decoration: BoxDecoration(
                         color: Colors.white,
                         borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: LamhahColors.gold, width: 1.5),
+                        border: Border.all(color: Color(0xFF22D3EE), width: 1.5),
                       ),
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
@@ -2023,7 +2023,7 @@ class _InteractiveCourseCheckoutPageState
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(colors: [Color(0xFF07162B), Color(0xFF0F2A43)]),
                         borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: LamhahColors.gold, width: 1.4),
+                        border: Border.all(color: Color(0xFF22D3EE), width: 1.4),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2035,7 +2035,7 @@ class _InteractiveCourseCheckoutPageState
                           const SizedBox(height: 6),
                           Text(
                             'المبلغ المطلوب: $priceStr (\$$usd)',
-                            style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 15),
+                            style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 15),
                           ),
                         ],
                       ),
@@ -2059,7 +2059,7 @@ class _InteractiveCourseCheckoutPageState
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(14),
                               side: BorderSide(
-                                color: selected ? LamhahColors.gold : Colors.grey.shade300,
+                                color: selected ? Color(0xFF22D3EE) : Colors.grey.shade300,
                                 width: selected ? 1.8 : 1,
                               ),
                             ),
@@ -2143,8 +2143,8 @@ class _InteractiveCourseCheckoutPageState
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
                       icon: _submitting
-                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: LamhahColors.gold))
-                          : const Icon(Icons.send_rounded, color: LamhahColors.gold),
+                          ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF22D3EE)))
+                          : const Icon(Icons.send_rounded, color: Color(0xFF22D3EE)),
                       label: const Text('إرسال إيصال الدفع للمراجعة والتفعيل', style: TextStyle(fontWeight: FontWeight.w900)),
                     ),
                   ],

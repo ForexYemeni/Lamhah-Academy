@@ -66,7 +66,7 @@ class _InteractiveClinicalSimulatorWidgetState
           end: Alignment.bottomLeft,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: LamhahColors.gold, width: 1.6),
+        border: Border.all(color: Color(0xFF22D3EE), width: 1.6),
         boxShadow: [
           BoxShadow(
             color: LamhahColors.navy.withValues(alpha: 0.35),
@@ -101,13 +101,13 @@ class _InteractiveClinicalSimulatorWidgetState
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: LamhahColors.gold.withValues(alpha: 0.18),
+                  color: Color(0xFF22D3EE).withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(999),
-                  border: Border.all(color: LamhahColors.gold),
+                  border: Border.all(color: Color(0xFF22D3EE)),
                 ),
                 child: Text(
                   '🏆 الدقة: $correctCount / ${_picked.length}',
-                  style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 11.5),
+                  style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 11.5),
                 ),
               ),
             ],
@@ -127,7 +127,7 @@ class _InteractiveClinicalSimulatorWidgetState
                 return ChoiceChip(
                   label: Text('${i + 1}. ${list[i].tag}', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: active ? LamhahColors.navy : Colors.white)),
                   selected: active,
-                  selectedColor: LamhahColors.gold,
+                  selectedColor: Color(0xFF22D3EE),
                   backgroundColor: done ? const Color(0xFF065F46) : const Color(0xFF1E3A5F),
                   onSelected: (_) => setState(() => _idx = i),
                 );
@@ -153,7 +153,7 @@ class _InteractiveClinicalSimulatorWidgetState
                 decoration: BoxDecoration(
                   color: Colors.black.withValues(alpha: 0.35),
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.45)),
+                  border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.45)),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -172,7 +172,7 @@ class _InteractiveClinicalSimulatorWidgetState
           // Decision Prompt
           Text(
             '🎯 القرار السريري المطلوب: ${s.prompt}',
-            style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.5),
+            style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w800, fontSize: 13.5, height: 1.5),
           ),
           const SizedBox(height: 10),
 
@@ -215,7 +215,7 @@ class _InteractiveClinicalSimulatorWidgetState
                                   ? Icons.cancel_rounded
                                   : Icons.radio_button_unchecked,
                       color: sel == null
-                          ? LamhahColors.gold
+                          ? Color(0xFF22D3EE)
                           : k == s.correctIndex
                               ? const Color(0xFF34D399)
                               : k == sel
@@ -270,7 +270,7 @@ class _InteractiveClinicalSimulatorWidgetState
               Expanded(
                 child: ElevatedButton.icon(
                   onPressed: () => setState(() => _idx = (_idx + 1) % list.length),
-                  style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.gold, foregroundColor: LamhahColors.navy),
+                  style: ElevatedButton.styleFrom(backgroundColor: Color(0xFF22D3EE), foregroundColor: LamhahColors.navy),
                   icon: const Icon(Icons.chevron_left_rounded),
                   label: const Text('المحاكاة التالية', style: TextStyle(fontWeight: FontWeight.w900)),
                 ),
