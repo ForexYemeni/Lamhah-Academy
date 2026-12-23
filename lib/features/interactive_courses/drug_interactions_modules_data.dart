@@ -780,129 +780,194 @@ const List<Map<String, dynamic>> kDrugInteractionsModules = [
   },
   {
     "id": "di9",
-    "title": "الوحدة 09: الجرعات في الفئات الخاصة (Dosing in Special Populations)",
-    "duration": "70 دقيقة",
-    "reference": "KDIGO CKD Guidelines (2024), FDA PLLR, BNF for Children & Lexicomp",
-    "summary": "جرعات الأطفال وحديثي الولادة (mg/kg)، كبار السن (Beers Criteria)، الحمل والرضاعة وفق نظام FDA PLLR الحديث، القصور الكلوي (Cockcroft-Gault CrCl vs eGFR)، القصور الكبدي (Child-Pugh)، والسمنة.",
+    "title": "الوحدة 09: التداخلات وتعديل الجرعات في الفئات الخاصة (Special Populations)",
+    "duration": "95 دقيقة",
+    "reference": "KDIGO CKD Guidelines (2024), FDA PLLR (Pregnancy & Lactation Labeling Rule), AGS Beers Criteria (2023), BNF",
+    "summary": "منهج أكاديمي وسريري شامل لتعديل الجرعات ومنع التداخلات في القصور الكلوي (Cockcroft-Gault)، القصور الكبدي (Child-Pugh)، الحمل والرضاعة (FDA PLLR الحديثة لا A/B/C/D/X!)، الأطفال، وكبار السن (Beers Criteria).",
     "lessons": [
       {
-        "heading": "9.1 القصور الكلوي (Cockcroft-Gault vs eGFR) والكبدي (Child-Pugh)",
-        "body": "• معادلة Cockcroft-Gault لحساب CrCl = [(140 - العمر) × الوزن(كجم)] / (72 × Cr) [× 0.85 للإناث]: هي المعيار التاريخي المعتمد في نشرات معظم الأدوية لتعديل الجرعة الكلوية (مثل DOACs وVancomycin وEnoxaparin)، بينما CKD-EPI eGFR يُستخدم لتصنيف مراحل CKD.\n• تصنيف Child-Pugh (A: 5–6، B: 7–9، C: 10–15) يقيّم القصور الكبدي بناءً على Bilirubin, Albumin, INR, Ascites, Encephalopathy.\n• تنبيه حاسم: تعديل الجرعة يعتمد دائماً على الدواء نفسه والاستطباب ومرجع الجرعات المعتمد، ولا يُعمّم بقانون واحد على جميع الأدوية!"
+        "heading": "الدرس 9.1: القصور الكلوي (Cockcroft-Gault) والقصور الكبدي (Child-Pugh)",
+        "body": "【1. المقدمة العلمية الموسعة】\nيُعد صرف جرعة «طبيعية» لمريض قصور كلوي أو تشمع كبد من أكثر أسباب التسمم الدوائي في المستشفيات؛ وإتقان معادلة Cockcroft-Gault وتصنيف Child-Pugh يحمي المريض من الفشل الكلوي والاعتلال الدماغي الكبدي!\n\n【2. التعريف والمفهوم العلمي】\n• Cockcroft-Gault: CrCl = [(140 - Age) × Weight(kg) / (72 × SCr)] × (0.85 للإناث) — المرجع الأساسي لتعديل جرعات معظم الأدوية!\n• Child-Pugh (A: 5–6، B: 7–9، C: 10–15): يقيس شدة القصور الكبدي عبر 5 معايير (Bilirubin, Albumin, INR, Ascites, Encephalopathy).\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nفي القصور الكلوي يتراكم الدواء المطروح كلوياً (Enoxaparin, Dabigatran, Metformin, Vancomycin, Gabapentin, Cefepime, Allopurinol, Digoxin)؛ وفي تشمع الكبد يضعف استقلاب المرحلة الأولى (CYP450) بينما يبقى الاقتران (Phase II — مثل Lorazepam) أكثر صموداً!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\n• Metformin عند eGFR < 30 mL/min: خطر الحماض اللاكتيكي القاتل (Lactic Acidosis — ممنوع تماماً!؛ وعند 30–45 يُخفض للنصف ولا يُبدأ جديداً!).\n• Enoxaparin عند CrCl < 30: يتراكم ويسبب نزيفاً قاتلاً ← يُخفض للجرعة العلاجية مرة واحدة يومياً (1 mg/kg Q24H بدلاً من Q12H) أو يُستبدل بـ UFH!\n• Cefepime في القصور الكلوي دون تعديل: يسبب اعتلالاً دماغياً وتشنجات (Cefepime Neurotoxicity)!\n\n【5. التصنيف والأنواع والمراحل】\n• أدوية تُمنع أو تُعدّل بشدة عند CrCl < 30: Metformin (ممنوع)، Nitrofurantoin (ممنوع — غير فعّال وسام!)، Dabigatran، Enoxaparin، NSAIDs، Gabapentin/Pregabalin.\n• أدوية آمنة نسبياً في الكبد: Lorazepam/Oxazepam (Phase II)، Paracetamol ≤ 2 g/day (أفضل من NSAIDs الممنوعة في التشمع!).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nاعتلال دماغي وتشنجات (Cefepime في CKD)، نزيف (Enoxaparin في CKD)، حماض لاكتيكي وتسرع تنفس (Metformin)، أو نزيف دوالي وفشل كلوي (NSAIDs في تشمع الكبد!).\n\n【7. التقييم والفحص السريري】\nاحسب CrCl لكل مريض > 65 سنة أو لديه SCr مرتفع، واحسب Child-Pugh لكل مريض تشمع كبد قبل اعتماد أي وصفة!\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nSCr, eGFR, CrCl, LFTs, Albumin, INR, Lactate (عند الاشتباه بحماض Metformin).\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) احسب CrCl بدقة (باستخدام الوزن المثالي IBW أو المعدل في السمنة)، 2) راجع جدول تعديل الجرعة الكلوي، 3) امنع NSAIDs في CKD وتشمع الكبد، 4) اختر مسكنات ومهدئات آمنة كبدياً (Paracetamol ≤ 2g، Lorazepam).\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nحساب CrCl بـ Cockcroft-Gault وتصنيف Child-Pugh وتعديل الجرعات عملياً.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نمنع NSAIDs في مريض تشمع الكبد (Child-Pugh B/C)؟ لأنها تسبب نزيف دوالي المريء وتضرب التروية الكلوية مسببة المتلازمة الكبدية الكلوية (Hepatorenal Syndrome)!\n• متى يُمنع Nitrofurantoin؟ عند CrCl < 30 mL/min (لا يصل للبول بتركيز علاجي ويرتفع في الدم مسبباً سمية رئوية وعصبية!).\n• متى نستخدم UFH بدلاً من Enoxaparin؟ عند CrCl < 30 mL/min أو غسيل الكلى!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nصرف Nitrofurantoin لالتهاب مسالك لمسنة CrCl لديها = 22 mL/min، أو صرف Enoxaparin 1 mg/kg Q12H لمريض CrCl = 18!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nحماض لاكتيكي بـ Metformin، نزيف قاتل بـ Enoxaparin في CKD، أو نزيف دوالي بـ NSAIDs في تشمع الكبد.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند وصف Metformin أو Nitrofurantoin مع CrCl < 30 أو NSAIDs لمريض تشمع كبد.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريضة 78 سنة، وزنها 55 كجم، SCr = 2.1 mg/dL (CrCl ≈ 19 mL/min) وُصف لها Enoxaparin 60mg Q12H وMetformin 1000mg BID.\n• الأخطاء: 1) Metformin ممنوع عند eGFR/CrCl < 30! 2) Enoxaparin Q12H سيتراكم ويسبب نزيفاً قاتلاً!\n• القرار: إيقاف Metformin (تحويل لـ Insulin أو Linagliptin) + تحويل Enoxaparin إلى UFH أو 1 mg/kg Q24H مع Anti-Xa.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• عند CrCl < 30: امنع Metformin وNitrofurantoin وNSAIDs، وخفّض Enoxaparin لـ Q24H أو حوّل لـ UFH!\n• في تشمع الكبد: امنع NSAIDs، وحد Paracetamol = 2 g/day، وفضّل Lorazepam!\n• Linagliptin لا يحتاج تعديل جرعة كلوي!\n\n【17. الملخص العلمي الشامل】\nتعديل الجرعات وفق CrCl وChild-Pugh يمنع التسمم التراكمي القاتل في مرضى الكلى والكبد.",
+        "review_question": {
+          "question": "مريض سكري وُجد أن eGFR لديه = 24 mL/min. ما التصرف الصيدلاني الإلزامي تجاه Metformin؟",
+          "options": [
+            "إيقاف Metformin فوراً لأنه ممنوع عند eGFR < 30 لخطر الحماض اللاكتيكي القاتل",
+            "مضاعفة جرعة Metformin",
+            "الاستمرار بنفس الجرعة",
+            "أخذه مع NSAIDs"
+          ],
+          "correct_index": 0,
+          "explanation": "وفق إرشادات KDIGO وADA يُمنع Metformin تماماً عند eGFR < 30 mL/min لخطر الحماض اللاكتيكي."
+        }
       },
       {
-        "heading": "9.2 الأطفال، المسنون، والحمل والرضاعة (نظام FDA PLLR الحديث)",
-        "body": "• الأطفال: تُحسب الجرعات بالوزن (mg/kg/day) مع التحقق دائماً من عدم تجاوز الجرعة القصوى للبالغين (Adult Max Cap)!\n• الحمل (نظام FDA PLLR — استبدل تصنيفات A/B/C/D/X القديمة!): يقدم وصفاً سردياً مبنياً على الدليل لمخاطر الجنين والأم والرضاعة. أمثلة ممنوعة قطعياً في الحمل: ACEi/ARBs (سمية كلوية جنينية وتشوهات)، Warfarin (خاصة الثلث الأول)، Valproate، وIsotretinoin!\n• المسنون: قاعدة 'Start Low, Go Slow' ومراجعة معايير Beers 2023."
+        "heading": "الدرس 9.2: الحمل والرضاعة (نظام FDA PLLR الحديث) وكبار السن (Beers Criteria) والأطفال",
+        "body": "【1. المقدمة العلمية الموسعة】\nأُلغي نظام حروف الحمل القديم (A/B/C/D/X) منذ 2015 واستُبدل بنظام FDA PLLR السردي المبني على الدليل؛ كما أن كبار السن والأطفال فئتان شديدتا الحساسية للتداخلات الدوائية!\n\n【2. التعريف والمفهوم العلمي】\n• FDA PLLR (Pregnancy & Lactation Labeling Rule): يقدّم تقييماً علمياً مبنياً على البيانات السريرية للمخاطر الجنينية ومرور الدواء بالحليب بدلاً من الحروف المضللة!\n• AGS Beers Criteria (2023): قائمة الأدوية غير المناسبة لكبار السن (≥ 65 سنة) لخطر السقوط والهذيان والنزيف.\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\n• في الحمل: تعبر الأدوية المشيمة؛ فـ ACEi/ARBs تدمر كلية الجنين (خاصة الثلث 2 و3)، وWarfarin يسبب تشوهات خلقية (الثلث 1)، وIsotretinoin/Methotrexate/Valproate مشوّهة بشدة، وNSAIDs تُمنع بعد الأسبوع 20–30 (إغلاق مبكر للقناة الشريانية!).\n• في كبار السن: يزداد العبء المضاد للكولين (Anticholinergic Burden: Diphenhydramine, Amitriptyline, Oxybutynin) ← هذيان وسقوط وكسور!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\n• في الأطفال: يُمنع Aspirin في العدوى الفيروسية (متلازمة Reye القاتلة!)، ويُمنع Codeine وTramadol تحت 12–18 سنة (تثبيط تنفس قاتل في فائقي الاستقلاب CYP2D6!)، ويُمنع Ceftriaxone في حديثي الولادة مع الكالسيوم الوريدي (ترسّب قاتل في الرئة والكلية!).\n\n【5. التصنيف والأنواع والمراحل】\n• بدائل آمنة في الحمل: للضغط (Labetalol, Nifedipine ER, Methyldopa)، للتخثر (LMWH/Enoxaparin — لا يعبر المشيمة!)، للسكر (Insulin)، للمضادات (Penicillins, Cephalosporins, Azithromycin).\n• قائمة Beers الأخطر: مضادات الهيستامين الجيل الأول (Diphenhydramine)، Benzodiazepines، Sulfonylureas طويلة المفعول (Glyburide/Glibenclamide ← هبوط سكر قاتل!)، NSAIDs المزمنة.\n\n【6. العلامات والأعراض والمظاهر السريرية】\nهذيان وسقوط في مسن (Diphenhydramine/Benzos)، هبوط سكر ليلي (Glyburide)، أو تشوه جنيني.\n\n【7. التقييم والفحص السريري】\nالتحقق من وجود حمل أو رضاعة لدى كل امرأة في سن الإنجاب، وحساب الجرعات للأطفال بالوزن (mg/kg) دون تجاوز جرعة البالغ!\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nفحص حمل قبل صرف Isotretinoin أو Methotrexate أو Valproate؛ ومراقبة السكر والسقوط في كبار السن.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) في الحمل: حوّل ACEi/ARB إلى Labetalol/Nifedipine، وحوّل Warfarin إلى LMWH، وتجنب NSAIDs بعد الأسبوع 20!\n2) في كبار السن: طبّق Beers Criteria وقلّل الأدوية المضادة للكولين والبنزوديازيبينات وGlyburide!\n3) في الأطفال: احسب بالـ mg/kg وامنع Aspirin وCodeine وTramadol!\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nتطبيق نظام FDA PLLR في الاستشارات النسائية وتطبيق AGS Beers Criteria في مراجعة أدوية كبار السن.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا يُمنع Ceftriaxone في حديثي الولادة مع محاليل تحتوي كالسيوم؟ لأنه يشكّل راسباً ملحياً قاتلاً في الرئتين والكليتين (استبدله بـ Cefotaxime!)!\n• متى يُمنع Aspirin في الأطفال؟ في الحمى والعدوى الفيروسية (الإنفلونزا/الجدري) لخطر متلازمة Reye (إلا في مرض كاواساكي بإشراف اختصاصي)!\n• متى نختار LMWH في الحمل؟ لأنه لا يعبر المشيمة وهو مضاد التخثر الآمن للحامل!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nالاعتماد على حروف الحمل القديمة (A/B/C/D/X) أو صرف Diphenhydramine لمسن يعاني من أرق ← هذيان وسقوط وكسر ورك!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nإعطاء ACEi/ARB أو Isotretinoin أو Valproate لحامل؛ أو Codeine لطفل بعد استئصال اللوزتين!\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند وصف دواء مشوّه لحامل أو دواء Beers عالي الخطورة لمسن مع تاريخ سقوط.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: حامل في الأسبوع 26 لديها ضغط 155/95، وصف لها طبيب عام Lisinopril 10mg وIbuprofen للصداع.\n• الأخطاء: 1) Lisinopril (ACEi) ممنوع تماماً في الحمل (سمية كلوية جنينية!)، 2) Ibuprofen ممنوع بعد الأسبوع 20–30 (إغلاق القناة الشريانية!).\n• القرار: تحويل الضغط فوراً إلى Labetalol أو Nifedipine ER، وللصداع Paracetamol!\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• استبدل حروف الحمل القديمة بنظام FDA PLLR السردي الحديث!\n• في الحمل: Labetalol/Nifedipine/Methyldopa للضغط، وLMWH للتخثر، ومنع ACEi/ARB وWarfarin وNSAIDs (>20w)!\n• في كبار السن (Beers 2023): تجنب Diphenhydramine وBenzodiazepines وGlyburide!\n• في الأطفال: امنع Aspirin (Reye) وCodeine/Tramadol وCeftriaxone مع الكالسيوم في الوليد!\n\n【17. الملخص العلمي الشامل】\nاحترام خصوصية الفئات الخاصة يحمي الجنين والطفل والمسن من أخطر الأضرار الدوائية.",
+        "review_question": {
+          "question": "أي مضاد تخثر يُعد الخيار الآمن في الحمل لأنه لا يعبر المشيمة؟",
+          "options": [
+            "Enoxaparin (LMWH)",
+            "Warfarin",
+            "Rivaroxaban",
+            "Dabigatran"
+          ],
+          "correct_index": 0,
+          "explanation": "الهيبارين منخفض الوزن الجزيئي (LMWH مثل Enoxaparin) لا يعبر المشيمة لذا فهو مضاد التخثر المفضل في الحمل بخلاف Warfarin وDOACs."
+        }
       }
     ],
     "comparison_table": {
       "headers": [
         "الفئة الخاصة",
-        "الأداة/المعيار المعتمد",
-        "مثال دوائي حرج"
+        "أداة التقييم المرجعية",
+        "أدوية خطرة/ممنوعة",
+        "البديل الآمن"
       ],
       "rows": [
         [
-          "القصور الكلوي",
-          "Cockcroft-Gault CrCl / KDIGO",
-          "Enoxaparin & Dabigatran & Metformin (ممنوع < 30)"
+          "القصور الكلوي (<30)",
+          "Cockcroft-Gault (CrCl)",
+          "Metformin, Nitrofurantoin, NSAIDs, Enoxaparin Q12H",
+          "Insulin/Linagliptin, UFH, Paracetamol"
         ],
         [
-          "القصور الكبدي",
+          "تشمع الكبد",
           "Child-Pugh (A/B/C)",
-          "Paracetamol ≤ 2g/d؛ تجنب Rivaroxaban في Child-Pugh B/C"
+          "NSAIDs, Diazepam, Paracetamol > 2g",
+          "Paracetamol ≤ 2g, Lorazepam/Oxazepam"
         ],
         [
           "الحمل",
-          "FDA PLLR (بديل A/B/C/D/X)",
-          "ممنوع ACEi/ARBs وValproate (استخدم Labetalol/Methyldopa)"
+          "FDA PLLR (الحديث)",
+          "ACEi/ARB, Warfarin, Valproate, NSAIDs (>20w)",
+          "Labetalol/Nifedipine, LMWH, Paracetamol"
         ],
         [
-          "الأطفال",
-          "mg/kg/day + Adult Max Cap",
-          "تحقق من الوزن بالكيلوغرام (وليس الباوند!)"
+          "كبار السن (≥65)",
+          "AGS Beers Criteria 2023",
+          "Diphenhydramine, Benzos, Glyburide",
+          "Loratadine/Cetirizine, Glipizide/DPP4i"
         ]
       ]
     },
     "clinical_pearls": [
-      "استبدلت FDA تصنيفات الحمل القديمة (A/B/C/D/X) بنظام PLLR السردي المبني على الدليل!",
-      "في جرعات الأطفال، تحقق دائماً ألا تتجاوز الجرعة المحسوبة بالوزن الحد الأقصى للبالغين!",
-      "تعديل الجرعة الكلوية في نشرات الأدوية يعتمد غالباً على Cockcroft-Gault CrCl وليس eGFR وحده."
+      "استخدم معادلة Cockcroft-Gault لتعديل الجرعات الكلوية؛ وعند CrCl < 30 امنع Metformin وNitrofurantoin!",
+      "في تشمع الكبد: امنع NSAIDs تماماً، وحد Paracetamol = 2g، وفضّل Lorazepam!",
+      "استخدم نظام FDA PLLR الحديث في الحمل (وليس حروف A/B/C/D/X الملغاة!).",
+      "في كبار السن (Beers 2023): تجنب مضادات الكولين (Diphenhydramine) والبنزوديازيبينات وGlyburide!",
+      "في الأطفال: امنع Aspirin (Reye) وCodeine/Tramadol وCeftriaxone مع الكالسيوم في حديثي الولادة!"
     ],
     "red_flags": [
-      "وصف ACEi أو ARB لامرأة حامل (فشل كلوي جنيني وOligohydramnios!).",
-      "إعطاء Metformin لمريض eGFR < 30 mL/min (خطر الحماض اللبني Lactic Acidosis!)."
+      "صرف Metformin أو Nitrofurantoin لمريض CrCl < 30 mL/min.",
+      "صرف ACEi/ARB أو Isotretinoin أو Valproate لحامل.",
+      "صرف Codeine أو Tramadol لطفل بعد استئصال اللوزتين."
     ],
     "quick_check": {
-      "question": "ما هو النظام الحديث المعتمد من FDA لتقييم سلامة الأدوية في الحمل والرضاعة بدلاً من تصنيفات A/B/C/D/X القديمة؟",
+      "question": "أي دواء مما يلي يُمنع في حديثي الولادة (Neonates) إذا كانوا يتلقون محاليل وريدية تحتوي على الكالسيوم؟",
       "options": [
-        "نظام PLLR (Pregnancy and Lactation Labeling Rule)",
-        "مقياس Glasgow",
-        "مقياس CURB-65",
-        "تصنيف Child-Pugh"
+        "Ceftriaxone",
+        "Cefotaxime",
+        "Ampicillin",
+        "Gentamicin"
       ],
       "correct_index": 0,
-      "explanation": "نظام PLLR يوفر معلومات سريرية مفصّلة حول مخاطر الحمل والرضاعة والخصوبة بدلاً من الأحرف المبسطة القديمة."
+      "explanation": "يشكّل Ceftriaxone راسباً قاتلاً مع الكالسيوم في رئتي وكليتي حديث الولادة؛ والبديل الآمن هو Cefotaxime."
     }
   },
   {
     "id": "di10",
-    "title": "الوحدة 10: التداخلات في الأمراض المزمنة (Chronic Diseases & Polypharmacy)",
-    "duration": "60 دقيقة",
-    "reference": "ADA (2024), GINA, GOLD, KDIGO & NICE Multimorbidity Guidelines",
-    "summary": "إدارة التداخلات في السكري والضغط وقصور القلب والربو/COPD والصرع والغدة الدرقية والقرحة، والتعامل مع تعدد الأدوية (Polypharmacy) والمطابقة الدوائية (Medication Reconciliation).",
+    "title": "الوحدة 10: تداخلات الأمراض المزمنة وتعدد الأدوية (Chronic Diseases & Polypharmacy)",
+    "duration": "85 دقيقة",
+    "reference": "ADA Standards of Care (2024), STOPP/START Criteria (v3 2023), WHO Medication Without Harm",
+    "summary": "منهج أكاديمي وسريري شامل لإدارة تعدد الأدوية (Polypharmacy)، كشف سلسلة الوصف (Prescribing Cascade)، تطبيق معايير STOPP/START، وتخفيف الأدوية الآمن (Deprescribing) وتداخلات أدوية السكري والربو.",
     "lessons": [
       {
-        "heading": "10.1 التداخلات الحرجة في الأمراض المزمنة (الربو، القرحة، الغدة، والسكري)",
-        "body": "• الربو (Asthma): تجنب حاصرات بيتا غير الانتقائية (Propranolol) وNSAIDs في مرضى الربو المتحسس للأسبرين (تشنج قصبي قاتل!).\n• الغدة الدرقية (Levothyroxine): يُؤخذ على معدة فارغة قبل الإفطار بـ 30–60 دقيقة، ويُفصل 4 ساعات عن الكالسيوم والحديد وPPIs!\n• السكري: Beta-blockers قد تُخفي أعراض هبوط السكر (الرعشة وتسرع القلب) عدا التعرق! وFluoroquinolones تسبب تذبذباً شديداً بسكر الدم."
+        "heading": "الدرس 10.1: تعدد الأدوية (Polypharmacy)، سلسلة الوصف (Prescribing Cascade)، وDeprescribing",
+        "body": "【1. المقدمة العلمية الموسعة】\nيتناول كثير من مرضى الأمراض المزمنة 8–15 دواءً يومياً، وحين يتجاوز العدد 5 أدوية تتضاعف احتمالية التداخلات الدوائية بنسبة > 50% — وغالباً ما يكون جزء من هذه الأدوية وُصف فقط لعلاج آثار جانبية لأدوية أخرى!\n\n【2. التعريف والمفهوم العلمي】\n• Polypharmacy: تناول ≥ 5 أدوية يومياً بانتظام.\n• سلسلة الوصف (Prescribing Cascade): تشخيص أثر جانبي لدواء كـ«مرض جديد» ووصف دواء ثانٍ لعلاجه!\n• Deprescribing: الإيقاف المنهجي التدريجي والمراقب للأدوية التي لم تعد ضرورية أو أصبحت أضرارها تفوق فوائدها.\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nمثال كلاسيكي لسلسلة الوصف: مريض ضغط يأخذ Amlodipine ← يحدث تورم كاحل (أثر جانبي) ← يصف طبيب آخر Furosemide للتورم ← يحدث نقص بوتاسيوم وسلس بول ← يُوصف له KCl وOxybutynin ← يحدث هذيان وسقوط!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\nأمثلة أخرى لسلسلة الوصف: 1) ACEi يسبب سعالاً جافاً ← يُوصف شراب كحة أو مضاد حيوي! (الحل: تحويل لـ ARB!)؛ 2) NSAIDs ترفع الضغط ← يُضاف دواء ضغط جديد!؛ 3) Metoclopramide يسبب رعشة باركنسونية ← يُوصف Levodopa!\n\n【5. التصنيف والأنواع والمراحل】\n• معايير STOPP/START (النسخة 3 — 2023): STOPP لتحديد الأدوية الواجب إيقافها (مثل PPIs بجرعة كاملة > 8 أسابيع بدون استطباب، أو Aspirin للوقاية الأولية فوق 70 سنة)؛ START لتحديد الأدوية المفيدة المفقودة (مثل Statin في السكري).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nدوخة، سقوط متكرر، هذيان، عدم التزام بالدواء، وتكاليف مادية مرهقة.\n\n【7. التقييم والفحص السريري】\nراجع كل دواء في القائمة واسأل 3 أسئلة ذهبية: 1) هل ما يزال له استطباب حالي؟ 2) هل هو يعالج أثراً جانبياً لدواء آخر؟ 3) هل فائدته تفوق خطره الآن؟\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nمراجعة وظائف الكلى والشوارد والضغط الانتصابي (Orthostatic BP) قبل وبعد Deprescribing.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) اكشف سلسلة الوصف وأوقف السبب الجذري بدلاً من إضافة أدوية، 2) خفّف الأدوية تدريجياً (Tapering) للأدوية التي تسبب ارتداداً (PPIs, Beta-blockers, Steroids, Benzodiazepines, SSRIs!)، 3) راقب المريض خلال 2–4 أسابيع بعد الإيقاف.\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nبناء خطة Deprescribing تشاركية مع الطبيب والمريض لتقليل العبء الدوائي بأمان.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا لا نوقف Beta-blockers أو Corticosteroids أو Benzodiazepines فجأة؟ الإيقاف المفاجئ لـ Beta-blockers يسبب ذبحة صدرية/تسرع قلب ارتدادي؛ وللكورتيزون يسبب قصور كظر حاد؛ وللبنزوديازيبينات يسبب تشنجات!\n• متى نوقف PPI طويل الأمد؟ إذا تجاوز 8 أسابيع دون استطباب مزمن (مثل Barrett's أو نزيف هضمي أو DAPT عالي الخطر) مع خفض تدريجي لمنع ارتداد الحموضة!\n• متى نوقف Aspirin للوقاية الأولية؟ في كبار السن > 70 سنة دون مرض قلبي سابق (خطر النزيف يفوق الفائدة!).\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nإضافة Furosemide لعلاج تورم الكاحل الناتج عن Amlodipine بدلاً من خفض Amlodipine أو إضافة ACEi/ARB!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nسقوط وكسر ورك بسبب Polypharmacy؛ أو أزمة كظرية/تشنجات بسبب إيقاف دواء فجأة دون تدرج.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nقدّم توصية مكتوبة للطبيب بخطة Deprescribing متدرجة عند اكتشاف Prescribing Cascade أو معايير STOPP.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مسن 76 سنة يتناول 11 دواءً منها Amlodipine 10mg + Furosemide 40mg (وُصف لتورم الكاحل) + KCl + Oxybutynin (لسلس البول) + Omeprazole (منذ 5 سنوات بدون سبب).\n• التدخل: كشف سلسلة الوصف! خفض Amlodipine إلى 5mg (أو إضافة ARB) ← يختفي التورم ← إيقاف Furosemide وKCl وOxybutynin تدريجياً، وخفض Omeprazole تدريجياً!\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• اسأل دائماً: «هل هذا الدواء يعالج أثراً جانبياً لدواء آخر؟» (Prescribing Cascade)!\n• لا توقف Beta-blockers أو Steroids أو Benzos أو PPIs المزمنة فجأة — تدرّج دائماً!\n• استخدم معايير STOPP/START v3 في مراجعة أدوية كبار السن!\n\n【17. الملخص العلمي الشامل】\nإتقان كشف سلسلة الوصف وتطبيق Deprescribing الآمن يقلل السقوط والتنويم ويحسن جودة حياة المرضى المزمنين.",
+        "review_question": {
+          "question": "مريض يتناول Amlodipine فأصيب بتورم في الكاحلين، فوصف له طبيب آخر Furosemide لعلاج التورم. ما اسم هذه الظاهرة وما الحل الصحيح؟",
+          "options": [
+            "سلسلة الوصف (Prescribing Cascade) — والحل معالجة السبب (خفض Amlodipine أو التحويل/إضافة ACEi/ARB) وليس إضافة Furosemide",
+            "تآزر دوائي مطلوب",
+            "تداخل امتصاصي",
+            "حساسية دوائية من النوع الأول"
+          ],
+          "correct_index": 0,
+          "explanation": "تورم الكاحل أثر جانبي معروف لـ Amlodipine (توسع شرياني طرفي)؛ وصف مدر بول لعلاجه يمثل سلسلة وصف غير مبررة."
+        }
       },
       {
-        "heading": "10.2 تعدد الأدوية (Polypharmacy) وDeprescribing والمطابقة الدوائية",
-        "body": "• Polypharmacy (≥ 5 أدوية يومياً): يضاعف خطر التداخلات والـ Prescribing Cascade (وصف دواء جديد لعلاج عرض جانبي لدواء قديم — مثل وصف مدّر بول لعلاج وذمة الكاحل الناتجة عن Amlodipine!).\n• Medication Reconciliation: مطابقة قائمة أدوية المريض الكاملة عند الدخول، النقل، والخروج لمنع الإغفال والتكرار."
+        "heading": "الدرس 10.2: تداخلات أدوية السكري والربو والغدة الدرقية",
+        "body": "【1. المقدمة العلمية الموسعة】\nتتداخل أدوية السكري والربو والغدة الدرقية يومياً مع الكورتيزون وحاصرات بيتا والمضادات الحيوية مسببة هبوط سكر صامتاً أو حماضاً كيتونياً أو تشنجاً قصبياً!\n\n【2. التعريف والمفهوم العلمي】\n• السكري: تداخلات تخفض السكر للخطر (Sulfonylureas + Fluoroquinolones/TMP-SMX) أو تخفي أعراض هبوط السكر (Beta-blockers غير الانتقائية!) أو ترفعه (Corticosteroids, Thiazides, Atypical Antipsychotics).\n• الربو/COPD: Beta-blockers غير الانتقائية (Propranolol, Nadolol, Carvedilol) تعاكس Salbutamol وتفجّر تشنجاً قصبياً قاتلاً!\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nتخفي حاصرات بيتا (خاصة غير الانتقائية) أعراض هبوط السكر التحذيرية (الخفقان والرعشة) بينما يبقى **التعرق (Sweating)** فقط لأنه كوليني المسار! كما أن Fluoroquinolones (خاصة Levofloxacin/Moxifloxacin) تحفز إفراز الإنسولين وتسبب هبوط سكر حاداً في المسنين!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\n• SGLT2 inhibitors (Empagliflozin, Dapagliflozin): عند المرض الحاد أو الجفاف أو الجراحة قد تسبب **حماضاً كيتونياً سكرياً بسكر دم طبيعي (Euglycemic DKA)**! لذا يجب إيقافها قبل الجراحة بـ 3–4 أيام وفي أيام المرض (Sick Day Rules)!\n• قواعد أيام المرض (SADMANS): عند الجفاف/القيء/الإسهال أوقف مؤقتاً: Sulfonylureas, ACEi, Diuretics, Metformin, ARBs, NSAIDs, SGLT2i!\n\n【5. التصنيف والأنواع والمراحل】\n• أدوية تسبب هبوط سكر حاد: Insulin + Sulfonylureas + Fluoroquinolones/TMP-SMX.\n• أدوية ترفع السكر بقوة: Prednisolone/Dexamethasone (ارتفاع سكر بعد الظهر والمساء!).\n• أدوية تُمنع في الربو: Propranolol وNSAIDs (في الربو الحساس للأسبرين AERD!).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nتعرق بارد وتشوش دون خفقان (هبوط سكر مخفي بـ Beta-blocker)، أو غثيان وحماض مع سكر < 200 (Euglycemic DKA مع SGLT2i).\n\n【7. التقييم والفحص السريري】\nراقب سكر الدم بانتظام عند بدء كورتيزون أو مضاد حيوي لمرضى السكري، وطبّق قاعدة SADMANS عند الجفاف.\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nسكر الدم الصائم والعشوائي، HbA1c، كيتونات الدم/البول وABG (عند الاشتباه بـ Euglycemic DKA)، وTSH.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) علّم مرضى السكري قاعدة SADMANS لأيام المرض! 2) أوقف SGLT2i قبل الجراحة بـ 3–4 أيام! 3) استخدم Beta-blocker انتقائياً للقلب (Bisoprolol/Metoprolol) بحذر إذا لزم في الربو وتجنب Propranolol تماماً! 4) افصل Levothyroxine عن الحديد والكالسيوم والـ PPIs.\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nتثقيف مرضى السكري على قاعدة SADMANS والتعرف على التعرق كعلامة هبوط سكر وحيدة مع حاصرات بيتا.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نوقف SGLT2i قبل الجراحة بـ 3–4 أيام؟ لمنع الحماض الكيتوني بسكر دم طبيعي (Euglycemic DKA) أثناء الصيام والتوتر الجراحي!\n• متى نخشى Euglycemic DKA؟ في أي مريض يتناول Empagliflozin/Dapagliflozin وحضر بغثيان وقيء وحماض استقلابي حتى لو كان سكره 180 فقط!\n• متى نمنع Propranolol؟ في مريض الربو تماماً!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nنسيان إيقاف Metformin وSGLT2i وACEi/ARB أثناء جفاف شديد أو قيء وإسهال (Sick Days)!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nتشنج قصبي قاتل بـ Propranolol في مريض ربو، أو Euglycemic DKA مع SGLT2i، أو هبوط سكر صامت مع Beta-blocker.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند وصف Propranolol لمريض ربو، أو استمرار SGLT2i قبل جراحة كبرى، أو هبوط سكر متكرر.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض سكري على Empagliflozin 10mg خضع لجراحة دون إيقافه؛ بعد يوم أصيب بقيء وحماض (pH 7.18، كيتونات عالية) بينما سكر دمه 175 mg/dL فقط!\n• التشخيص: Euglycemic DKA بسبب SGLT2i!\n• الوقاية: إيقاف Empagliflozin قبل الجراحة بـ 3 أيام!\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• قاعدة أيام المرض (SADMANS): أوقف مؤقتاً Sulfonylureas, ACEi, Diuretics, Metformin, ARBs, NSAIDs, SGLT2i عند الجفاف!\n• أوقف SGLT2i قبل الجراحة بـ 3–4 أيام لمنع Euglycemic DKA!\n• حاصرات بيتا تخفي الخفقان في هبوط السكر ويبقى التعرق فقط!\n• امنع Propranolol في مرضى الربو!\n\n【17. الملخص العلمي الشامل】\nإدارة تداخلات السكري والربو وتطبيق قواعد أيام المرض تمنع الحماض الكيتوني والهبوط الصامت والتشنج القصبي.",
+        "review_question": {
+          "question": "كم يوماً قبل الجراحة الكبرى يجب إيقاف مثبطات SGLT2 (مثل Empagliflozin وDapagliflozin) لتجنب الحماض الكيتوني بسكر دم طبيعي (Euglycemic DKA)؟",
+          "options": [
+            "3 إلى 4 أيام قبل الجراحة",
+            "لا تُوقف أبداً",
+            "ساعة واحدة قبل الجراحة",
+            "شهرين قبل الجراحة"
+          ],
+          "correct_index": 0,
+          "explanation": "توصي FDA وADA بإيقاف Empagliflozin/Dapagliflozin/Canagliflozin قبل الجراحة بـ 3 أيام (وErtugliflozin بـ 4 أيام) لمنع Euglycemic DKA."
+        }
       }
     ],
     "comparison_table": {
       "headers": [
-        "المرض المزمن",
-        "الدواء المتداخل/الممنوع",
-        "الخطر والبديل الآمن"
+        "المفهوم/التداخل المزمن",
+        "المثال السريري",
+        "الخطر",
+        "الإجراء الصحيح"
       ],
       "rows": [
         [
-          "الربو (Asthma)",
-          "Non-selective Beta-blockers (Propranolol)",
-          "تشنج قصبي حاد ← تجنبها"
+          "Prescribing Cascade",
+          "Amlodipine ← تورم ← Furosemide",
+          "تعدد أدوية وسقوط وهذيان",
+          "معالجة السبب (خفض Amlodipine أو ARB)"
         ],
         [
-          "قصور الغدة الدرقية",
-          "Levothyroxine + Iron/Calcium",
-          "فشل الامتصاص ← فصل 4 ساعات"
+          "Deprescribing",
+          "إيقاف Beta-blocker/Steroid/Benzo",
+          "أعراض ارتداد/قصور كظر/تشنجات",
+          "خفض تدريجي (Tapering) تحت إشراف"
         ],
         [
-          "قرحة المعدة (PUD)",
-          "NSAIDs / Steroids + Anticoagulants",
-          "نزيف هضمي ← إضافة PPI أو تجنب NSAID"
+          "SADMANS (Sick Days)",
+          "جفاف/قيء مع Metformin/ACEi/SGLT2i",
+          "AKI وحماض لاكتيكي وكيتوني",
+          "إيقاف مؤقت حتى استعادة الإماهة"
+        ],
+        [
+          "الربو + حاصرات بيتا",
+          "Propranolol لمريض ربو",
+          "تشنج قصبي قاتل",
+          "منع غير الانتقائية (واستخدام Bisoprolol بحذر)"
         ]
       ]
     },
     "clinical_pearls": [
-      "ابحث دائماً عن 'Prescribing Cascade' في مرضى Polypharmacy قبل إضافة دواء جديد!",
-      "افصل Levothyroxine عن الحديد والكالسيوم بمقدار 4 ساعات على الأقل!",
-      "التعرق هو العلامة الوحيدة لهبوط السكر التي لا تخفيها حاصرات بيتا (Beta-blockers)."
+      "اكشف سلسلة الوصف (Prescribing Cascade) قبل إضافة أي دواء جديد!",
+      "قاعدة أيام المرض (SADMANS) تحمي مرضى السكري والضغط من AKI والحماض عند الجفاف!",
+      "أوقف SGLT2i قبل الجراحة بـ 3–4 أيام لمنع Euglycemic DKA!",
+      "حاصرات بيتا تخفي أعراض هبوط السكر ويبقى التعرق (Sweating) فقط!",
+      "لا توقف Beta-blockers أو Steroids أو Benzodiazepines فجأة — تدرّج دائماً!"
     ],
     "red_flags": [
-      "إعطاء Propranolol لمريض ربو قصبي (نوبة ربو قاتلة!).",
-      "إغفال أدوية مزمنة حرجة (مثل مضادات الصرع أو التخثر) عند الخروج من المستشفى بسبب غياب Medication Reconciliation."
+      "وصف Propranolol لمريض ربو.",
+      "استمرار SGLT2i قبل جراحة كبرى أو أثناء جفاف شديد.",
+      "إيقاف Corticosteroids المزمنة أو Beta-blockers فجأة."
     ],
     "quick_check": {
-      "question": "كم ساعة يجب الفصل بين Levothyroxine ومكملات الحديد أو الكالسيوم لضمان الامتصاص الأمثل؟",
+      "question": "أي عرض من أعراض هبوط السكر (Hypoglycemia) يبقى ظاهراً ولا تخفيه حاصرات بيتا (Beta-blockers)؟",
       "options": [
-        "4 ساعات على الأقل",
-        "5 دقائق",
-        "يُؤخذان معاً في نفس اللحظة",
-        "لا يوجد تداخل"
+        "التعرق (Sweating)",
+        "تسرع القلب (Tachycardia)",
+        "الخفقان (Palpitations)",
+        "ارتفاع الضغط"
       ],
       "correct_index": 0,
-      "explanation": "الحديد والكالسيوم يرتبطان بـ Levothyroxine في الأمعاء ويقللان امتصاصه بشكل كبير."
+      "explanation": "التعرق يتحكم فيه المسار الكوليني (Cholinergic) لذا لا تثبطه حاصرات بيتا بخلاف الخفقان والرعشة."
     }
   },
   {
