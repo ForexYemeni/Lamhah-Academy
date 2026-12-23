@@ -204,133 +204,194 @@ const List<Map<String, dynamic>> kDrugInteractionsModules = [
   },
   {
     "id": "di3",
-    "title": "الوحدة 03: آليات التداخلات الدوائية (Drug Interactions: Types & Mechanisms)",
-    "duration": "70 دقيقة",
-    "reference": "Stockley's Drug Interactions (13th Ed), FDA CYP Table (2024) & Lexicomp",
-    "summary": "التمييز بين التداخلات الحركية (PK) والديناميكية (PD)، نظام CYP450 (CYP3A4, CYP2D6, CYP2C9)، التثبيط السريع (Inhibition) مقابل التحفيز البطيء (Induction)، ناقل P-glycoprotein، وارتباط البروتينات.",
+    "title": "الوحدة 03: آليات التداخلات الدوائية (Mechanisms of Drug Interactions)",
+    "duration": "95 دقيقة",
+    "reference": "Stockley's Drug Interactions (13th Ed), FDA Drug Development & Drug Interactions Table (2024), Lexicomp",
+    "summary": "منهج أكاديمي وسريري متعمق في آليات التداخلات الحركية (التمخلب/pH/CYP450/P-gp/الإطراح الكلوي) والديناميكية (Synergism/Antagonism) ومصفوفة المثبطات والمحفزات الإنزيمية وتوقيت ظهور وزوال التداخل.",
     "lessons": [
       {
-        "heading": "3.1 نظام CYP450: التثبيط الإنزيمي (Inhibition) مقابل التحفيز (Induction)",
-        "body": "• التثبيط (Enzyme Inhibition): يحدث سريعاً (خلال 24–48 ساعة!)، يرفع مستوى الدواء المتأثر (Substrate) ويسبب سمية! أهم المثبطات القوية (SICKFACES.COM): Clarithromycin, Erythromycin, Ketoconazole/Itraconazole/Voriconazole, Ritonavir, Amiodarone, Ciprofloxacin, Fluoxetine, Grapefruit.\n• التحفيز (Enzyme Induction): يحدث ببطء (يستغرق 1–2 أسبوع لتصنيع إنزيمات جديدة!)، يُهبط مستوى الدواء ويسبب فشل العلاج! أهم المحفزات (CRAP GPS): Carbamazepine, Rifampicin (الأقوى!), Phenytoin, Phenobarbital, St. John's Wort.\n• الإنزيمات الثلاثة الأهم: CYP3A4 (يستقلب ~50% من الأدوية: Statins, CCBs, Tacrolimus, Apixaban)، CYP2D6 (Codeine → Morphine، Tamoxifen)، CYP2C9 (Warfarin S-isomer، Phenytoin)."
+        "heading": "الدرس 3.1: نظام السيتوكروم CYP450 — المثبطات (Inhibitors) مقابل المحفزات (Inducers)",
+        "body": "【1. المقدمة العلمية الموسعة】\nيُعد نظام CYP450 في الكبد والأمعاء مسؤولاً عن استقلاب أكثر من 70% من الأدوية السريرية؛ وفهم الفرق بين التثبيط السريع والتحفيز البطيء هو حجر الأساس للتنبؤ بالتداخلات قبل وقوعها.\n\n【2. التعريف والمفهوم العلمي】\nCYP450 عائلة إنزيمات مؤكسدة أبرزها CYP3A4 (الأكثر تداخلاً) وCYP2C9 (Warfarin/Phenytoin) وCYP2D6 (Codeine/Tamoxifen) وCYP2C19 (Clopidogrel/PPIs).\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\n• المثبط (Inhibitor): يرتبط بالإنزيم ويعطّله فوراً (خلال ساعات!) ← يرفع تركيز الدواء الضحية (Substrate) إلى مستوى سام!\n• المحفز (Inducer): يحفز تصنيع نسخ جديدة من الإنزيم في نواة الخلية (يستغرق 1–2 أسبوع ليصل ذروته، و1–2 أسبوع ليزول بعد إيقافه!) ← يخفض تركيز الدواء الضحية ويسبب فشلاً علاجياً!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\nفي العقاقير الأولية (Prodrugs) مثل Clopidogrel (يحتاج CYP2C19 للتفعيل) وCodeine (يحتاج CYP2D6 ليتحول لـ Morphine)، يؤدي تثبيط الإنزيم (مثلاً Omeprazole مع Clopidogrel) إلى فشل تفعيل الدواء ← تجلط الدعامة القلبية!\n\n【5. التصنيف والأنواع والمراحل】\n• أشهر المثبطات (SICKFACES.COM): Sodium Valproate, Isoniazid, Cimetidine, Ketoconazole/Azoles, Fluconazole, Alcohol (acute), Ciprofloxacin, Erythromycin/Clarithromycin, Sulfonamides, Amiodarone, Omeprazole, Metronidazole, Grapefruit.\n• أشهر المحفزات (CRAP GPS): Carbamazepine, Rifampin (الأقوى!), Alcohol (chronic), Phenytoin, Griseofulvin, Phenobarbital, St. John's Wort, Smoking (CYP1A2).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nالتثبيط يظهر بسرعة كسمية دوائية (نزيف Warfarin، انحلال عضلات مع Statins)، والتحفيز يظهر بعد أسبوع كفشل علاجي (حمل غير مخطط مع حبوب منع الحمل + Rifampin، أو نوبة صرع).\n\n【7. التقييم والفحص السريري】\nافحص كل دواء مضاف أو موقوف خلال آخر 14 يوماً — فتوقف المحفز (مثل Rifampin) قد يرفع تركيز Warfarin للسمية بعد أسبوعين!\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nINR بعد 3–5 أيام من إضافة مثبط لـ Warfarin، وCK عند آلام العضلات مع Statin + Clarithromycin.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) حدّد الـ Substrate والـ Perpetrator (مثبط أم محفز)، 2) اختر بديلاً لا يتداخل (مثل Azithromycin بدلاً من Clarithromycin، وPantoprazole بدلاً من Omeprazole مع Clopidogrel)، 3) راقب المخبر إذا لم يوجد بديل.\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nاستخدام جدول FDA CYP450 لتصنيف قوة التثبيط (Strong/Moderate/Weak) وتعديل الجرعة بدقة.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا يفضل Pantoprazole على Omeprazole مع Clopidogrel؟ لأن Omeprazole يثبط CYP2C19 بشدة فيمنع تفعيل Clopidogrel، بينما Pantoprazole تأثيره ضعيف جداً!\n• متى يظهر أثر التثبيط؟ فوراً خلال 24–48 ساعة!\n• متى لا توقف المحفز فجأة دون خطة؟ عند إيقاف Rifampin لمريض على Warfarin، يجب خفض Warfarin تدريجياً ومراقبة INR وإلا سينزف المريض بعد أسبوعين!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nإعطاء Clarithromycin لمريض يتناول Simvastatin 40mg ← انحلال عضلات وفشل كلوي حاد خلال أيام!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nنزيف دماغي مع Warfarin + Fluconazole/Metronidazole، أو Rhabdomyolysis مع Simvastatin + Clarithromycin.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب فوراً عند وصف مثبط قوي (Clarithromycin, Fluconazole, Ritonavir) مع دواء NTI أو Statin أو DOAC.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض دعامة قلبية على Clopidogrel 75mg وُصف له Omeprazole 40mg للحموضة.\n• التحليل: Omeprazole يثبط CYP2C19 ← يمنع تفعيل Clopidogrel ← خطر تجلط الدعامة!\n• القرار: استبدال Omeprazole بـ Pantoprazole 40mg أو Famotidine.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• التثبيط سريع (ساعات) ← سمية؛ التحفيز بطيء (1–2 أسبوع) ← فشل علاجي!\n• استبدل Clarithromycin بـ Azithromycin مع Statins!\n• استبدل Omeprazole بـ Pantoprazole مع Clopidogrel!\n\n【17. الملخص العلمي الشامل】\nإتقان خريطة CYP450 يمنحك القدرة على استباق 80% من التداخلات الدوائية الحركية قبل وصول الدواء للمريض.",
+        "review_question": {
+          "question": "أي مضاد حموضة (PPI) هو الخيار الأكثر أماناً مع Clopidogrel لتجنب تثبيط إنزيم CYP2C19؟",
+          "options": [
+            "Pantoprazole",
+            "Omeprazole",
+            "Esomeprazole",
+            "Cimetidine"
+          ],
+          "correct_index": 0,
+          "explanation": "Pantoprazole له أقل تأثير مثبط على CYP2C19 مقارنة بـ Omeprazole وEsomeprazole."
+        }
       },
       {
-        "heading": "3.2 ناقل P-glycoprotein (P-gp) والتداخلات الديناميكية (PD)",
-        "body": "• P-gp: مضخة طرد في الأمعاء والكلى؛ تثبيطه (Amiodarone, Verapamil, Clarithromycin, Ketoconazole) يرفع مستويات Digoxin وDabigatran وEdoxaban بشكل خطير!\n• التداخلات الديناميكية (PD): تآزر (Synergism — مثل Opioids + Benzodiazepines → تثبيط تنفس قاتل!) أو تضاد (Antagonism — مثل Beta-blocker غير انتقائي + Salbutamol)."
+        "heading": "الدرس 3.2: تداخلات الامتصاص (Chelation & pH)، مضخة P-gp، والتداخلات الديناميكية (PK vs PD)",
+        "body": "【1. المقدمة العلمية الموسعة】\nليست كل التداخلات كبدية؛ فكثير من حالات فشل المضادات الحيوية أو سمية Digoxin وDOACs تحدث في الأمعاء عبر التمخلب (Chelation) أو تغير حموضة المعدة أو مضخة P-glycoprotein (P-gp)!\n\n【2. التعريف والمفهوم العلمي】\n• Chelation: ارتباط الدواء بأيونات ثنائية/ثلاثية التكافؤ (Ca2+, Mg2+, Fe2+, Al3+, Zn2+) مكوناً معقداً غير قابل للامتصاص.\n• P-gp: مضخة طرد خلوية في الأمعاء والكلى والدماغ تطرد الأدوية (Digoxin, Dabigatran, Apixaban)؛ تثبيطها يرفع امتصاص الدواء للسمية!\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nيحتاج امتصاص Ketoconazole وItraconazole (كبسولات) والحديد لوسط معدي حمضي؛ لذا فإن PPIs تقلل امتصاصها بنسبة كبيرة! أما Fluoroquinolones وTetracyclines وLevothyroxine فتتمخلب مع الكالسيوم والحديد ومضادات الحموضة.\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\nالتداخلات الديناميكية (PD) تحدث عند نفس المستقبل أو المسار الفسيولوجي دون تغير تركيز الدواء في الدم: إما تآزر خطير (Synergism: Opioids + Benzodiazepines ← توقف تنفس؛ ACEi + Spironolactone ← فرط بوتاسيوم)، أو تضاد (Antagonism: NSAIDs تضعف مفعول خافضات الضغط؛ Beta-blockers غير الانتقائية تعاكس Salbutamol!).\n\n【5. التصنيف والأنواع والمراحل】\n• تداخلات امتصاص: قابلة للحل بالفصل الزمني (2–4 ساعات).\n• تداخلات P-gp: مثل Amiodarone أو Verapamil مع Digoxin/Dabigatran.\n• تداخلات ديناميكية (PD): لا تُحل بالفصل الزمني أبداً (تحتاج بديلاً أو إيقافاً أو مراقبة لصيقة!).\n\n【6. العلامات والأعراض والمظاهر السريرية】\nفشل علاج التهاب المسالك عند أخذ Ciprofloxacin مع حبوب الحديد؛ أو بطء قلب حاد عند جمع Verapamil + Metoprolol.\n\n【7. التقييم والفحص السريري】\nاسأل المريض دائماً عن المكملات (الحديد، الكالسيوم، الزنك، مضادات الحموضة) وتوقيت تناولها مقارنة بأدويته!\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nمراقبة مستوى Digoxin والنبض عند إضافة مثبط P-gp (Amiodarone/Verapamil/Clarithromycin)، ومراقبة K+ مع التآزر الديناميكي.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) افصل Fluoroquinolones/Tetracyclines/Levothyroxine عن الكالسيوم والحديد بـ 2–4 ساعات، 2) خفّض جرعة Digoxin بنسبة 50% عند إضافة Amiodarone! 3) تجنب التآزر الديناميكي القاتل (Opioids + Benzos).\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nوضع جدول زمني عملي واضح للمريض يفصل الأدوية المتداخلة في الامتصاص دون إرباك التزامه.\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا لا يفيد الفصل الزمني في التداخلات الديناميكية (مثل Warfarin + Aspirin)؟ لأن التداخل يحدث في الأنسجة والمستقبلات طوال اليوم وليس في المعدة!\n• متى نؤخذ Levothyroxine؟ على معدة فارغة قبل الفطور بـ 30–60 دقيقة وبعيداً عن الحديد والكالسيوم بـ 4 ساعات!\n• متى نخفض Digoxin 50%؟ فور إضافة Amiodarone!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nإخبار المريض «افصل بين Aspirin وWarfarin بساعتين» — خطأ علمي فادح لأن التداخل ديناميكي وليس امتصاصياً!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nتوقف تنفس (Opioids + Benzodiazepines)، أو حصار قلب تام (Verapamil/Diltiazem + Beta-blocker).\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nأبلغ الطبيب عند وصف Non-DHP CCB (Verapamil/Diltiazem) مع Beta-blocker أو إضافة Amiodarone على Digoxin.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريضة 65 سنة على Levothyroxine 100mcg بدأت حبوب كالسيوم وحديد مع الفطور؛ بعد 8 أسابيع ارتفع TSH من 2 إلى 14!\n• التحليل: تمخلب Levothyroxine مع الكالسيوم والحديد منع امتصاصه!\n• القرار: عدم زيادة الجرعة عشوائياً، بل فصل Levothyroxine بـ 4 ساعات عن الكالسيوم والحديد وإعادة TSH بعد 6 أسابيع.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• الفصل الزمني يحل تداخلات الامتصاص (Chelation) فقط، ولا يحل تداخلات CYP450 أو PD!\n• عند إضافة Amiodarone لمريض على Digoxin: خفّض Digoxin 50% فوراً!\n• Levothyroxine يُفصل 4 ساعات عن الحديد والكالسيوم ومضادات الحموضة!\n\n【17. الملخص العلمي الشامل】\nالتمييز بين التداخلات الحركية (الامتصاص/P-gp/CYP) والديناميكية يحدد بدقة ما إذا كان الحل هو الفصل الزمني أم تعديل الجرعة أم تغيير الدواء.",
+        "review_question": {
+          "question": "مريض يتناول Digoxin 0.25 mg يومياً وأضاف له الطبيب Amiodarone للرجفان الأذيني. ما الإجراء الصيدلاني القياسي؟",
+          "options": [
+            "خفض جرعة Digoxin بنسبة 50% فوراً ومراقبة النبض ومستوى Digoxin",
+            "مضاعفة جرعة Digoxin",
+            "الفصل بينهما بساعتين فقط",
+            "لا يوجد تداخل"
+          ],
+          "correct_index": 0,
+          "explanation": "Amiodarone مثبط قوي لمضخة P-gp فيضاعف تركيز Digoxin في الدم؛ لذا يُخفض Digoxin بنسبة 50% عند البدء."
+        }
       }
     ],
     "comparison_table": {
       "headers": [
         "الآلية",
-        "سرعة البدء",
-        "الأثر على الدواء (Substrate)",
-        "أمثلة رئيسية"
+        "المثال الأشهر",
+        "توقيت الظهور",
+        "الحل السريري"
       ],
       "rows": [
         [
-          "CYP Inhibition",
+          "تثبيط CYP450",
+          "Simvastatin + Clarithromycin",
           "سريع (24–48 ساعة)",
-          "ارتفاع التركيز ← خطر سمية!",
-          "Clarithromycin, Azoles, Amiodarone, Ritonavir"
+          "استبدل بـ Azithromycin أو أوقف Statin مؤقتاً"
         ],
         [
-          "CYP Induction",
+          "تحفيز CYP450",
+          "Warfarin/OCP + Rifampin",
           "بطيء (1–2 أسبوع)",
-          "هبوط التركيز ← فشل العلاج!",
-          "Rifampicin, Carbamazepine, Phenytoin, St. John's Wort"
+          "مراقبة INR لصيقة / وسيلة منع حمل بديلة"
         ],
         [
-          "P-gp Inhibition",
-          "سريع",
-          "ارتفاع Digoxin / DOACs",
-          "Verapamil, Amiodarone, Clarithromycin"
+          "تمخلب (Chelation)",
+          "Ciprofloxacin / Levothyroxine + Fe/Ca",
+          "فوري عند الابتلاع",
+          "الفصل الزمني 2–4 ساعات"
+        ],
+        [
+          "تثبيط P-gp",
+          "Digoxin + Amiodarone/Verapamil",
+          "أيام",
+          "خفض Digoxin بنسبة 50% ومراقبة TDM"
         ]
       ]
     },
     "clinical_pearls": [
-      "التثبيط الإنزيمي سريع (ساعات–أيام) ويسبب سمية؛ التحفيز بطيء (أسابيع) ويسبب فشل العلاج!",
-      "في الأدوية الأولية (Prodrugs) مثل Clopidogrel (يحتاج CYP2C19) وCodeine (يحتاج CYP2D6)، التثبيط الإنزيمي يسبب فشل العلاج لا السمية!",
-      "Rifampicin أقوى محفّز لـ CYP450 — يُبطل مفعول Warfarin وTacrolimus وحبوب منع الحمل!"
+      "التثبيط الإنزيمي سريع (ساعات) ويسبب سمية؛ التحفيز بطيء (1–2 أسبوع) ويسبب فشلاً علاجياً!",
+      "Pantoprazole هو الـ PPI الأكثر أماناً مع Clopidogrel.",
+      "الفصل الزمني (2–4 ساعات) يحل تداخلات التمخلب فقط ولا يحل التداخلات الديناميكية!",
+      "خفض جرعة Digoxin بنسبة 50% فور إضافة Amiodarone.",
+      "توقف المحفز (مثل Rifampin أو التدخين) قد يرفع تركيز الدواء الضحية للسمية بعد أسبوعين!"
     ],
     "red_flags": [
-      "إضافة Clarithromycin أو Azole لمريض يتناول Simvastatin أو Colchicine أو Tacrolimus (سمية قاتلة!).",
-      "إيقاف محفّز إنزيمي (مثل Rifampicin) فجأة دون خفض جرعة Warfarin ← نزيف قاتل بعد أسبوعين!"
+      "جمع Simvastatin أو Lovastatin مع Clarithromycin أو Itraconazole (انحلال عضلات قاتل!).",
+      "جمع Omeprazole مع Clopidogrel في مريض دعامة قلبية حديثة.",
+      "جمع Verapamil/Diltiazem مع Beta-blocker (حصار قلب وبطء قلب شديد!)."
     ],
     "quick_check": {
-      "question": "ما الفرق الزمني الرئيسي بين التثبيط الإنزيمي (CYP Inhibition) والتحفيز الإنزيمي (CYP Induction)؟",
+      "question": "كم يستغرق تحفيز إنزيمات CYP450 (مثل إضافة Rifampin) عادة للوصول إلى ذروته السريرية؟",
       "options": [
-        "التثبيط سريع (24–48 ساعة) بينما التحفيز بطيء (1–2 أسبوع)",
-        "كلاهما يستغرق 6 أشهر",
-        "التحفيز يحدث خلال دقيقة واحدة",
-        "لا فرق بينهما"
+        "أسبوع إلى أسبوعين (1–2 weeks)",
+        "5 دقائق",
+        "ساعتان فقط",
+        "6 أشهر"
       ],
       "correct_index": 0,
-      "explanation": "التثبيط يعطّل الإنزيم الموجود فوراً، بينما التحفيز يتطلب نسخ وتصنيع إنزيمات جديدة في الكبد خلال 1–2 أسبوع."
+      "explanation": "التحفيز الإنزيمي يتطلب تصنيع بروتينات إنزيمية جديدة في نواة الخلية لذا يستغرق 1–2 أسبوع ليصل ذروته ومثلها ليزول."
     }
   },
   {
     "id": "di4",
-    "title": "الوحدة 04: التداخلات الدوائية عالية الخطورة (Critical Drug Interactions)",
-    "duration": "70 دقيقة",
-    "reference": "Lexicomp (2024), Stockley's, FDA Boxed Warnings & CredibleMeds QT List",
-    "summary": "أخطر 10 تداخلات قاتلة في المستشفيات: Warfarin، DOACs، Insulin، Opioids + Benzodiazepines، متلازمة السيروتونين، إطالة QT، فرط البوتاسيوم (Hyperkalemia)، النزيف، والسمية الكلوية والكبدية.",
+    "title": "الوحدة 04: التداخلات الدوائية الحرجة والخطيرة (Critical & Life-Threatening Interactions)",
+    "duration": "95 دقيقة",
+    "reference": "AHA/ACC QT Prolongation Statement, Hunter Serotonin Toxicity Criteria, BNF & Lexicomp (2024)",
+    "summary": "منهج أكاديمي وسريري متكامل لتشخيص ومنع أخطر 5 متلازمات تداخل دوائي قاتلة: إطالة QT وTorsades de Pointes، متلازمة السيروتونين (معايير Hunter)، فرط البوتاسيوم القاتل، النزيف الحرج، وهبوط الضغط القاتل (Nitrates + PDE5i).",
     "lessons": [
       {
-        "heading": "4.1 Warfarin وDOACs وخطر النزيف وإطالة QT",
-        "body": "• Warfarin + Amiodarone / Metronidazole / TMP-SMX / Fluconazole: تثبيط CYP2C9 يرفع INR بشدة ويسبب نزيفاً دماغياً أو هضمياً ← خفّض جرعة Warfarin بـ 25–50% وراقب INR خلال 3–5 أيام!\n• DOACs (Apixaban/Rivaroxaban/Dabigatran): تجنب المثبطات القوية المزدوجة لـ CYP3A4 + P-gp (Ketoconazole, Ritonavir) والمحفزات القوية (Rifampicin, Carbamazepine).\n• إطالة QT (Torsades de Pointes): الجمع بين Amiodarone / Haloperidol / Ondansetron / Macrolides / Fluoroquinolones خاصة مع نقص K+ أو Mg2+!"
+        "heading": "الدرس 4.1: إطالة QT وTorsades de Pointes، وهبوط الضغط القاتل (Nitrates + PDE5i)",
+        "body": "【1. المقدمة العلمية الموسعة】\nيُعد تسرع القلب البطيني متعدد الأشكال (Torsades de Pointes — TdP) وهبوط الضغط المعند نتيجة جمع النترات مع مثبطات PDE5 من أسرع التداخلات الدوائية فتكاً في الطوارئ!\n\n【2. التعريف والمفهوم العلمي】\n• إطالة QT: تطاول فترة إعادة استقطاب البطينين (QTc > 450 ms للرجال، > 470 ms للنساء؛ الخطر الحرج QTc > 500 ms أو زيادة > 60 ms!).\n• تداخل Nitrates + PDE5i: تراكم هائل لـ cGMP يسبب توسعاً وعائياً شاملاً وانهياراً قاتلاً في ضغط الدم!\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nتثبط أدوية QT قنوات البوتاسيوم القلبية (hERG/IKr) فتؤخر إعادة الاستقطاب وتولّد موجات لاحقة (EADs) تطلق TdP، ويتضاعف الخطر بشدة مع نقص K+ أو Mg2+ أو بطء القلب!\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\n• أشهر أدوية QT: Amiodarone, Sotalol, Haloperidol, Ondansetron, Macrolides (Clarithromycin/Azithromycin), Fluoroquinolones (Levofloxacin/Moxifloxacin), Fluconazole, Citalopram, Methadone.\n• تداخل Nitrates (Nitroglycerin, Isosorbide) + PDE5i (Sildenafil/Vardenafil: منع 24 ساعة؛ Tadalafil: منع 48 ساعة!).\n\n【5. التصنيف والأنواع والمراحل】\n• تصنيف إطالة QT: خفيفة (450-470 ms)، متوسطة (470-500 ms)، حرجة (> 500 ms أو زيادة > 60 ms).\n• تصنيف PDE5i: قصير المفعول (Sildenafil/Vardenafil: 24h) مقابل طويل المفعول (Tadalafil: 48h).\n\n【6. العلامات والأعراض والمظاهر السريرية】\n• إطالة QT: خفقان، دوار، إغماء (Syncope)، أو توقف قلب مفاجئ.\n• Nitrates + PDE5i: هبوط ضغط شديد (SBP < 70)، إقفار قلبي حاد، صدمة!\n\n【7. التقييم والفحص السريري】\nسحب ECG لحساب QTc قبل وبعد جمع أدوية QT، والسؤال الإلزامي عن استخدام Sildenafil/Tadalafil خلال آخر 24–48 ساعة قبل إعطاء أي حبة Nitroglycerin في ألم الصدر!\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nECG (حساب QTc)، والشوارد الفورية (K+ الهدف > 4.0، Mg2+ الهدف > 2.0).\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) في TdP: إعطاء Magnesium Sulfate 2g IV فوراً (حتى لو كان المغنيسيوم طبيعياً!) + تصحيح K+ + إيقاف أدوية QT + Defibrillation إذا كان غير مستقر!\n2) في Nitrates + PDE5i: إيقاف النترات، وضع المريض بوضعية الاستلقاء ورفع الساقين، سوائل IV ورافع ضغط (Norepinephrine/Phenylephrine).\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nقراءة QTc على تخطيط القلب واستبدال أدوية QT ببدائل آمنة (مثل Doxycycline بدلاً من Levofloxacin عند الإمكان).\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نعطي Magnesium Sulfate في TdP حتى لو كان مستوى Mg2+ في الدم طبيعياً؟ لأنه يثبّت غشاء الخلية القلبية ويمنع الـ Early Afterdepolarizations (EADs) فوراً!\n• متى يُمنع Nitroglycerin في ألم الصدر؟ إذا تناول المريض Sildenafil خلال 24 ساعة أو Tadalafil خلال 48 ساعة!\n• متى نوقف دواء QT؟ عند QTc > 500 ms أو زيادة > 60 ms عن الخط القاعدي!\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nإعطاء Nitroglycerin تحت اللسان لمريض ألم صدر في الطوارئ دون سؤاله عن Sildenafil أو Tadalafil!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nتسرع بطيني TdP يتحول إلى رجفان بطيني (VF) وموت مفاجئ؛ أو صدمة هبوط ضغط قاتلة مع PDE5i.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nإبلاغ الطبيب فوراً عند QTc > 500 ms أو اكتشاف جمع دوائين مطيلين لـ QT مع نقص K+/Mg2+.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض 62 سنة حضر بألم صدر؛ قبل إعطاء Nitroglycerin سألته الممرضة فأقر بتناول Tadalafil قبل 18 ساعة!\n• القرار: منع Nitroglycerin تماماً (لمدة 48 ساعة من Tadalafil!) واستخدام Aspirin + Morphine + Beta-blocker بحذر حسب البروتوكول.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• QTc > 500 ms = خطر أحمر لـ TdP! علاج TdP الأول: Magnesium Sulfate 2g IV!\n• Sildenafil = 24 ساعة منع للنترات؛ Tadalafil = 48 ساعة منع!\n• صحّح K+ (>4.0) وMg2+ (>2.0) دائماً مع أدوية QT!\n\n【17. الملخص العلمي الشامل】\nفحص QTc والشوارد والسؤال الإلزامي عن PDE5i قبل النترات ينقذ أرواحاً يومياً في الطوارئ.",
+        "review_question": {
+          "question": "كم المدة الزمنية الإلزامية لمنع إعطاء Nitroglycerin بعد تناول Tadalafil؟",
+          "options": [
+            "48 ساعة على الأقل",
+            "ساعتان فقط",
+            "6 ساعات",
+            "لا يوجد منع"
+          ],
+          "correct_index": 0,
+          "explanation": "عمر النصف لـ Tadalafil طويل (~17.5 ساعة) لذا يُمنع إعطاء أي نترات خلال 48 ساعة (مقابل 24 ساعة لـ Sildenafil)."
+        }
       },
       {
-        "heading": "4.2 Opioids + Benzodiazepines، السيروتونين، فرط البوتاسيوم، وTriple Whammy",
-        "body": "• Opioids + Benzodiazepines (تحذير FDA المربع الأسود!): تثبيط تنفس قاتل — تجنب الجمع إلا عند الضرورة القصوى مع توفير Naloxone!\n• Serotonin Syndrome: SSRIs/SNRIs + Tramadol / Linezolid / MAOIs (حمى، رعشة، رمع عضلي Clonus).\n• فرط البوتاسيوم القاتل: ACEi/ARB + Spironolactone + مكملات K+ أو TMP-SMX.\n• السمية الكلوية الثلاثية (Triple Whammy): ACEi/ARB + Diuretic + NSAID → فشل كلوي حاد!"
+        "heading": "الدرس 4.2: متلازمة السيروتونين (Serotonin Syndrome)، فرط البوتاسيوم، والنزيف الحرج",
+        "body": "【1. المقدمة العلمية الموسعة】\nتتكرر ثلاث كوارث دوائية يومياً في الأقسام الباطنية: متلازمة السيروتونين القاتلة (خاصة مع Linezolid أو Tramadol!)، فرط البوتاسيوم المميت، والنزيف الحرج من الجمع غير المحسوب لمضادات التخثر.\n\n【2. التعريف والمفهوم العلمي】\n• متلازمة السيروتونين: فرط تنبيه لمستقبلات 5-HT2A بسبب جمع أدوية سيروتونينية (SSRIs/SNRIs + Linezolid/MAOIs/Tramadol/Triptans/Dextromethorphan).\n• فرط البوتاسيوم الدوائي: K+ > 5.5 mEq/L (حرج > 6.5 أو تغيرات ECG).\n\n【3. الخلفية الفارماكولوجية والفسيولوجية】\nفي متلازمة السيروتونين يحدث ثالوث كلاسيكي خلال ساعات: 1) تغير الوعي/هياج، 2) فرط نشاط ذاتي (حمى، تسرع قلب، تعرق، إسهال)، 3) فرط نشاط عصبي عضلي (رمع Clonus — العلامة الأهم! وفرط منعكسات وتيبس).\n\n【4. الأسباب والآليات المرضية/الدوائية (Pathophysiology)】\n• التفريق الحاسم عن NMS (Neuroleptic Malignant Syndrome): السيروتونين يبدأ خلال ساعات مع Clonus وفرط منعكسات؛ بينما NMS يبدأ خلال أيام مع مضادات الذهان مع تيبس أنبوبي (Lead-pipe rigidity) وبطء منعكسات!\n• فرط البوتاسيوم: جمع ACEi/ARB + Spironolactone + TMP-SMX (Bactrim) أو NSAIDs في مريض CKD!\n• النزيف الحرج: Warfarin/DOAC + NSAIDs + Antiplatelets (Triple Therapy بدون PPI!).\n\n【5. التصنيف والأنواع والمراحل】\nمعايير Hunter لتشخيص متلازمة السيروتونين: وجود دواء سيروتونيني + (رمع عفوي Spontaneous Clonus، أو رمع محرض/عيني مع هياج/تعرق/حمى > 38°C).\n\n【6. العلامات والأعراض والمظاهر السريرية】\n• أعراض السيروتونين: حمى، تعرق غزير، هياج، إسهال، ورعشة/رمع (Clonus).\n• أعراض فرط البوتاسيوم: ضعف عضلي وتغيرات ECG قاتلة.\n\n【7. التقييم والفحص السريري】\nافحص الكاحل بحثاً عن Clonus (ارتجاج متكرر عند ثني القدم للأعلى) في أي مريض هياج وحمى يتناول SSRI + Tramadol أو Linezolid!\n\n【8. الفحوصات والتحاليل وتفسير النتائج (TDM/Labs)】\nECG فوري في فرط البوتاسيوم (Peaked T waves → فقدان P → توسع QRS → موجة جيبية Sine wave ← توقف قلب!)؛ وCBC وINR في النزيف.\n\n【9. خطوات التعامل السريري بالتسلسل】\n1) متلازمة السيروتونين: أوقف جميع الأدوية السيروتونينية فوراً + تبريد + Benzodiazepines للهياج + الترياق النوعي Cyproheptadine!\n2) فرط البوتاسيوم مع تغيرات ECG: 1) Calcium Gluconate IV فوراً لحماية القلب! 2) Insulin + Dextrose + Salbutamol لإدخال K+ للخلايا، 3) إخراج K+ (Furosemide / Sodium Zirconium Cyclosilicate / غسيل كلى).\n\n【10. الإجراءات والمهارات العملية بالتفصيل】\nتطبيق معايير Hunter سريرياً، والتعرف على Linezolid كمثبط MAOI قوي يُمنع جمعه مع SSRIs!\n\n【11. العمق السريري: لماذا؟ متى؟ ومتى يجب ألا تقوم بالإجراء؟】\n• لماذا نعطي Calcium Gluconate أولاً في فرط البوتاسيوم مع تغيرات ECG رغم أنه لا يخفض K+؟ لأنه يثبت غشاء عضلة القلب ويمنع توقف القلب خلال دقائق ريثما تعمل الأدوية الخافضة!\n• متى نعطي Cyproheptadine؟ في متلازمة السيروتونين المتوسطة/الشديدة!\n• متى نمنع Linezolid؟ في مريض يتناول SSRI/SNRI إلا للضرورة القصوى مع مراقبة لصيقة (ويُفضل استبداله بـ Vancomycin أو Daptomycin!).\n\n【12. الأخطاء الشائعة وكيفية تجنبها】\nالخلط بين متلازمة السيروتونين والعدوى/الإنتان، أو نسيان أن TMP-SMX (Bactrim) يرفع البوتاسيوم مثل Amiloride!\n\n【13. المضاعفات وعلامات الخطر (Red Flags)】\nتوسع QRS في فرط البوتاسيوم (توقف قلب وشيك)، وحمى > 41°C مع Clonus في متلازمة السيروتونين.\n\n【14. متى يجب إبلاغ الطبيب أو الصيدلي السريري】\nإبلاغ فوري للطوارئ/ICU عند وجود Clonus + حمى أو K+ > 6.0 مع تغيرات ECG.\n\n【15. مثال سريري واقعي متدرج مع تحليل القرار】\nمثال سريري: مريض اكتئاب على Fluoxetine 40mg أُعطي Linezolid لعدوى MRSA؛ بعد 24 ساعة أصيب بهياج وحمى 39.8°C وتعرق ورمع واضح بالكاحل (Clonus).\n• التشخيص: متلازمة سيروتونين (Linezolid مثبط MAOI!).\n• العلاج: إيقاف Linezolid وFluoxetine فوراً + Lorazepam IV + تبريد + Cyproheptadine.\n\n【16. نصائح سريرية مهمة (Clinical Pearls)】\n• Linezolid مثبط MAOI قوي — احذر جمعه مع SSRIs أو Tramadol!\n• Clonus (الرمع) = العلامة الفارقة لمتلازمة السيروتونين؛ الترياق: Cyproheptadine!\n• TMP-SMX (Bactrim) يرفع K+ بقوة مع ACEi/ARB وSpironolactone!\n• في فرط البوتاسيوم مع تغيرات ECG: Calcium Gluconate IV أولاً دائماً!\n\n【17. الملخص العلمي الشامل】\nالتعرف السريع على متلازمة السيروتونين وفرط البوتاسيوم وتطبيق الترياق النوعي فوراً يصنع الفارق بين الحياة والموت.",
+        "review_question": {
+          "question": "مريض يتناول Sertraline أُعطي مضاداً حيوياً لعدوى MRSA فأصيب خلال 24 ساعة بحمى وهياج ورمع في الكاحل (Clonus). ما المضاد الحيوي المسبب وما الترياق النوعي؟",
+          "options": [
+            "Linezolid — والترياق النوعي Cyproheptadine",
+            "Vancomycin — والترياق Naloxone",
+            "Cefazolin — والترياق Flumazenil",
+            "Amoxicillin — والترياق Vitamin K"
+          ],
+          "correct_index": 0,
+          "explanation": "Linezolid يملك نشاطاً مثبطاً لإنزيم MAO فيسبب متلازمة سيروتونين خطيرة مع SSRIs؛ وعلاجها إيقاف الدواء + Benzodiazepines + Cyproheptadine."
+        }
       }
     ],
     "comparison_table": {
       "headers": [
-        "التداخل الحرج",
-        "الخطر الرئيسي",
-        "الإجراء للمراجعة مع المختص"
+        "المتلازمة الحرجة",
+        "التوليفة القاتلة الأشهر",
+        "العلامة الفارقة",
+        "التدخل المنقذ الأول"
       ],
       "rows": [
         [
-          "Warfarin + Amiodarone",
-          "ارتفاع INR ونزيف قاتل",
-          "خفض Warfarin 30–50% + مراقبة INR أسبوعياً"
+          "Torsades de Pointes",
+          "Amiodarone/Haloperidol + Levofloxacin + نقص K+",
+          "QTc > 500 ms",
+          "Magnesium Sulfate 2g IV + تصحيح K+"
         ],
         [
-          "ACEi/ARB + Diuretic + NSAID",
-          "فشل كلوي حاد (Triple Whammy)",
-          "إيقاف NSAID ومراقبة Cr وK+"
+          "هبوط ضغط قاتل",
+          "Nitroglycerin + Sildenafil (24h) / Tadalafil (48h)",
+          "SBP < 70 معند",
+          "منع النترات + سوائل + Norepinephrine"
         ],
         [
-          "SSRI + Tramadol / Linezolid",
           "متلازمة السيروتونين",
-          "تجنب الجمع أو استبدال المسكن/المضاد"
+          "SSRI/SNRI + Linezolid / Tramadol / MAOI",
+          "Clonus + حمى + هياج",
+          "إيقاف الدواء + Benzos + Cyproheptadine"
         ],
         [
-          "Opioids + Benzodiazepines",
-          "تثبيط تنفس ووفاة",
-          "تجنب الجمع + وصف Naloxone للوقاية"
+          "فرط البوتاسيوم القاتل",
+          "ACEi/ARB + Spironolactone + TMP-SMX/NSAID",
+          "Peaked T / توسع QRS",
+          "Calcium Gluconate IV أولاً ثم Insulin+Dextrose"
         ]
       ]
     },
     "clinical_pearls": [
-      "الجمع الثلاثي (Triple Whammy: ACEi/ARB + مدّر + NSAID) من أشيع أسباب الفشل الكلوي الحاد الممكن الوقاية منه!",
-      "تصحيح البوتاسيوم (> 4.0) والمغنيسيوم (> 2.0) ضروري لتقليل خطر Torsades de Pointes مع الأدوية المطيلة لـ QT.",
-      "TMP-SMX يشبه Amiloride في الكلية — يرفع البوتاسيوم بشدة عند جمعه مع ACEi أو Spironolactone!"
+      "علاج Torsades de Pointes الأول هو Magnesium Sulfate 2g IV حتى لو كان المغنيسيوم طبيعياً!",
+      "امنَع النترات 24 ساعة بعد Sildenafil و48 ساعة بعد Tadalafil!",
+      "Linezolid مثبط MAOI — لا تجمعه مع SSRIs أو Tramadol؛ الترياق: Cyproheptadine!",
+      "TMP-SMX (Bactrim) يرفع K+ بشدة مع ACEi/ARB وSpironolactone (خطر توقف قلب في كبار السن!).",
+      "في فرط البوتاسيوم مع تغيرات ECG: ابدأ بـ Calcium Gluconate IV لحماية القلب أولاً!"
     ],
     "red_flags": [
-      "QTc > 500 ms أو زيادة > 60 ms عن خط الأساس.",
-      "بوتاسيوم الدم > 5.5 mEq/L مع تغيرات ECG (موجات T مؤنفة)."
+      "QTc > 500 ms أو زيادة > 60 ms عن الخط القاعدي.",
+      "إعطاء Nitroglycerin دون السؤال عن Sildenafil/Tadalafil.",
+      "وجود Clonus + حمى في مريض يتناول أدوية سيروتونينية."
     ],
     "quick_check": {
-      "question": "ما هي الأدوية الثلاثة التي تشكل ظاهرة 'Triple Whammy' المسببة للفشل الكلوي الحاد؟",
+      "question": "ما الخطوة الدوائية الأولى والأهم لحماية عضلة القلب فوراً في مريض فرط بوتاسيوم (K+ = 7.2) لديه توسع في QRS على تخطيط القلب؟",
       "options": [
-        "ACEi/ARB + Diuretic + NSAID",
-        "Paracetamol + Vitamin C + Zinc",
-        "Metformin + Insulin + Statin",
-        "Amoxicillin + Omeprazole + Iron"
+        "إعطاء Calcium Gluconate IV فوراً لتثبيت غشاء عضلة القلب",
+        "إعطاء Kayexalate فموياً والانتظار 6 ساعات",
+        "إعطاء Spironolactone",
+        "إعطاء Magnesium فقط"
       ],
       "correct_index": 0,
-      "explanation": "NSAID يقبض الشريان الوارد، وACEi/ARB يوسّع الصادر، والمدرّ ينقص الحجم ← هبوط حاد في GFR."
+      "explanation": "Calcium Gluconate IV يثبت غشاء عضلة القلب خلال 1–3 دقائق ويمنع توقف القلب ريثما تبدأ أدوية خفض البوتاسيوم بالعمل."
     }
   },
   {
