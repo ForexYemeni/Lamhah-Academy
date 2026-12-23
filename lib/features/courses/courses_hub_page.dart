@@ -15,6 +15,7 @@ import '../interactive_courses/patient_assessment_mastery_page.dart';
 import '../interactive_courses/emergency_nursing_mastery_page.dart';
 import '../interactive_courses/icu_ventilation_mastery_page.dart';
 import '../interactive_courses/clinical_midwifery_mastery_page.dart';
+import '../interactive_courses/infectious_diseases_mastery_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -771,6 +772,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                                           )
                                                     : builtIn == 'clinical_midwifery_mastery'
                                                         ? ClinicalMidwiferyMasteryPage(
+                                                            course: ic,
+                                                          )
+                                                    : builtIn == 'clinical_infectious_diseases_mastery'
+                                                        ? InfectiousDiseasesMasteryPage(
                                                             course: ic,
                                                           )
                                                     : isNursingBuiltInCourse(builtIn)
