@@ -1,11 +1,9 @@
 import 'dart:math';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../../core/supabase_client.dart';
-import '../../core/theme.dart';
-import '../../core/platform_config.dart';
+import '../../core/app_core.dart';
 
 Color _parseHexColor(String? hex, {Color fallback = const Color(0xFF22D3EE)}) {
   if (hex == null || hex.isEmpty) return fallback;
@@ -750,11 +748,14 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            final picker = ImagePicker();
-                            final picked = await picker.pickImage(source: ImageSource.gallery, imageQuality: 75);
-                            if (picked == null) return;
+                            final picked = await FilePicker.platform.pickFiles(
+                              type: FileType.image,
+                              withData: true,
+                            );
+                            if (picked == null || picked.files.isEmpty) return;
+                            final bytes = picked.files.first.bytes;
+                            if (bytes == null) return;
                             try {
-                              final bytes = await picked.readAsBytes();
                               final fileName = 'diploma_receipts/${user.id}_${DateTime.now().millisecondsSinceEpoch}.jpg';
                               await supabase.storage.from('receipts').uploadBinary(
                                     fileName,

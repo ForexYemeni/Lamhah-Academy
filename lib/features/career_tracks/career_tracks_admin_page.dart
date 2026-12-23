@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/supabase_client.dart';
+import '../../core/app_core.dart';
 
 class CareerTracksAdminPage extends StatefulWidget {
   final int initialTab;
