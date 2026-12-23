@@ -451,6 +451,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
 
   (String, String) _splitBilingualTitle(String raw) {
     final trimmed = raw.trim();
+    if (trimmed.contains('|')) {
+      final parts = trimmed.split('|');
+      if (parts.length == 2 &&
+          parts[0].trim().isNotEmpty &&
+          parts[1].trim().isNotEmpty) {
+        return (parts[0].trim(), parts[1].trim());
+      }
+    }
     final match = RegExp(r'^(.*?)\s*\(([^()]*[A-Za-z][^()]*)\)\s*$')
         .firstMatch(trimmed);
     if (match != null) {
@@ -474,23 +482,25 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         const Color(0xFFF43F5E),
       );
     }
-    if (key.contains('drug_interaction') || key.contains('التداخلات الدوائية')) {
+    if (key.contains('drug_interaction') ||
+        key.contains('التداخلات الدوائية') ||
+        key.contains('الصيدلة')) {
       return (
-        Icons.medication_liquid_rounded,
+        Icons.medication_rounded,
         const Color(0xFF2DD4BF),
         const Color(0xFF06B6D4),
       );
     }
     if (key.contains('infectious') || key.contains('المعدية')) {
       return (
-        Icons.coronavirus_rounded,
+        Icons.shield_rounded,
         const Color(0xFF34D399),
         const Color(0xFF10B981),
       );
     }
     if (key.contains('antibiotic') || key.contains('المضادات')) {
       return (
-        Icons.vaccines_rounded,
+        Icons.healing_rounded,
         const Color(0xFF38BDF8),
         const Color(0xFF0EA5E9),
       );
@@ -502,13 +512,27 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         const Color(0xFF8B5CF6),
       );
     }
+    if (key.contains('الأشعة') || key.contains('xray') || key.contains('ct')) {
+      return (
+        Icons.document_scanner_rounded,
+        const Color(0xFF60A5FA),
+        const Color(0xFF3B82F6),
+      );
+    }
+    if (key.contains('الأطفال') || key.contains('pediatric')) {
+      return (
+        Icons.child_care_rounded,
+        const Color(0xFF34D399),
+        const Color(0xFF059669),
+      );
+    }
     if (key.contains('er') ||
         key.contains('icu') ||
         key.contains('cpr') ||
         key.contains('الطوارئ') ||
         key.contains('العناية')) {
       return (
-        Icons.emergency_rounded,
+        Icons.local_hospital_rounded,
         const Color(0xFFFBBF24),
         const Color(0xFFF59E0B),
       );
@@ -520,15 +544,17 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         const Color(0xFF6366F1),
       );
     }
-    if (key.contains('midwifery') || key.contains('القبالة')) {
+    if (key.contains('midwifery') ||
+        key.contains('القبالة') ||
+        key.contains('النساء')) {
       return (
-        Icons.pregnant_woman_rounded,
+        Icons.favorite_rounded,
         const Color(0xFFF472B6),
         const Color(0xFFEC4899),
       );
     }
     return (
-      Icons.auto_awesome_rounded,
+      Icons.medical_services_rounded,
       const Color(0xFF22D3EE),
       const Color(0xFF6366F1),
     );
