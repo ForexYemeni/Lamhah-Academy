@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../instructor_application/instructor_application_page.dart';
+import '../career_tracks/career_tracks_admin_page.dart';
 
 // ======================================================
 // STUDENT CHECKOUT / PAYMENT RECEIPT SUBMISSION (MULTI-CURRENCY + ONE-TAP COPY)
@@ -933,6 +934,37 @@ class _AdminPaymentsPageState extends State<AdminPaymentsPage> {
                     child: ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 14),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFF0B1120), Color(0xFF1E1B4B)],
+                            ),
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: const Color(0xFF22D3EE).withOpacity(0.5)),
+                          ),
+                          child: ListTile(
+                            leading: const CircleAvatar(
+                              backgroundColor: Color(0xFF22D3EE),
+                              child: Icon(Icons.workspace_premium_rounded, color: Color(0xFF0B1120)),
+                            ),
+                            title: const Text(
+                              '🎓 طلبات اشتراك الدبلومات والمسارات',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                            ),
+                            subtitle: const Text(
+                              'مراجعة الإيصالات والموافقة بضغطة زر لفتح جميع دورات الدبلوم تلقائياً',
+                              style: TextStyle(color: Colors.white70, fontSize: 12),
+                            ),
+                            trailing: const Icon(Icons.arrow_forward_ios_rounded, color: Color(0xFF22D3EE), size: 16),
+                            onTap: () => Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                builder: (_) => const CareerTracksAdminPage(initialTab: 1),
+                              ),
+                            ),
+                          ),
+                        ),
                         if (orders.isEmpty)
                           const Card(
                             child: Padding(

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../courses/courses_pages.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
+import '../career_tracks/career_tracks_admin_page.dart';
 
 /// Royal Luxury Unified Education Command Center for Admin:
 /// Tab 1: الدورات والدروس والمحتوى
 /// Tab 2: الدورات التفاعلية
 /// Tab 3: المحاكاة السريرية
+/// Tab 4: الدبلومات ومسارات التخصص
 class AdminEducationUnifiedHubPage extends StatefulWidget {
   final int initialTab;
   const AdminEducationUnifiedHubPage({super.key, this.initialTab = 0});
@@ -31,9 +33,9 @@ class _AdminEducationUnifiedHubPageState
   void initState() {
     super.initState();
     _tabCtrl = TabController(
-      length: 3,
+      length: 4,
       vsync: this,
-      initialIndex: widget.initialTab.clamp(0, 2),
+      initialIndex: widget.initialTab.clamp(0, 3),
     );
   }
 
@@ -145,6 +147,10 @@ class _AdminEducationUnifiedHubPageState
                         icon: Icon(Icons.monitor_heart_rounded, size: 18),
                         text: 'المحاكاة السريرية',
                       ),
+                      Tab(
+                        icon: Icon(Icons.workspace_premium_rounded, size: 18),
+                        text: 'الدبلومات',
+                      ),
                     ],
                   ),
                 ],
@@ -158,6 +164,7 @@ class _AdminEducationUnifiedHubPageState
             ManageCoursesPage(isAdmin: true),
             AdminInteractiveCoursesManagerPage(),
             LamhahSimulationManagementPage(embedded: true),
+            CareerTracksAdminPage(),
           ],
         ),
       ),

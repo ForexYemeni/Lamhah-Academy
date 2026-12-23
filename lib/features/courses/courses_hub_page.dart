@@ -21,6 +21,7 @@ import '../interactive_courses/clinical_toxicology_mastery_page.dart';
 import '../interactive_courses/community_pharmacy_mastery_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../career_tracks/career_tracks_pages.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 import 'courses_pages.dart';
@@ -629,6 +630,59 @@ class _CoursesHubPageState extends State<CoursesHubPage>
             ),
             child: Column(
               children: [
+                InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const CareerTracksCatalogPage(),
+                    ),
+                  ),
+                  child: Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(bottom: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0B1120), Color(0xFF1E1B4B), Color(0xFF083344)],
+                        begin: Alignment.centerRight,
+                        end: Alignment.centerLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: const Color(0xFF22D3EE).withValues(alpha: 0.55)),
+                    ),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF22D3EE).withValues(alpha: 0.18),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.workspace_premium_rounded, color: Color(0xFF22D3EE), size: 22),
+                        ),
+                        const SizedBox(width: 12),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '🎓 مسارات التخصص والدبلومات المعتمدة',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                              ),
+                              SizedBox(height: 2),
+                              Text(
+                                'دبلوم الطوارئ • الصيدلة السريرية • التمريض • الأمومة — وفّر 35% + شهادة دبلوم مجمّعة',
+                                style: TextStyle(color: Color(0xFF94A3B8), fontSize: 11.5),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const Icon(Icons.arrow_back_ios_new_rounded, color: Color(0xFF22D3EE), size: 15),
+                      ],
+                    ),
+                  ),
+                ),
                 Container(
                   height: 44,
                   decoration: BoxDecoration(
