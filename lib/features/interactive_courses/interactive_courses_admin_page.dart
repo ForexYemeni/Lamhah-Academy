@@ -21,6 +21,7 @@ import 'clinical_midwifery_mastery_page.dart';
 import 'infectious_diseases_mastery_page.dart';
 import 'drug_interactions_mastery_page.dart';
 import 'clinical_toxicology_mastery_page.dart';
+import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -322,6 +323,10 @@ class _InteractiveCoursesSectionWidgetState
                                                   )
                                             : builtIn == 'clinical_toxicology_mastery'
                                                 ? ClinicalToxicologyMasteryPage(
+                                                    course: c,
+                                                  )
+                                            : builtIn == 'community_pharmacy_mastery'
+                                                ? CommunityPharmacyMasteryPage(
                                                     course: c,
                                                   )
                                             : isNursingBuiltInCourse(builtIn)

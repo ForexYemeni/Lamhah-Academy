@@ -18,6 +18,7 @@ import '../interactive_courses/clinical_midwifery_mastery_page.dart';
 import '../interactive_courses/infectious_diseases_mastery_page.dart';
 import '../interactive_courses/drug_interactions_mastery_page.dart';
 import '../interactive_courses/clinical_toxicology_mastery_page.dart';
+import '../interactive_courses/community_pharmacy_mastery_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -1134,6 +1135,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                                           )
                                                     : builtIn == 'clinical_toxicology_mastery'
                                                         ? ClinicalToxicologyMasteryPage(
+                                                            course: ic,
+                                                          )
+                                                    : builtIn == 'community_pharmacy_mastery'
+                                                        ? CommunityPharmacyMasteryPage(
                                                             course: ic,
                                                           )
                                                     : isNursingBuiltInCourse(builtIn)
