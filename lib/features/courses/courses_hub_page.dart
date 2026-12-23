@@ -64,36 +64,44 @@ class _CoursesHubPageState extends State<CoursesHubPage>
 
   Future<void> _loadInteractive() async {
     try {
-      final acc = await FeatureAccessService.load();
-      final cats = await supabase
-          .from('categories')
-          .select('id, name, slug')
-          .order('name', ascending: true);
-      final ic = await supabase
-          .from('interactive_courses')
-          .select('*, categories(name)')
-          .eq('is_published', true)
-          .order('sort_order', ascending: true)
-          .order('created_at', ascending: true);
+      final uid = supabase.auth.currentUser?.id;
+      final results = await Future.wait<dynamic>([
+        FeatureAccessService.load(),
+        supabase
+            .from('categories')
+            .select('id, name, slug')
+            .order('name', ascending: true),
+        supabase
+            .from('interactive_courses')
+            .select(
+              'id, slug, title, subtitle, description, cover_url, category_id, built_in_key, is_paid, price_usd, price_yer, original_price_yer, discount_label, is_most_popular, pass_percentage, retake_fee_yer, sort_order, is_published, created_at, categories(name)',
+            )
+            .eq('is_published', true)
+            .order('sort_order', ascending: true)
+            .order('created_at', ascending: true),
+        uid != null
+            ? supabase
+                .from('interactive_course_enrollments')
+                .select('course_id, status')
+                .eq('user_id', uid)
+            : Future.value(<dynamic>[]),
+      ]);
+
+      final acc = results[0] as FeatureAccess;
+      final cats = results[1] as List;
+      final ic = results[2] as List;
+      final enr = results[3] as List;
 
       final enrollMap = <String, String>{};
-      final uid = supabase.auth.currentUser?.id;
-      if (uid != null) {
-        final enr = await supabase
-            .from('interactive_course_enrollments')
-            .select('course_id, status')
-            .eq('user_id', uid);
-        for (final e in (enr as List)) {
-          enrollMap[e['course_id'].toString()] =
-              (e['status'] ?? '').toString();
-        }
+      for (final e in enr) {
+        enrollMap[e['course_id'].toString()] = (e['status'] ?? '').toString();
       }
 
       if (!mounted) return;
       setState(() {
         _access = acc;
-        categories = List<Map<String, dynamic>>.from(cats as List);
-        interactiveCourses = List<Map<String, dynamic>>.from(ic as List);
+        categories = List<Map<String, dynamic>>.from(cats);
+        interactiveCourses = List<Map<String, dynamic>>.from(ic);
         _enrollStatus = enrollMap;
         loadingInteractive = false;
       });

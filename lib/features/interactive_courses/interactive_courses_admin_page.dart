@@ -1493,10 +1493,38 @@ class _DynamicInteractiveCoursePageState
   final Map<int, int> _casePicked = {};
   final Map<int, int> _examPicked = {};
 
+  late Map<String, dynamic> _courseData;
+  bool _loadingDetails = false;
+
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 5, vsync: this);
+    _courseData = Map<String, dynamic>.from(widget.course);
+    if (_courseData['modules_json'] == null || _courseData['exam_json'] == null) {
+      _fetchFullCourseDetails();
+    }
+  }
+
+  Future<void> _fetchFullCourseDetails() async {
+    final cid = (_courseData['id'] ?? '').toString();
+    if (cid.isEmpty) return;
+    setState(() => _loadingDetails = true);
+    try {
+      final row = await supabase
+          .from('interactive_courses')
+          .select('modules_json, cases_json, flashcards_json, exam_json, pass_percentage, retake_fee_yer, exam_duration_minutes')
+          .eq('id', cid)
+          .maybeSingle();
+      if (row != null && mounted) {
+        setState(() {
+          _courseData = {..._courseData, ...Map<String, dynamic>.from(row)};
+          _loadingDetails = false;
+        });
+        return;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _loadingDetails = false);
   }
 
   @override
@@ -1507,10 +1535,22 @@ class _DynamicInteractiveCoursePageState
 
   @override
   Widget build(BuildContext context) {
-    final mods = List<Map<String, dynamic>>.from((widget.course['modules_json'] as List?) ?? []);
-    final cases = List<Map<String, dynamic>>.from((widget.course['cases_json'] as List?) ?? []);
-    final cards = List<Map<String, dynamic>>.from((widget.course['flashcards_json'] as List?) ?? []);
-    final exam = List<Map<String, dynamic>>.from((widget.course['exam_json'] as List?) ?? []);
+    final mods = List<Map<String, dynamic>>.from((_courseData['modules_json'] as List?) ?? []);
+    final cases = List<Map<String, dynamic>>.from((_courseData['cases_json'] as List?) ?? []);
+    final cards = List<Map<String, dynamic>>.from((_courseData['flashcards_json'] as List?) ?? []);
+    final exam = List<Map<String, dynamic>>.from((_courseData['exam_json'] as List?) ?? []);
+
+    if (_loadingDetails) {
+      return Scaffold(
+        backgroundColor: LamhahColors.scaffoldBg,
+        appBar: AppBar(
+          title: Text((_courseData['title'] ?? 'دورة تفاعلية').toString()),
+          backgroundColor: LamhahColors.navy,
+          foregroundColor: Colors.white,
+        ),
+        body: const Center(child: CircularProgressIndicator()),
+      );
+    }
 
     return Scaffold(
       backgroundColor: LamhahColors.scaffoldBg,
