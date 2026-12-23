@@ -27,6 +27,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   bool loadingInteractive = true;
   FeatureAccessState _access = const FeatureAccessState();
   List<Map<String, dynamic>> categories = [];
+  static final Map<String, Map<String, dynamic>> _hubCache = {};
+
   List<Map<String, dynamic>> interactiveCourses = [];
   String _interactiveSearchQuery = '';
   Map<String, String> _enrollStatus = {};
@@ -37,6 +39,15 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
+    final cacheKey = supabase.auth.currentUser?.id ?? 'guest';
+    final cached = _hubCache[cacheKey];
+    if (cached != null) {
+      _access = cached['access'];
+      categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+      interactiveCourses = List<Map<String, dynamic>>.from(cached['courses'] as List);
+      _enrollStatus = Map<String, String>.from(cached['enrollStatus'] as Map);
+      loadingInteractive = false;
+    }
     _loadInteractive();
   }
 
@@ -49,6 +60,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   Future<void> _loadInteractive() async {
     try {
       final uid = supabase.auth.currentUser?.id;
+      final cacheKey = uid ?? 'guest';
       final results = await Future.wait<dynamic>([
         FeatureAccessService.load(),
         supabase
@@ -70,8 +82,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
       ]);
 
       final acc = results[0];
-      final cats = results[1] as List;
-      final ic = results[2] as List;
+      final cats = List<Map<String, dynamic>>.from(results[1] as List);
+      final ic = List<Map<String, dynamic>>.from(results[2] as List);
       final enr = results[3] as List;
 
       final enrollMap = <String, String>{};
@@ -79,11 +91,18 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         enrollMap[e['course_id'].toString()] = (e['status'] ?? '').toString();
       }
 
+      _hubCache[cacheKey] = {
+        'access': acc,
+        'categories': cats,
+        'courses': ic,
+        'enrollStatus': enrollMap,
+      };
+
       if (!mounted) return;
       setState(() {
         _access = acc;
-        categories = List<Map<String, dynamic>>.from(cats);
-        interactiveCourses = List<Map<String, dynamic>>.from(ic);
+        categories = cats;
+        interactiveCourses = ic;
         _enrollStatus = enrollMap;
         loadingInteractive = false;
       });

@@ -37,26 +37,57 @@ class _CareerTracksCatalogPageState extends State<CareerTracksCatalogPage> {
   Map<String, String> _enrollmentStatus = {}; // track_id -> pending/approved/rejected
   Map<String, int> _completedCounts = {}; // track_id -> completed courses count
 
+  static final Map<String, Map<String, dynamic>> _catalogCache = {};
+
   @override
   void initState() {
     super.initState();
-    _load();
+    final cacheKey = supabase.auth.currentUser?.id ?? 'guest';
+    final cached = _catalogCache[cacheKey];
+    if (cached != null) {
+      _tracks = List<Map<String, dynamic>>.from(cached['tracks'] as List);
+      _courseCounts = Map<String, int>.from(cached['counts'] as Map);
+      _enrollmentStatus = Map<String, String>.from(cached['statuses'] as Map);
+      _completedCounts = Map<String, int>.from(cached['completed'] as Map);
+      _loading = false;
+    }
+    _load(silent: cached != null);
   }
 
-  Future<void> _load() async {
-    setState(() => _loading = true);
+  Future<void> _load({bool silent = false}) async {
+    if (!silent && mounted) setState(() => _loading = true);
     try {
-      final tracksRes = await supabase
-          .from('career_tracks')
-          .select('*')
-          .eq('is_published', true)
-          .order('sort_order', ascending: true);
-      final tracks = List<Map<String, dynamic>>.from(tracksRes);
+      final uid = supabase.auth.currentUser?.id;
+      final cacheKey = uid ?? 'guest';
 
-      final linksRes = await supabase
-          .from('career_track_courses')
-          .select('track_id, course_id');
-      final links = List<Map<String, dynamic>>.from(linksRes);
+      final results = await Future.wait<dynamic>([
+        supabase
+            .from('career_tracks')
+            .select('*')
+            .eq('is_published', true)
+            .order('sort_order', ascending: true),
+        supabase
+            .from('career_track_courses')
+            .select('track_id, course_id'),
+        uid != null
+            ? supabase
+                .from('career_track_enrollments')
+                .select('track_id, status')
+                .eq('user_id', uid)
+                .catchError((_) => <dynamic>[])
+            : Future.value(<dynamic>[]),
+        uid != null
+            ? supabase
+                .from('interactive_exam_attempts')
+                .select('course_id, passed')
+                .eq('user_id', uid)
+                .eq('passed', true)
+                .catchError((_) => <dynamic>[])
+            : Future.value(<dynamic>[]),
+      ]);
+
+      final tracks = List<Map<String, dynamic>>.from(results[0] as List);
+      final links = List<Map<String, dynamic>>.from(results[1] as List);
 
       final counts = <String, int>{};
       final trackCourseIds = <String, List<String>>{};
@@ -69,34 +100,25 @@ class _CareerTracksCatalogPageState extends State<CareerTracksCatalogPage> {
       }
 
       final statuses = <String, String>{};
-      final completed = <String, int>{};
-      final uid = supabase.auth.currentUser?.id;
-      if (uid != null) {
-        try {
-          final enrRes = await supabase
-              .from('career_track_enrollments')
-              .select('track_id, status')
-              .eq('user_id', uid);
-          for (final e in List<Map<String, dynamic>>.from(enrRes)) {
-            statuses[e['track_id'].toString()] = e['status'].toString();
-          }
-        } catch (_) {}
-
-        try {
-          final passedRes = await supabase
-              .from('interactive_exam_attempts')
-              .select('course_id, passed')
-              .eq('user_id', uid)
-              .eq('passed', true);
-          final passedSet = <String>{};
-          for (final p in List<Map<String, dynamic>>.from(passedRes)) {
-            passedSet.add(p['course_id'].toString());
-          }
-          for (final entry in trackCourseIds.entries) {
-            completed[entry.key] = entry.value.where(passedSet.contains).length;
-          }
-        } catch (_) {}
+      for (final e in List<Map<String, dynamic>>.from(results[2] as List)) {
+        statuses[e['track_id'].toString()] = e['status'].toString();
       }
+
+      final passedSet = <String>{};
+      for (final p in List<Map<String, dynamic>>.from(results[3] as List)) {
+        passedSet.add(p['course_id'].toString());
+      }
+      final completed = <String, int>{};
+      for (final entry in trackCourseIds.entries) {
+        completed[entry.key] = entry.value.where(passedSet.contains).length;
+      }
+
+      _catalogCache[cacheKey] = {
+        'tracks': tracks,
+        'counts': counts,
+        'statuses': statuses,
+        'completed': completed,
+      };
 
       if (mounted) {
         setState(() {
@@ -473,7 +495,8 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
   @override
   void initState() {
     super.initState();
-    final cached = _detailCache[widget.trackId];
+    final detailKey = '${supabase.auth.currentUser?.id ?? 'guest'}:${widget.trackId}';
+    final cached = _detailCache[detailKey];
     if (cached != null) {
       _track = cached['track'] as Map<String, dynamic>?;
       _courses = List<Map<String, dynamic>>.from(cached['courses'] as List);
@@ -565,7 +588,8 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
 
       final cert = results[5] as Map<String, dynamic>?;
 
-      _detailCache[widget.trackId] = {
+      final detailKey = '${uid ?? 'guest'}:${widget.trackId}';
+      _detailCache[detailKey] = {
         'track': track,
         'courses': courses,
         'enrollment': enrollment,
