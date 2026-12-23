@@ -91,7 +91,7 @@ class _CommunityPharmacyMasteryPageState
             _buildFlashcardsTab(),
             InteractiveExamWidget(
               course: widget.course,
-              questions: kCommunityPharmacyExamQuestions,
+              exam: kCommunityPharmacyExamQuestions,
             ),
           ],
         ),
