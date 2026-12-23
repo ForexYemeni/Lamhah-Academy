@@ -235,7 +235,8 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     const SizedBox(height: 12),
                     StructuredLessonView(
                       text: mod['summary'] ?? '',
-                      accentColor: _goldBright,
+                      textColor: Colors.white,
+                      bulletColor: _goldBright,
                     ),
                   ],
                 ),
@@ -265,7 +266,8 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                         const SizedBox(height: 10),
                         StructuredLessonView(
                           text: l['body'] ?? '',
-                          accentColor: _gold,
+                          textColor: Colors.white,
+                          bulletColor: _gold,
                         ),
                       ],
                     ),
