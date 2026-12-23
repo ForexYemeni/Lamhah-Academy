@@ -18,6 +18,7 @@ import 'patient_assessment_mastery_page.dart';
 import 'emergency_nursing_mastery_page.dart';
 import 'icu_ventilation_mastery_page.dart';
 import 'clinical_midwifery_mastery_page.dart';
+import 'infectious_diseases_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
@@ -307,6 +308,10 @@ class _InteractiveCoursesSectionWidgetState
                                                   )
                                             : builtIn == 'clinical_midwifery_mastery'
                                                 ? ClinicalMidwiferyMasteryPage(
+                                                    course: c,
+                                                  )
+                                            : builtIn == 'clinical_infectious_diseases_mastery'
+                                                ? InfectiousDiseasesMasteryPage(
                                                     course: c,
                                                   )
                                             : isNursingBuiltInCourse(builtIn)
