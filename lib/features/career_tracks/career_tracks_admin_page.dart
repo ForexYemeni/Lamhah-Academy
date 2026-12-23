@@ -4,10 +4,12 @@ import '../../core/app_core.dart';
 class CareerTracksAdminPage extends StatefulWidget {
   final int initialTab;
   final bool embedded;
+  final bool enrollmentsOnly;
   const CareerTracksAdminPage({
     super.key,
     this.initialTab = 0,
     this.embedded = false,
+    this.enrollmentsOnly = false,
   });
 
   @override
@@ -473,61 +475,44 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
 
   @override
   Widget build(BuildContext context) {
-    final pendingCount =
-        _enrollments.where((e) => e['status'] == 'pending').length;
-
     final innerContent = Container(
       color: const Color(0xFF0B1120),
       child: Column(
         children: [
-          Container(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-            color: const Color(0xFF0F172A),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _openTrackEditor(),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: const Color(0xFF22D3EE),
-                          foregroundColor: const Color(0xFF0B1120),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        icon: const Icon(Icons.add_circle_rounded, size: 19),
-                        label: const Text(
-                          'إضافة دبلوم مهني جديد',
-                          style: TextStyle(fontWeight: FontWeight.w900),
+          if (!widget.enrollmentsOnly)
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+              color: const Color(0xFF0F172A),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () => _openTrackEditor(),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF22D3EE),
+                        foregroundColor: const Color(0xFF0B1120),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
                         ),
                       ),
+                      icon: const Icon(Icons.add_circle_rounded, size: 19),
+                      label: Text(
+                        'إضافة دبلوم مهني جديد (${_tracks.length})',
+                        style: const TextStyle(fontWeight: FontWeight.w900),
+                      ),
                     ),
-                    const SizedBox(width: 10),
-                    IconButton(
-                      tooltip: 'تحديث',
-                      onPressed: _load,
-                      icon: const Icon(Icons.refresh_rounded,
-                          color: Color(0xFF22D3EE)),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                TabBar(
-                  controller: _tabCtrl,
-                  indicatorColor: const Color(0xFF22D3EE),
-                  labelColor: const Color(0xFF22D3EE),
-                  unselectedLabelColor: Colors.white60,
-                  tabs: [
-                    Tab(text: 'الدبلومات (${_tracks.length})'),
-                    Tab(text: 'طلبات الاشتراك ($pendingCount جديد)'),
-                  ],
-                ),
-              ],
+                  ),
+                  const SizedBox(width: 10),
+                  IconButton(
+                    tooltip: 'تحديث',
+                    onPressed: _load,
+                    icon: const Icon(Icons.refresh_rounded,
+                        color: Color(0xFF22D3EE)),
+                  ),
+                ],
+              ),
             ),
-          ),
           if (_errorMsg != null)
             Container(
               width: double.infinity,
@@ -543,13 +528,9 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                 ? const Center(
                     child:
                         CircularProgressIndicator(color: Color(0xFF22D3EE)))
-                : TabBarView(
-                    controller: _tabCtrl,
-                    children: [
-                      _buildTracksList(),
-                      _buildEnrollmentsList(),
-                    ],
-                  ),
+                : widget.enrollmentsOnly
+                    ? _buildEnrollmentsList()
+                    : _buildTracksList(),
           ),
         ],
       ),
@@ -569,10 +550,18 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
         appBar: AppBar(
           backgroundColor: const Color(0xFF0B1120),
           foregroundColor: Colors.white,
-          title: const Text(
-            'إدارة الدبلومات ومسارات التخصص',
-            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
+          title: Text(
+            widget.enrollmentsOnly
+                ? 'طلبات اشتراك الدبلومات والمسارات'
+                : 'إدارة الدبلومات ومسارات التخصص',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
           ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _load,
+            ),
+          ],
         ),
         body: innerContent,
       ),

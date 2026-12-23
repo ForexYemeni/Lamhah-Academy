@@ -694,7 +694,8 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                     const SizedBox(height: 8),
                     ...methods.map((m) {
                       final isSel = selectedMethod?['id'] == m['id'];
-                      final acc = (m['account_number'] ?? m['details'] ?? '').toString();
+                      final acc = (m['account_details'] ?? m['account_number'] ?? m['details'] ?? '').toString().trim();
+                      final owner = (m['instructions'] ?? m['account_name'] ?? '').toString().trim();
                       return GestureDetector(
                         onTap: () => setSheet(() => selectedMethod = m),
                         child: Container(
@@ -721,18 +722,35 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                                       (m['name'] ?? m['title'] ?? 'تحويل بنكي').toString(),
                                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
                                     ),
+                                    if (owner.isNotEmpty)
+                                      Text(
+                                        'باسم: $owner',
+                                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                                      ),
                                     if (acc.isNotEmpty)
-                                      Text(acc, style: const TextStyle(color: Colors.white70, fontSize: 12.5)),
+                                      Text(
+                                        'رقم الحساب: $acc',
+                                        style: const TextStyle(
+                                          color: Color(0xFF22D3EE),
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
                                   ],
                                 ),
                               ),
                               if (acc.isNotEmpty)
-                                IconButton(
-                                  icon: const Icon(Icons.copy_rounded, color: Color(0xFF22D3EE), size: 18),
+                                TextButton.icon(
+                                  style: TextButton.styleFrom(
+                                    foregroundColor: const Color(0xFF22D3EE),
+                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  ),
+                                  icon: const Icon(Icons.copy_rounded, size: 16),
+                                  label: const Text('نسخ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800)),
                                   onPressed: () {
                                     Clipboard.setData(ClipboardData(text: acc));
                                     ScaffoldMessenger.of(ctx).showSnackBar(
-                                      const SnackBar(content: Text('تم نسخ رقم الحساب ✅')),
+                                      SnackBar(content: Text('تم نسخ رقم الحساب ($acc) ✅')),
                                     );
                                   },
                                 ),

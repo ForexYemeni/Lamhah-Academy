@@ -24,6 +24,7 @@ import '../calculators/clinical_calculators_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../career_tracks/career_tracks_pages.dart';
+import '../career_tracks/career_tracks_admin_page.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
@@ -1791,13 +1792,21 @@ class _UserDashboardState extends State<UserDashboard> {
           _AdminSection(
             id: 'education_unified_hub',
             title: 'مركز إدارة المحتوى التعليمي الشامل',
-            subtitle: 'تحكم كلي من الألف إلى الياء: الدورات والدروس • الدورات التفاعلية • المحاكاة السريرية في واجهة ملكية واحدة',
+            subtitle: 'تحكم كلي من الألف إلى الياء: الدورات والدروس • الدورات التفاعلية • المحاكاة السريرية • الدبلومات',
             icon: Icons.auto_awesome_mosaic_rounded,
             accent: const Color(0xFF1D4ED8),
             pendingCount: pendingCourses,
             pendingLabel: 'بانتظار النشر',
-            countLabel: '3 أقسام موحدة',
+            countLabel: '4 أقسام موحدة',
             pageWidget: const AdminEducationUnifiedHubPage(),
+          ),
+          _AdminSection(
+            id: 'career_tracks_admin',
+            title: 'إدارة الدبلومات ومسارات التخصص',
+            subtitle: 'إضافة وتعديل وحذف الدبلومات المعتمدة وتحديد دوراتها وأسعارها وخصوماتها',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFF0891B2),
+            pageWidget: const CareerTracksAdminPage(),
           ),
           _AdminSection(
             id: 'course_categories_admin',
