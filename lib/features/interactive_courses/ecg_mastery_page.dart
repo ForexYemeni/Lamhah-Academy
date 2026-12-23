@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
+import 'structured_lesson_view.dart';
+import 'ecg_mastery_modules_data.dart';
 
 /// Interactive Course #1: ECG Mastery (إتقان قراءة تخطيط القلب التفاعلي)
 /// Goes far beyond static text:
@@ -754,76 +756,44 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           ),
         const SizedBox(height: 14),
         const Text(
-          'المنهج السريري الكامل (7 وحدات لإتقان ECG بنسبة 100%)',
+          'المنهج الأكاديمي والسريري الموسّع (7 وحدات بالمحاور الـ 19 الكاملة)',
           style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: LamhahColors.navy),
         ),
         const SizedBox(height: 8),
-        for (final unit in const [
-          (
-            'الوحدة 1: ورق تخطيط القلب ونظام التوصيل الكهربائي',
-            '• السرعة القياسية 25 mm/s، المعايرة 10 mm/mV.\n'
-                '• المربع الصغير (1 mm) = 0.04 ثانية أفقياً و 0.1 mV عمودياً.\n'
-                '• المربع الكبير (5 mm) = 0.20 ثانية أفقياً و 0.5 mV عمودياً (5 مربعات كبيرة = 1 ثانية).\n'
-                '• مسار الكهرباء: العقدة الجيبية SA (60–100) ← العقدة الأذينية البطينية AV (40–60) ← حزمة هيس ← ألياف بوركنجي (20–40).'
-          ),
-          (
-            'الوحدة 2: قاعدة الإبهامين للمحور القلبي (Cardiac Axis)',
-            '• افحص Lead I و aVF:\n'
-                '  - كلاهما موجب (+ / +) = محور طبيعي (Normal Axis: −30° إلى +90°).\n'
-                '  - Lead I موجب و aVF سالب (+ / −) = انحراف لليسار (LAD: LVH, LBBB, احتشاء سفلي قديم).\n'
-                '  - Lead I سالب و aVF موجب (− / +) = انحراف لليمين (RAD: RVH, PE, COPD, RBBB).\n'
-                '  - كلاهما سالب (− / −) = محور شديد الانحراف (Extreme Axis — فكّر في VTach!).'
-          ),
-          (
-            'الوحدة 3: خريطة الاحتشاء القلبي والشرايين التاجية (STEMI Localization)',
-            '• الأمامي (Anterior): V1–V4 ← الشريان الأمامي النازل LAD.\n'
-                '• السفلي (Inferior): II, III, aVF ← الشريان التاجي الأيمن RCA (85%) — انتبه لهبوط الضغط وتجنب النيتروجليسرين.\n'
-                '• الجانبي (Lateral): I, aVL, V5, V6 ← الشريان المنعطف LCX.\n'
-                '• الخلفي (Posterior): انخفاض ST في V1–V3 مع موجة R عالية ← اطلب V7–V9 للتأكيد.'
-          ),
-          (
-            'الوحدة 4: إحصارات القلب الـ 4 وإحصارات الغصن (AV & Bundle Blocks)',
-            '• الدرجة الأولى: PR طويلة وثابتة (> 0.20s) دون سقوط نبضة.\n'
-                '• Mobitz I (Wenckebach): PR تطول تدريجياً ثم تسقط نبضة QRS.\n'
-                '• Mobitz II: PR ثابتة ثم تسقط نبضة QRS فجأة (خطير ← ناظم خطى!).\n'
-                '• الدرجة الثالثة (Complete): انفصال تام بين P و QRS ← Transcutaneous Pacing فوراً.\n'
-                '• قاعدة WiLLiaM MaRRoW: LBBB = W في V1 و M في V6 | RBBB = M في V1 و W في V6.'
-          ),
-          (
-            'الوحدة 5: اضطرابات الشوارد وتسمم الأدوية على ECG',
-            '• فرط البوتاسيوم (Hyperkalemia): موجات T عالية كالخيمة (Peaked T) ← اتساع QRS ← غياب P ← Sine wave (العلاج الفوري: Calcium Gluconate).\n'
-                '• نقص البوتاسيوم (Hypokalemia): تسطح T + ظهور موجة U بارزة + إطالة QT.\n'
-                '• فرط الكالسيوم = قصر QT | نقص الكالسيوم = إطالة QT.\n'
-                '• تأثير الديجوكسين: تقعّر قطعة ST بشكل شارب سلفادور دالي (Scooped ST).'
-          ),
-          (
-            'الوحدة 6: تضخم الحجرات القلبية (Chamber Enlargement)',
-            '• تضخم البطين الأيسر (LVH — معيار Sokolow-Lyon): S في V1 + R في V5 أو V6 ≥ 35 mm.\n'
-                '• تضخم البطين الأيمن (RVH): موجة R أطول من S في V1 + انحراف المحور لليمين.\n'
-                '• تضخم الأذين الأيمن (RAE): موجة P عالية وحادة > 2.5 mm في Lead II (P-pulmonale).\n'
-                '• تضخم الأذين الأيسر (LAE): موجة P عريضة ومشقوقة كحرف M في Lead II (P-mitrale).'
-          ),
-          (
-            'الوحدة 7: علامات خطرة لا يجوز تفويتها (Can\'t-Miss ECGs)',
-            '• WPW Syndrome: PR قصيرة (< 0.12s) + موجة دلتا (Delta wave) + QRS عريض.\n'
-                '• Brugada Syndrome: ارتفاع ST مقبّب (Coved) في V1–V2 ← خطر موت مفاجئ.\n'
-                '• الانصمام الرئوي (PE): تسرع جيبي (الأشيع) أو نمط S1Q3T3 الكلاسيكي.\n'
-                '• التهاب التامور الحاد (Pericarditis): ارتفاع ST مقعّر منتشر في أغلب المشتقات مع انخفاض PR.'
-          ),
-        ])
+        for (int ui = 0; ui < kEcgMasteryDeepUnits.length; ui++)
           Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+            margin: const EdgeInsets.only(bottom: 10),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
             child: ExpansionTile(
-              leading: const CircleAvatar(
-                backgroundColor: Color(0xFF07162B),
-                child: Icon(Icons.school_rounded, color: LamhahColors.gold, size: 18),
+              leading: CircleAvatar(
+                backgroundColor: const Color(0xFF0B1120),
+                child: Text(
+                  '${ui + 1}'.padLeft(2, '0'),
+                  style: const TextStyle(
+                    color: Color(0xFF22D3EE),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
               ),
-              title: Text(unit.$1, style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy, fontSize: 13.5)),
+              title: Text(
+                kEcgMasteryDeepUnits[ui]['title'] ?? '',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w900,
+                  color: LamhahColors.navy,
+                  fontSize: 13.5,
+                ),
+              ),
+              subtitle: Text(
+                'المرجع: ${kEcgMasteryDeepUnits[ui]['reference'] ?? ''}',
+                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+              ),
               children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
-                  child: Text(unit.$2, style: const TextStyle(height: 1.65, fontSize: 12.8)),
+                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                  child: StructuredLessonView(
+                    text: kEcgMasteryDeepUnits[ui]['body'] ?? '',
+                  ),
                 ),
               ],
             ),
