@@ -622,26 +622,33 @@ class _CareerTracksAdminPageState extends State<CareerTracksAdminPage>
                   ),
                   const SizedBox(height: 8),
                   if (isTrueFalse) ...[
-                    RadioListTile<int>(
-                      value: 0,
-                      groupValue: correctIdx,
-                      onChanged: (v) => setDlg(() => correctIdx = v ?? 0),
-                      title: const Text('الإجابة الصحيحة: صح', style: TextStyle(color: Colors.white)),
-                    ),
-                    RadioListTile<int>(
-                      value: 1,
-                      groupValue: correctIdx,
-                      onChanged: (v) => setDlg(() => correctIdx = v ?? 1),
-                      title: const Text('الإجابة الصحيحة: خطأ', style: TextStyle(color: Colors.white)),
-                    ),
+                    for (int idx = 0; idx < 2; idx++)
+                      ListTile(
+                        dense: true,
+                        onTap: () => setDlg(() => correctIdx = idx),
+                        leading: Icon(
+                          correctIdx == idx
+                              ? Icons.radio_button_checked_rounded
+                              : Icons.radio_button_off_rounded,
+                          color: const Color(0xFF22D3EE),
+                        ),
+                        title: Text(
+                          idx == 0 ? 'الإجابة الصحيحة: صح' : 'الإجابة الصحيحة: خطأ',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                      ),
                   ] else ...[
                     for (int idx = 0; idx < 4; idx++)
                       Row(
                         children: [
-                          Radio<int>(
-                            value: idx,
-                            groupValue: correctIdx,
-                            onChanged: (v) => setDlg(() => correctIdx = v ?? 0),
+                          IconButton(
+                            onPressed: () => setDlg(() => correctIdx = idx),
+                            icon: Icon(
+                              correctIdx == idx
+                                  ? Icons.radio_button_checked_rounded
+                                  : Icons.radio_button_off_rounded,
+                              color: const Color(0xFF22D3EE),
+                            ),
                           ),
                           Expanded(
                             child: TextField(
