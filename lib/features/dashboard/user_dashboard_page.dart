@@ -23,6 +23,7 @@ import '../courses/courses_pages.dart';
 import '../calculators/clinical_calculators_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../career_tracks/career_tracks_pages.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
@@ -2906,6 +2907,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF1D4ED8),
             countLabel: '$enrolled دورة مسجّلة',
             onTap: () => _openAndRefreshSync(const CoursesHubPage()),
+          ),
+          PremiumSectionData(
+            id: 'career_tracks_diplomas',
+            title: '🎓 مسارات التخصص والدبلومات المعتمدة',
+            subtitle: 'دبلوم الطوارئ • الصيدلة السريرية • التمريض • الأمومة — باقات بخصم 35% وشهادة دبلوم مجمّعة',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: '4 دبلومات معتمدة',
+            onTap: () => _openAndRefreshSync(const CareerTracksCatalogPage()),
           ),
           PremiumSectionData(
             id: 'my_library',

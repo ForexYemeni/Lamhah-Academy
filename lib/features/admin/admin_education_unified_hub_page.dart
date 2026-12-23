@@ -164,7 +164,7 @@ class _AdminEducationUnifiedHubPageState
             ManageCoursesPage(isAdmin: true),
             AdminInteractiveCoursesManagerPage(),
             LamhahSimulationManagementPage(embedded: true),
-            CareerTracksAdminPage(),
+            CareerTracksAdminPage(embedded: true),
           ],
         ),
       ),
