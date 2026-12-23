@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'interactive_exam_widget.dart';
+import 'structured_lesson_view.dart';
 import 'nursing_daily_practice_data.dart';
 import 'nursing_daily_extra_modules.dart';
 import 'nursing_daily_shift_cases.dart';
@@ -226,7 +227,7 @@ class _NursingDailyPracticeMasteryPageState
                   width: double.infinity,
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(color: const Color(0xFFF0F4FA), borderRadius: BorderRadius.circular(12)),
-                  child: Text(m['summary'].toString(), style: const TextStyle(fontSize: 12.6, height: 1.6, color: _navyDark)),
+                  child: StructuredLessonView(text: m['summary'].toString()),
                 ),
                 const SizedBox(height: 10),
                 if (objectives.isNotEmpty) ...[
@@ -247,7 +248,7 @@ class _NursingDailyPracticeMasteryPageState
                         children: [
                           Text(sec['heading'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _blue)),
                           const SizedBox(height: 5),
-                          Text(sec['body'].toString(), style: const TextStyle(fontSize: 12.4, height: 1.6)),
+                          StructuredLessonView(text: sec['body'].toString()),
                         ],
                       ),
                     )),

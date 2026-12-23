@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'interactive_exam_widget.dart';
+import 'structured_lesson_view.dart';
 import 'medication_admin_data.dart';
 
 /// الدورة 2: إعطاء الأدوية وسلامة الدواء التمريضية الشاملة
@@ -255,7 +256,7 @@ class _MedicationAdminMasteryPageState extends State<MedicationAdminMasteryPage>
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(color: const Color(0xFFEDF6F4), borderRadius: BorderRadius.circular(13)),
-                  child: Text(m['summary'].toString(), style: const TextStyle(fontSize: 12.6, height: 1.6, color: _emeraldDark)),
+                  child: StructuredLessonView(text: m['summary'].toString()),
                 ),
                 const SizedBox(height: 10),
                 if (objectives.isNotEmpty) ...[
@@ -273,7 +274,7 @@ class _MedicationAdminMasteryPageState extends State<MedicationAdminMasteryPage>
                         children: [
                           Text(sec['heading'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _emeraldMid)),
                           const SizedBox(height: 5),
-                          Text(sec['body'].toString(), style: const TextStyle(fontSize: 12.4, height: 1.6)),
+                          StructuredLessonView(text: sec['body'].toString()),
                         ],
                       ),
                     )),

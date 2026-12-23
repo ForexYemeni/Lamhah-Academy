@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'interactive_exam_widget.dart';
+import 'structured_lesson_view.dart';
 import 'iv_therapy_data.dart';
 
 /// الدورة 3: إتقان القسطرة الوريدية والسوائل ونقل الدم
@@ -238,7 +239,7 @@ class _IvTherapyMasteryPageState extends State<IvTherapyMasteryPage>
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(color: const Color(0xFFEEF4FC), borderRadius: BorderRadius.circular(13)),
-                  child: Text(m['summary'].toString(), style: const TextStyle(fontSize: 12.6, height: 1.6, color: _lamhahNavyDark)),
+                  child: StructuredLessonView(text: m['summary'].toString()),
                 ),
                 const SizedBox(height: 10),
                 if (objectives.isNotEmpty) ...[
@@ -256,7 +257,7 @@ class _IvTherapyMasteryPageState extends State<IvTherapyMasteryPage>
                         children: [
                           Text(sec['heading'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _lamhahSapphire)),
                           const SizedBox(height: 5),
-                          Text(sec['body'].toString(), style: const TextStyle(fontSize: 12.4, height: 1.6)),
+                          StructuredLessonView(text: sec['body'].toString()),
                         ],
                       ),
                     )),

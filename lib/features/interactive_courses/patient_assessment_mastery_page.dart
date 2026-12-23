@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'interactive_exam_widget.dart';
+import 'structured_lesson_view.dart';
 import 'patient_assessment_data.dart';
 
 /// الدورة 4: إتقان تقييم المريض والفحص السريري التمريضي الشامل
@@ -227,7 +228,7 @@ class _PatientAssessmentMasteryPageState
                   width: double.infinity,
                   padding: const EdgeInsets.all(13),
                   decoration: BoxDecoration(color: const Color(0xFFEEF3FA), borderRadius: BorderRadius.circular(13)),
-                  child: Text(m['summary'].toString(), style: const TextStyle(fontSize: 12.6, height: 1.6, color: _imperialDark)),
+                  child: StructuredLessonView(text: m['summary'].toString()),
                 ),
                 const SizedBox(height: 10),
                 if (objectives.isNotEmpty) ...[
@@ -245,7 +246,7 @@ class _PatientAssessmentMasteryPageState
                         children: [
                           Text(sec['heading'].toString(), style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13, color: _imperialBlue)),
                           const SizedBox(height: 5),
-                          Text(sec['body'].toString(), style: const TextStyle(fontSize: 12.4, height: 1.6)),
+                          StructuredLessonView(text: sec['body'].toString()),
                         ],
                       ),
                     )),
