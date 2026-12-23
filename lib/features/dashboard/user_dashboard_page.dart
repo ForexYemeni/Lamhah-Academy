@@ -100,10 +100,18 @@ class _UserDashboardState extends State<UserDashboard> {
     } catch (_) {}
   }
 
+  FeatureAccessState? _featureAccess;
+
   Future<void> _checkAltSystem() async {
-    final res = await AltSystemService.checkAccess();
+    final results = await Future.wait<dynamic>([
+      AltSystemService.checkAccess(),
+      FeatureAccessService.load(),
+    ]);
     if (!mounted) return;
-    setState(() => _altAccess = res);
+    setState(() {
+      _altAccess = results[0] as AltAccessResult;
+      _featureAccess = results[1] as FeatureAccessState;
+    });
   }
 
   bool _giftDialogShown = false;
@@ -3039,14 +3047,27 @@ class _UserDashboardState extends State<UserDashboard> {
         accent: const Color(0xFF0F766E),
         deep: const Color(0xFF0D9488),
         sections: [
-          PremiumSectionData(
-            id: 'vip_plans',
-            title: 'باقات العضوية المميزة وPDF',
-            subtitle: 'اشترك للوصول الكامل لدليل الأدوية وميزة طباعة وحفظ البطاقات بصيغة PDF',
-            icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFFB7791F),
-            onTap: () => _openAndRefreshSync(const SubscriptionPlansPage()),
-          ),
+          if (_altAccess?.systemEnabled == true)
+            PremiumSectionData(
+              id: 'alt_vip_system',
+              title: 'الاشتراك الشامل VIP — الوصول الكامل',
+              subtitle: 'باقات شاملة بخصومات حصرية تفتح الدورات ودليل الأدوية وPDF والمحاكيات',
+              icon: Icons.diamond_rounded,
+              accent: const Color(0xFF0891B2),
+              onTap: () => _openAndRefreshSync(const AltSubscriptionPaywallPage(isBlocking: false)),
+            ),
+          if (_featureAccess != null &&
+              (_featureAccess!.drugGuidePaid ||
+                  _featureAccess!.pdfExportPaid ||
+                  _featureAccess!.calculatorsPaid))
+            PremiumSectionData(
+              id: 'vip_plans',
+              title: 'باقات العضوية المميزة وPDF',
+              subtitle: 'اشترك للوصول الكامل لدليل الأدوية وميزة طباعة وحفظ البطاقات بصيغة PDF',
+              icon: Icons.workspace_premium_rounded,
+              accent: const Color(0xFFB7791F),
+              onTap: () => _openAndRefreshSync(const SubscriptionPlansPage()),
+            ),
           PremiumSectionData(
             id: 'drug_guide',
             title: 'دليل الأدوية السريري',
