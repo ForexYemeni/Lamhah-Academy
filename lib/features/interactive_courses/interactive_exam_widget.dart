@@ -82,12 +82,14 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     final rng = Random();
     final copy = widget.exam.map((q) {
       final opts = List<String>.from((q['options'] as List?) ?? const []);
-      final origCorrect = (q['correct_index'] as num?)?.toInt() ?? 0;
+      final qText = (q['question'] ?? q['q'] ?? q['prompt'] ?? q['stem'] ?? q['title'] ?? '').toString().trim();
+      final origCorrect = ((q['correct_index'] ?? q['correct'] ?? q['correctIndex'] ?? q['answer'] ?? 0) as num).toInt();
       final indexed = opts.asMap().entries.toList()..shuffle(rng);
       final newOpts = indexed.map((e) => e.value).toList();
       final newCorrect = indexed.indexWhere((e) => e.key == origCorrect);
       return {
         ...q,
+        'question': qText,
         'options': newOpts,
         'correct_index': newCorrect >= 0 ? newCorrect : 0,
       };
