@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:lamhah_academy/features/interactive_courses/icu_ventilation_data.dart';
 import 'package:lamhah_academy/features/interactive_courses/icu_ventilation_assessments_data.dart';
+import 'package:lamhah_academy/features/interactive_courses/icu_extra_simulators_data.dart';
 import 'package:lamhah_academy/features/interactive_courses/interactive_exam_widget.dart';
 import 'package:lamhah_academy/features/interactive_courses/structured_lesson_view.dart';
 
@@ -34,6 +35,10 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
   int _simIndex = 0;
   final Map<int, int> _simSelected = {};
   int _simScore = 0;
+  List<Map<String, dynamic>> get _allSimulators => [
+        ...kIcuSimulatorScenarios,
+        ...kIcuExtraSimulatorScenarios,
+      ];
   final Map<int, int> _caseSelected = {};
   int _flashcardIndex = 0;
   bool _showFlashcardBack = false;
@@ -100,7 +105,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                 const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2),
             tabs: [
               Tab(text: '📚 الوحدات (${kIcuVentModules.length})'),
-              Tab(text: '🖥️ محاكي ICU الحي (${kIcuSimulatorScenarios.length})'),
+              Tab(text: '🖥️ محاكي ICU الحي (${_allSimulators.length})'),
               Tab(text: '🩺 الحالات (${kIcuClinicalCases.length})'),
               Tab(text: '🃏 البطاقات (${kIcuFlashcards.length})'),
               Tab(text: '🏆 الاختبار (${kIcuFinalExam.length})'),
@@ -497,7 +502,8 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
 
   // ==================== TAB 2: ICU LIVE CLINICAL SIMULATOR ====================
   Widget _buildLiveSimulatorTab() {
-    final sim = kIcuSimulatorScenarios[_simIndex];
+    final sims = _allSimulators;
+    final sim = sims[_simIndex];
     final picked = _simSelected[_simIndex];
     final isSolvedCorrectly = picked != null && picked == sim['correct_index'];
 
@@ -518,7 +524,7 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
     return ListView(
       padding: const EdgeInsets.all(14),
       children: [
-        // Royal Simulator Header
+        // Royal Simulator Header with Dropdown Selector (matching Midwifery Mastery)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -526,43 +532,54 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
             borderRadius: BorderRadius.circular(18),
             border: Border.all(color: _gold, width: 1.4),
           ),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Icon(Icons.monitor_heart_rounded,
-                  color: _goldLight, size: 28),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'ICU LIVE CLINICAL SIMULATOR',
-                      style: TextStyle(
+              Row(
+                children: [
+                  const Icon(Icons.monitor_heart_rounded,
+                      color: _goldLight, size: 24),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'ICU LIVE SIMULATOR — اختر المحاكاة (${sims.length} حالة) • الدرجة: $_simScore/${sims.length}',
+                      style: const TextStyle(
                           color: _goldLight,
                           fontWeight: FontWeight.w900,
-                          fontSize: 13),
+                          fontSize: 12),
                     ),
-                    Text(
-                      'سيناريو ${_simIndex + 1} من ${kIcuSimulatorScenarios.length}  •  الدرجة: $_simScore / ${kIcuSimulatorScenarios.length}',
-                      style:
-                          const TextStyle(color: Colors.white70, fontSize: 12),
-                    ),
-                  ],
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              DropdownButtonFormField<int>(
+                value: _simIndex,
+                isExpanded: true,
+                dropdownColor: _navyDark,
+                style: const TextStyle(color: Colors.white, fontSize: 13),
+                decoration: InputDecoration(
+                  filled: true,
+                  fillColor: _navy,
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: const BorderSide(color: _gold),
+                  ),
                 ),
-              ),
-              IconButton(
-                onPressed: _simIndex > 0
-                    ? () => setState(() => _simIndex--)
-                    : null,
-                icon: const Icon(Icons.arrow_back_ios_rounded,
-                    color: _goldLight, size: 18),
-              ),
-              IconButton(
-                onPressed: _simIndex < kIcuSimulatorScenarios.length - 1
-                    ? () => setState(() => _simIndex++)
-                    : null,
-                icon: const Icon(Icons.arrow_forward_ios_rounded,
-                    color: _goldLight, size: 18),
+                items: List.generate(
+                  sims.length,
+                  (i) => DropdownMenuItem(
+                    value: i,
+                    child: Text(
+                      sims[i]['title'].toString(),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                onChanged: (v) {
+                  if (v != null) setState(() => _simIndex = v);
+                },
               ),
             ],
           ),
@@ -849,10 +866,42 @@ class _IcuVentilationMasteryPageState extends State<IcuVentilationMasteryPage>
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _gold),
                   ),
-                  child: Text(
-                    'التعليل السريري: ${sim['rationale']}',
-                    style: const TextStyle(
-                        color: _navyDark, fontSize: 12.5, height: 1.5),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if ((sim['diagnosis'] ?? '').toString().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text('🎯 التشخيص: ${sim['diagnosis']}',
+                              style: const TextStyle(
+                                  color: _navyDark,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 12.5)),
+                        ),
+                      if ((sim['workup'] ?? '').toString().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          child: Text('🔬 الفحوصات المطلوبة: ${sim['workup']}',
+                              style: const TextStyle(
+                                  color: _navyBright,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12)),
+                        ),
+                      if ((sim['medications'] ?? '').toString().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text('💊 الأدوية والجرعات: ${sim['medications']}',
+                              style: const TextStyle(
+                                  color: Color(0xFF15803D),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12)),
+                        ),
+                      Text(
+                        'التعليل السريري: ${sim['rationale']}',
+                        style: const TextStyle(
+                            color: _navyDark, fontSize: 12.5, height: 1.5),
+                      ),
+                    ],
                   ),
                 ),
               ],
