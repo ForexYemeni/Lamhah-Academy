@@ -1138,7 +1138,7 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                           Navigator.push(
                             context,
                             MaterialPageRoute(
-                              builder: (_) => const CoursesHubPage(initialTab: 1),
+                              builder: (_) => const CoursesHubPage(),
                             ),
                           );
                         } else {
