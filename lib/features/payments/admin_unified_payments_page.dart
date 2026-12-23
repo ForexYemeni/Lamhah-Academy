@@ -328,32 +328,38 @@ class _AdminUnifiedPaymentsHubPageState
         } catch (_) {}
       }(),
 
-      // 8) Interactive Exam Retake Fee Requests
+      // 8) Interactive Exam Retake Fee Requests (with Anti-Cheat failure_reason)
       () async {
         try {
           final rows = await supabase
               .from('interactive_exam_retake_requests')
-              .select('id, user_id, course_id, amount_yer, payment_method, receipt_note, receipt_url, status, created_at, interactive_courses(title)')
+              .select('id, user_id, course_id, attempt_id, amount_yer, payment_method, receipt_note, receipt_url, status, created_at, interactive_courses(title), interactive_exam_attempts(failure_reason, status)')
               .order('created_at', ascending: false)
               .limit(100);
           for (final r in List<Map<String, dynamic>>.from(rows as List)) {
             final uid = r['user_id']?.toString();
             final courseMap = r['interactive_courses'] as Map<String, dynamic>?;
+            final attemptMap = r['interactive_exam_attempts'] as Map<String, dynamic>?;
+            final failReason = (attemptMap?['failure_reason'] ?? '').toString().trim();
             final courseTitle = (courseMap?['title'] ?? 'دورة تفاعلية').toString();
             final amt = r['amount_yer'] ?? 0;
+            final baseNote = '${r['payment_method'] ?? ''} ${r['receipt_note'] ?? ''}'.trim();
+            final fullNote = failReason.isNotEmpty
+                ? '🚨 سبب الرسوب: $failReason${baseNote.isNotEmpty ? ' • $baseNote' : ''}'
+                : baseNote;
             all.add(_AdminUnifiedOrder(
               id: r['id'].toString(),
               table: 'interactive_exam_retake_requests',
               sourceGroup: 'courses',
-              categoryLabel: 'رسوم إعادة اختبار',
-              icon: Icons.quiz_rounded,
+              categoryLabel: failReason.contains('غش') ? '🚨 إعادة اختبار (مخالفة غش)' : 'رسوم إعادة اختبار',
+              icon: failReason.contains('غش') ? Icons.gpp_bad_rounded : Icons.quiz_rounded,
               title: 'إعادة اختبار: $courseTitle',
               userName: userNameOf(uid),
               amountLabel: '$amt ريال',
               status: _normStatus((r['status'] ?? 'pending').toString()),
               createdAt: r['created_at']?.toString() ?? '',
               receiptUrl: (r['receipt_url'] ?? '').toString(),
-              note: '${r['payment_method'] ?? ''} ${r['receipt_note'] ?? ''}'.trim(),
+              note: fullNote,
             ));
           }
         } catch (_) {}

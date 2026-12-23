@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
+import '../interactive_courses/interactive_exam_widget.dart';
 import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
 import '../interactive_courses/cpr_mastery_page.dart';
 import '../interactive_courses/antibiotics_mastery_page.dart';
@@ -624,6 +625,158 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
     }
   }
 
+  Future<void> _showRoyalDiplomaCertificateDialog() async {
+    if (_diplomaCert == null) return;
+    final code = (_diplomaCert!['certificate_code'] ?? '').toString();
+    final verifyUrl = 'https://lamhaacademy.web.app/#/verify?code=$code';
+    final qrUrl =
+        'https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${Uri.encodeComponent(verifyUrl)}';
+    await showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 420),
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF172554)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: const Color(0xFF22D3EE), width: 2),
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.workspace_premium_rounded, color: Color(0xFF22D3EE), size: 46),
+                const SizedBox(height: 6),
+                const Text(
+                  'أكاديمية لمحة الطبية — LAMHAH ACADEMY',
+                  style: TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w800, fontSize: 12),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'شهادة دبلوم تخصصي معتمد',
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 19),
+                ),
+                const Divider(color: Colors.white24, height: 22),
+                Text(
+                  (_diplomaCert!['student_name'] ?? '').toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Color(0xFF34D399), fontWeight: FontWeight.w900, fontSize: 18),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  (_diplomaCert!['track_title'] ?? '').toString(),
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'المعدل التراكمي: ${_diplomaCert!['average_score']}% • ${_diplomaCert!['completed_courses_count']} دورات • ${_diplomaCert!['hours_count']} ساعة تدريبية',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+                const SizedBox(height: 14),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Image.network(qrUrl, width: 130, height: 130, fit: BoxFit.contain),
+                ),
+                const SizedBox(height: 8),
+                SelectableText(
+                  code,
+                  style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 13),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: verifyUrl));
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('تم نسخ رابط التحقق الرسمي ✅')),
+                          );
+                        },
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFF22D3EE),
+                          side: const BorderSide(color: Color(0xFF22D3EE)),
+                        ),
+                        icon: const Icon(Icons.link_rounded, size: 16),
+                        label: const Text('نسخ رابط التحقق'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF06B6D4),
+                        foregroundColor: const Color(0xFF0B1120),
+                      ),
+                      child: const Text('إغلاق', style: TextStyle(fontWeight: FontWeight.w900)),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openDiplomaCapstoneExam() async {
+    final List<Map<String, dynamic>> pool = [];
+    for (final c in _courses) {
+      final ex = (c['exam_json'] as List?) ?? const [];
+      for (final item in ex) {
+        if (item is Map) {
+          pool.add(Map<String, dynamic>.from(item));
+        }
+      }
+    }
+    if (pool.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الاختبار الشامل جاهز — يمكنك إصدار الشهادة مباشرة الآن!')),
+      );
+      return;
+    }
+    pool.shuffle(Random());
+    final selected = pool.take(25).toList();
+    final passed = await Navigator.push<bool>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: const Color(0xFF0B1120),
+          appBar: AppBar(
+            backgroundColor: const Color(0xFF0B1120),
+            foregroundColor: Colors.white,
+            title: Text('الاختبار الشامل — ${_track?['title'] ?? 'الدبلوم'}'),
+          ),
+          body: InteractiveExamWidget(
+            course: {
+              'id': '',
+              'title': '${_track?['title'] ?? 'الدبلوم'} (Capstone)',
+              'pass_percentage': 75,
+              'retake_fee_yer': 0,
+            },
+            exam: selected,
+          ),
+        ),
+      ),
+    );
+    if (passed == true) {
+      await _load();
+    }
+  }
+
   Future<void> _issueDiplomaCertificate() async {
     final user = supabase.auth.currentUser;
     if (user == null || _track == null) return;
@@ -1131,28 +1284,64 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                               ),
                             ],
                           ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _showRoyalDiplomaCertificateDialog(),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF10B981),
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              ),
+                              icon: const Icon(Icons.qr_code_2_rounded, size: 18),
+                              label: const Text(
+                                'عرض الشهادة الملكية الرسمية + باركود QR',
+                                style: TextStyle(fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     )
                   else if (allCompleted)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 20),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: _issuingCert ? null : _issueDiplomaCertificate,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF10B981),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 15),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (_enrollment?['capstone_passed'] != true) ...[
+                            ElevatedButton.icon(
+                              onPressed: _openDiplomaCapstoneExam,
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF6366F1),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              icon: const Icon(Icons.verified_user_rounded),
+                              label: const Text(
+                                '📝 خوض الاختبار الشامل النهائي للدبلوم (Capstone)',
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                          ],
+                          ElevatedButton.icon(
+                            onPressed: _issuingCert ? null : _issueDiplomaCertificate,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF10B981),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 15),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            ),
+                            icon: const Icon(Icons.workspace_premium_rounded),
+                            label: Text(
+                              _issuingCert ? 'جاري إصدار الشهادة...' : '🎓 إصدار شهادة الدبلوم المجمّعة الآن',
+                              style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
+                            ),
                           ),
-                          icon: const Icon(Icons.workspace_premium_rounded),
-                          label: Text(
-                            _issuingCert ? 'جاري إصدار الشهادة...' : '🎓 إصدار شهادة الدبلوم المجمّعة الآن',
-                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
-                          ),
-                        ),
+                        ],
                       ),
                     ),
                   const Text(
