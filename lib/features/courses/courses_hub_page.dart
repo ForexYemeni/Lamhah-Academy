@@ -111,7 +111,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     String catName,
     String status,
   ) {
-    final title = (ic['title'] ?? '').toString();
+    final rawTitle = (ic['title'] ?? '').toString();
+    final (arTitle, enTitle) = _splitBilingualTitle(rawTitle);
     final subtitle = (ic['subtitle'] ?? '').toString();
     final priceText = _priceLabel(ic);
     final modulesCount = (ic['modules_json'] as List?)?.length ?? 0;
@@ -129,18 +130,18 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           margin: const EdgeInsets.fromLTRB(12, 48, 12, 12),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF07162B), Color(0xFF0F2A43), Color(0xFF173B5E)],
+              colors: [Color(0xFF0B1120), Color(0xFF131C33), Color(0xFF1E1B4B)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
             borderRadius: BorderRadius.circular(26),
             border: Border.all(
-              color: const Color(0xFFD4AF37),
-              width: 1.6,
+              color: const Color(0xFF06B6D4).withValues(alpha: 0.7),
+              width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: Colors.black.withValues(alpha: 0.45),
+                color: Colors.black.withValues(alpha: 0.5),
                 blurRadius: 28,
                 offset: const Offset(0, 12),
               ),
@@ -157,7 +158,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                     width: 44,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                      color: const Color(0xFF06B6D4).withValues(alpha: 0.65),
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
@@ -171,16 +172,16 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                        color: const Color(0xFF6366F1).withValues(alpha: 0.22),
                         borderRadius: BorderRadius.circular(99),
                         border: Border.all(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                          color: const Color(0xFF818CF8).withValues(alpha: 0.65),
                         ),
                       ),
                       child: Text(
                         catName,
                         style: const TextStyle(
-                          color: Color(0xFFF5D76E),
+                          color: Color(0xFFC7D2FE),
                           fontWeight: FontWeight.w800,
                           fontSize: 11.5,
                         ),
@@ -193,13 +194,15 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFD4AF37),
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF10B981), Color(0xFF06B6D4)],
+                        ),
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
                         priceText,
                         style: const TextStyle(
-                          color: Color(0xFF07162B),
+                          color: Colors.white,
                           fontWeight: FontWeight.w900,
                           fontSize: 12.5,
                         ),
@@ -209,7 +212,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                 ),
                 const SizedBox(height: 14),
                 Text(
-                  title,
+                  arTitle,
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 18,
@@ -217,12 +220,26 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                     height: 1.35,
                   ),
                 ),
+                if (enTitle.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Directionality(
+                    textDirection: TextDirection.ltr,
+                    child: Text(
+                      enTitle,
+                      style: const TextStyle(
+                        color: Color(0xFF22D3EE),
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
                 if (subtitle.isNotEmpty) ...[
                   const SizedBox(height: 8),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      color: Colors.white.withValues(alpha: 0.85),
+                    style: const TextStyle(
+                      color: Color(0xFFCBD5E1),
                       fontSize: 13,
                       height: 1.55,
                     ),
@@ -258,10 +275,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.08),
+                    color: Colors.white.withValues(alpha: 0.06),
                     borderRadius: BorderRadius.circular(16),
                     border: Border.all(
-                      color: const Color(0xFFD4AF37).withValues(alpha: 0.35),
+                      color: const Color(0xFF06B6D4).withValues(alpha: 0.35),
                     ),
                   ),
                   child: Column(
@@ -270,15 +287,15 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       const Row(
                         children: [
                           Icon(
-                            Icons.workspace_premium_rounded,
-                            color: Color(0xFFF5D76E),
+                            Icons.auto_awesome_rounded,
+                            color: Color(0xFF22D3EE),
                             size: 19,
                           ),
                           SizedBox(width: 8),
                           Text(
                             'خطوات الاشتراك وفتح الدورة',
                             style: TextStyle(
-                              color: Color(0xFFF5D76E),
+                              color: Color(0xFF22D3EE),
                               fontWeight: FontWeight.w900,
                               fontSize: 13.5,
                             ),
@@ -298,41 +315,54 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                   ),
                 ),
                 const SizedBox(height: 18),
-                ElevatedButton.icon(
-                  onPressed: () async {
-                    Navigator.pop(ctx);
-                    await Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) => InteractiveCourseCheckoutPage(
-                          course: ic,
-                          initialStatus: status,
+                Container(
+                  decoration: BoxDecoration(
+                    gradient: isPending
+                        ? null
+                        : const LinearGradient(
+                            colors: [Color(0xFF10B981), Color(0xFF06B6D4)],
+                          ),
+                    color: isPending ? const Color(0xFFFEF3C7) : null,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => InteractiveCourseCheckoutPage(
+                            course: ic,
+                            initialStatus: status,
+                          ),
                         ),
+                      );
+                      _loadInteractive();
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Colors.transparent,
+                      shadowColor: Colors.transparent,
+                      elevation: 0,
+                      foregroundColor:
+                          isPending ? const Color(0xFF92400E) : Colors.white,
+                      minimumSize: const Size(double.infinity, 48),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
                       ),
-                    );
-                    _loadInteractive();
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isPending
-                        ? const Color(0xFFFEF3C7)
-                        : const Color(0xFFD4AF37),
-                    foregroundColor: const Color(0xFF07162B),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
                     ),
-                  ),
-                  icon: Icon(
-                    isPending
-                        ? Icons.hourglass_top_rounded
-                        : Icons.receipt_long_rounded,
-                  ),
-                  label: Text(
-                    isPending
-                        ? 'طلبك قيد المراجعة — عرض تفاصيل الطلب'
-                        : 'المتابعة للاشتراك وإثبات الدفع ($priceText)',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 14,
+                    icon: Icon(
+                      isPending
+                          ? Icons.hourglass_top_rounded
+                          : Icons.receipt_long_rounded,
+                    ),
+                    label: Text(
+                      isPending
+                          ? 'طلبك قيد المراجعة — عرض تفاصيل الطلب'
+                          : 'المتابعة للاشتراك وإثبات الدفع • $priceText',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14,
+                      ),
                     ),
                   ),
                 ),
