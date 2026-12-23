@@ -29,7 +29,9 @@ class _DrugInteractionsMasteryPageState
 
   // Modules & Progress
   int _selectedModuleIndex = 0;
+  int _selectedLessonIndex = 0;
   final Set<String> _completedModules = {};
+  final Map<String, int> _lessonReviewAnswers = {};
   final Map<String, int> _quickCheckAnswers = {};
 
   // Virtual Clinical Pharmacy Simulator State
@@ -509,7 +511,13 @@ class _DrugInteractionsMasteryPageState
               ),
               const SizedBox(height: 14),
 
-              ...lessons.map((l) => Container(
+              ...lessons.asMap().entries.map((entry) {
+                final li = entry.key;
+                final l = entry.value;
+                final lKey = '${modId}_L$li';
+                final revQ = l['review_question'] as Map<String, dynamic>?;
+                final revAns = _lessonReviewAnswers[lKey];
+                return Container(
                     margin: const EdgeInsets.only(bottom: 14),
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
@@ -533,9 +541,76 @@ class _DrugInteractionsMasteryPageState
                           textColor: _navyDark,
                           bulletColor: _gold,
                         ),
+                        if (revQ != null) ...[
+                          const Divider(height: 22),
+                          const Text('📝 سؤال مراجعة نهاية الدرس:',
+                              style: TextStyle(
+                                  color: _navyBright,
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13)),
+                          const SizedBox(height: 6),
+                          Text(revQ['question'] ?? '',
+                              style: const TextStyle(
+                                  color: _navyDark,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13)),
+                          const SizedBox(height: 8),
+                          ...List.generate((revQ['options'] as List).length,
+                              (idx) {
+                            final isPicked = revAns == idx;
+                            final isCorrect = idx == revQ['correct_index'];
+                            Color bg = _surface;
+                            Color border = Colors.black12;
+                            if (revAns != null) {
+                              if (isCorrect) {
+                                bg = const Color(0xFFDCFCE7);
+                                border = Colors.green;
+                              } else if (isPicked) {
+                                bg = const Color(0xFFFEE2E2);
+                                border = Colors.redAccent;
+                              }
+                            }
+                            return InkWell(
+                              onTap: () => setState(
+                                  () => _lessonReviewAnswers[lKey] = idx),
+                              child: Container(
+                                width: double.infinity,
+                                margin: const EdgeInsets.only(bottom: 6),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: bg,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: border),
+                                ),
+                                child: Text(
+                                    (revQ['options'] as List)[idx].toString(),
+                                    style: const TextStyle(
+                                        color: _navyDark,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600)),
+                              ),
+                            );
+                          }),
+                          if (revAns != null)
+                            Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFFFBEB),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _gold),
+                              ),
+                              child: Text(
+                                  'التعليل: ${revQ['explanation'] ?? ''}',
+                                  style: const TextStyle(
+                                      color: _navyDark,
+                                      fontSize: 12,
+                                      height: 1.5)),
+                            ),
+                        ],
                       ],
                     ),
-                  )),
+                  );
+              }),
 
               if (table != null)
                 Container(
