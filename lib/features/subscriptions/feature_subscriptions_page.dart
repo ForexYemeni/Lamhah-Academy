@@ -730,8 +730,8 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
                           ),
                           const SizedBox(height: 14),
                           Builder(builder: (_) {
-                            final isSubscribed = (_access?.hasDrugSubscription ?? false) ||
-                                (_access?.hasPdfSubscription ?? false);
+                            final isSubscribed = (_access?.hasActiveDrugSub ?? false) ||
+                                (_access?.hasActivePdfSub ?? false);
                             final hasPending = _myRequests.any((r) => (r['status'] ?? '').toString() == 'pending');
                             return SizedBox(
                               width: double.infinity,
