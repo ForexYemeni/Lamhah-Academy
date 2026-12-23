@@ -111,7 +111,7 @@ class FeatureAccessService {
               .catchError((_) => <dynamic>[]),
           supabase
               .from('subscription_requests')
-              .select('id, status, plan_title, duration_days, created_at, updated_at')
+              .select('id, status, plan_title, duration_days, includes_drug_guide, includes_pdf_export, created_at')
               .eq('user_id', uid)
               .eq('status', 'approved')
               .order('created_at', ascending: false)
@@ -142,12 +142,12 @@ class FeatureAccessService {
                 days = 30;
               }
             }
-            final baseStr = (r['updated_at'] ?? r['created_at'] ?? '').toString();
+            final baseStr = (r['created_at'] ?? '').toString();
             final baseDt = DateTime.tryParse(baseStr)?.toUtc();
             if (baseDt == null || now.isBefore(baseDt.add(Duration(days: days)))) {
-              hasDrugSub = true;
-              hasPdfSub = true;
-              break;
+              if (r['includes_drug_guide'] != false) hasDrugSub = true;
+              if (r['includes_pdf_export'] != false) hasPdfSub = true;
+              if (hasDrugSub && hasPdfSub) break;
             }
           }
         }
@@ -729,22 +729,51 @@ class _SubscriptionPlansPageState extends State<SubscriptionPlansPage> {
                             ),
                           ),
                           const SizedBox(height: 14),
-                          SizedBox(
-                            width: double.infinity,
-                            child: ElevatedButton.icon(
-                              onPressed: () => _openSubscribeDialog(p),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: LamhahColors.navy,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
+                          Builder(builder: (_) {
+                            final isSubscribed = _access.hasDrugSubscription || _access.hasPdfSubscription;
+                            final hasPending = _myRequests.any((r) => (r['status'] ?? '').toString() == 'pending');
+                            return SizedBox(
+                              width: double.infinity,
+                              child: ElevatedButton.icon(
+                                onPressed: (isSubscribed || hasPending)
+                                    ? null
+                                    : () => _openSubscribeDialog(p),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: isSubscribed
+                                      ? const Color(0xFF065F46)
+                                      : hasPending
+                                          ? const Color(0xFF92400E)
+                                          : LamhahColors.navy,
+                                  disabledBackgroundColor: isSubscribed
+                                      ? const Color(0xFF065F46)
+                                      : const Color(0xFF92400E),
+                                  foregroundColor: Colors.white,
+                                  disabledForegroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(vertical: 12),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                ),
+                                icon: Icon(
+                                  isSubscribed
+                                      ? Icons.verified_rounded
+                                      : hasPending
+                                          ? Icons.hourglass_top_rounded
+                                          : Icons.workspace_premium,
+                                  color: isSubscribed
+                                      ? const Color(0xFF34D399)
+                                      : LamhahColors.gold,
+                                ),
+                                label: Text(
+                                  isSubscribed
+                                      ? 'عضويتك المميزة مفعّلة حالياً ✅'
+                                      : hasPending
+                                          ? 'طلبك قيد المراجعة — بانتظار موافقة الإدارة ⏳'
+                                          : 'اشترك الآن في هذه الباقة',
                                 ),
                               ),
-                              icon: const Icon(Icons.workspace_premium, color: LamhahColors.gold),
-                              label: const Text('اشترك الآن في هذه الباقة'),
-                            ),
-                          ),
+                            );
+                          }),
                         ],
                       ),
                     ),
