@@ -31,6 +31,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
 
   // Tab 2: Selected rhythm
   int _selectedRhythmIdx = 0;
+  final Map<String, int> _ecgLessonReviewAnswers = {};
 
   // Tab 3: Interactive Clinical Cases
   int _caseIdx = 0;
@@ -761,42 +762,176 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
         ),
         const SizedBox(height: 8),
         for (int ui = 0; ui < kEcgMasteryDeepUnits.length; ui++)
-          Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-            child: ExpansionTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFF0B1120),
-                child: Text(
-                  '${ui + 1}'.padLeft(2, '0'),
-                  style: const TextStyle(
-                    color: Color(0xFF22D3EE),
-                    fontWeight: FontWeight.w900,
-                    fontSize: 12,
+          Builder(
+            builder: (_) {
+              final unit = kEcgMasteryDeepUnits[ui];
+              final unitId = (unit['id'] ?? 'ecg${ui + 1}').toString();
+              final lessons =
+                  List<Map<String, dynamic>>.from(unit['lessons'] as List);
+              return Card(
+                margin: const EdgeInsets.only(bottom: 10),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: ExpansionTile(
+                  leading: CircleAvatar(
+                    backgroundColor: const Color(0xFF0B1120),
+                    child: Text(
+                      '${ui + 1}'.padLeft(2, '0'),
+                      style: const TextStyle(
+                        color: Color(0xFF22D3EE),
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                      ),
+                    ),
                   ),
-                ),
-              ),
-              title: Text(
-                kEcgMasteryDeepUnits[ui]['title'] ?? '',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w900,
-                  color: LamhahColors.navy,
-                  fontSize: 13.5,
-                ),
-              ),
-              subtitle: Text(
-                'المرجع: ${kEcgMasteryDeepUnits[ui]['reference'] ?? ''}',
-                style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
-              ),
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-                  child: StructuredLessonView(
-                    text: kEcgMasteryDeepUnits[ui]['body'] ?? '',
+                  title: Text(
+                    (unit['title'] ?? '').toString(),
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: LamhahColors.navy,
+                      fontSize: 13.5,
+                    ),
                   ),
+                  subtitle: Text(
+                    '${lessons.length} دروس • المرجع: ${unit['reference'] ?? ''}',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      color: Color(0xFF64748B),
+                    ),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: lessons.asMap().entries.map((entry) {
+                          final li = entry.key;
+                          final l = entry.value;
+                          final lKey = '${unitId}_L$li';
+                          final revQ =
+                              l['review_question'] as Map<String, dynamic>?;
+                          final revAns = _ecgLessonReviewAnswers[lKey];
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 12),
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFF8FAFC),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: const Color(0xFF06B6D4)
+                                    .withValues(alpha: 0.25),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (l['heading'] ?? '').toString(),
+                                  style: const TextStyle(
+                                    color: Color(0xFF0B1120),
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                StructuredLessonView(
+                                  text: (l['body'] ?? '').toString(),
+                                ),
+                                if (revQ != null) ...[
+                                  const Divider(height: 20),
+                                  const Text(
+                                    '📝 سؤال مراجعة نهاية الدرس:',
+                                    style: TextStyle(
+                                      color: Color(0xFF4F46E5),
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    (revQ['question'] ?? '').toString(),
+                                    style: const TextStyle(
+                                      color: Color(0xFF0B1120),
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 8),
+                                  ...List.generate(
+                                    (revQ['options'] as List).length,
+                                    (idx) {
+                                      final isPicked = revAns == idx;
+                                      final isCorrect =
+                                          idx == revQ['correct_index'];
+                                      Color bg = Colors.white;
+                                      Color border = Colors.black12;
+                                      if (revAns != null) {
+                                        if (isCorrect) {
+                                          bg = const Color(0xFFDCFCE7);
+                                          border = const Color(0xFF10B981);
+                                        } else if (isPicked) {
+                                          bg = const Color(0xFFFEE2E2);
+                                          border = Colors.redAccent;
+                                        }
+                                      }
+                                      return InkWell(
+                                        onTap: () => setState(
+                                          () => _ecgLessonReviewAnswers[lKey] =
+                                              idx,
+                                        ),
+                                        child: Container(
+                                          width: double.infinity,
+                                          margin:
+                                              const EdgeInsets.only(bottom: 6),
+                                          padding: const EdgeInsets.all(9),
+                                          decoration: BoxDecoration(
+                                            color: bg,
+                                            borderRadius:
+                                                BorderRadius.circular(10),
+                                            border: Border.all(color: border),
+                                          ),
+                                          child: Text(
+                                            (revQ['options'] as List)[idx]
+                                                .toString(),
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  if (revAns != null)
+                                    Container(
+                                      padding: const EdgeInsets.all(9),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFECFDF5),
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(
+                                          color: const Color(0xFF10B981),
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'التعليل: ${revQ['explanation'] ?? ''}',
+                                        style: const TextStyle(
+                                          fontSize: 11.8,
+                                          height: 1.45,
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              );
+            },
           ),
       ],
     );
