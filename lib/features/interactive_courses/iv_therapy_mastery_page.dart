@@ -20,7 +20,7 @@ class _IvTherapyMasteryPageState extends State<IvTherapyMasteryPage>
   static const _lamhahNavyDark = Color(0xFF061326);
   static const _lamhahNavy = Color(0xFF0B2242);
   static const _lamhahSapphire = Color(0xFF133B6E);
-  static const _lamhahGold = Color(0xFFD4AF37);
+  static const _lamhahGold = Color(0xFF06B6D4);
   static const _lamhahGoldLight = Color(0xFFF7DC6F);
   static const _surface = Color(0xFFF3F6FB);
 

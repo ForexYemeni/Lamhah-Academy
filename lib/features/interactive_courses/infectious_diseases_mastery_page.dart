@@ -21,7 +21,7 @@ class _InfectiousDiseasesMasteryPageState
   static const _navyDark = Color(0xFF061326);
   static const _navy = Color(0xFF0B2242);
   static const _navyBright = Color(0xFF133B6E);
-  static const _gold = Color(0xFFD4AF37);
+  static const _gold = Color(0xFF06B6D4);
   static const _goldLight = Color(0xFFF7DC6F);
   static const _surface = Color(0xFFF3F6FB);
 

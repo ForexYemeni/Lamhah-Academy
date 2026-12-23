@@ -516,7 +516,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: LamhahColors.gold, width: 1.5),
+                border: Border.all(color: Color(0xFF22D3EE), width: 1.5),
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -544,7 +544,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                       foregroundColor: Colors.white,
                       padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 13),
                     ),
-                    icon: const Icon(Icons.workspace_premium, color: LamhahColors.gold),
+                    icon: const Icon(Icons.workspace_premium, color: Color(0xFF22D3EE)),
                     label: const Text('الاشتراك وفتح الدورة الآن', style: TextStyle(fontWeight: FontWeight.w800)),
                   ),
                 ],
@@ -564,8 +564,8 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          indicatorColor: LamhahColors.gold,
-          labelColor: LamhahColors.gold,
+          indicatorColor: Color(0xFF22D3EE),
+          labelColor: Color(0xFF22D3EE),
           unselectedLabelColor: Colors.white70,
           tabs: const [
             Tab(icon: Icon(Icons.menu_book_rounded, size: 18), text: 'المنهج الشامل (7 وحدات)'),
@@ -644,7 +644,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                       decoration: BoxDecoration(
-                        color: LamhahColors.gold,
+                        color: Color(0xFF22D3EE),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: const Text(
@@ -676,14 +676,14 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           decoration: BoxDecoration(
             color: const Color(0xFF0A192F),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.7), width: 1.4),
+            border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.7), width: 1.4),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Row(
                 children: [
-                  Icon(Icons.auto_awesome_rounded, color: LamhahColors.gold, size: 18),
+                  Icon(Icons.auto_awesome_rounded, color: Color(0xFF22D3EE), size: 18),
                   SizedBox(width: 8),
                   Text(
                     'المخطط البصري لموجة تخطيط القلب (P-QRS-T)',
@@ -743,7 +743,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
             child: ExpansionTile(
               leading: const CircleAvatar(
                 backgroundColor: Color(0xFF0F2A43),
-                child: Icon(Icons.timeline_rounded, color: LamhahColors.gold, size: 18),
+                child: Icon(Icons.timeline_rounded, color: Color(0xFF22D3EE), size: 18),
               ),
               title: Text(w.$1, style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy)),
               subtitle: Text('الطبيعي: ${w.$2}', style: const TextStyle(fontSize: 12, color: Color(0xFF0F766E), fontWeight: FontWeight.w700)),
@@ -1042,7 +1042,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                 label: Text(_rhythms[i].nameAr, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                 selected: _selectedRhythmIdx == i,
                 selectedColor: LamhahColors.navy,
-                labelStyle: TextStyle(color: _selectedRhythmIdx == i ? LamhahColors.gold : LamhahColors.navy),
+                labelStyle: TextStyle(color: _selectedRhythmIdx == i ? Color(0xFF22D3EE) : LamhahColors.navy),
                 onSelected: (_) => setState(() => _selectedRhythmIdx = i),
               ),
           ],
@@ -1089,14 +1089,14 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           decoration: BoxDecoration(
             color: const Color(0xFF0A192F),
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.6)),
+            border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.6)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'بطاقة المقارنة البصرية للنظم الستة:',
-                style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w800, fontSize: 13),
+                style: TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w800, fontSize: 13),
               ),
               const SizedBox(height: 8),
               ClipRRect(
@@ -1125,11 +1125,11 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           decoration: BoxDecoration(
             gradient: const LinearGradient(colors: [Color(0xFF07162B), Color(0xFF0F2A43)]),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.7)),
+            border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.7)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.emoji_events_rounded, color: LamhahColors.gold),
+              const Icon(Icons.emoji_events_rounded, color: Color(0xFF22D3EE)),
               const SizedBox(width: 8),
               Text(
                 'الحالة ${_caseIdx + 1} من ${_cases.length}',
@@ -1138,7 +1138,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
               const Spacer(),
               Text(
                 'النقاط: $_score / ${_cases.length}',
-                style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 14),
+                style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 14),
               ),
             ],
           ),
@@ -1261,7 +1261,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
-                  icon: const Icon(Icons.arrow_forward_rounded, color: LamhahColors.gold),
+                  icon: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF22D3EE)),
                   label: Text(
                     _caseIdx + 1 < _cases.length ? 'الانتقال للحالة التالية' : 'إعادة استعراض الحالات من البداية',
                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -1304,7 +1304,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
             value: progress,
             minHeight: 8,
             backgroundColor: Colors.grey.shade300,
-            color: LamhahColors.gold,
+            color: Color(0xFF22D3EE),
           ),
         ),
         const SizedBox(height: 20),
@@ -1325,7 +1325,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                 end: Alignment.bottomLeft,
               ),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: LamhahColors.gold, width: 1.6),
+              border: Border.all(color: Color(0xFF22D3EE), width: 1.6),
               boxShadow: [
                 BoxShadow(
                   color: LamhahColors.navy.withValues(alpha: 0.2),
@@ -1340,7 +1340,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                 Text(
                   _cardFlipped ? 'الإجابة الذهبية ✨' : 'سؤال استذكار سريع (اضغط للقلب)',
                   style: TextStyle(
-                    color: _cardFlipped ? LamhahColors.navy : LamhahColors.gold,
+                    color: _cardFlipped ? LamhahColors.navy : Color(0xFF22D3EE),
                     fontWeight: FontWeight.w800,
                     fontSize: 12.5,
                   ),
@@ -1389,7 +1389,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 12),
                 ),
-                icon: Icon(mastered ? Icons.check_circle_rounded : Icons.star_border_rounded, color: LamhahColors.gold),
+                icon: Icon(mastered ? Icons.check_circle_rounded : Icons.star_border_rounded, color: Color(0xFF22D3EE)),
                 label: Text(mastered ? 'تم الإتقان ✅' : 'علّمها كمُتقَنة'),
               ),
             ),
@@ -1432,13 +1432,13 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                 end: Alignment.bottomLeft,
               ),
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: LamhahColors.gold, width: 1.6),
+              border: Border.all(color: Color(0xFF22D3EE), width: 1.6),
             ),
             child: Column(
               children: [
                 Icon(
                   passed ? Icons.workspace_premium_rounded : Icons.refresh_rounded,
-                  color: LamhahColors.gold,
+                  color: Color(0xFF22D3EE),
                   size: 62,
                 ),
                 const SizedBox(height: 12),
@@ -1450,7 +1450,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                 const SizedBox(height: 10),
                 Text(
                   '$correct / $total ($pct%)',
-                  style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 32),
+                  style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 32),
                 ),
                 const SizedBox(height: 14),
                 ElevatedButton.icon(
@@ -1461,7 +1461,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                     _examFinished = false;
                   }),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: LamhahColors.gold,
+                    backgroundColor: Color(0xFF22D3EE),
                     foregroundColor: const Color(0xFF07162B),
                     padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
                   ),
@@ -1487,18 +1487,18 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           decoration: BoxDecoration(
             color: LamhahColors.navy,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.7)),
+            border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.7)),
           ),
           child: Row(
             children: [
-              const Icon(Icons.quiz_rounded, color: LamhahColors.gold),
+              const Icon(Icons.quiz_rounded, color: Color(0xFF22D3EE)),
               const SizedBox(width: 8),
               Text(
                 'الاختبار النهائي الشامل • سؤال ${_examIdx + 1} من $total',
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13),
               ),
               const Spacer(),
-              const Text('النجاح: 80%', style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w800, fontSize: 12)),
+              const Text('النجاح: 80%', style: TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w800, fontSize: 12)),
             ],
           ),
         ),
@@ -1604,7 +1604,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
                     foregroundColor: Colors.white,
                     padding: const EdgeInsets.symmetric(vertical: 13),
                   ),
-                  icon: const Icon(Icons.arrow_forward_rounded, color: LamhahColors.gold),
+                  icon: const Icon(Icons.arrow_forward_rounded, color: Color(0xFF22D3EE)),
                   label: Text(
                     _examIdx + 1 < total ? 'السؤال التالي' : 'عرض النتيجة النهائية للاختبار',
                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -1884,14 +1884,14 @@ class _AdminInteractiveCoursesPageState extends State<AdminInteractiveCoursesPag
                       end: Alignment.bottomLeft,
                     ),
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.78), width: 1.5),
+                    border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.78), width: 1.5),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const Icon(Icons.monitor_heart_rounded, color: LamhahColors.gold, size: 28),
+                          const Icon(Icons.monitor_heart_rounded, color: Color(0xFF22D3EE), size: 28),
                           const SizedBox(width: 10),
                           const Expanded(
                             child: Text(
@@ -1903,7 +1903,7 @@ class _AdminInteractiveCoursesPageState extends State<AdminInteractiveCoursesPag
                             const SizedBox(
                               width: 18,
                               height: 18,
-                              child: CircularProgressIndicator(strokeWidth: 2, color: LamhahColors.gold),
+                              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF22D3EE)),
                             ),
                         ],
                       ),
@@ -1931,7 +1931,7 @@ class _AdminInteractiveCoursesPageState extends State<AdminInteractiveCoursesPag
                       SwitchListTile(
                         title: const Text('جعل الدورات التفاعلية مدفوعة (باقات VIP)', style: TextStyle(fontWeight: FontWeight.w800)),
                         subtitle: const Text('عند التفعيل يتطلب فتحها اشتراكاً فعالاً أو فترة تجربة/اشتراك في النظام الآخر.'),
-                        activeThumbColor: LamhahColors.gold,
+                        activeThumbColor: Color(0xFF22D3EE),
                         value: _paid,
                         onChanged: (v) => _save(paid: v),
                       ),
@@ -1949,7 +1949,7 @@ class _AdminInteractiveCoursesPageState extends State<AdminInteractiveCoursesPag
                     padding: const EdgeInsets.symmetric(vertical: 14),
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                   ),
-                  icon: const Icon(Icons.play_circle_filled_rounded, color: LamhahColors.gold),
+                  icon: const Icon(Icons.play_circle_filled_rounded, color: Color(0xFF22D3EE)),
                   label: const Text('معاينة الدورة #1: إتقان تخطيط القلب (ECG Mastery)', style: TextStyle(fontWeight: FontWeight.w800)),
                 ),
               ],
