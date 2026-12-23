@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 /// Displays clinical lesson text as modern luxury structured cards & items,
@@ -23,6 +24,32 @@ class StructuredLessonView extends StatefulWidget {
 
 class _StructuredLessonViewState extends State<StructuredLessonView> {
   double _fontDelta = 0.0;
+  Timer? _readTimer;
+  int _readSeconds = 0;
+  bool _lessonVerified = false;
+  static const int _minReadSeconds = 30;
+
+  @override
+  void initState() {
+    super.initState();
+    _readTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      if (_readSeconds < _minReadSeconds) {
+        setState(() => _readSeconds++);
+      } else {
+        t.cancel();
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _readTimer?.cancel();
+    super.dispose();
+  }
   bool _darkRead = false;
 
   List<String> _splitLines(String raw) {
@@ -214,6 +241,60 @@ class _StructuredLessonViewState extends State<StructuredLessonView> {
               ),
             );
           }),
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: _lessonVerified
+                  ? const Color(0xFF064E3B).withValues(alpha: _darkRead ? 0.45 : 0.12)
+                  : (_darkRead ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: _lessonVerified
+                    ? const Color(0xFF10B981)
+                    : const Color(0xFF06B6D4).withValues(alpha: 0.45),
+              ),
+            ),
+            child: Row(
+              children: [
+                Icon(
+                  _lessonVerified
+                      ? Icons.verified_rounded
+                      : Icons.menu_book_rounded,
+                  color: _lessonVerified
+                      ? const Color(0xFF10B981)
+                      : const Color(0xFF06B6D4),
+                  size: 20,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    _lessonVerified
+                        ? '✅ تم توثيق قراءة وإتمام هذا الدرس بنجاح'
+                        : (_readSeconds < _minReadSeconds
+                            ? '⏱ قراءة نشطة: متبقي ${_minReadSeconds - _readSeconds} ثانية لتوثيق إتمام الدرس'
+                            : 'اكتمل وقت القراءة النشطة — اضغط لتوثيق إتمام الدرس'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: _darkRead ? Colors.white : const Color(0xFF0F172A),
+                    ),
+                  ),
+                ),
+                if (!_lessonVerified && _readSeconds >= _minReadSeconds)
+                  ElevatedButton(
+                    onPressed: () => setState(() => _lessonVerified = true),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      minimumSize: Size.zero,
+                    ),
+                    child: const Text('توثيق ✅', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900)),
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

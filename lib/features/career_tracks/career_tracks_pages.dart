@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
+import '../../core/web_download.dart';
+import '../certificates/certificate_pdf.dart' as cert_pdf;
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_exam_widget.dart';
 import '../interactive_courses/anesthesia_pharmacology_mastery_page.dart';
@@ -695,6 +697,49 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                   style: const TextStyle(color: Color(0xFF22D3EE), fontWeight: FontWeight.w900, fontSize: 13),
                 ),
                 const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () async {
+                      try {
+                        final bytes = await cert_pdf.buildCertificatePdf(
+                          academyName: 'أكاديمية لمحة الطبية',
+                          studentName: (_diplomaCert!['student_name'] ?? 'طالب أكاديمية لمحة').toString(),
+                          courseTitle: (_diplomaCert!['track_title'] ?? 'دبلوم تخصصي معتمد').toString(),
+                          certificateNumber: code,
+                          verificationCode: code,
+                          issuedAtAr: (_diplomaCert!['issued_at'] ?? '').toString().split('T').first,
+                          signatoryName: 'إدارة أكاديمية لمحة الطبية',
+                          signatoryRole: 'المدير العام',
+                          creditHours: (_diplomaCert!['hours_count'] as num?)?.toDouble(),
+                        );
+                        await webDownloadBytes(bytes, 'lamhah-diploma-$code.pdf');
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            const SnackBar(content: Text('📄 تم تحميل شهادة الدبلوم PDF بنجاح!')),
+                          );
+                        }
+                      } catch (e) {
+                        if (ctx.mounted) {
+                          ScaffoldMessenger.of(ctx).showSnackBar(
+                            SnackBar(content: Text('تعذر توليد PDF: $e')),
+                          );
+                        }
+                      }
+                    },
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: const Color(0xFF10B981),
+                      foregroundColor: Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                    ),
+                    icon: const Icon(Icons.picture_as_pdf_rounded, size: 18),
+                    label: const Text(
+                      '📄 تحميل الشهادة PDF للطباعة',
+                      style: TextStyle(fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 8),
                 Row(
                   children: [
                     Expanded(
