@@ -1,0 +1,35 @@
+{
+  "name": "أكاديمية لمحة الطبية — Lamhah Academy",
+  "short_name": "أكاديمية لمحة",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#061326",
+  "theme_color": "#061326",
+  "description": "منصة أكاديمية لمحة للتعليم الطبي والتمريضي التفاعلي والمحاكاة السريرية الحية.",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": [
+    {
+      "src": "icons/Icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "icons/Icon-maskable-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "icons/Icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
