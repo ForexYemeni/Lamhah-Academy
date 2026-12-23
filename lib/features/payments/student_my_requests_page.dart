@@ -9,6 +9,8 @@ class StudentMyRequestsPage extends StatefulWidget {
 }
 
 class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
+  static final Map<String, List<_UnifiedRequest>> _requestsCache = {};
+
   bool _loading = true;
   String _filter = 'all'; // all | pending | approved | rejected
   List<_UnifiedRequest> _requests = [];
@@ -16,7 +18,13 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
   @override
   void initState() {
     super.initState();
-    _loadAllRequests();
+    final uid = supabase.auth.currentUser?.id;
+    final cached = uid != null ? _requestsCache[uid] : null;
+    if (cached != null) {
+      _requests = List<_UnifiedRequest>.from(cached);
+      _loading = false;
+    }
+    _loadAllRequests(silent: cached != null);
   }
 
   String _normalizeStatus(String raw) {
@@ -43,8 +51,8 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
     }
   }
 
-  Future<void> _loadAllRequests() async {
-    setState(() => _loading = true);
+  Future<void> _loadAllRequests({bool silent = false}) async {
+    if (!silent && mounted) setState(() => _loading = true);
     final uid = supabase.auth.currentUser?.id;
     if (uid == null) {
       if (mounted) setState(() => _loading = false);
@@ -197,6 +205,7 @@ class _StudentMyRequestsPageState extends State<StudentMyRequestsPage> {
     ]);
 
     all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    _requestsCache[uid] = all;
 
     if (!mounted) return;
     setState(() {

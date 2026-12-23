@@ -19,6 +19,8 @@ class LibraryPage extends StatefulWidget {
 }
 
 class _LibraryPageState extends State<LibraryPage> {
+  static final Map<String, Map<String, dynamic>> _libraryCache = {};
+
   bool loading = true;
   List<Map<String, dynamic>> items = [];
   List<Map<String, dynamic>> categories = [];
@@ -27,28 +29,41 @@ class _LibraryPageState extends State<LibraryPage> {
   String searchQuery = '';
   bool isAdmin = false;
 
+  String _cacheKey() =>
+      '${supabase.auth.currentUser?.id ?? 'guest'}:${selectedCategoryId ?? 'all'}';
+
   @override
   void initState() {
     super.initState();
-    loadLibrary();
+    final cached = _libraryCache[_cacheKey()];
+    if (cached != null) {
+      items = List<Map<String, dynamic>>.from(cached['items'] as List);
+      categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+      myPurchases = Set<String>.from(cached['purchases'] as Set);
+      isAdmin = cached['isAdmin'] == true;
+      loading = false;
+    }
+    loadLibrary(silent: cached != null);
   }
 
-  Future<void> loadLibrary() async {
-    setState(() => loading = true);
+  Future<void> loadLibrary({bool silent = false}) async {
+    final key = _cacheKey();
+    final cached = _libraryCache[key];
+    if (!silent && cached != null && mounted) {
+      setState(() {
+        items = List<Map<String, dynamic>>.from(cached['items'] as List);
+        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+        myPurchases = Set<String>.from(cached['purchases'] as Set);
+        isAdmin = cached['isAdmin'] == true;
+        loading = false;
+      });
+      silent = true;
+    } else if (!silent && mounted) {
+      setState(() => loading = true);
+    }
+
     try {
       final uid = supabase.auth.currentUser?.id;
-      final prof = uid != null
-          ? await supabase.from('profiles').select('role').eq('id', uid).maybeSingle()
-          : null;
-      isAdmin = prof?['role'] == 'admin';
-
-      final catRows = await supabase
-          .from('library_categories')
-          .select('id, name')
-          .eq('is_active', true)
-          .order('sort_order');
-      categories = List<Map<String, dynamic>>.from(catRows);
-
       var query = supabase
           .from('library_items')
           .select('*, library_categories(name)')
@@ -56,24 +71,51 @@ class _LibraryPageState extends State<LibraryPage> {
       if (selectedCategoryId != null) {
         query = query.eq('category_id', selectedCategoryId!);
       }
-      final rows = await query.order('created_at', ascending: false);
-      final list = List<Map<String, dynamic>>.from(rows);
 
-      final purchases = <String>{};
-      if (uid != null && list.isNotEmpty) {
-        try {
-          final pRows = await supabase
-              .from('library_purchases')
-              .select('item_id')
-              .eq('user_id', uid)
-              .eq('status', 'paid')
-              .inFilter('item_id', list.map((i) => i['id'].toString()).toList());
-          purchases.addAll((pRows as List).map((e) => e['item_id'].toString()));
-        } catch (_) {}
-      }
+      final results = await Future.wait<dynamic>([
+        uid != null
+            ? supabase
+                .from('profiles')
+                .select('role')
+                .eq('id', uid)
+                .maybeSingle()
+                .catchError((_) => null)
+            : Future.value(null),
+        supabase
+            .from('library_categories')
+            .select('id, name')
+            .eq('is_active', true)
+            .order('sort_order'),
+        query.order('created_at', ascending: false),
+        uid != null
+            ? supabase
+                .from('library_purchases')
+                .select('item_id')
+                .eq('user_id', uid)
+                .eq('status', 'paid')
+                .catchError((_) => <dynamic>[])
+            : Future.value(<dynamic>[]),
+      ]);
+
+      final prof = results[0] as Map<String, dynamic>?;
+      final adminFlag = prof?['role'] == 'admin';
+      final cats = List<Map<String, dynamic>>.from(results[1] as List);
+      final list = List<Map<String, dynamic>>.from(results[2] as List);
+      final purchases = <String>{
+        for (final e in (results[3] as List)) e['item_id'].toString(),
+      };
+
+      _libraryCache[key] = {
+        'items': list,
+        'categories': cats,
+        'purchases': purchases,
+        'isAdmin': adminFlag,
+      };
 
       if (!mounted) return;
       setState(() {
+        isAdmin = adminFlag;
+        categories = cats;
         items = list;
         myPurchases = purchases;
         loading = false;
