@@ -111,7 +111,7 @@ const List<Map<String, dynamic>> kEcgMasteryDeepUnits = [
     'lessons': [
       {
         'heading': 'الدرس 3.1: الرجفان والرفرفة الأذينية (AFib & Atrial Flutter) — التحليل، منع الجلطات، والتحكم في النبض والنظم',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تمييز الرجفان الأذيني (AFib) عن الرفرفة الأذينية (Atrial Flutter) بدقة على تخطيط 12 قطب، (2) تطبيق مقياسي CHA₂DS₂-VASc و HAS-BLED لاختيار مضاد التخثر الفموي (DOAC vs Warfarin)، و(3) التفريق بين التحكم في المعدل (Rate Control) والتحكم في النظم (Rhythm Control) وتحديد متى يكون تقويم النظم الكهربائي الفوري (Synchronized Cardioversion) واجباً.
 
 【2) الفسيولوجيا والآلية المرضية (Pathophysiology)】
@@ -138,7 +138,7 @@ const List<Map<String, dynamic>> kEcgMasteryDeepUnits = [
 • لؤلؤة: تعامل مع Atrial Flutter في منع التخثر بنفس مقياس CHA₂DS₂-VASc تماماً مثل AFib!
 
 【8) المراجع العلمية】
-ACC/AHA/ACCP/HRS 2023 Guideline for the Diagnosis and Management of Atrial Fibrillation; ESC 2024 AFib Guidelines.',
+ACC/AHA/ACCP/HRS 2023 Guideline for the Diagnosis and Management of Atrial Fibrillation; ESC 2024 AFib Guidelines.''',
         'review_question': {
           'question': 'مريض عمره 62 عاماً حضر بقسم الطوارئ بتسرع قلب منتظم بمركب QRS ضيق ومعدل 150 نبضة/دقيقة بالضبط مع موجات أسنان منشار في الأقطاب السفلية (II, III, aVF). ما هو التشخيص الأرجح؟',
           'options': [
@@ -153,7 +153,7 @@ ACC/AHA/ACCP/HRS 2023 Guideline for the Diagnosis and Management of Atrial Fibri
       },
       {
         'heading': 'الدرس 3.2: تسرع القلب فوق البطيني (SVT — AVNRT/AVRT) ومتلازمة WPW — البروتوكول الإسعافي والخطر القاتل',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تشخيص تسرع القلب فوق البطيني المنتظم (SVT) وتطبيق خوارزمية ACLS المتدرجة (Modified Valsalva → Adenosine → Cardioversion)، (2) التعرف على علامات متلازمة وولف باركنسون وايت (WPW) على تخطيط الراحة (Short PR + Delta Wave)، و(3) تجنب الفخ القاتل لإعطاء حاصرات العقدة AV في Pre-excited AFib.
 
 【2) الفسيولوجيا والآلية المرضية】
@@ -177,7 +177,7 @@ ACC/AHA/ACCP/HRS 2023 Guideline for the Diagnosis and Management of Atrial Fibri
 شاب عمره 24 عاماً حضر بخفقان مفاجئ ومعدل 190/دقيقة، منتظم، QRS ضيق، ضغطه 118/75. تم عمل Modified Valsalva دون استجابة، فأُعطي Adenosine 6 mg IV Rapid Push مع 20 ml Saline فظهر توقف مؤقت لثانيتين ثم عاد لنظم جيبي طبيعي 78/دقيقة. بعد عودة النظم الجيبي ظهرت PR = 100 ms مع Delta wave في V3–V6 ← التشخيص: WPW Syndrome ويُحوّل لطبيب كهرباء القلب لعمل قسطرة كي (Catheter Ablation) لحزمة Kent.
 
 【6) المراجع العلمية】
-AHA 2020–2025 ACLS Guidelines (Adult Tachycardia with a Pulse Algorithm); ESC 2019 SVT Guidelines.',
+AHA 2020–2025 ACLS Guidelines (Adult Tachycardia with a Pulse Algorithm); ESC 2019 SVT Guidelines.''',
         'review_question': {
           'question': 'شاب معروف بإصابته بمتلازمة WPW حضر للطوارئ بتسرع قلب غير منتظم تماماً بمعدل 220/دقيقة ومركبات QRS عريضة متفاوتة الشكل (Pre-excited AFib). أي دواء مما يلي يُعد ممنوعاً قطعياً لأنه قد يُحوّله فوراً إلى رجفان بطيني (VF)؟',
           'options': [
@@ -192,7 +192,7 @@ AHA 2020–2025 ACLS Guidelines (Adult Tachycardia with a Pulse Algorithm); ESC 
       },
       {
         'heading': 'الدرس 3.3: تسرع القلب البطيني (VT)، الرجفان البطيني (VF)، و Torsades de Pointes — معايير Brugada وبروتوكول ACLS',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تطبيق القاعدة الذهبية لتسرع القلب عريض المركب (Wide Complex Tachycardia = VT حتى يثبت العكس)، (2) استخدام معايير Brugada و AV Dissociation لتمييز VT عن SVT مع Aberrancy، و(3) إدارة Monomorphic VT و Polymorphic VT (Torsades de Pointes) و VF وفق بروتوكول ACLS.
 
 【2) القاعدة الذهبية في الطوارئ】
@@ -220,7 +220,7 @@ AHA 2020–2025 ACLS Guidelines (Adult Tachycardia with a Pulse Algorithm); ESC 
 مريضة عمرها 58 عاماً تتناول Levofloxacin و Haloperidol، سقطت مغشياً عليها في القسم؛ أظهر المونيتور موجات QRS عريضة تلتف صعوداً وهبوطاً حول خط الأساس، وكانت مستجيبة جزئياً ولديها نبض ضعيف. الإجراء: Torsades de Pointes ← إعطاء Magnesium Sulfate 2 g IV فوراً، إيقاف الدواءين المسببين، تصحيح البوتاسيوم والمغنيسيوم، والاستعداد للصدمة الكهربائية إذا فقدت النبض.
 
 【6) المراجع العلمية】
-AHA 2020–2025 ACLS Guidelines; Brugada P et al. Circulation 1991; ESC 2022 Ventricular Arrhythmias Guidelines.',
+AHA 2020–2025 ACLS Guidelines; Brugada P et al. Circulation 1991; ESC 2022 Ventricular Arrhythmias Guidelines.''',
         'review_question': {
           'question': 'مريض يتناول دواءً مطيلاً لفترة QT (QTc = 540 ms) دخل في نوبة تسرع قلبي بطيني متعدد الأشكال يلتف حول خط الأساس (Torsades de Pointes) مع وجود نبض. ما هو الدواء الإسعافي الأول؟',
           'options': [
@@ -242,7 +242,7 @@ AHA 2020–2025 ACLS Guidelines; Brugada P et al. Circulation 1991; ESC 2022 Ven
     'lessons': [
       {
         'heading': 'الدرس 4.1: إحصار AV من الدرجة الأولى والثانية (Mobitz I Wenckebach vs Mobitz II) — التفريق الحرج وموقع الإحصار',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تشخيص إحصار AV من الدرجة الأولى (1st Degree AV Block) وتمييزه كحالة حميدة غالباً، (2) التفريق الدقيق بين Mobitz Type I (Wenckebach) و Mobitz Type II على التخطيط، و(3) فهم لماذا يُعد Mobitz II حالة طارئة تستدعي منظم ضربات قلب دائم (Permanent Pacemaker) حتى دون أعراض.
 
 【2) الفسيولوجيا وموقع الإحصار (السر وراء الخطورة)】
@@ -262,7 +262,7 @@ AHA 2020–2025 ACLS Guidelines; Brugada P et al. Circulation 1991; ESC 2022 Ven
 مريض عمره 71 عاماً حضر بدوار عابر؛ أظهر التخطيط فترة PR ثابتة = 180 ms في ثلاث ضربات متتالية ثم موجة P وحيدة لم يتبعها QRS، مع QRS عريض = 140 ms. التشخيص: Mobitz Type II AV Block ← وضع لصقات Pacing احتياطياً، إيقاف Bisoprolol، وتنسيق تركيب Permanent Pacemaker عاجلاً.
 
 【6) المراجع العلمية】
-ACC/AHA/HRS 2018 Bradycardia and Cardiac Conduction Delay Guideline; AHA ACLS Bradycardia Algorithm.',
+ACC/AHA/HRS 2018 Bradycardia and Cardiac Conduction Delay Guideline; AHA ACLS Bradycardia Algorithm.''',
         'review_question': {
           'question': 'على شريط تخطيط القلب، تلاحظ أن فترة PR ثابتة تماماً (160 ms) في ثلاث ضربات متتالية، ثم تسقط موجة P فجأة دون مركب QRS، وتعود PR = 160 ms في الضربة التالية. ما هو التشخيص وما أهميته السريرية؟',
           'options': [
@@ -277,7 +277,7 @@ ACC/AHA/HRS 2018 Bradycardia and Cardiac Conduction Delay Guideline; AHA ACLS Br
       },
       {
         'heading': 'الدرس 4.2: الإحصار القلبي الكامل (3rd Degree Complete Heart Block) — التفكك الأذيني البطيني وبروتوكول ACLS للبطء الحرج',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تشخيص الإحصار القلبي الكامل (3rd Degree CHB) عبر قاعدة «الأذينان والبطينان يسيران في عالمين منفصلين»، (2) التمييز بين إيقاع الهروب الوصلي (Junctional Escape) والبطيني (Ventricular Escape)، و(3) تطبيق خوارزمية ACLS لبطء القلب العرضي (Atropine vs Transcutaneous Pacing vs Dopamine/Epinephrine).
 
 【2) الفسيولوجيا والآلية المرضية】
@@ -307,7 +307,7 @@ ACC/AHA/HRS 2018 Bradycardia and Cardiac Conduction Delay Guideline; AHA ACLS Br
 مريض عمره 76 عاماً حضر بإغماء مفاجئ، ضغطه 74/45 mmHg، نبضه 32/دقيقة. أظهر التخطيط موجات P منتظمة بمعدل 84/دقيقة ومركبات QRS عريضة منتظمة بمعدل 32/دقيقة دون أي علاقة بينهما. التشخيص: 3rd Degree CHB with Ventricular Escape. الإجراء: بدء Transcutaneous Pacing فوراً مع تأكيد الـ Capture الميكانيكي (تحسن الضغط إلى 115/70)، استبعاد الجلطة وفرط البوتاسيوم، وتحويله لتركيب Pacemaker.
 
 【7) المراجع العلمية】
-AHA 2020–2025 ACLS Bradycardia Algorithm; ACC/AHA/HRS 2018 Bradycardia Guideline.',
+AHA 2020–2025 ACLS Bradycardia Algorithm; ACC/AHA/HRS 2018 Bradycardia Guideline.''',
         'review_question': {
           'question': 'مريض في حالة صدمة (ضغط 70/40) لديه إحصار قلبي كامل (3rd Degree CHB) مع مركبات QRS عريضة بمعدل 30/دقيقة. ما هو الإجراء الأكثر فاعلية وأولوية وعدم تأخير؟',
           'options': [
@@ -322,7 +322,7 @@ AHA 2020–2025 ACLS Bradycardia Algorithm; ACC/AHA/HRS 2018 Bradycardia Guideli
       },
       {
         'heading': 'الدرس 4.3: حصر الحزمة اليمنى واليسرى (RBBB & LBBB) ومعايير Sgarbossa المعدلة لتشخيص الجلطة فوق LBBB',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تشخيص حصر الحزمة اليمنى (RBBB) وحصر الحزمة اليسرى (LBBB) فوراً بقاعدة WiLLiaM MaRRoW، (2) فهم التغيرات الثانوية المتوقعة في موجة ST-T (Appropriate Discordance)، و(3) تطبيق معايير Sgarbossa المعدلة (Modified Sgarbossa Criteria) لاكتشاف الجلطة القلبية الحادة (OMI/STEMI) المختبئة فوق LBBB!
 
 【2) معايير التشخيص السريع (QRS ≥ 120 ms في كليهما)】
@@ -345,7 +345,7 @@ AHA 2020–2025 ACLS Bradycardia Algorithm; ACC/AHA/HRS 2018 Bradycardia Guideli
 مريض عمره 66 عاماً معروف بوجود LBBB قديم، حضر بألم صدري ضاغط منذ ساعة مع تعرق غزير. أظهر التخطيط LBBB مع ارتفاع ST بمقدار 2 mm في V5 و V6 (حيث QRS موجب — Concordant ST Elevation!). القرار: تحقق المعيار الأول لـ Sgarbossa المعدلة ← تشخيص جلطة قلبية حادة (OMI/STEMI) ← تفعيل مختبر القسطرة العاجلة (Primary PCI) فوراً دون انتظار التروبونين!
 
 【5) المراجع العلمية】
-Smith SW et al. Ann Emerg Med 2012 (Modified Sgarbossa Criteria); ESC 2023 ACS Guidelines.',
+Smith SW et al. Ann Emerg Med 2012 (Modified Sgarbossa Criteria); ESC 2023 ACS Guidelines.''',
         'review_question': {
           'question': 'مريض معروف بوجود حصر حزمة يسرى (LBBB) قديم حضر بألم صدري حاد. أي علامة على تخطيط القلب تُؤكد وجود جلطة قلبية حادة وفق معايير Sgarbossa المعدلة وتستدعي تفعيل القسطرة العاجلة؟',
           'options': [
@@ -367,7 +367,7 @@ Smith SW et al. Ann Emerg Med 2012 (Modified Sgarbossa Criteria); ESC 2023 ACS G
     'lessons': [
       {
         'heading': 'الدرس 5.1: خريطة الاحتشاء القلبي الحاد (STEMI Localization) والشرايين التاجية المسؤولة والتغيرات المتبادلة (Reciprocal Changes)',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تحديد موقع الجلطة القلبية الحادة والشريان التاجي المسدود (LAD, RCA, LCx) فوراً من الأقطاب المتجاورة، (2) استخدام التغيرات المتبادلة (Reciprocal ST Depression) لتأكيد الجلطة وتمييزها عن التهاب التامور، و(3) تطبيق بروتوكول Right-Sided ECG (V4R) في الجلطة السفلية لتجنب كارثة إعطاء Nitroglycerin في جلطة البطين الأيمن!
 
 【2) معايير STEMI وفق الإرشاد الرابع العالمي لاحتشاء عضلة القلب (4th Universal Definition / ESC 2023)】
@@ -388,7 +388,7 @@ Smith SW et al. Ann Emerg Med 2012 (Modified Sgarbossa Criteria); ESC 2023 ACS G
 مريض عمره 59 عاماً حضر بألم صدري وقيء وضغط 85/55 مع احتقان أوردة الرقبة (JVD) ورئتين صافيتين. التخطيط: ارتفاع ST 3 mm في III > II و aVF، وانخفاض متبادل في aVL، وارتفاع ST 1.5 mm في V4R. التشخيص: Inferior + RV STEMI (Proximal RCA). القرار: الامتناع التام عن Nitroglycerin، إعطاء 500 ml Normal Saline IV + Aspirin 300 mg + P2Y12 inhibitor + تفعيل القسطرة العاجلة (Door-to-Balloon < 90 دقيقة)!
 
 【6) المراجع العلمية】
-ESC 2023 ACS Guidelines; Fourth Universal Definition of Myocardial Infarction (Thygesen et al.).',
+ESC 2023 ACS Guidelines; Fourth Universal Definition of Myocardial Infarction (Thygesen et al.).''',
         'review_question': {
           'question': 'مريض لديه Inferior STEMI (ارتفاع ST في III > II و aVF) وضغطه 86/54 mmHg مع رئتين صافيتين وارتفاع ST في القطب الأيمن V4R. ما هو الدواء الممنوع إعطاؤه لأنه قد يسبب هبوط ضغط قاتل؟',
           'options': [
@@ -403,7 +403,7 @@ ESC 2023 ACS Guidelines; Fourth Universal Definition of Myocardial Infarction (T
       },
       {
         'heading': 'الدرس 5.2: مكافئات الجلطة الحادة (STEMI Equivalents / OMI) — متلازمة Wellens، نمط de Winter، والجلطة الخلفية (Posterior MI)',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من اكتشاف 4 أنماط قاتلة لا يظهر فيها ارتفاع ST كلاسيكي لكنها تعني انسداداً تاجياً حرجاً يستدعي قسطرة عاجلة: (1) متلازمة Wellens بنوعيها A و B، (2) نمط de Winter T-waves، (3) الجلطة الخلفية (Posterior MI)، و(4) ارتفاع ST في aVR (انسداد الجذع الأيسر Left Main).
 
 【2) الأنماط الأربعة القاتلة التي يجب حفظها عن ظهر قلب】
@@ -421,7 +421,7 @@ ESC 2023 ACS Guidelines; Fourth Universal Definition of Myocardial Infarction (T
    • يدل على انسداد الجذع التاجي الأيسر (**Left Main**) أو مرض 3 شرايين شديد (Triple-Vessel Disease) ← تنسيق جراحي/قسطرة عاجلة (وتجنّب تحميل P2Y12 مبكراً قبل القسطرة إذا كان المريض سيحتاج CABG عاجل!).
 
 【3) المراجع العلمية】
-ESC 2023 ACS Guidelines; de Winter RJ et al. NEJM 2008; Rhinehardt J et al. Am J Emerg Med 2002 (Wellens).',
+ESC 2023 ACS Guidelines; de Winter RJ et al. NEJM 2008; Rhinehardt J et al. Am J Emerg Med 2002 (Wellens).''',
         'review_question': {
           'question': 'مريض عمره 54 عاماً حضر للطوارئ بعد نوبة ألم صدري ضاغط زالت الآن تماماً. أظهر التخطيط موجات T ثنائية الطور (Biphasic) في V2–V3 مع تروبونين طبيعي مبدئياً. ما هو الإجراء الممنوع قطعياً وما هو التشخيص؟',
           'options': [
@@ -436,7 +436,7 @@ ESC 2023 ACS Guidelines; de Winter RJ et al. NEJM 2008; Rhinehardt J et al. Am J
       },
       {
         'heading': 'الدرس 5.3: التطور الزمني للجلطة القلبية (STEMI Evolution) والتفريق بين ارتفاع ST الحاد وتمدد البطين (LV Aneurysm)',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تتبع المراحل الخمس الزمنية لتطور الجلطة على التخطيط من الدقائق الأولى وحتى الأشهر اللاحقة، (2) تمييز ارتفاع ST المستمر بسبب تمدد البطين الأيسر (LV Aneurysm) عن الجلطة الحادة الجديدة، و(3) اكتشاف علامات فشل إعادة التروية بعد مذيب الجلطات (Thrombolysis).
 
 【2) المراحل الزمنية الخمس للجلطة القلبية على ECG】
@@ -450,7 +450,7 @@ ESC 2023 ACS Guidelines; de Winter RJ et al. NEJM 2008; Rhinehardt J et al. Am J
 إذا بقي ارتفاع ST موجوداً بعد > 2–4 أسابيع من جلطة أمامية قديمة مع موجات QS عميقة في V1–V4 دون ألم صدري جديد ودون تغيرات متبادلة (No Reciprocal changes) ومقارنةً بتخطيط قديم مطابق ← التشخيص: **LV Aneurysm**. *القاعدة الذهبية*: قارن دائماً بالتخطيط القديم، وأعد التخطيط كل 15 دقيقة (Serial ECGs) عند الشك!
 
 【4) المراجع العلمية】
-ESC 2023 ACS Guidelines; AHA/ACC STEMI Management Guidelines.',
+ESC 2023 ACS Guidelines; AHA/ACC STEMI Management Guidelines.''',
         'review_question': {
           'question': 'ما هي أول علامة كهربائية تظهر على تخطيط القلب خلال الدقائق الأولى (0–30 دقيقة) من انسداد الشريان التاجي الحاد قبل ارتفاع ST الكلاسيكي؟',
           'options': [
@@ -472,7 +472,7 @@ ESC 2023 ACS Guidelines; AHA/ACC STEMI Management Guidelines.',
     'lessons': [
       {
         'heading': 'الدرس 6.1: اضطرابات الشوارد القاتلة على تخطيط القلب (Hyperkalemia, Hypokalemia, Hyper/Hypocalcemia)',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) حفظ التسلسل التدرجي القاتل لفرط بوتاسيوم الدم (Hyperkalemia) وتطبيق بروتوكول الحماية الفوري بـ Calcium Gluconate، (2) تمييز نقص البوتاسيوم (Hypokalemia) بموجة U وانخفاض ST، و(3) ربط تغيرات الكالسيوم مباشرةً بفترة QT (قصر QT في فرط الكالسيوم وإطالتها في نقصه).
 
 【2) التسلسل التدرجي لفرط بوتاسيوم الدم (Hyperkalemia — القاتل الصامت!)】
@@ -490,7 +490,7 @@ ESC 2023 ACS Guidelines; AHA/ACC STEMI Management Guidelines.',
 • **Hypercalcemia**: قصر شديد في قطعة ST وفترة QTc (وتظهر أحياناً موجة Osborn/J-wave في الحالات الشديدة).
 
 【4) المراجع العلمية】
-KDIGO 2020 Dyskalemia Consensus; AHA ACLS Special Circumstances (Electrolyte Abnormalities).',
+KDIGO 2020 Dyskalemia Consensus; AHA ACLS Special Circumstances (Electrolyte Abnormalities).''',
         'review_question': {
           'question': 'مريض فشل كلوي حضر للطوارئ بضعف شديد، وأظهر تخطيط القلب اختفاء موجات P واتساعاً شديداً في QRS يتحول إلى موجة جيبية (Sine Wave). ما هو أول دواء يُعطى وريدياً فوراً لحماية القلب؟',
           'options': [
@@ -505,7 +505,7 @@ KDIGO 2020 Dyskalemia Consensus; AHA ACLS Special Circumstances (Electrolyte Abn
       },
       {
         'heading': 'الدرس 6.2: تسمم الأدوية على تخطيط القلب (Digoxin, TCA Overdose, Beta-Blocker/CCB, QT-Prolonging Drugs)',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) التمييز بين «أثر الديجوكسين» الطبيعي (Digoxin Effect) و«تسمم الديجوكسين» القاتل (Digoxin Toxicity)، (2) اكتشاف تسمم مضادات الاكتئاب ثلاثية الحلقات (TCA) بقاعدة QRS > 100 ms وعلاجه بـ Sodium Bicarbonate، و(3) حساب QTc بدقة لتجنب Torsades de Pointes الدوائي.
 
 【2) البصمات الدوائية الأربعة الحرجة】
@@ -519,7 +519,7 @@ KDIGO 2020 Dyskalemia Consensus; AHA ACLS Special Circumstances (Electrolyte Abn
    • Haloperidol, Amiodarone, Sotalol, Macrolides (Azithromycin/Clarithromycin), Fluoroquinolones (Levofloxacin/Moxifloxacin), Ondansetron بجرعات عالية، Methadone.
 
 【3) المراجع العلمية】
-Goldfrank\'s Toxicologic Emergencies (11th Ed.); AHA 2023 Cardiac Arrest in Poisoning Guidelines.',
+Goldfrank\'s Toxicologic Emergencies (11th Ed.); AHA 2023 Cardiac Arrest in Poisoning Guidelines.''',
         'review_question': {
           'question': 'شاب تناول جرعة زائدة من Amitriptyline (TCA)، أظهر التخطيط تسرعاً جيبياً بمركب QRS عريض = 148 ms وموجة R بارزة (4 mm) في القطب aVR. ما هو الترياق الإسعافي الأول؟',
           'options': [
@@ -534,7 +534,7 @@ Goldfrank\'s Toxicologic Emergencies (11th Ed.); AHA 2023 Cardiac Arrest in Pois
       },
       {
         'heading': 'الدرس 6.3: تضخم الحجرات القلبية (LVH, RVH, LAE, RAE) — معايير Sokolow-Lyon و Cornell وتمييز LVH Strain عن الإقفار',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) تطبيق معايير تضخم البطين الأيسر (LVH — Sokolow-Lyon & Cornell) وتمييز نمط الإجهاد (LVH with Strain)، (2) تشخيص تضخم البطين الأيمن (RVH)، و(3) التمييز بين تضخم الأذين الأيمن (P Pulmonale) والأيسر (P Mitrale).
 
 【2) معايير تضخم الأذينين (في القطب II و V1)】
@@ -549,7 +549,7 @@ Goldfrank\'s Toxicologic Emergencies (11th Ed.); AHA 2023 Cardiac Arrest in Pois
 • **تضخم البطين الأيمن (RVH)**: انحراف محور أيمن (RAD > +90°) + موجة R سائدة في V1 (`R/S ratio > 1`) + موجة S عميقة في V5–V6.
 
 【4) المراجع العلمية】
-AHA/ACCF/HRS Recommendations for the Standardization and Interpretation of the ECG (Part V: Hypertrophy).',
+AHA/ACCF/HRS Recommendations for the Standardization and Interpretation of the ECG (Part V: Hypertrophy).''',
         'review_question': {
           'question': 'أي مما يلي يمثل معيار Sokolow-Lyon الإيجابي لتشخيص تضخم البطين الأيسر (LVH) على تخطيط القلب؟',
           'options': [
@@ -571,7 +571,7 @@ AHA/ACCF/HRS Recommendations for the Standardization and Interpretation of the E
     'lessons': [
       {
         'heading': 'الدرس 7.1: متلازمة بروجادا (Brugada Syndrome) — النمط الأول القاتل وخطر الموت القلبي المفاجئ',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) التعرف الفوري على النمط الأول التشخيصي لمتلازمة بروجادا (Brugada Type 1 — Coved ST Elevation في V1–V2)، (2) معرفة المحفزات القاتلة (الحمى والأدوية الحاصرة لقنوات الصوديوم)، و(3) توجيه المريض للعلاج الجذري (ICD) وتجنب الأدوية الممنوعة.
 
 【2) الفسيولوجيا ومعايير التشخيص】
@@ -585,7 +585,7 @@ AHA/ACCF/HRS Recommendations for the Standardization and Interpretation of the E
 • **العلاج الجذري**: زرع جهاز صادم قلبي (ICD) للناجين من توقف القلب أو ذوي الإغماء القلبي؛ و Quinidine كخيار دوائي في حالات مختارة.
 
 【4) المراجع العلمية】
-ESC 2022 Ventricular Arrhythmias & Sudden Cardiac Death Guidelines; BrugadaDrugs.org.',
+ESC 2022 Ventricular Arrhythmias & Sudden Cardiac Death Guidelines; BrugadaDrugs.org.''',
         'review_question': {
           'question': 'شاب عمره 31 عاماً أُصيب بإغماء مفاجئ أثناء حمى (39.5°C). أظهر تخطيط القلب ارتفاع ST مقبّب (Coved) بمقدار 2.5 mm في V1 و V2 يليه موجة T مقلوبة. ما هو التشخيص الأرجح؟',
           'options': [
@@ -600,7 +600,7 @@ ESC 2022 Ventricular Arrhythmias & Sudden Cardiac Death Guidelines; BrugadaDrugs
       },
       {
         'heading': 'الدرس 7.2: الانصمام الرئوي الحاد (Pulmonary Embolism — PE) على تخطيط القلب — علامات إجهاد البطين الأيمن',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) إدراك أن أشيع علامة لـ PE على التخطيط هي «التسرع الجيبي» فقط، (2) التعرف على علامات إجهاد البطين الأيمن (RV Strain) ذات القيمة التشخيصية والإنذارية العالية، و(3) ربط التخطيط بمقياس Wells و D-dimer و CTPA.
 
 【2) علامات الانصمام الرئوي (PE) على تخطيط القلب】
@@ -613,7 +613,7 @@ ESC 2022 Ventricular Arrhythmias & Sudden Cardiac Death Guidelines; BrugadaDrugs
 مريضة عمرها 45 عاماً بعد عملية ركبة بأسبوعين، حضرت بضيق نفس مفاجئ وتشبع أكسجين 89% ونبض 122/دقيقة. أظهر التخطيط تسرعاً جيبياً مع انقلاب T في V1–V4 والقطب III ونمط S1Q3T3. الإجراء: اشتباه قوي بـ PE ← إعطاء أكسجين + بدء مضاد تخثر فوري (LMWH/UFH) + عمل CTPA عاجل (و Bedside Echo للبطين الأيمن).
 
 【4) المراجع العلمية】
-ESC 2019 Acute Pulmonary Embolism Guidelines; Kosuge M et al. Am J Cardiol.',
+ESC 2019 Acute Pulmonary Embolism Guidelines; Kosuge M et al. Am J Cardiol.''',
         'review_question': {
           'question': 'أي علامة على تخطيط القلب تُعد الأشيع في الانصمام الرئوي الحاد (PE)، وأي علامة تُشير بقوة إلى إجهاد البطين الأيمن (RV Strain)؟',
           'options': [
@@ -628,7 +628,7 @@ ESC 2019 Acute Pulmonary Embolism Guidelines; Kosuge M et al. Am J Cardiol.',
       },
       {
         'heading': 'الدرس 7.3: التهاب التامور الحاد (Acute Pericarditis) مقابل الجلطة القلبية، وعلامات الاندحاس القلبي (Cardiac Tamponade)',
-        'body': '【1) الأهداف التعليمية السريرية】
+        'body': '''【1) الأهداف التعليمية السريرية】
 بنهاية هذا الدرس يتمكن المتعلم من: (1) التفريق الدقيق بين التهاب التامور الحاد (Acute Pericarditis) والجلطة القلبية (STEMI) عبر 5 فروق حاسمة، (2) التعرف على علامات الاندحاس القلبي (Cardiac Tamponade: Low Voltage + Electrical Alternans)، و(3) تطبيق العلاج الدوائي الأول لالتهاب التامور (NSAIDs + Colchicine).
 
 【2) الفروق الخمسة الحاسمة: Pericarditis مقابل STEMI】
@@ -648,7 +648,7 @@ ESC 2019 Acute Pulmonary Embolism Guidelines; Kosuge M et al. Am J Cardiol.',
 • **NSAID بجرعة عالية** (Ibuprofen 600 mg كل 8 ساعات أو Aspirin) + **Colchicine** (0.5 mg مرة أو مرتين يومياً لـ 3 أشهر — يخفض الانتكاس للنصف!) + PPI لحماية المعدة. وتجنّب الكورتيزون كخط أول لأنه يرفع خطر الانتكاس!
 
 【5) المراجع العلمية】
-ESC Guidelines for the Diagnosis and Management of Pericardial Diseases.',
+ESC Guidelines for the Diagnosis and Management of Pericardial Diseases.''',
         'review_question': {
           'question': 'مريض عمره 38 عاماً حضر بهبوط ضغط شديد (78/50) واحتقان أوردة الرقبة وخفوت أصوات القلب. أظهر تخطيط القلب تسرعاً جيبياً مع انخفاض فولتية QRS وتناوباً في ارتفاع QRS من ضربة لأخرى (Electrical Alternans). ما هو التشخيص والإجراء المنقذ للحياة؟',
           'options': [
