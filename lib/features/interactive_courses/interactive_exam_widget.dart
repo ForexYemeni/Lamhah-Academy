@@ -11,12 +11,14 @@ class InteractiveExamWidget extends StatefulWidget {
   final Map<String, dynamic> course;
   final List<Map<String, dynamic>> exam;
   final String certificateNote;
+  final void Function(int scorePct)? onExamPassed;
 
   const InteractiveExamWidget({
     super.key,
     required this.course,
     required this.exam,
     this.certificateNote = 'أكاديمية لمحة الطبية — LAMHAH ACADEMY',
+    this.onExamPassed,
   });
 
   @override
