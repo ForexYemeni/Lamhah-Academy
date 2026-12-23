@@ -59,6 +59,8 @@ class MedicalAtlasPage extends StatefulWidget {
 }
 
 class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
+  static Map<String, dynamic>? _atlasCache;
+
   bool loading = true;
   List<Map<String, dynamic>> systems = [];
   List<Map<String, dynamic>> allOrgans = [];
@@ -71,21 +73,42 @@ class _MedicalAtlasPageState extends State<MedicalAtlasPage> {
   @override
   void initState() {
     super.initState();
-    load();
+    if (_atlasCache != null) {
+      systems = List<Map<String, dynamic>>.from(_atlasCache!['systems'] as List);
+      allOrgans = List<Map<String, dynamic>>.from(_atlasCache!['organs'] as List);
+      organCounts = Map<String, int>.from(_atlasCache!['counts'] as Map);
+      loading = false;
+    }
+    load(silent: _atlasCache != null);
   }
 
-  Future<void> load() async {
-    setState(() => loading = true);
+  Future<void> load({bool silent = false}) async {
+    if (!silent && mounted) setState(() => loading = true);
     try {
-      final sysRows = await supabase.from('atlas_systems').select('id, slug, name_ar, name_en, description, icon').eq('is_active', true).order('sort_order');
-      final sysList = List<Map<String, dynamic>>.from(sysRows);
-      final orgRows = await supabase.from('atlas_organs').select('*').eq('is_active', true).order('sort_order');
-      final orgList = List<Map<String, dynamic>>.from(orgRows);
+      final results = await Future.wait<dynamic>([
+        supabase
+            .from('atlas_systems')
+            .select('id, slug, name_ar, name_en, description, icon')
+            .eq('is_active', true)
+            .order('sort_order'),
+        supabase
+            .from('atlas_organs')
+            .select('*')
+            .eq('is_active', true)
+            .order('sort_order'),
+      ]);
+      final sysList = List<Map<String, dynamic>>.from(results[0] as List);
+      final orgList = List<Map<String, dynamic>>.from(results[1] as List);
       final counts = <String, int>{};
       for (final o in orgList) {
         final sid = o['system_id'].toString();
         counts[sid] = (counts[sid] ?? 0) + 1;
       }
+      _atlasCache = {
+        'systems': sysList,
+        'organs': orgList,
+        'counts': counts,
+      };
       if (!mounted) return;
       setState(() {
         systems = sysList;

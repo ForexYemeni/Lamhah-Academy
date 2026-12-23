@@ -32,6 +32,8 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
   bool loading = true;
   List<Map<String, dynamic>> cases = [];
   List<Map<String, dynamic>> categories = [];
+  static final Map<String, Map<String, dynamic>> _casesCache = {};
+
   Map<String, Map<String, dynamic>> myAttempts = {};
   String? selectedCategory;
   String searchQuery = '';
@@ -42,59 +44,119 @@ class _MedicalCasesPageState extends State<MedicalCasesPage> {
   bool isStaff = false;
   String myRole = 'student';
 
+  String _cacheKey() =>
+      '${supabase.auth.currentUser?.id ?? 'guest'}:${selectedCategory ?? 'all'}:$difficultyFilter';
+
   @override
   void initState() {
     super.initState();
-    load();
+    final cached = _casesCache[_cacheKey()];
+    if (cached != null) {
+      categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+      cases = List<Map<String, dynamic>>.from(cached['cases'] as List);
+      myAttempts = Map<String, Map<String, dynamic>>.from(cached['attempts'] as Map);
+      myRole = (cached['myRole'] ?? 'student').toString();
+      isAdmin = cached['isAdmin'] == true;
+      isInstructor = cached['isInstructor'] == true;
+      isStaff = cached['isStaff'] == true;
+      canCreate = cached['canCreate'] == true;
+      loading = false;
+    }
+    load(silent: cached != null);
   }
 
-  Future<void> load() async {
-    setState(() => loading = true);
+  Future<void> load({bool silent = false}) async {
+    final key = _cacheKey();
+    final cached = _casesCache[key];
+    if (!silent && cached != null && mounted) {
+      setState(() {
+        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+        cases = List<Map<String, dynamic>>.from(cached['cases'] as List);
+        myAttempts = Map<String, Map<String, dynamic>>.from(cached['attempts'] as Map);
+        myRole = (cached['myRole'] ?? 'student').toString();
+        isAdmin = cached['isAdmin'] == true;
+        isInstructor = cached['isInstructor'] == true;
+        isStaff = cached['isStaff'] == true;
+        canCreate = cached['canCreate'] == true;
+        loading = false;
+      });
+      silent = true;
+    } else if (!silent && mounted) {
+      setState(() => loading = true);
+    }
+
     try {
       final uid = supabase.auth.currentUser?.id;
-      final prof = uid != null
-          ? await supabase.from('profiles').select('role,full_name').eq('id', uid).maybeSingle()
-          : null;
-      final role = prof?['role']?.toString() ?? '';
-      myRole = role;
-      isAdmin = role == 'admin' || role == 'superadmin';
-      isInstructor = role == 'instructor';
-      // Staff: check active staff_members record
-      bool staffCheck = false;
-      if (uid != null) {
-        try {
-          final sm = await supabase.from('staff_members').select('id').eq('user_id', uid).eq('is_active', true).maybeSingle();
-          staffCheck = sm != null;
-        } catch (_) { staffCheck = false; }
-      }
-      isStaff = staffCheck || role == 'staff';
-      canCreate = isAdmin || isInstructor || isStaff;
-
-      final catRows = await supabase.from('medical_case_categories').select('id, name').eq('is_active', true).order('sort_order');
       var q = supabase.from('medical_cases').select('*').eq('status', 'published');
       final selectedSpec = selectedCategory;
       if (selectedSpec != null) q = q.eq('specialty', selectedSpec);
       if (difficultyFilter != 'all') q = q.eq('difficulty', difficultyFilter);
-      final cRows = await q.order('is_case_of_day', ascending: false).order('published_at', ascending: false).limit(100);
-      final list = List<Map<String, dynamic>>.from(cRows);
 
+      final results = await Future.wait<dynamic>([
+        uid != null
+            ? supabase
+                .from('profiles')
+                .select('role,full_name')
+                .eq('id', uid)
+                .maybeSingle()
+                .catchError((_) => null)
+            : Future.value(null),
+        uid != null
+            ? supabase
+                .from('staff_members')
+                .select('id')
+                .eq('user_id', uid)
+                .eq('is_active', true)
+                .maybeSingle()
+                .catchError((_) => null)
+            : Future.value(null),
+        supabase
+            .from('medical_case_categories')
+            .select('id, name')
+            .eq('is_active', true)
+            .order('sort_order'),
+        q.order('is_case_of_day', ascending: false)
+            .order('published_at', ascending: false)
+            .limit(100),
+        uid != null
+            ? supabase
+                .from('medical_case_attempts')
+                .select('*')
+                .eq('user_id', uid)
+                .catchError((_) => <dynamic>[])
+            : Future.value(<dynamic>[]),
+      ]);
+
+      final prof = results[0] as Map<String, dynamic>?;
+      final sm = results[1];
+      final role = prof?['role']?.toString() ?? '';
+      myRole = role;
+      isAdmin = role == 'admin' || role == 'superadmin';
+      isInstructor = role == 'instructor';
+      isStaff = sm != null || role == 'staff';
+      canCreate = isAdmin || isInstructor || isStaff;
+
+      final cats = List<Map<String, dynamic>>.from(results[2] as List);
+      final list = List<Map<String, dynamic>>.from(results[3] as List);
       final attempts = <String, Map<String, dynamic>>{};
-      if (uid != null && list.isNotEmpty) {
-        try {
-          final aRows = await supabase
-              .from('medical_case_attempts')
-              .select('*')
-              .eq('user_id', uid)
-              .inFilter('case_id', list.map((c) => c['id'].toString()).toList());
-          for (final a in (aRows as List)) {
-            attempts[a['case_id'].toString()] = a;
-          }
-        } catch (_) {}
+      for (final a in List<Map<String, dynamic>>.from(results[4] as List)) {
+        attempts[a['case_id'].toString()] = a;
       }
+
+      _casesCache[key] = {
+        'categories': cats,
+        'cases': list,
+        'attempts': attempts,
+        'myRole': myRole,
+        'isAdmin': isAdmin,
+        'isInstructor': isInstructor,
+        'isStaff': isStaff,
+        'canCreate': canCreate,
+      };
 
       if (!mounted) return;
       setState(() {
-        categories = List<Map<String, dynamic>>.from(catRows);
+        categories = cats;
         cases = list;
         myAttempts = attempts;
         loading = false;
