@@ -41,6 +41,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   FeatureAccessState _access = const FeatureAccessState();
   List<Map<String, dynamic>> categories = [];
   List<Map<String, dynamic>> interactiveCourses = [];
+  String _interactiveSearchQuery = '';
   Map<String, String> _enrollStatus = {};
   String? selectedInteractiveCatId;
   int selectedSimIndex = 0;
@@ -448,305 +449,512 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     );
   }
 
+  (String, String) _splitBilingualTitle(String raw) {
+    final trimmed = raw.trim();
+    final match = RegExp(r'^(.*?)\s*\(([^()]*[A-Za-z][^()]*)\)\s*$')
+        .firstMatch(trimmed);
+    if (match != null) {
+      final ar = (match.group(1) ?? '').trim();
+      final en = (match.group(2) ?? '').trim();
+      if (ar.isNotEmpty && en.isNotEmpty) return (ar, en);
+    }
+    return (trimmed, '');
+  }
+
+  (IconData, Color, Color) _courseVisualTheme(
+    String builtIn,
+    String title,
+    String catName,
+  ) {
+    final key = '$builtIn $title $catName'.toLowerCase();
+    if (key.contains('ecg') || key.contains('تخطيط القلب')) {
+      return (
+        Icons.monitor_heart_rounded,
+        const Color(0xFFFB7185),
+        const Color(0xFFF43F5E),
+      );
+    }
+    if (key.contains('drug_interaction') || key.contains('التداخلات الدوائية')) {
+      return (
+        Icons.medication_liquid_rounded,
+        const Color(0xFF2DD4BF),
+        const Color(0xFF06B6D4),
+      );
+    }
+    if (key.contains('infectious') || key.contains('المعدية')) {
+      return (
+        Icons.coronavirus_rounded,
+        const Color(0xFF34D399),
+        const Color(0xFF10B981),
+      );
+    }
+    if (key.contains('antibiotic') || key.contains('المضادات')) {
+      return (
+        Icons.vaccines_rounded,
+        const Color(0xFF38BDF8),
+        const Color(0xFF0EA5E9),
+      );
+    }
+    if (key.contains('lab') || key.contains('التحاليل')) {
+      return (
+        Icons.biotech_rounded,
+        const Color(0xFFA78BFA),
+        const Color(0xFF8B5CF6),
+      );
+    }
+    if (key.contains('er') ||
+        key.contains('icu') ||
+        key.contains('cpr') ||
+        key.contains('الطوارئ') ||
+        key.contains('العناية')) {
+      return (
+        Icons.emergency_rounded,
+        const Color(0xFFFBBF24),
+        const Color(0xFFF59E0B),
+      );
+    }
+    if (key.contains('anesthesia') || key.contains('التخدير')) {
+      return (
+        Icons.air_rounded,
+        const Color(0xFF818CF8),
+        const Color(0xFF6366F1),
+      );
+    }
+    if (key.contains('midwifery') || key.contains('القبالة')) {
+      return (
+        Icons.pregnant_woman_rounded,
+        const Color(0xFFF472B6),
+        const Color(0xFFEC4899),
+      );
+    }
+    return (
+      Icons.auto_awesome_rounded,
+      const Color(0xFF22D3EE),
+      const Color(0xFF6366F1),
+    );
+  }
+
   Widget _buildInteractiveTab() {
     if (loadingInteractive) {
       return const Center(
-        child: CircularProgressIndicator(color: LamhahColors.navy),
+        child: CircularProgressIndicator(color: Color(0xFF06B6D4)),
       );
     }
-    final filtered = selectedInteractiveCatId == null
-        ? interactiveCourses
-        : interactiveCourses
-            .where(
-              (c) => c['category_id']?.toString() == selectedInteractiveCatId,
-            )
-            .toList();
+    final q = _interactiveSearchQuery.trim().toLowerCase();
+    final filtered = interactiveCourses.where((c) {
+      final catOk = selectedInteractiveCatId == null ||
+          c['category_id']?.toString() == selectedInteractiveCatId;
+      if (!catOk) return false;
+      if (q.isEmpty) return true;
+      final t = (c['title'] ?? '').toString().toLowerCase();
+      final s = (c['subtitle'] ?? '').toString().toLowerCase();
+      return t.contains(q) || s.contains(q);
+    }).toList();
 
-    return Column(
-      children: [
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-          decoration: BoxDecoration(
-            color: LamhahColors.scaffoldBg,
-            border: Border(
-              bottom: BorderSide(
-                color: LamhahColors.navy.withValues(alpha: 0.08),
-              ),
-            ),
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _specialtyPill(
-                  label: 'الكل (${interactiveCourses.length})',
-                  selected: selectedInteractiveCatId == null,
-                  onTap: () => setState(() => selectedInteractiveCatId = null),
+    return Container(
+      color: const Color(0xFFF1F5F9),
+      child: Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
                 ),
-                ...categories.map((cat) {
-                  final cid = cat['id'].toString();
-                  final count = interactiveCourses
-                      .where((c) => c['category_id']?.toString() == cid)
-                      .length;
-                  if (count == 0) return const SizedBox.shrink();
-                  return _specialtyPill(
-                    label: '${cat['name']} ($count)',
-                    selected: selectedInteractiveCatId == cid,
-                    onTap: () => setState(() => selectedInteractiveCatId = cid),
-                  );
-                }),
+              ],
+            ),
+            child: Column(
+              children: [
+                Container(
+                  height: 44,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                    ),
+                  ),
+                  child: TextField(
+                    onChanged: (v) =>
+                        setState(() => _interactiveSearchQuery = v),
+                    style: const TextStyle(
+                      fontSize: 13.5,
+                      color: Color(0xFF0F172A),
+                    ),
+                    decoration: const InputDecoration(
+                      hintText: 'ابحث عن دورة تفاعلية أو محاكي سريري...',
+                      hintStyle: TextStyle(
+                        fontSize: 13,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      prefixIcon: Icon(
+                        Icons.search_rounded,
+                        color: Color(0xFF6366F1),
+                        size: 20,
+                      ),
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.symmetric(vertical: 11),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 10),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      _specialtyPill(
+                        label: 'الكل (${interactiveCourses.length})',
+                        selected: selectedInteractiveCatId == null,
+                        onTap: () =>
+                            setState(() => selectedInteractiveCatId = null),
+                      ),
+                      ...categories.map((cat) {
+                        final cid = cat['id'].toString();
+                        final count = interactiveCourses
+                            .where((c) => c['category_id']?.toString() == cid)
+                            .length;
+                        if (count == 0) return const SizedBox.shrink();
+                        return _specialtyPill(
+                          label: '${cat['name']} ($count)',
+                          selected: selectedInteractiveCatId == cid,
+                          onTap: () =>
+                              setState(() => selectedInteractiveCatId = cid),
+                        );
+                      }),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        Expanded(
-          child: filtered.isEmpty
-              ? const Center(
-                  child: Text(
-                    'لا توجد دورات تفاعلية في هذا القسم حالياً',
-                    style: TextStyle(color: Colors.black54, fontSize: 14),
-                  ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
-                  itemCount: filtered.length,
-                  itemBuilder: (_, idx) {
-                    final ic = filtered[idx];
-                    final cid = (ic['id'] ?? '').toString();
-                    final title = (ic['title'] ?? '').toString();
-                    final subtitle = (ic['subtitle'] ?? '').toString();
-                    final catName =
-                        ((ic['categories'] as Map?)?['name'] ?? 'تخصص طبي')
-                            .toString();
-                    final status = _enrollStatus[cid] ?? '';
-                    final priceUsd =
-                        num.tryParse('${ic['price_usd'] ?? 0}') ?? 0;
-                    final coursePaid = ic['is_paid'] == true && priceUsd > 0;
-                    final approved = status == 'approved';
-                    final pending = status == 'pending';
-                    final locked = coursePaid &&
-                        !_access.isAdmin &&
-                        !_access.hasActiveDrugSub &&
-                        !approved;
+          Expanded(
+            child: filtered.isEmpty
+                ? const Center(
+                    child: Text(
+                      'لا توجد دورات تفاعلية مطابقة لبحثك حالياً',
+                      style: TextStyle(color: Color(0xFF64748B), fontSize: 14),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
+                    itemCount: filtered.length,
+                    itemBuilder: (_, idx) {
+                      final ic = filtered[idx];
+                      final cid = (ic['id'] ?? '').toString();
+                      final rawTitle = (ic['title'] ?? '').toString();
+                      final (arTitle, enTitle) = _splitBilingualTitle(rawTitle);
+                      final subtitle = (ic['subtitle'] ?? '').toString();
+                      final builtIn = (ic['built_in_key'] ?? '').toString();
+                      final catName =
+                          ((ic['categories'] as Map?)?['name'] ?? 'تخصص طبي')
+                              .toString();
+                      final (courseIcon, accentLight, accentDeep) =
+                          _courseVisualTheme(builtIn, rawTitle, catName);
+                      final status = _enrollStatus[cid] ?? '';
+                      final priceUsd =
+                          num.tryParse('${ic['price_usd'] ?? 0}') ?? 0;
+                      final coursePaid = ic['is_paid'] == true && priceUsd > 0;
+                      final approved = status == 'approved';
+                      final pending = status == 'pending';
+                      final locked = coursePaid &&
+                          !_access.isAdmin &&
+                          !_access.hasActiveDrugSub &&
+                          !approved;
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [
-                            Color(0xFF07162B),
-                            Color(0xFF0F2A43),
-                            Color(0xFF173B5E),
-                          ],
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                        ),
-                        borderRadius: BorderRadius.circular(22),
-                        border: Border.all(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.8),
-                          width: 1.5,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: LamhahColors.navy.withValues(alpha: 0.24),
-                            blurRadius: 16,
-                            offset: const Offset(0, 8),
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [
+                              Color(0xFF0B1120),
+                              Color(0xFF131C33),
+                              Color(0xFF1E1B4B),
+                            ],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
                           ),
-                        ],
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  alignment: Alignment.center,
-                                  margin: const EdgeInsets.only(left: 8),
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(
-                                      colors: [
-                                        Color(0xFFF5D76E),
-                                        Color(0xFFD4AF37),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(
+                            color: accentLight.withValues(alpha: 0.45),
+                            width: 1.3,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0F172A)
+                                  .withValues(alpha: 0.18),
+                              blurRadius: 18,
+                              offset: const Offset(0, 8),
+                            ),
+                          ],
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Row(
+                                children: [
+                                  Container(
+                                    width: 32,
+                                    height: 32,
+                                    alignment: Alignment.center,
+                                    margin: const EdgeInsets.only(left: 8),
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [accentLight, accentDeep],
+                                      ),
+                                      borderRadius: BorderRadius.circular(10),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: accentDeep
+                                              .withValues(alpha: 0.4),
+                                          blurRadius: 8,
+                                        ),
                                       ],
                                     ),
-                                    borderRadius: BorderRadius.circular(11),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: const Color(0xFFD4AF37)
-                                            .withValues(alpha: 0.4),
-                                        blurRadius: 8,
+                                    child: Text(
+                                      (idx + 1).toString().padLeft(2, '0'),
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w900,
+                                        color: Color(0xFF0B1120),
                                       ),
-                                    ],
-                                  ),
-                                  child: Text(
-                                    (idx + 1).toString().padLeft(2, '0'),
-                                    style: const TextStyle(
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w900,
-                                      color: Color(0xFF07162B),
                                     ),
                                   ),
-                                ),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFFD4AF37)
-                                        .withValues(alpha: 0.18),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(
-                                      color: const Color(0xFFD4AF37)
-                                          .withValues(alpha: 0.55),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 4,
                                     ),
-                                  ),
-                                  child: Text(
-                                    catName,
-                                    style: const TextStyle(
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w800,
-                                      color: Color(0xFFF5D76E),
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 11,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: pending
-                                        ? const Color(0xFFFEF3C7)
-                                        : locked
-                                            ? Colors.white
-                                                .withValues(alpha: 0.14)
-                                            : const Color(0xFF10B981)
-                                                .withValues(alpha: 0.22),
-                                    borderRadius: BorderRadius.circular(99),
-                                    border: Border.all(
-                                      color: pending
-                                          ? const Color(0xFFF59E0B)
-                                          : locked
-                                              ? const Color(0xFFD4AF37)
-                                              : const Color(0xFF34D399),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    pending
-                                        ? 'قيد المراجعة ⏳'
-                                        : locked
-                                            ? _priceLabel(ic)
-                                            : approved
-                                                ? 'مفتوحة ✓'
-                                                : _priceLabel(ic),
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w900,
-                                      color: pending
-                                          ? const Color(0xFF92400E)
-                                          : locked
-                                              ? const Color(0xFFF5D76E)
-                                              : const Color(0xFF6EE7B7),
-                                      fontSize: 11.5,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 12),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 50,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: const Color(0xFFD4AF37)
-                                          .withValues(alpha: 0.65),
-                                    ),
-                                  ),
-                                  child: Icon(
-                                    locked
-                                        ? Icons.workspace_premium_rounded
-                                        : Icons.auto_awesome_rounded,
-                                    color: const Color(0xFFF5D76E),
-                                    size: 26,
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        title,
-                                        style: const TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          fontSize: 15.5,
-                                          color: Colors.white,
-                                          height: 1.35,
-                                        ),
+                                    decoration: BoxDecoration(
+                                      color:
+                                          accentLight.withValues(alpha: 0.14),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color:
+                                            accentLight.withValues(alpha: 0.4),
                                       ),
-                                      if (subtitle.isNotEmpty) ...[
-                                        const SizedBox(height: 5),
+                                    ),
+                                    child: Text(
+                                      catName,
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        color: accentLight,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 11,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: pending
+                                          ? const Color(0xFFFEF3C7)
+                                          : locked
+                                              ? const Color(0xFF6366F1)
+                                                  .withValues(alpha: 0.22)
+                                              : const Color(0xFF10B981)
+                                                  .withValues(alpha: 0.22),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: pending
+                                            ? const Color(0xFFF59E0B)
+                                            : locked
+                                                ? const Color(0xFF818CF8)
+                                                : const Color(0xFF34D399),
+                                      ),
+                                    ),
+                                    child: Text(
+                                      pending
+                                          ? 'قيد المراجعة ⏳'
+                                          : locked
+                                              ? _priceLabel(ic)
+                                              : approved
+                                                  ? 'مفتوحة ✓'
+                                                  : _priceLabel(ic),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        color: pending
+                                            ? const Color(0xFF92400E)
+                                            : locked
+                                                ? const Color(0xFFC7D2FE)
+                                                : const Color(0xFF6EE7B7),
+                                        fontSize: 11.5,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 52,
+                                    height: 52,
+                                    decoration: BoxDecoration(
+                                      gradient: LinearGradient(
+                                        colors: [
+                                          accentLight.withValues(alpha: 0.22),
+                                          accentDeep.withValues(alpha: 0.08),
+                                        ],
+                                        begin: Alignment.topLeft,
+                                        end: Alignment.bottomRight,
+                                      ),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color:
+                                            accentLight.withValues(alpha: 0.55),
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      courseIcon,
+                                      color: accentLight,
+                                      size: 27,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
                                         Text(
-                                          subtitle,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextStyle(
-                                            fontSize: 12.2,
-                                            color: Colors.white
-                                                .withValues(alpha: 0.82),
-                                            height: 1.45,
+                                          arTitle,
+                                          style: const TextStyle(
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 15.5,
+                                            color: Colors.white,
+                                            height: 1.35,
                                           ),
                                         ),
+                                        if (enTitle.isNotEmpty) ...[
+                                          const SizedBox(height: 3),
+                                          Directionality(
+                                            textDirection: TextDirection.ltr,
+                                            child: Text(
+                                              enTitle,
+                                              style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w700,
+                                                color: accentLight
+                                                    .withValues(alpha: 0.92),
+                                                letterSpacing: 0.2,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        if (subtitle.isNotEmpty) ...[
+                                          const SizedBox(height: 6),
+                                          Text(
+                                            subtitle,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              fontSize: 12,
+                                              color: const Color(0xFFCBD5E1)
+                                                  .withValues(alpha: 0.9),
+                                              height: 1.45,
+                                            ),
+                                          ),
+                                        ],
                                       ],
-                                    ],
+                                    ),
                                   ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  _courseMicroBadge(
+                                    Icons.menu_book_rounded,
+                                    'وحدات أكاديمية',
+                                  ),
+                                  _courseMicroBadge(
+                                    Icons.science_rounded,
+                                    'محاكي تفاعلي',
+                                  ),
+                                  _courseMicroBadge(
+                                    Icons.quiz_rounded,
+                                    'اختبار وشهادة',
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 14),
+                              Container(
+                                decoration: BoxDecoration(
+                                  gradient: locked || pending
+                                      ? LinearGradient(
+                                          colors: [
+                                            const Color(0xFF6366F1)
+                                                .withValues(alpha: 0.28),
+                                            const Color(0xFF06B6D4)
+                                                .withValues(alpha: 0.22),
+                                          ],
+                                        )
+                                      : const LinearGradient(
+                                          colors: [
+                                            Color(0xFF10B981),
+                                            Color(0xFF06B6D4),
+                                          ],
+                                        ),
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: locked || pending
+                                      ? Border.all(
+                                          color: const Color(0xFF818CF8)
+                                              .withValues(alpha: 0.65),
+                                        )
+                                      : null,
+                                  boxShadow: locked || pending
+                                      ? null
+                                      : [
+                                          BoxShadow(
+                                            color: const Color(0xFF06B6D4)
+                                                .withValues(alpha: 0.35),
+                                            blurRadius: 12,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
                                 ),
-                              ],
-                            ),
-                            const SizedBox(height: 14),
-                            ElevatedButton.icon(
-                              onPressed: () {
-                                if (locked || pending) {
-                                  _openPaidCourseLuxurySheet(
-                                    ic,
-                                    catName,
-                                    status,
-                                  );
-                                  return;
-                                }
-                                final builtIn =
-                                    (ic['built_in_key'] ?? '').toString();
-                                Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                    builder: (_) => builtIn == 'ecg_mastery'
-                                        ? const EcgMasteryInteractivePage()
-                                        : builtIn ==
-                                                'anesthesia_pharmacology_mastery'
-                                            ? AnesthesiaPharmacologyMasteryPage(
-                                                course: ic,
-                                              )
-                                            : builtIn == 'cpr_mastery'
-                                                ? CprMasteryInteractivePage(
+                                child: ElevatedButton.icon(
+                                  onPressed: () {
+                                    if (locked || pending) {
+                                      _openPaidCourseLuxurySheet(
+                                        ic,
+                                        catName,
+                                        status,
+                                      );
+                                      return;
+                                    }
+                                    Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => builtIn == 'ecg_mastery'
+                                            ? const EcgMasteryInteractivePage()
+                                            : builtIn ==
+                                                    'anesthesia_pharmacology_mastery'
+                                                ? AnesthesiaPharmacologyMasteryPage(
                                                     course: ic,
                                                   )
-                                                : builtIn == 'antibiotics_mastery'
-                                                    ? AntibioticsMasteryInteractivePage(
+                                                : builtIn == 'cpr_mastery'
+                                                    ? CprMasteryInteractivePage(
                                                         course: ic,
                                                       )
+                                                    : builtIn ==
+                                                            'antibiotics_mastery'
+                                                        ? AntibioticsMasteryInteractivePage(
+                                                            course: ic,
+                                                          )
                                                     : builtIn == 'nursing_daily_practice'
                                                         ? NursingDailyPracticeMasteryPage(
                                                             course: ic,
@@ -794,46 +1002,75 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                 );
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: pending
-                                    ? const Color(0xFFFEF3C7)
-                                    : locked
-                                        ? Colors.white
-                                        : const Color(0xFFD4AF37),
-                                foregroundColor: const Color(0xFF07162B),
+                                backgroundColor: Colors.transparent,
+                                shadowColor: Colors.transparent,
+                                elevation: 0,
+                                foregroundColor: Colors.white,
+                                minimumSize: const Size(double.infinity, 46),
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(13),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
                               ),
                               icon: Icon(
                                 pending
                                     ? Icons.hourglass_top_rounded
                                     : locked
-                                        ? Icons.lock_open_rounded
+                                        ? Icons.auto_awesome_rounded
                                         : Icons.play_circle_filled_rounded,
                                 size: 20,
+                                color: Colors.white,
                               ),
                               label: Text(
                                 pending
                                     ? 'طلبك قيد المراجعة — بانتظار موافقة الإدارة'
                                     : locked
-                                        ? 'تفاصيل الدورة والاشتراك (${_priceLabel(ic)})'
+                                        ? 'تفاصيل الدورة والاشتراك • ${_priceLabel(ic)}'
                                         : 'ابدأ الدورة التفاعلية الآن',
                                 style: const TextStyle(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 13.5,
+                                  color: Colors.white,
                                 ),
                               ),
                             ),
+                              ),
                           ],
                         ),
                       ),
                     );
                   },
                 ),
-        ),
-      ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _courseMicroBadge(IconData icon, String label) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.14)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: const Color(0xFF94A3B8)),
+          const SizedBox(width: 4),
+          Text(
+            label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFFE2E8F0),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
