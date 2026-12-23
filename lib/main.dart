@@ -73,8 +73,9 @@ Future<void> main() async {
         debug: false,
       ),
       LamhahPerfCache.instance.initPersistent(),
-      LamhahTypographyService.instance.init(),
     ]);
+    // Load Cairo/Arabic typography asynchronously after first frame so font download never blocks startup
+    LamhahTypographyService.instance.init();
     runApp(const LamhahApp());
   } catch (e) {
     print('Supabase init error: $e');
