@@ -453,18 +453,21 @@ jobs:
         run: |
           cd build/web
           TS=$(date +%s)
-          # 1. Bust cache for all critical JS entry points & official favicon in BOTH index.html AND flutter_bootstrap.js
-          sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" index.html
+          # 1. Content-hash main.dart.js for 1-year immutable browser caching while keeping main.dart.js for compatibility
+          MAIN_HASH=$(sha256sum main.dart.js | cut -c1-10)
+          HASHED_MAIN="main.dart.${MAIN_HASH}.js"
+          cp main.dart.js "$HASHED_MAIN"
+          sed -i "s|main\.dart\.js|$HASHED_MAIN|g" index.html
           sed -i "s|flutter\.js|flutter.js?v=$TS|g" index.html || true
           sed -i "s|flutter_bootstrap\.js|flutter_bootstrap.js?v=$TS|g" index.html || true
           sed -i "s|favicon\.png|favicon.png?v=$TS|g" index.html || true
           sed -i "s|icons/Icon-192\.png|icons/Icon-192.png?v=$TS|g" index.html || true
           if [ -f flutter_bootstrap.js ]; then
-            sed -i "s|main\.dart\.js|main.dart.js?v=$TS|g" flutter_bootstrap.js
+            sed -i "s|main\.dart\.js|$HASHED_MAIN|g" flutter_bootstrap.js
           fi
-          # 2. SEO description, canonical, OpenGraph, viewport lock & Google verification
+          # 2. SEO description, canonical, OpenGraph & Google verification (removed wasted NotoNaskh preload & duplicate user-scalable=no)
           sed -i 's|<meta name="description" content="A new Flutter project.">|<meta name="description" content="أكاديمية لمحة الطبية (Lamhah Academy) — منصة عربية رائدة لتعليم التمريض والطب السريري، تخطيط القلب ECG، علم الأدوية، مستشفى لمحة الافتراضي، مركز الطوارئ، ومحاكي الحالات السريرية."><link rel="canonical" href="https://lamhaacademy.web.app/"><meta property="og:type" content="website"><meta property="og:title" content="أكاديمية لمحة الطبية | Lamhah Academy"><meta property="og:description" content="منصة عربية رائدة لتعليم التمريض والطب السريري والمحاكاة الطبية التفاعلية ودورات ECG وعلم الأدوية."><meta property="og:url" content="https://lamhaacademy.web.app/">|' index.html || true
-          sed -i "s|<head>|<head><meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover\"><meta name=\"google-site-verification\" content=\"jNWsOGlvKNSfCptqXevOQoePr1yGPMSe2AA5Ndp8HKU\" /><link rel=\"preconnect\" href=\"https://ebsnhvrdabbvtcmzenqo.supabase.co\" crossorigin><link rel=\"dns-prefetch\" href=\"https://ebsnhvrdabbvtcmzenqo.supabase.co\"><link rel=\"preload\" href=\"assets/assets/fonts/NotoNaskhArabic-Regular.ttf\" as=\"font\" type=\"font/ttf\" crossorigin><link rel=\"preload\" href=\"main.dart.js?v=$TS\" as=\"script\"><meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\"><meta http-equiv=\"Pragma\" content=\"no-cache\"><meta http-equiv=\"Expires\" content=\"0\">|" index.html
+          sed -i "s|<head>|<head><meta name=\"google-site-verification\" content=\"jNWsOGlvKNSfCptqXevOQoePr1yGPMSe2AA5Ndp8HKU\" /><link rel=\"preconnect\" href=\"https://ebsnhvrdabbvtcmzenqo.supabase.co\" crossorigin><link rel=\"dns-prefetch\" href=\"https://ebsnhvrdabbvtcmzenqo.supabase.co\"><link rel=\"preload\" href=\"$HASHED_MAIN\" as=\"script\"><meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\"><meta http-equiv=\"Pragma\" content=\"no-cache\"><meta http-equiv=\"Expires\" content=\"0\">|" index.html
           # 3. Inject SW unregister + Cache Storage purge right before </head> (no & inside sed replacement!)
           SW_CLEANUP='<script>(function(){if("serviceWorker"in navigator){navigator.serviceWorker.getRegistrations().then(function(rs){if(rs.length>0){Promise.all(rs.map(function(r){return r.unregister()})).then(function(){if("caches"in window){caches.keys().then(function(ks){return Promise.all(ks.map(function(k){return caches.delete(k)}))}).finally(function(){if(!sessionStorage.getItem("sw_purged_v1")){sessionStorage.setItem("sw_purged_v1","1");location.reload()}})}else if(!sessionStorage.getItem("sw_purged_v1")){sessionStorage.setItem("sw_purged_v1","1");location.reload()}})}})}})();</script></head>'
           sed -i "s|</head>|$SW_CLEANUP|" index.html
