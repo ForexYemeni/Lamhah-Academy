@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
+import '../courses/courses_hub_page.dart';
 
 Color _parseHexColor(String? hex, {Color fallback = const Color(0xFF22D3EE)}) {
   if (hex == null || hex.isEmpty) return fallback;
@@ -1130,68 +1131,88 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                     final isPaid = c['is_paid'] == true;
                     final isUnlocked = !isPaid || _unlockedCourses.contains(cid) || status == 'approved';
 
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 12),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF111827),
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: passedScore != null
-                              ? const Color(0xFF10B981).withOpacity(0.6)
-                              : isUnlocked
-                                  ? accent.withOpacity(0.35)
-                                  : Colors.white12,
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          CircleAvatar(
-                            radius: 18,
-                            backgroundColor: passedScore != null
-                                ? const Color(0xFF10B981)
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(16),
+                      onTap: () {
+                        if (isUnlocked) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const CoursesHubPage(initialTab: 1),
+                            ),
+                          );
+                        } else {
+                          _openEnrollSheet();
+                        }
+                      },
+                      child: Container(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF111827),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: passedScore != null
+                                ? const Color(0xFF10B981).withOpacity(0.6)
                                 : isUnlocked
-                                    ? accent.withOpacity(0.2)
-                                    : Colors.white10,
-                            child: passedScore != null
-                                ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
-                                : Text(
-                                    '$idx',
+                                    ? accent.withOpacity(0.35)
+                                    : Colors.white12,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 18,
+                              backgroundColor: passedScore != null
+                                  ? const Color(0xFF10B981)
+                                  : isUnlocked
+                                      ? accent.withOpacity(0.2)
+                                      : Colors.white10,
+                              child: passedScore != null
+                                  ? const Icon(Icons.check_rounded, color: Colors.white, size: 18)
+                                  : Text(
+                                      '$idx',
+                                      style: TextStyle(
+                                        color: isUnlocked ? accent : Colors.white54,
+                                        fontWeight: FontWeight.w900,
+                                      ),
+                                    ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    (c['title'] ?? '').toString(),
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    passedScore != null
+                                        ? 'مكتملة بنجاح ✅ (الدرجة: ${passedScore.toStringAsFixed(0)}%)'
+                                        : isUnlocked
+                                            ? 'مفتوحة لك 🔓 — اضغط للدخول والبدء الآن'
+                                            : 'مقفلة 🔒 — اضغط للاشتراك في الدبلوم وفتحها',
                                     style: TextStyle(
-                                      color: isUnlocked ? accent : Colors.white54,
-                                      fontWeight: FontWeight.w900,
+                                      color: passedScore != null
+                                          ? const Color(0xFF34D399)
+                                          : isUnlocked
+                                              ? accent
+                                              : Colors.white54,
+                                      fontSize: 12,
                                     ),
                                   ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (c['title'] ?? '').toString(),
-                                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 13.5),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  passedScore != null
-                                      ? 'مكتملة بنجاح ✅ (الدرجة: ${passedScore.toStringAsFixed(0)}%)'
-                                      : isUnlocked
-                                          ? 'مفتوحة لك 🔓 — ابدأ من تبويب الدورات التفاعلية'
-                                          : 'مقفلة 🔒 — تُفتح تلقائياً فور الاشتراك في الدبلوم',
-                                  style: TextStyle(
-                                    color: passedScore != null
-                                        ? const Color(0xFF34D399)
-                                        : isUnlocked
-                                            ? accent
-                                            : Colors.white54,
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
+                            Icon(
+                              isUnlocked ? Icons.play_circle_fill_rounded : Icons.lock_rounded,
+                              color: isUnlocked ? accent : Colors.white38,
+                              size: 22,
+                            ),
+                          ],
+                        ),
                       ),
                     );
                   }),

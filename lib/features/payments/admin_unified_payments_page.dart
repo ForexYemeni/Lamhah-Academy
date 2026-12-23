@@ -368,6 +368,8 @@ class _AdminUnifiedPaymentsHubPageState
               .order('created_at', ascending: false)
               .limit(100);
           for (final r in List<Map<String, dynamic>>.from(rows as List)) {
+            final methodNote = (r['payment_method_name'] ?? '').toString().trim();
+            if (methodNote.startsWith('باقة دبلوم:')) continue;
             final uid = r['user_id']?.toString();
             final courseMap = r['interactive_courses'] as Map<String, dynamic>?;
             final courseTitle = (courseMap?['title'] ?? 'دورة تفاعلية').toString();
@@ -375,12 +377,46 @@ class _AdminUnifiedPaymentsHubPageState
             all.add(_AdminUnifiedOrder(
               id: r['id'].toString(),
               table: 'interactive_course_enrollments',
-              sourceGroup: 'courses',
+              sourceGroup: 'course',
               categoryLabel: 'اشتراك دورة تفاعلية',
               icon: Icons.auto_awesome_rounded,
               title: courseTitle,
               userName: userNameOf(uid),
               amountLabel: '$amt USD',
+              status: _normStatus((r['status'] ?? 'pending').toString()),
+              createdAt: r['created_at']?.toString() ?? '',
+              receiptUrl: (r['receipt_url'] ?? '').toString(),
+              note: methodNote,
+            ));
+          }
+        } catch (_) {}
+      }(),
+      () async {
+        try {
+          final tracksRes = await supabase.from('career_tracks').select('id, title');
+          final trackMap = <String, String>{};
+          for (final t in List<Map<String, dynamic>>.from(tracksRes as List)) {
+            trackMap[t['id'].toString()] = (t['title'] ?? 'دبلوم معتمد').toString();
+          }
+          final dRows = await supabase
+              .from('career_track_enrollments')
+              .select('id, user_id, track_id, amount_yer, payment_method_name, receipt_url, status, created_at')
+              .order('created_at', ascending: false)
+              .limit(100);
+          for (final r in List<Map<String, dynamic>>.from(dRows as List)) {
+            final uid = r['user_id']?.toString();
+            final tid = r['track_id']?.toString() ?? '';
+            final trackTitle = trackMap[tid] ?? 'دبلوم مهني معتمد';
+            final amtYer = r['amount_yer'] ?? 0;
+            all.add(_AdminUnifiedOrder(
+              id: r['id'].toString(),
+              table: 'career_track_enrollments',
+              sourceGroup: 'course',
+              categoryLabel: '🎓 اشتراك دبلوم معتمد',
+              icon: Icons.workspace_premium_rounded,
+              title: '🎓 $trackTitle',
+              userName: userNameOf(uid),
+              amountLabel: '$amtYer YER',
               status: _normStatus((r['status'] ?? 'pending').toString()),
               createdAt: r['created_at']?.toString() ?? '',
               receiptUrl: (r['receipt_url'] ?? '').toString(),
@@ -1149,79 +1185,6 @@ class _AdminUnifiedPaymentsHubPageState
       child: ListView(
         padding: const EdgeInsets.fromLTRB(14, 4, 14, 24),
         children: [
-          Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [Color(0xFF0B1120), Color(0xFF1E1B4B)],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: _pendingDiplomaCount > 0
-                    ? Colors.amber.withOpacity(0.75)
-                    : const Color(0xFF22D3EE).withOpacity(0.45),
-              ),
-            ),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: _pendingDiplomaCount > 0
-                    ? Colors.amber
-                    : const Color(0xFF22D3EE),
-                child: const Icon(
-                  Icons.workspace_premium_rounded,
-                  color: Color(0xFF0B1120),
-                ),
-              ),
-              title: Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      '🎓 طلبات اشتراك الدبلومات المعتمدة',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5,
-                      ),
-                    ),
-                  ),
-                  if (_pendingDiplomaCount > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.amber,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        '$_pendingDiplomaCount جديد',
-                        style: const TextStyle(
-                          color: Color(0xFF0B1120),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 11,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              subtitle: const Text(
-                'مراجعة إيصالات الدبلومات والموافقة بضغطة زر لفتح جميع الدورات تلقائياً',
-                style: TextStyle(color: Colors.white70, fontSize: 11.5),
-              ),
-              trailing: const Icon(
-                Icons.arrow_forward_ios_rounded,
-                color: Color(0xFF22D3EE),
-                size: 15,
-              ),
-              onTap: () async {
-                await Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const CareerTracksAdminPage(enrollmentsOnly: true),
-                  ),
-                );
-                _loadAllData();
-              },
-            ),
-          ),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
