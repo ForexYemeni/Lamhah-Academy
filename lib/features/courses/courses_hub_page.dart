@@ -12,6 +12,7 @@ import '../interactive_courses/nursing_daily_practice_page.dart';
 import '../interactive_courses/medication_admin_mastery_page.dart';
 import '../interactive_courses/iv_therapy_mastery_page.dart';
 import '../interactive_courses/patient_assessment_mastery_page.dart';
+import '../interactive_courses/emergency_nursing_mastery_page.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -756,6 +757,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                                           )
                                                     : builtIn == 'patient_assessment'
                                                         ? PatientAssessmentMasteryPage(
+                                                            course: ic,
+                                                          )
+                                                    : builtIn == 'nursing_emergency_response'
+                                                        ? EmergencyNursingMasteryPage(
                                                             course: ic,
                                                           )
                                                     : isNursingBuiltInCourse(builtIn)
