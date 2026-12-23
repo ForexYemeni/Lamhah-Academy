@@ -93,24 +93,63 @@ class FeatureAccessService {
 
       final uid = supabase.auth.currentUser?.id;
       if (uid != null) {
-        final prof = await supabase
-            .from('profiles')
-            .select('role')
-            .eq('id', uid)
-            .maybeSingle();
-        final role = (prof?['role'] ?? '').toString();
-        isAdmin = role == 'admin' || role == 'super_admin';
+        final now = DateTime.now().toUtc();
+        final nowIso = now.toIso8601String();
+        final results = await Future.wait<dynamic>([
+          supabase
+              .from('profiles')
+              .select('role')
+              .eq('id', uid)
+              .maybeSingle()
+              .catchError((_) => null),
+          supabase
+              .from('user_feature_subscriptions')
+              .select()
+              .eq('user_id', uid)
+              .eq('status', 'active')
+              .gt('expires_at', nowIso)
+              .catchError((_) => <dynamic>[]),
+          supabase
+              .from('subscription_requests')
+              .select('id, status, plan_title, duration_days, created_at, updated_at')
+              .eq('user_id', uid)
+              .eq('status', 'approved')
+              .order('created_at', ascending: false)
+              .limit(10)
+              .catchError((_) => <dynamic>[]),
+        ]);
 
-        final nowIso = DateTime.now().toUtc().toIso8601String();
-        final subs = await supabase
-            .from('user_feature_subscriptions')
-            .select()
-            .eq('user_id', uid)
-            .eq('status', 'active')
-            .gt('expires_at', nowIso);
-        for (final s in (subs as List)) {
+        final prof = results[0] as Map<String, dynamic>?;
+        final role = (prof?['role'] ?? '').toString().toLowerCase();
+        isAdmin = role == 'admin' || role == 'super_admin' || role == 'superadmin';
+
+        for (final s in (results[1] as List)) {
           if (s['includes_drug_guide'] == true) hasDrugSub = true;
           if (s['includes_pdf_export'] == true) hasPdfSub = true;
+        }
+
+        // Fallback & guarantee: any approved subscription_requests row within its plan duration unlocks Drug Guide + PDF
+        if (!hasDrugSub || !hasPdfSub) {
+          for (final r in (results[2] as List)) {
+            final title = (r['plan_title'] ?? '').toString();
+            int days = int.tryParse('${r['duration_days'] ?? ''}') ?? 0;
+            if (days <= 0) {
+              if (title.contains('السنوية') || title.contains('365') || title.contains('VIP')) {
+                days = 365;
+              } else if (title.contains('الفصلية') || title.contains('90') || title.contains('3 أشهر')) {
+                days = 90;
+              } else {
+                days = 30;
+              }
+            }
+            final baseStr = (r['updated_at'] ?? r['created_at'] ?? '').toString();
+            final baseDt = DateTime.tryParse(baseStr)?.toUtc();
+            if (baseDt == null || now.isBefore(baseDt.add(Duration(days: days)))) {
+              hasDrugSub = true;
+              hasPdfSub = true;
+              break;
+            }
+          }
         }
       }
     } catch (_) {}
