@@ -1151,24 +1151,24 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
       children: [
-        // Royal Hero Banner
+        // Modern Luxury Hero Banner
         Container(
           margin: const EdgeInsets.only(bottom: 18),
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
             gradient: const LinearGradient(
-              colors: [Color(0xFF050F21), Color(0xFF0C2344), Color(0xFF153661)],
+              colors: [Color(0xFF0B1120), Color(0xFF131C33), Color(0xFF1E1B4B)],
               begin: Alignment.topRight,
               end: Alignment.bottomLeft,
             ),
             borderRadius: BorderRadius.circular(24),
             border: Border.all(
-              color: const Color(0xFFD4AF37).withValues(alpha: 0.85),
+              color: const Color(0xFF06B6D4).withValues(alpha: 0.65),
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: const Color(0xFF050F21).withValues(alpha: 0.35),
+                color: const Color(0xFF0B1120).withValues(alpha: 0.35),
                 blurRadius: 18,
                 offset: const Offset(0, 8),
               ),
@@ -1185,12 +1185,12 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFFF5D76E), Color(0xFFD4AF37)],
+                        colors: [Color(0xFF10B981), Color(0xFF06B6D4)],
                       ),
                       borderRadius: BorderRadius.circular(16),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                          color: const Color(0xFF06B6D4).withValues(alpha: 0.45),
                           blurRadius: 12,
                           offset: const Offset(0, 4),
                         ),
@@ -1204,9 +1204,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          'مركز المحاكاة السريرية الملكي',
+                          'مركز المحاكاة السريرية الذكي',
                           style: TextStyle(
-                            color: Color(0xFFF5D76E),
+                            color: Color(0xFF22D3EE),
                             fontWeight: FontWeight.w900,
                             fontSize: 16.5,
                           ),
