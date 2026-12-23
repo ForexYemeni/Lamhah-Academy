@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'anesthesia_pharmacology_mastery_page.dart';
+import 'interactive_exam_widget.dart';
 import 'cpr_mastery_page.dart';
 import 'antibiotics_mastery_page.dart';
 import 'nursing_mastery_page.dart';
@@ -1633,7 +1634,12 @@ class _DynamicInteractiveCoursePageState
                     ),
                   ],
                 ),
-          _buildQuizList(exam, _examPicked, 'لم تتم إضافة أسئلة اختبار بعد.'),
+          exam.isEmpty
+              ? const Center(child: Text('لم تتم إضافة أسئلة اختبار بعد.'))
+              : InteractiveExamWidget(
+                  course: widget.course,
+                  exam: exam,
+                ),
         ],
       ),
     );
