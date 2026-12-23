@@ -526,7 +526,11 @@ class _AdminInteractiveCoursesManagerPageState
     final subtitleCtrl = TextEditingController(text: existing?['subtitle']?.toString() ?? '');
     final catCtrl = TextEditingController(text: existing?['category']?.toString() ?? 'طب سريري');
     final usdCtrl = TextEditingController(text: '${existing?['price_usd'] ?? 0}');
+    final sortOrderCtrl = TextEditingController(text: '${existing?['sort_order'] ?? 100}');
+    final origYerCtrl = TextEditingController(text: '${existing?['original_price_yer'] ?? 0}');
+    final discountLabelCtrl = TextEditingController(text: existing?['discount_label']?.toString() ?? '');
     bool isPaid = existing?['is_paid'] == true;
+    bool isMostPopular = existing?['is_most_popular'] == true;
     bool isPublished = existing == null ? true : existing['is_published'] != false;
     final passPctCtrl = TextEditingController(
       text: '${existing?['pass_percentage'] ?? 70}',
@@ -593,7 +597,38 @@ class _AdminInteractiveCoursesManagerPageState
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5, color: LamhahColors.navy),
                     ),
                   ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: origYerCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'السعر الأصلي قبل الخصم بالريال اليمني (0 = بدون خصم)',
+                      helperText: 'مثال: 7950 لعرضه مشطوباً بجانب السعر الحالي',
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: discountLabelCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'نص شارة العرض/الخصم (اختياري)',
+                      helperText: 'مثال: عرض ملكي -33% 🔥 أو عرض الإطلاق',
+                    ),
+                  ),
                 ],
+                const SizedBox(height: 8),
+                TextField(
+                  controller: sortOrderCtrl,
+                  keyboardType: TextInputType.number,
+                  decoration: const InputDecoration(
+                    labelText: 'ترتيب الظهور (الأصغر يظهر أولاً — مثال: 1، 2، 3)',
+                  ),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('🔥 إبراز كـ «الأكثر اشتراكاً»'),
+                  value: isMostPopular,
+                  onChanged: (v) => setDlg(() => isMostPopular = v),
+                ),
                 const SizedBox(height: 8),
                 TextField(
                   controller: passPctCtrl,
@@ -630,6 +665,9 @@ class _AdminInteractiveCoursesManagerPageState
                 final yer = PlatformConfig.instance.convertFromUsd(usd, 'YER').round();
                 final passPct = (int.tryParse(passPctCtrl.text.trim()) ?? 70).clamp(1, 100);
                 final retakeFee = (int.tryParse(retakeFeeCtrl.text.trim()) ?? 0).clamp(0, 1000000);
+                final sortOrder = (int.tryParse(sortOrderCtrl.text.trim()) ?? 100).clamp(1, 9999);
+                final origYer = (int.tryParse(origYerCtrl.text.trim()) ?? 0).clamp(0, 10000000);
+                final discLabel = discountLabelCtrl.text.trim();
                 try {
                   if (existing == null) {
                     final slug = 'ic-${DateTime.now().millisecondsSinceEpoch}';
@@ -641,6 +679,10 @@ class _AdminInteractiveCoursesManagerPageState
                       'is_paid': isPaid,
                       'price_usd': isPaid ? usd : 0,
                       'price_yer': isPaid ? yer : 0,
+                      'original_price_yer': isPaid ? origYer : 0,
+                      'discount_label': isPaid ? discLabel : '',
+                      'sort_order': sortOrder,
+                      'is_most_popular': isMostPopular,
                       'pass_percentage': passPct,
                       'retake_fee_yer': retakeFee,
                       'is_published': isPublished,
@@ -654,6 +696,10 @@ class _AdminInteractiveCoursesManagerPageState
                       'is_paid': isPaid,
                       'price_usd': isPaid ? usd : 0,
                       'price_yer': isPaid ? yer : 0,
+                      'original_price_yer': isPaid ? origYer : 0,
+                      'discount_label': isPaid ? discLabel : '',
+                      'sort_order': sortOrder,
+                      'is_most_popular': isMostPopular,
                       'pass_percentage': passPct,
                       'retake_fee_yer': retakeFee,
                       'is_published': isPublished,

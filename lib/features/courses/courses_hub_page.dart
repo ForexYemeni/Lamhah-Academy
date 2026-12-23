@@ -71,6 +71,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           .from('interactive_courses')
           .select('*, categories(name)')
           .eq('is_published', true)
+          .order('sort_order', ascending: true)
           .order('created_at', ascending: true);
 
       final enrollMap = <String, String>{};
@@ -849,6 +850,89 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                     ),
                                   ),
                                 ],
+                              ),
+                              Builder(
+                                builder: (_) {
+                                  final isPopular = ic['is_most_popular'] == true;
+                                  final curYer = int.tryParse('${ic['price_yer'] ?? 0}') ?? 0;
+                                  final origYer = int.tryParse('${ic['original_price_yer'] ?? 0}') ?? 0;
+                                  final hasDiscount = ic['is_paid'] == true && origYer > curYer && curYer > 0;
+                                  final discPct = hasDiscount
+                                      ? (((origYer - curYer) / origYer) * 100).round()
+                                      : 0;
+                                  final discLabel = (ic['discount_label'] ?? '').toString().trim();
+                                  if (!isPopular && !hasDiscount) return const SizedBox.shrink();
+                                  return Padding(
+                                    padding: const EdgeInsets.only(top: 10),
+                                    child: Wrap(
+                                      spacing: 8,
+                                      runSpacing: 6,
+                                      crossAxisAlignment: WrapCrossAlignment.center,
+                                      children: [
+                                        if (isPopular)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                colors: [Color(0xFFF43F5E), Color(0xFFFB923C)],
+                                              ),
+                                              borderRadius: BorderRadius.circular(99),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: const Color(0xFFF43F5E).withValues(alpha: 0.4),
+                                                  blurRadius: 8,
+                                                ),
+                                              ],
+                                            ),
+                                            child: const Text(
+                                              '🔥 الأكثر اشتراكاً',
+                                              style: TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10.8,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                          ),
+                                        if (hasDiscount)
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                colors: [Color(0xFF10B981), Color(0xFF06B6D4)],
+                                              ),
+                                              borderRadius: BorderRadius.circular(99),
+                                              boxShadow: [
+                                                BoxShadow(
+                                                  color: const Color(0xFF10B981).withValues(alpha: 0.4),
+                                                  blurRadius: 8,
+                                                ),
+                                              ],
+                                            ),
+                                            child: Text(
+                                              discLabel.isNotEmpty ? '✨ $discLabel' : '✨ خصم $discPct%',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 10.8,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                          ),
+                                        if (hasDiscount)
+                                          Text(
+                                            '$origYer ر.ي',
+                                            style: const TextStyle(
+                                              color: Colors.white54,
+                                              fontSize: 11.5,
+                                              fontWeight: FontWeight.w700,
+                                              decoration: TextDecoration.lineThrough,
+                                              decorationColor: Color(0xFFFB7185),
+                                              decorationThickness: 2,
+                                            ),
+                                          ),
+                                      ],
+                                    ),
+                                  );
+                                },
                               ),
                               const SizedBox(height: 14),
                               Row(
