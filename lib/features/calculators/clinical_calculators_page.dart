@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
@@ -10,6 +11,10 @@ import '../subscriptions/feature_subscriptions_page.dart';
 /// 2. IV Drip Rate (drops/min & mL/hr)
 /// 3. Renal Function — Cockcroft-Gault CrCl (mL/min)
 /// 4. BMI & Mosteller BSA (m²)
+/// 5. Glasgow Coma Scale (GCS)
+/// 6. Parkland Burn Fluid Formula
+/// 7. Arterial Blood Gas (ABG) Interpreter
+/// 8. Corrected Calcium & Corrected Sodium (Hyperglycemia)
 class ClinicalCalculatorsPage extends StatefulWidget {
   const ClinicalCalculatorsPage({super.key});
 
@@ -50,10 +55,34 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
   final _bmiHeight = TextEditingController();
   String? _bmiResult;
 
+  // 5. GCS state
+  int _gcsEye = 4;
+  int _gcsVerbal = 5;
+  int _gcsMotor = 6;
+  String? _gcsResult;
+
+  // 6. Parkland Burn Fluid controllers
+  final _burnWeight = TextEditingController();
+  final _burnTbsa = TextEditingController();
+  String? _burnResult;
+
+  // 7. ABG Interpreter controllers
+  final _abgPh = TextEditingController();
+  final _abgPaco2 = TextEditingController();
+  final _abgHco3 = TextEditingController();
+  String? _abgResult;
+
+  // 8. Corrected Ca & Na controllers
+  final _caMeasured = TextEditingController();
+  final _caAlbumin = TextEditingController();
+  final _naMeasured = TextEditingController();
+  final _naGlucose = TextEditingController();
+  String? _elecResult;
+
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 4, vsync: this);
+    _tabs = TabController(length: 8, vsync: this);
     _loadAccess();
   }
 
@@ -81,7 +110,151 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
     _crScr.dispose();
     _bmiWeight.dispose();
     _bmiHeight.dispose();
+    _burnWeight.dispose();
+    _burnTbsa.dispose();
+    _abgPh.dispose();
+    _abgPaco2.dispose();
+    _abgHco3.dispose();
+    _caMeasured.dispose();
+    _caAlbumin.dispose();
+    _naMeasured.dispose();
+    _naGlucose.dispose();
     super.dispose();
+  }
+
+  void _calcGcs() {
+    final total = _gcsEye + _gcsVerbal + _gcsMotor;
+    String severity;
+    String action;
+    if (total >= 13) {
+      severity = 'إصابة دماغية خفيفة (Mild) — وعي جيد';
+      action = 'المراقبة السريرية الدورية وإعادة تقييم GCS حسب البروتوكول.';
+    } else if (total >= 9) {
+      severity = 'إصابة دماغية متوسطة (Moderate) — يحتاج مراقبة لصيقة';
+      action = 'تقييم عصبي متكرر، فحص مجرى الهواء، وإجراء أشعة مقطعية (CT Brain) حسب الاستطباب.';
+    } else {
+      severity = '🚨 غيبوبة / إصابة دماغية شديدة (Severe — GCS ≤ 8)';
+      action = 'تنبيه طوارئ حرج: القاعدة الذهبية "GCS ≤ 8 — Intubate" لحماية مجرى الهواء فوراً!';
+    }
+    setState(() {
+      _gcsResult =
+          '• الدرجة الإجمالية: $total / 15  (E$_gcsEye + V$_gcsVerbal + M$_gcsMotor)\n'
+          '• التصنيف السريري: $severity\n'
+          '• التوصية الفورية: $action';
+    });
+  }
+
+  void _calcParkland() {
+    final w = double.tryParse(_burnWeight.text.trim());
+    final tbsa = double.tryParse(_burnTbsa.text.trim());
+    if (w == null || w <= 0 || tbsa == null || tbsa <= 0 || tbsa > 100) {
+      setState(() => _burnResult = 'يرجى إدخال وزن صحيح ونسبة حرق بين 1% و 100%.');
+      return;
+    }
+    final total24 = 4.0 * w * tbsa;
+    final first8 = total24 / 2.0;
+    final next16 = total24 / 2.0;
+    final rate8 = first8 / 8.0;
+    final rate16 = next16 / 16.0;
+    setState(() {
+      _burnResult =
+          '• إجمالي سوائل أول 24 ساعة (Lactated Ringer\'s): ${total24.toStringAsFixed(0)} mL\n'
+          '• أول 8 ساعات (من وقت الحرق — 50%): ${first8.toStringAsFixed(0)} mL  (${rate8.toStringAsFixed(1)} mL/ساعة)\n'
+          '• الـ 16 ساعة التالية (50%): ${next16.toStringAsFixed(0)} mL  (${rate16.toStringAsFixed(1)} mL/ساعة)\n'
+          '• هدف إدرار البول: 0.5 – 1.0 mL/kg/hr (${(w * 0.5).toStringAsFixed(1)} – ${w.toStringAsFixed(1)} mL/ساعة).';
+    });
+  }
+
+  void _calcAbg() {
+    final ph = double.tryParse(_abgPh.text.trim());
+    final co2 = double.tryParse(_abgPaco2.text.trim());
+    final hco3 = double.tryParse(_abgHco3.text.trim());
+    if (ph == null || co2 == null || hco3 == null || ph < 6.5 || ph > 8.0) {
+      setState(() => _abgResult = 'يرجى إدخال قيم صحيحة لـ pH (6.5–8.0) و PaCO2 و HCO3.');
+      return;
+    }
+    String primary = 'طبيعي (Normal ABG)';
+    String comp = 'لا يوجد اضطراب حمضي-قاعدي واضح.';
+    if (ph < 7.35) {
+      if (co2 > 45 && hco3 < 22) {
+        primary = 'حماض مختلط (Mixed Respiratory & Metabolic Acidosis)';
+        comp = 'كلا المكوّنين التنفسي والاستقلابي يساهمان في الحماض — حالة حرجة تتطلب تقييماً فورياً.';
+      } else if (co2 > 45) {
+        primary = 'حماض تنفسي (Respiratory Acidosis)';
+        comp = hco3 > 26
+            ? 'تعويض استقلابي جزئي (Partially Compensated) — ارتفاع HCO3.'
+            : 'غير معوّض (Uncompensated / Acute) — راقب التهوية ومجرى الهواء.';
+      } else if (hco3 < 22) {
+        primary = 'حماض استقلابي (Metabolic Acidosis)';
+        comp = co2 < 35
+            ? 'تعويض تنفسي جزئي (Partially Compensated) — انخفاض PaCO2.'
+            : 'غير معوّض (Uncompensated) — احسب فجوة الأنيون (Anion Gap).';
+      }
+    } else if (ph > 7.45) {
+      if (co2 < 35 && hco3 > 26) {
+        primary = 'قلاء مختلط (Mixed Respiratory & Metabolic Alkalosis)';
+        comp = 'كلا المكوّنين يساهمان في القلاء.';
+      } else if (co2 < 35) {
+        primary = 'قلاء تنفسي (Respiratory Alkalosis)';
+        comp = hco3 < 22
+            ? 'تعويض استقلابي جزئي (Partially Compensated).'
+            : 'غير معوّض (Uncompensated / Acute) — غالباً فرط تهوية أو قلق أو ألم.';
+      } else if (hco3 > 26) {
+        primary = 'قلاء استقلابي (Metabolic Alkalosis)';
+        comp = co2 > 45
+            ? 'تعويض تنفسي جزئي (Partially Compensated).'
+            : 'غير معوّض (Uncompensated) — راجع البوتاسيوم والسوائل والمدرّات.';
+      }
+    } else {
+      if (co2 > 45 && hco3 > 26) {
+        primary = ph < 7.40
+            ? 'حماض تنفسي معوّض بالكامل (Fully Compensated Respiratory Acidosis)'
+            : 'قلاء استقلابي معوّض بالكامل (Fully Compensated Metabolic Alkalosis)';
+        comp = 'الـ pH ضمن المجال الطبيعي بفضل التعويض الكامل.';
+      } else if (co2 < 35 && hco3 < 22) {
+        primary = ph < 7.40
+            ? 'حماض استقلابي معوّض بالكامل (Fully Compensated Metabolic Acidosis)'
+            : 'قلاء تنفسي معوّض بالكامل (Fully Compensated Respiratory Alkalosis)';
+        comp = 'الـ pH ضمن المجال الطبيعي بفضل التعويض الكامل.';
+      }
+    }
+    setState(() {
+      _abgResult =
+          '• القيم المدخلة: pH = ${ph.toStringAsFixed(2)}  |  PaCO2 = ${co2.toStringAsFixed(1)} mmHg  |  HCO3 = ${hco3.toStringAsFixed(1)} mEq/L\n'
+          '• التشخيص الأولي: $primary\n'
+          '• حالة التعويض: $comp';
+    });
+  }
+
+  void _calcElectrolytes() {
+    final ca = double.tryParse(_caMeasured.text.trim());
+    final alb = double.tryParse(_caAlbumin.text.trim());
+    final na = double.tryParse(_naMeasured.text.trim());
+    final glu = double.tryParse(_naGlucose.text.trim());
+    final lines = <String>[];
+    if (ca != null && alb != null && ca > 0 && alb > 0) {
+      final corrCa = ca + 0.8 * (4.0 - alb);
+      final caStatus = corrCa < 8.5
+          ? 'نقص كالسيوم (Hypocalcemia)'
+          : corrCa > 10.5
+              ? 'ارتفاع كالسيوم (Hypercalcemia)'
+              : 'طبيعي (Normal: 8.5 – 10.5 mg/dL)';
+      lines.add('• الكالسيوم المصحّح (Corrected Ca): ${corrCa.toStringAsFixed(2)} mg/dL  ←  $caStatus');
+    }
+    if (na != null && glu != null && na > 0 && glu > 0) {
+      final corrNa = na + 0.016 * (glu - 100.0);
+      final naStatus = corrNa < 135
+          ? 'نقص صوديوم حقيقي (True Hyponatremia)'
+          : corrNa > 145
+              ? 'ارتفاع صوديوم (Hypernatremia)'
+              : 'طبيعي (Normal: 135 – 145 mEq/L)';
+      lines.add('• الصوديوم المصحّح مع السكر (Corrected Na): ${corrNa.toStringAsFixed(1)} mEq/L  ←  $naStatus');
+    }
+    if (lines.isEmpty) {
+      setState(() => _elecResult = 'يرجى إدخال (الكالسيوم + الألبومين) أو (الصوديوم + سكر الدم) على الأقل.');
+      return;
+    }
+    setState(() => _elecResult = lines.join('\n'));
   }
 
   void _calcPediatric() {
@@ -414,14 +587,52 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: LamhahColors.gold, width: 1.4),
       ),
-      child: Text(
-        text,
-        style: const TextStyle(
-          fontWeight: FontWeight.w800,
-          color: LamhahColors.navy,
-          height: 1.65,
-          fontSize: 13.5,
-        ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.verified_rounded, color: Color(0xFF065F46), size: 18),
+              const SizedBox(width: 6),
+              const Expanded(
+                child: Text('النتيجة السريرية المعتمدة',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: Color(0xFF065F46))),
+              ),
+              InkWell(
+                onTap: () {
+                  Clipboard.setData(ClipboardData(text: text));
+                  showMessage(context, '✓ تم نسخ النتيجة السريرية');
+                },
+                borderRadius: BorderRadius.circular(8),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: LamhahColors.navy,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.copy_rounded, size: 13, color: LamhahColors.gold),
+                      SizedBox(width: 4),
+                      Text('نسخ', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w800)),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const Divider(height: 14, color: Color(0xFFE5D5A8)),
+          Text(
+            text,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              color: LamhahColors.navy,
+              height: 1.65,
+              fontSize: 13.5,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -531,6 +742,10 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
             Tab(text: 'التنقيط الوريدي IV'),
             Tab(text: 'وظيفة الكلى CrCl'),
             Tab(text: 'BMI & BSA'),
+            Tab(text: 'غلاسكو GCS'),
+            Tab(text: 'سوائل الحروق'),
+            Tab(text: 'غازات الدم ABG'),
+            Tab(text: 'تصحيح Ca & Na'),
           ],
         ),
       ),
@@ -746,6 +961,244 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
                 label: const Text('احسب BMI و BSA', style: TextStyle(fontWeight: FontWeight.w800)),
               ),
               _resultBox(_bmiResult),
+            ],
+          ),
+
+          // 5. Glasgow Coma Scale (GCS)
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildLuxuryGuideCard(
+                badge: 'الطوارئ والعناية المركزة • GCS',
+                title: 'مقياس غلاسكو للغيبوبة (Glasgow Coma Scale)',
+                subtitle: 'تقييم سريع ودقيق لمستوى الوعي وتحديد الحاجة الفورية لحماية مجرى الهواء (Intubation).',
+                steps: const [
+                  'اختر أفضل استجابة للعين (1–4) وأفضل استجابة لفظية (1–5) وأفضل استجابة حركية (1–6).',
+                  'اضغط احسب لعرض الدرجة الكلية ومستوى الخطورة والتوصية الإسعافية الفورية.',
+                ],
+                clinicalExample: 'مريض يفتح عينيه بالألم (E2)، يصدر أصواتاً غير مفهومة (V2)، ويبعد يده عن الألم (M4) ← النتيجة: 8/15 (تنبيه تنبيب رغامي!).',
+                formula: 'GCS = Eye (1–4) + Verbal (1–5) + Motor (1–6)  |  الحد الأدنى 3 والأقصى 15',
+                safetyTip: 'القاعدة الذهبية في الطوارئ: GCS ≤ 8 يتطلب تقييماً فورياً للتنبيب الرغامي لحماية مجرى الهواء.',
+                onFillExample: () {
+                  setState(() {
+                    _gcsEye = 2;
+                    _gcsVerbal = 2;
+                    _gcsMotor = 4;
+                  });
+                  _calcGcs();
+                },
+              ),
+              const Text('1) استجابة فتح العين (Eye — E)', style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<int>(
+                value: _gcsEye,
+                decoration: InputDecoration(filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                items: const [
+                  DropdownMenuItem(value: 4, child: Text('4 — تلقائي (Spontaneous)')),
+                  DropdownMenuItem(value: 3, child: Text('3 — بالأمر الصوتي (To Voice)')),
+                  DropdownMenuItem(value: 2, child: Text('2 — بالألم (To Pain)')),
+                  DropdownMenuItem(value: 1, child: Text('1 — لا استجابة (None)')),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() => _gcsEye = v);
+                    _calcGcs();
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              const Text('2) الاستجابة اللفظية (Verbal — V)', style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<int>(
+                value: _gcsVerbal,
+                decoration: InputDecoration(filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                items: const [
+                  DropdownMenuItem(value: 5, child: Text('5 — واعٍ ومُدرك (Oriented)')),
+                  DropdownMenuItem(value: 4, child: Text('4 — مشوّش (Confused)')),
+                  DropdownMenuItem(value: 3, child: Text('3 — كلمات غير مناسبة (Inappropriate)')),
+                  DropdownMenuItem(value: 2, child: Text('2 — أصوات غير مفهومة (Incomprehensible)')),
+                  DropdownMenuItem(value: 1, child: Text('1 — لا استجابة (None)')),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() => _gcsVerbal = v);
+                    _calcGcs();
+                  }
+                },
+              ),
+              const SizedBox(height: 12),
+              const Text('3) الاستجابة الحركية (Motor — M)', style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              DropdownButtonFormField<int>(
+                value: _gcsMotor,
+                decoration: InputDecoration(filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(12))),
+                items: const [
+                  DropdownMenuItem(value: 6, child: Text('6 — ينفذ الأوامر (Obeys Commands)')),
+                  DropdownMenuItem(value: 5, child: Text('5 — يحدد موضع الألم (Localizes Pain)')),
+                  DropdownMenuItem(value: 4, child: Text('4 — يسحب الطرف عن الألم (Withdraws)')),
+                  DropdownMenuItem(value: 3, child: Text('3 — ثني غير طبيعي (Decorticate)')),
+                  DropdownMenuItem(value: 2, child: Text('2 — بسط غير طبيعي (Decerebrate)')),
+                  DropdownMenuItem(value: 1, child: Text('1 — لا استجابة (None)')),
+                ],
+                onChanged: (v) {
+                  if (v != null) {
+                    setState(() => _gcsMotor = v);
+                    _calcGcs();
+                  }
+                },
+              ),
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                onPressed: _calcGcs,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LamhahColors.navy,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.psychology_rounded, color: LamhahColors.gold),
+                label: const Text('احسب درجة غلاسكو GCS', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              _resultBox(_gcsResult),
+            ],
+          ),
+
+          // 6. Parkland Burn Fluid Formula
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildLuxuryGuideCard(
+                badge: 'طوارئ الحروق • Parkland Formula',
+                title: 'حاسبة تعويض سوائل الحروق (معادلة باركلاند)',
+                subtitle: 'حساب دقيق لكمية محلول رينجر لاكتيت (Lactated Ringer\'s) في أول 8 ساعات والـ 16 ساعة التالية.',
+                steps: const [
+                  'أدخل وزن المريض بالكيلوجرام (kg).',
+                  'أدخل نسبة مساحة الحرق من سطح الجسم (TBSA %) للحروق من الدرجة الثانية والثالثة فقط.',
+                ],
+                clinicalExample: 'مريض وزنه 70 kg مصاب بحرق 30% ← الإجمالي: 8400 mL (أول 8 ساعات: 4200 mL بمعدل 525 mL/ساعة).',
+                formula: 'إجمالي 24 ساعة = 4 mL × الوزن (kg) × نسبة الحرق (TBSA %)',
+                safetyTip: 'تُحسب أول 8 ساعات من لحظة وقوع الحرق وليس من وقت وصول المريض للطوارئ!',
+                onFillExample: () {
+                  setState(() {
+                    _burnWeight.text = '70';
+                    _burnTbsa.text = '30';
+                  });
+                  _calcParkland();
+                },
+              ),
+              _field(_burnWeight, 'وزن المريض (كيلوجرام — kg) *'),
+              _field(_burnTbsa, 'نسبة الحرق من سطح الجسم (TBSA %) *'),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: _calcParkland,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LamhahColors.navy,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.local_fire_department_rounded, color: LamhahColors.gold),
+                label: const Text('احسب سوائل الحروق بدقة', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              _resultBox(_burnResult),
+            ],
+          ),
+
+          // 7. ABG Interpreter
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildLuxuryGuideCard(
+                badge: 'العناية المركزة • ABG Interpreter',
+                title: 'مفسّر غازات الدم الشرياني الذكي (ABG)',
+                subtitle: 'تشخيص فوري للحماض والقلاء التنفسي والاستقلابي والاضطرابات المختلطة وحالة التعويض.',
+                steps: const [
+                  'أدخل قيمة pH (الطبيعي: 7.35 – 7.45).',
+                  'أدخل PaCO2 بـ mmHg (الطبيعي: 35 – 45) و HCO3 بـ mEq/L (الطبيعي: 22 – 26).',
+                ],
+                clinicalExample: 'مريض DKA: pH = 7.22، PaCO2 = 28، HCO3 = 12 ← حماض استقلابي مع تعويض تنفسي جزئي.',
+                formula: 'pH: 7.35–7.45  |  PaCO2: 35–45 mmHg  |  HCO3: 22–26 mEq/L',
+                safetyTip: 'في الحماض الاستقلابي، احسب دائماً فجوة الأنيون (Anion Gap) لتحديد السبب.',
+                onFillExample: () {
+                  setState(() {
+                    _abgPh.text = '7.22';
+                    _abgPaco2.text = '28';
+                    _abgHco3.text = '12';
+                  });
+                  _calcAbg();
+                },
+              ),
+              _field(_abgPh, 'درجة الحموضة pH (الطبيعي: 7.35 – 7.45) *'),
+              _field(_abgPaco2, 'PaCO2 بـ mmHg (الطبيعي: 35 – 45) *'),
+              _field(_abgHco3, 'HCO3 بـ mEq/L (الطبيعي: 22 – 26) *'),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: _calcAbg,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LamhahColors.navy,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.biotech_rounded, color: LamhahColors.gold),
+                label: const Text('فسّر غازات الدم ABG الآن', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              _resultBox(_abgResult),
+            ],
+          ),
+
+          // 8. Corrected Calcium & Sodium
+          ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildLuxuryGuideCard(
+                badge: 'الباطنة والعناية • Electrolytes',
+                title: 'حاسبة تصحيح الكالسيوم والصوديوم (Ca & Na)',
+                subtitle: 'تصحيح الكالسيوم مع نقص الألبومين، وتصحيح الصوديوم في حالات ارتفاع سكر الدم (DKA / HHS).',
+                steps: const [
+                  'لتصحيح الكالسيوم: أدخل الكالسيوم المقاس والألبومين (g/dL).',
+                  'لتصحيح الصوديوم: أدخل الصوديوم المقاس وسكر الدم (mg/dL).',
+                ],
+                clinicalExample: 'كالسيوم 7.6 وألبومين 2.5 ← الكالسيوم المصحّح = 8.8 mg/dL (طبيعي!).',
+                formula: 'Corr Ca = Ca + 0.8×(4 − Alb)  |  Corr Na = Na + 0.016×(Glucose − 100)',
+                safetyTip: 'لا تبدأ بعلاج نقص صوديوم كاذب في مريض DKA قبل حساب الصوديوم المصحّح مع السكر!',
+                onFillExample: () {
+                  setState(() {
+                    _caMeasured.text = '7.6';
+                    _caAlbumin.text = '2.5';
+                    _naMeasured.text = '130';
+                    _naGlucose.text = '450';
+                  });
+                  _calcElectrolytes();
+                },
+              ),
+              const Text('تصحيح الكالسيوم (مع الألبومين)', style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(child: _field(_caMeasured, 'الكالسيوم (mg/dL)')),
+                  const SizedBox(width: 10),
+                  Expanded(child: _field(_caAlbumin, 'الألبومين (g/dL)')),
+                ],
+              ),
+              const Text('تصحيح الصوديوم (مع سكر الدم)', style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(child: _field(_naMeasured, 'الصوديوم (mEq/L)')),
+                  const SizedBox(width: 10),
+                  Expanded(child: _field(_naGlucose, 'السكر (mg/dL)')),
+                ],
+              ),
+              const SizedBox(height: 8),
+              ElevatedButton.icon(
+                onPressed: _calcElectrolytes,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LamhahColors.navy,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                ),
+                icon: const Icon(Icons.science_rounded, color: LamhahColors.gold),
+                label: const Text('احسب القيم المصحّحة بدقة', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              _resultBox(_elecResult),
             ],
           ),
         ],
