@@ -39,6 +39,7 @@ Future<Uint8List> _buildMedicalCvPdf({
   required Map<String, dynamic> profile,
   required Map<String, dynamic> template,
   required List<Map<String, dynamic>> lamhahCerts,
+  String layoutMode = 'royal_navy',
 }) async {
   final doc = pw.Document();
   final fontData = await rootBundle.load('assets/fonts/Cairo.ttf');
@@ -177,224 +178,342 @@ Future<Uint8List> _buildMedicalCvPdf({
     );
   }
 
+  final showLamhahBranding = includeCerts && lamhahCerts.isNotEmpty;
+
+  if (layoutMode == 'ats_classic') {
+    doc.addPage(
+      pw.MultiPage(
+        pageTheme: pw.PageTheme(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(28),
+          textDirection: pw.TextDirection.rtl,
+          theme: pw.ThemeData.withFont(base: cairo, bold: cairo),
+        ),
+        build: (ctx) => [
+          pw.Center(
+            child: pw.Column(
+              children: [
+                if (avatarImg != null) ...[
+                  pw.Container(
+                    width: 72,
+                    height: 72,
+                    decoration: pw.BoxDecoration(
+                      shape: pw.BoxShape.circle,
+                      border: pw.Border.all(color: primary, width: 2),
+                      image: pw.DecorationImage(image: avatarImg, fit: pw.BoxFit.cover),
+                    ),
+                  ),
+                  pw.SizedBox(height: 8),
+                ],
+                pw.Text(fullName.isEmpty ? 'السيرة الذاتية' : fullName,
+                    style: pw.TextStyle(font: cairo, fontSize: 22, fontWeight: pw.FontWeight.bold, color: primary)),
+                if (headline.isNotEmpty)
+                  pw.Text(headline, style: pw.TextStyle(font: cairo, fontSize: 13, fontWeight: pw.FontWeight.bold, color: accent)),
+                pw.SizedBox(height: 4),
+                pw.Text(
+                  [if (phone.isNotEmpty) phone, if (email.isNotEmpty) email, if (city.isNotEmpty) city].join('  |  '),
+                  style: pw.TextStyle(font: cairo, fontSize: 9.5, color: PdfColors.grey700),
+                ),
+              ],
+            ),
+          ),
+          pw.SizedBox(height: 10),
+          pw.Divider(color: primary, thickness: 1.5),
+          if (summary.isNotEmpty) ...[
+            secTitle('الملف الشخصي'),
+            pw.Text(summary, style: pw.TextStyle(font: cairo, fontSize: 10.5, lineSpacing: 3)),
+          ],
+          if (experience.isNotEmpty) ...[
+            secTitle('الخبرات السريرية والعملية'),
+            ...experience.map((e) => pw.Container(
+                  margin: const pw.EdgeInsets.only(bottom: 8),
+                  padding: const pw.EdgeInsets.all(8),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.grey100,
+                    border: pw.Border(right: pw.BorderSide(color: primary, width: 3)),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Expanded(child: pw.Text((e['title'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 11, fontWeight: pw.FontWeight.bold, color: primary))),
+                          pw.Text((e['period'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.grey700)),
+                        ],
+                      ),
+                      if ((e['org'] ?? '').toString().isNotEmpty)
+                        pw.Text((e['org'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9.5)),
+                      if ((e['details'] ?? '').toString().isNotEmpty)
+                        pw.Text((e['details'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.grey700)),
+                    ],
+                  ),
+                )),
+          ],
+          if (education.isNotEmpty) ...[
+            secTitle('التعليم والمؤهلات العلمية'),
+            ...education.map((e) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 4),
+                  child: pw.Text('• ${e['degree']} — ${e['institution']} (${e['year']})', style: pw.TextStyle(font: cairo, fontSize: 10)),
+                )),
+          ],
+          if (showLamhahBranding) ...[
+            secTitle('الشهادات الموثّقة من أكاديمية لمحة الطبية'),
+            ...lamhahCerts.map((c) => pw.Text('✓ ${c['title']} (${c['code']})', style: pw.TextStyle(font: cairo, fontSize: 9.8, color: primary))),
+          ],
+          if (skills.isNotEmpty) ...[
+            secTitle('المهارات السريرية'),
+            pw.Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              children: skills
+                  .map((s) => pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: pw.BoxDecoration(color: PdfColors.grey200, borderRadius: pw.BorderRadius.circular(4)),
+                        child: pw.Text(s, style: pw.TextStyle(font: cairo, fontSize: 9)),
+                      ))
+                  .toList(),
+            ),
+          ],
+          if (licenses.isNotEmpty) ...[
+            secTitle('التراخيص والاعتمادات'),
+            pw.Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              children: licenses
+                  .map((l) => pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: pw.BoxDecoration(border: pw.Border.all(color: primary, width: 0.8), borderRadius: pw.BorderRadius.circular(4)),
+                        child: pw.Text(l, style: pw.TextStyle(font: cairo, fontSize: 9)),
+                      ))
+                  .toList(),
+            ),
+          ],
+          if (languages.isNotEmpty) ...[
+            secTitle('اللغات'),
+            pw.Text(languages.join('  •  '), style: pw.TextStyle(font: cairo, fontSize: 10)),
+          ],
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  final isLeftSidebar = layoutMode == 'executive_cyan';
+  final isGoldFrame = layoutMode == 'academic_gold';
+
+  final sidebarCol = pw.Container(
+    width: 195,
+    color: primary,
+    padding: const pw.EdgeInsets.fromLTRB(16, 24, 16, 20),
+    child: pw.Column(
+      crossAxisAlignment: pw.CrossAxisAlignment.start,
+      children: [
+        if (avatarImg != null)
+          pw.Center(
+            child: pw.Container(
+              width: 88,
+              height: 88,
+              decoration: pw.BoxDecoration(
+                shape: pw.BoxShape.circle,
+                border: pw.Border.all(color: accent, width: 3),
+                image: pw.DecorationImage(image: avatarImg, fit: pw.BoxFit.cover),
+              ),
+            ),
+          ),
+        pw.SizedBox(height: 12),
+        if (summary.isNotEmpty) ...[
+          sideTitle('نبذة عني'),
+          pw.Text(summary, style: pw.TextStyle(font: cairo, fontSize: 9.2, color: PdfColors.white, lineSpacing: 2.5)),
+        ],
+        if (skills.isNotEmpty) ...[
+          sideTitle('المهارات السريرية'),
+          ...skills.take(8).map((s) => pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 4),
+                child: pw.Column(
+                  crossAxisAlignment: pw.CrossAxisAlignment.start,
+                  children: [
+                    pw.Text('• $s', style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.white)),
+                    pw.SizedBox(height: 2),
+                    pw.Container(height: 3.5, width: 135, color: accent),
+                  ],
+                ),
+              )),
+        ],
+        if (languages.isNotEmpty) ...[
+          sideTitle('اللغات'),
+          ...languages.map((l) => pw.Padding(
+                padding: const pw.EdgeInsets.only(bottom: 3),
+                child: pw.Text('• $l', style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.white)),
+              )),
+        ],
+        sideTitle('معلومات التواصل'),
+        if (phone.isNotEmpty)
+          pw.Text('الهاتف: $phone', style: pw.TextStyle(font: cairo, fontSize: 8.8, color: PdfColors.white)),
+        if (email.isNotEmpty)
+          pw.Text('البريد: $email', style: pw.TextStyle(font: cairo, fontSize: 8.5, color: PdfColors.white)),
+        if (city.isNotEmpty)
+          pw.Text('الموقع: $city', style: pw.TextStyle(font: cairo, fontSize: 8.8, color: PdfColors.white)),
+        pw.Spacer(),
+        if (showLamhahBranding) pw.Center(child: qrWidget()),
+      ],
+    ),
+  );
+
+  final mainCol = pw.Expanded(
+    child: pw.Container(
+      color: PdfColors.white,
+      padding: const pw.EdgeInsets.fromLTRB(22, 24, 22, 18),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.Text(
+            fullName.isEmpty ? 'السيرة الذاتية الطبية' : fullName,
+            style: pw.TextStyle(font: cairo, fontSize: 22, fontWeight: pw.FontWeight.bold, color: primary),
+          ),
+          if (headline.isNotEmpty)
+            pw.Text(
+              headline,
+              style: pw.TextStyle(font: cairo, fontSize: 13, fontWeight: pw.FontWeight.bold, color: accent),
+            ),
+          if (specialty.isNotEmpty)
+            pw.Text(
+              specialty,
+              style: pw.TextStyle(font: cairo, fontSize: 10, color: PdfColors.grey700),
+            ),
+          if (showLamhahBranding) ...[
+            pw.SizedBox(height: 6),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+              decoration: pw.BoxDecoration(
+                color: PdfColors.grey100,
+                border: pw.Border.all(color: primary, width: 0.8),
+                borderRadius: pw.BorderRadius.circular(4),
+              ),
+              child: pw.Text(
+                '$roleBadge • شهادات موثّقة من أكاديمية لمحة',
+                style: pw.TextStyle(font: cairo, fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: primary),
+              ),
+            ),
+          ],
+
+          if (experience.isNotEmpty) ...[
+            secTitle('الخبرات السريرية والعملية'),
+            ...experience.map((e) => pw.Container(
+                  margin: const pw.EdgeInsets.only(bottom: 8),
+                  padding: const pw.EdgeInsets.all(8),
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.grey100,
+                    border: pw.Border(right: pw.BorderSide(color: accent, width: 3)),
+                  ),
+                  child: pw.Column(
+                    crossAxisAlignment: pw.CrossAxisAlignment.start,
+                    children: [
+                      pw.Row(
+                        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                        children: [
+                          pw.Expanded(
+                            child: pw.Text(
+                              (e['title'] ?? '').toString(),
+                              style: pw.TextStyle(font: cairo, fontSize: 11, fontWeight: pw.FontWeight.bold, color: primary),
+                            ),
+                          ),
+                          pw.Text(
+                            (e['period'] ?? '').toString(),
+                            style: pw.TextStyle(font: cairo, fontSize: 8.8, color: PdfColors.grey700),
+                          ),
+                        ],
+                      ),
+                      if ((e['org'] ?? '').toString().isNotEmpty)
+                        pw.Text((e['org'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9.5, color: PdfColors.grey800)),
+                      if ((e['details'] ?? '').toString().isNotEmpty)
+                        pw.Padding(
+                          padding: const pw.EdgeInsets.only(top: 2),
+                          child: pw.Text((e['details'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9)),
+                        ),
+                    ],
+                  ),
+                )),
+          ],
+
+          if (education.isNotEmpty) ...[
+            secTitle('المؤهلات العلمية والأكاديمية'),
+            ...education.map((e) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 5),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Expanded(
+                        child: pw.Text(
+                          '• ${(e['degree'] ?? '').toString()} — ${(e['institution'] ?? '').toString()}',
+                          style: pw.TextStyle(font: cairo, fontSize: 10),
+                        ),
+                      ),
+                      pw.Text(
+                        (e['year'] ?? '').toString(),
+                        style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.grey700),
+                      ),
+                    ],
+                  ),
+                )),
+          ],
+
+          if (showLamhahBranding) ...[
+            secTitle('الشهادات الموثّقة من أكاديمية لمحة الطبية'),
+            ...lamhahCerts.map((c) => pw.Padding(
+                  padding: const pw.EdgeInsets.only(bottom: 4),
+                  child: pw.Row(
+                    mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                    children: [
+                      pw.Expanded(
+                        child: pw.Text(
+                          '✓ ${(c['title'] ?? 'شهادة معتمدة').toString()}',
+                          style: pw.TextStyle(font: cairo, fontSize: 9.8, color: primary),
+                        ),
+                      ),
+                      if ((c['code'] ?? '').toString().isNotEmpty)
+                        pw.Text('تحقق: ${c['code']}', style: pw.TextStyle(font: cairo, fontSize: 8.2, color: PdfColors.grey700)),
+                    ],
+                  ),
+                )),
+          ],
+
+          if (licenses.isNotEmpty) ...[
+            secTitle('التراخيص والاعتمادات المهنية'),
+            pw.Wrap(
+              spacing: 6,
+              runSpacing: 5,
+              children: licenses
+                  .map((l) => pw.Container(
+                        padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: pw.BoxDecoration(
+                          border: pw.Border.all(color: primary, width: 0.8),
+                          borderRadius: pw.BorderRadius.circular(4),
+                        ),
+                        child: pw.Text(l, style: pw.TextStyle(font: cairo, fontSize: 9)),
+                      ))
+                  .toList(),
+            ),
+          ],
+        ],
+      ),
+    ),
+  );
+
   doc.addPage(
     pw.Page(
       pageTheme: pw.PageTheme(
         pageFormat: PdfPageFormat.a4,
-        margin: pw.EdgeInsets.zero,
+        margin: isGoldFrame ? const pw.EdgeInsets.all(14) : pw.EdgeInsets.zero,
         textDirection: pw.TextDirection.rtl,
         theme: pw.ThemeData.withFont(base: cairo, bold: cairo),
       ),
-      build: (ctx) => pw.Row(
-        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-        children: [
-          // LUXURY COLORED SIDEBAR (Right in RTL)
-          pw.Container(
-            width: 195,
-            color: primary,
-            padding: const pw.EdgeInsets.fromLTRB(16, 24, 16, 20),
-            child: pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.start,
-              children: [
-                if (avatarImg != null)
-                  pw.Center(
-                    child: pw.Container(
-                      width: 88,
-                      height: 88,
-                      decoration: pw.BoxDecoration(
-                        shape: pw.BoxShape.circle,
-                        border: pw.Border.all(color: accent, width: 3),
-                        image: pw.DecorationImage(image: avatarImg, fit: pw.BoxFit.cover),
-                      ),
-                    ),
-                  ),
-                pw.SizedBox(height: 12),
-                if (summary.isNotEmpty) ...[
-                  sideTitle('نبذة عني'),
-                  pw.Text(summary, style: pw.TextStyle(font: cairo, fontSize: 9.2, color: PdfColors.white, lineSpacing: 2.5)),
-                ],
-                if (skills.isNotEmpty) ...[
-                  sideTitle('المهارات السريرية'),
-                  ...skills.take(8).map((s) => pw.Padding(
-                        padding: const pw.EdgeInsets.only(bottom: 4),
-                        child: pw.Column(
-                          crossAxisAlignment: pw.CrossAxisAlignment.start,
-                          children: [
-                            pw.Text('• $s', style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.white)),
-                            pw.SizedBox(height: 2),
-                            pw.Container(height: 3.5, width: 135, color: accent),
-                          ],
-                        ),
-                      )),
-                ],
-                if (languages.isNotEmpty) ...[
-                  sideTitle('اللغات'),
-                  ...languages.map((l) => pw.Padding(
-                        padding: const pw.EdgeInsets.only(bottom: 3),
-                        child: pw.Text('• $l', style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.white)),
-                      )),
-                ],
-                sideTitle('معلومات التواصل'),
-                if (phone.isNotEmpty)
-                  pw.Text('الهاتف: $phone', style: pw.TextStyle(font: cairo, fontSize: 8.8, color: PdfColors.white)),
-                if (email.isNotEmpty)
-                  pw.Text('البريد: $email', style: pw.TextStyle(font: cairo, fontSize: 8.5, color: PdfColors.white)),
-                if (city.isNotEmpty)
-                  pw.Text('الموقع: $city', style: pw.TextStyle(font: cairo, fontSize: 8.8, color: PdfColors.white)),
-                pw.Spacer(),
-                pw.Center(child: qrWidget()),
-              ],
-            ),
-          ),
-
-          // MAIN WHITE COLUMN
-          pw.Expanded(
-            child: pw.Container(
-              color: PdfColors.white,
-              padding: const pw.EdgeInsets.fromLTRB(22, 24, 22, 18),
-              child: pw.Column(
-                crossAxisAlignment: pw.CrossAxisAlignment.start,
-                children: [
-                  pw.Text(
-                    fullName.isEmpty ? 'السيرة الذاتية الطبية' : fullName,
-                    style: pw.TextStyle(font: cairo, fontSize: 22, fontWeight: pw.FontWeight.bold, color: primary),
-                  ),
-                  if (headline.isNotEmpty)
-                    pw.Text(
-                      headline,
-                      style: pw.TextStyle(font: cairo, fontSize: 13, fontWeight: pw.FontWeight.bold, color: accent),
-                    ),
-                  if (specialty.isNotEmpty)
-                    pw.Text(
-                      specialty,
-                      style: pw.TextStyle(font: cairo, fontSize: 10, color: PdfColors.grey700),
-                    ),
-                  pw.SizedBox(height: 6),
-                  pw.Container(
-                    padding: const pw.EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-                    decoration: pw.BoxDecoration(
-                      color: PdfColors.grey100,
-                      border: pw.Border.all(color: primary, width: 0.8),
-                      borderRadius: pw.BorderRadius.circular(4),
-                    ),
-                    child: pw.Text(
-                      isVerified ? '$roleBadge • موثّق رسمياً من أكاديمية لمحة' : '$roleBadge • أكاديمية لمحة الطبية',
-                      style: pw.TextStyle(font: cairo, fontSize: 8.5, fontWeight: pw.FontWeight.bold, color: primary),
-                    ),
-                  ),
-
-                  if (experience.isNotEmpty) ...[
-                    secTitle('الخبرات السريرية والعملية'),
-                    ...experience.map((e) => pw.Container(
-                          margin: const pw.EdgeInsets.only(bottom: 8),
-                          padding: const pw.EdgeInsets.all(8),
-                          decoration: pw.BoxDecoration(
-                            color: PdfColors.grey100,
-                            border: pw.Border(right: pw.BorderSide(color: accent, width: 3)),
-                          ),
-                          child: pw.Column(
-                            crossAxisAlignment: pw.CrossAxisAlignment.start,
-                            children: [
-                              pw.Row(
-                                mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                                children: [
-                                  pw.Expanded(
-                                    child: pw.Text(
-                                      (e['title'] ?? '').toString(),
-                                      style: pw.TextStyle(font: cairo, fontSize: 11, fontWeight: pw.FontWeight.bold, color: primary),
-                                    ),
-                                  ),
-                                  pw.Text(
-                                    (e['period'] ?? '').toString(),
-                                    style: pw.TextStyle(font: cairo, fontSize: 8.8, color: PdfColors.grey700),
-                                  ),
-                                ],
-                              ),
-                              if ((e['org'] ?? '').toString().isNotEmpty)
-                                pw.Text((e['org'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9.5, color: PdfColors.grey800)),
-                              if ((e['details'] ?? '').toString().isNotEmpty)
-                                pw.Padding(
-                                  padding: const pw.EdgeInsets.only(top: 2),
-                                  child: pw.Text((e['details'] ?? '').toString(), style: pw.TextStyle(font: cairo, fontSize: 9)),
-                                ),
-                            ],
-                          ),
-                        )),
-                  ],
-
-                  if (education.isNotEmpty) ...[
-                    secTitle('المؤهلات العلمية والأكاديمية'),
-                    ...education.map((e) => pw.Padding(
-                          padding: const pw.EdgeInsets.only(bottom: 5),
-                          child: pw.Row(
-                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                            children: [
-                              pw.Expanded(
-                                child: pw.Text(
-                                  '• ${(e['degree'] ?? '').toString()} — ${(e['institution'] ?? '').toString()}',
-                                  style: pw.TextStyle(font: cairo, fontSize: 10),
-                                ),
-                              ),
-                              pw.Text(
-                                (e['year'] ?? '').toString(),
-                                style: pw.TextStyle(font: cairo, fontSize: 9, color: PdfColors.grey700),
-                              ),
-                            ],
-                          ),
-                        )),
-                  ],
-
-                  if (includeCerts && lamhahCerts.isNotEmpty) ...[
-                    secTitle('الشهادات الموثّقة من أكاديمية لمحة الطبية'),
-                    ...lamhahCerts.map((c) => pw.Padding(
-                          padding: const pw.EdgeInsets.only(bottom: 4),
-                          child: pw.Row(
-                            mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-                            children: [
-                              pw.Expanded(
-                                child: pw.Text(
-                                  '✓ ${(c['title'] ?? 'شهادة معتمدة').toString()}',
-                                  style: pw.TextStyle(font: cairo, fontSize: 9.8, color: primary),
-                                ),
-                              ),
-                              if ((c['code'] ?? '').toString().isNotEmpty)
-                                pw.Text('تحقق: ${c['code']}', style: pw.TextStyle(font: cairo, fontSize: 8.2, color: PdfColors.grey700)),
-                            ],
-                          ),
-                        )),
-                  ],
-
-                  if (licenses.isNotEmpty) ...[
-                    secTitle('التراخيص والاعتمادات المهنية'),
-                    pw.Wrap(
-                      spacing: 6,
-                      runSpacing: 5,
-                      children: licenses
-                          .map((l) => pw.Container(
-                                padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                decoration: pw.BoxDecoration(
-                                  border: pw.Border.all(color: primary, width: 0.8),
-                                  borderRadius: pw.BorderRadius.circular(4),
-                                ),
-                                child: pw.Text(l, style: pw.TextStyle(font: cairo, fontSize: 9)),
-                              ))
-                          .toList(),
-                    ),
-                  ],
-
-                  pw.Spacer(),
-                  pw.Divider(color: PdfColors.grey300),
-                  pw.Center(
-                    child: pw.Text(
-                      'سيرة ذاتية طبية موثّقة عبر أكاديمية لمحة — Lamhah Academy ($verifyUrl)',
-                      style: pw.TextStyle(font: cairo, fontSize: 7.5, color: PdfColors.grey600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
+      build: (ctx) => pw.Container(
+        decoration: isGoldFrame ? pw.BoxDecoration(border: pw.Border.all(color: accent, width: 2.5)) : null,
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: isLeftSidebar ? [mainCol, sidebarCol] : [sidebarCol, mainCol],
+        ),
       ),
     ),
   );
