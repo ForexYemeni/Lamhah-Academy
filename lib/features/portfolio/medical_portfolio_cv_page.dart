@@ -451,8 +451,8 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         supabase.from('profiles').select('full_name, role, email').eq('id', user.id).maybeSingle(),
         AltSystemService.checkAccess(),
         FeatureAccessService.load(),
-        supabase.from('diploma_certificates').select('track_title, certificate_code').eq('user_id', user.id).catchError((_) => <dynamic>[]),
-        supabase.from('certificates').select('course_title, certificate_code').eq('user_id', user.id).catchError((_) => <dynamic>[]),
+        supabase.from('diploma_certificates').select('track_title, certificate_code').eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
+        supabase.from('certificates').select('course_title, certificate_code').eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
       ]);
 
       final templates = (results[0] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
