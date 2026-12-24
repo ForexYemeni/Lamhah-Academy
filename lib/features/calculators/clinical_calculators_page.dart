@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
+import 'icu_calculators_tabs.dart';
 
 /// Lamhah Academy Clinical Calculators — 100% mathematically verified medical formulas:
 /// 1. Pediatric Weight-Based Dosing (mg/kg/day -> mg & mL per dose)
@@ -82,7 +83,7 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
   @override
   void initState() {
     super.initState();
-    _tabs = TabController(length: 8, vsync: this);
+    _tabs = TabController(length: 18, vsync: this);
     _loadAccess();
   }
 
@@ -746,6 +747,16 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
             Tab(text: 'سوائل الحروق'),
             Tab(text: 'غازات الدم ABG'),
             Tab(text: 'تصحيح Ca & Na'),
+            Tab(text: 'مؤقّت CPR'),
+            Tab(text: 'مضخة العناية ICU'),
+            Tab(text: 'سوائل الأطفال 4-2-1'),
+            Tab(text: 'مفسّر CBC'),
+            Tab(text: 'الكبد والكلى'),
+            Tab(text: 'Anion Gap'),
+            Tab(text: 'الجلطة Wells PE'),
+            Tab(text: 'CHA2DS2-VASc'),
+            Tab(text: 'الإنتان qSOFA'),
+            Tab(text: 'الالتهاب CURB-65'),
           ],
         ),
       ),
@@ -1201,6 +1212,16 @@ class _ClinicalCalculatorsPageState extends State<ClinicalCalculatorsPage>
               _resultBox(_elecResult),
             ],
           ),
+          const CprTimerTab(),
+          const IcuInfusionTab(),
+          const PedFluidsTab(),
+          const CbcInterpreterTab(),
+          const LftRftTab(),
+          const AnionGapTab(),
+          const WellsPeTab(),
+          const Cha2ds2VascTab(),
+          const QsofaTab(),
+          const Curb65Tab(),
         ],
       ),
     );
