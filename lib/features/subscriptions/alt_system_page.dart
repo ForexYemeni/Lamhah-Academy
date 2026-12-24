@@ -57,6 +57,7 @@ class AltAccessResult {
 
 class AltSystemService {
   static const _kDeviceKey = 'lamhah_alt_secure_device_id_v1';
+  static AltAccessResult? lastResult;
 
   static Future<String> getOrCreateDeviceId() async {
     final prefs = await SharedPreferences.getInstance();
