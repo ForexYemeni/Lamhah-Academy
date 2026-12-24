@@ -1,6 +1,8 @@
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
@@ -559,6 +561,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
   String _avatarUrl = '';
   bool _uploadingAvatar = false;
   List<Map<String, dynamic>> _myCvOrders = [];
+  final GlobalKey _cvPreviewKey = GlobalKey();
 
   final _nameCtrl = TextEditingController();
   final _headlineCtrl = TextEditingController();
@@ -863,7 +866,34 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         4 => 'executive_cyan',
         _ => 'academic_gold',
       };
-      final bytes = await _buildMedicalCvPdf(
+      Uint8List? bytes;
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        final boundary = _cvPreviewKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+        if (boundary != null) {
+          final uiImage = await boundary.toImage(pixelRatio: 3.0);
+          final byteData = await uiImage.toByteData(format: ui.ImageByteFormat.png);
+          if (byteData != null) {
+            final pngBytes = byteData.buffer.asUint8List();
+            final doc = pw.Document();
+            final img = pw.MemoryImage(pngBytes);
+            doc.addPage(
+              pw.Page(
+                pageFormat: PdfPageFormat.a4,
+                margin: const pw.EdgeInsets.all(16),
+                build: (ctx) => pw.Center(
+                  child: pw.Image(img, fit: pw.BoxFit.contain),
+                ),
+              ),
+            );
+            bytes = await doc.save();
+          }
+        }
+      } catch (_) {
+        bytes = null;
+      }
+
+      bytes ??= await _buildMedicalCvPdf(
         profile: _currentProfileMap(),
         template: tpl,
         lamhahCerts: _lamhahCerts,
@@ -2408,7 +2438,10 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             ],
           ),
           const SizedBox(height: 10),
-          _buildLuxuryLiveCvSheet(selected, selPrimary, selAccent),
+          RepaintBoundary(
+            key: _cvPreviewKey,
+            child: _buildLuxuryLiveCvSheet(selected, selPrimary, selAccent),
+          ),
           const SizedBox(height: 16),
           Builder(builder: (ctx) {
             final tplId = selected['id'].toString();
