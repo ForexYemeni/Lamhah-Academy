@@ -1186,7 +1186,15 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                                         ],
                                 ),
                                 child: ElevatedButton.icon(
-                                  onPressed: () {
+                                  onPressed: () async {
+                                    final alt = _altAccess ?? await AltSystemService.checkAccess();
+                                    if (!mounted) return;
+                                    _altAccess = alt;
+                                    if (alt.status == 'active_sub' &&
+                                        !alt.includesInteractiveCourses) {
+                                      _showVipUpgradeDialog('الدورات التفاعلية');
+                                      return;
+                                    }
                                     if (locked || pending) {
                                       _openPaidCourseLuxurySheet(
                                         ic,
@@ -1572,10 +1580,12 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () {
-                          if (_altAccess != null &&
-                              _altAccess!.status == 'active_sub' &&
-                              !_altAccess!.includesSimulations) {
+                        onTap: () async {
+                          final alt = _altAccess ?? await AltSystemService.checkAccess();
+                          if (!mounted) return;
+                          _altAccess = alt;
+                          if (alt.status == 'active_sub' &&
+                              !alt.includesSimulations) {
                             _showVipUpgradeDialog('المحاكيات السريرية');
                             return;
                           }
