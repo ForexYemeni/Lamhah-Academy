@@ -67,7 +67,7 @@ class FeatureAccessService {
 
     try {
       final alt = await AltSystemService.checkAccess();
-      if (alt.grantsFullAccess) {
+      if (alt.grantsFullAccess && alt.includesDrugGuide) {
         hasDrugSub = true;
         hasPdfSub = true;
       }
