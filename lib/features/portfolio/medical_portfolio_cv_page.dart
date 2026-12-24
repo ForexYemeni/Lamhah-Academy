@@ -474,7 +474,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
       final results = await Future.wait<dynamic>([
         supabase.from('cv_templates').select().eq('is_active', true).order('sort_order', ascending: true),
         supabase.from('professional_profiles').select().eq('user_id', user.id).maybeSingle(),
-        supabase.from('profiles').select('full_name, role, email').eq('id', user.id).maybeSingle(),
+        supabase.from('profiles').select('full_name, role').eq('id', user.id).maybeSingle(),
         AltSystemService.checkAccess(),
         FeatureAccessService.load(),
         () async {
