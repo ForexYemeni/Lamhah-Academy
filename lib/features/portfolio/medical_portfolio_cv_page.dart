@@ -2971,7 +2971,10 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                         ],
                       ),
                       clipBehavior: Clip.antiAlias,
-                      child: _buildLuxuryLiveCvSheet(template, primary, accent),
+                      child: RepaintBoundary(
+                        key: _cvPreviewKey,
+                        child: _buildLuxuryLiveCvSheet(template, primary, accent),
+                      ),
                     ),
                   ),
                 ),
@@ -2989,9 +2992,11 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                       child: ElevatedButton.icon(
                         onPressed: _exportingPdf
                             ? null
-                            : () {
-                                Navigator.of(dialogCtx).pop();
-                                _downloadPdf();
+                            : () async {
+                                await _downloadPdf();
+                                if (dialogCtx.mounted) {
+                                  Navigator.of(dialogCtx).pop();
+                                }
                               },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: (isPaid && hasPending) ? Colors.amber.shade800 : primary,
@@ -3026,16 +3031,11 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
   }
 
   Widget _buildTemplatesAndPdfTab() {
-    final selected = _selectedTemplate;
-    final selPrimary = _parseHexColor((selected?['primary_color'] ?? '#0B1D3A').toString());
-    final selAccent = _parseHexColor((selected?['accent_color'] ?? '#D4AF37').toString());
-    final selIsPaid = selected?['is_paid'] == true;
-
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const Text('اختر قالب سيرتك الذاتية (المجاني والمدفوع VIP)',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+        const Text('اختر قالب سيرتك الذاتية — اضغط على أي قالب للمعاينة الفورية والتنزيل',
+            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: LamhahColors.navy)),
         const SizedBox(height: 10),
         ..._templates.map((t) {
           final isSel = t['id'].toString() == _selectedTemplateId;
@@ -3115,65 +3115,6 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             ),
           );
         }),
-
-        if (selected != null) ...[
-          const SizedBox(height: 12),
-          const Row(
-            children: [
-              Icon(Icons.auto_awesome_rounded, color: LamhahColors.gold, size: 18),
-              SizedBox(width: 6),
-              Text('معاينة حية فاخرة للسيرة الذاتية (A4):',
-                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: LamhahColors.navy)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          RepaintBoundary(
-            key: _cvPreviewKey,
-            child: _buildLuxuryLiveCvSheet(selected, selPrimary, selAccent),
-          ),
-          const SizedBox(height: 16),
-          Builder(builder: (ctx) {
-            final tplId = selected['id'].toString();
-            final priceYer = selected['price_yer'] ?? 500;
-            final approvedOrder = _approvedUnusedOrderForTemplate(tplId);
-            final latestOrder = _latestOrderForTemplate(tplId);
-            final isPending = selIsPaid && !_hasPaidAccess && approvedOrder == null && latestOrder != null && latestOrder['status'] == 'pending';
-            final canDownloadNow = !selIsPaid || _hasPaidAccess || approvedOrder != null;
-
-            return SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _exportingPdf ? null : _downloadPdf,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: isPending
-                      ? const Color(0xFFB7791F)
-                      : (approvedOrder != null ? const Color(0xFF065F46) : (canDownloadNow ? LamhahColors.navy : const Color(0xFF92400E))),
-                  foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(vertical: 15),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                ),
-                icon: Icon(
-                  isPending
-                      ? Icons.hourglass_top_rounded
-                      : (canDownloadNow ? Icons.picture_as_pdf_rounded : Icons.receipt_long_rounded),
-                  color: LamhahColors.gold,
-                ),
-                label: Text(
-                  _exportingPdf
-                      ? 'جاري تجهيز ملف PDF عالي الجودة...'
-                      : isPending
-                          ? '⏳ طلبك قيد المراجعة من الإدارة ($priceYer ريال)'
-                          : approvedOrder != null
-                              ? '✓ تمت الموافقة — تنزيل السيرة الذاتية PDF (تنزيل واحد متاح)'
-                              : canDownloadNow
-                                  ? 'تنزيل السيرة الذاتية PDF مجاناً (A4 + QR موثّق) ✓'
-                                  : 'شراء وتنزيل هذا القالب ($priceYer ريال) — رفع الإيصال 👑',
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
-              ),
-            );
-          }),
-        ],
       ],
     );
   }
