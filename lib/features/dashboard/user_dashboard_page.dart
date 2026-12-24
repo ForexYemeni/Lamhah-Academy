@@ -3056,7 +3056,8 @@ class _UserDashboardState extends State<UserDashboard> {
               accent: const Color(0xFF0891B2),
               onTap: () => _openAndRefreshSync(const AltSubscriptionPaywallPage(isBlocking: false)),
             ),
-          if (_featureAccess != null &&
+          if ((_altAccess == null || _altAccess!.status == 'disabled') &&
+              _featureAccess != null &&
               (_featureAccess!.drugGuidePaid ||
                   _featureAccess!.pdfExportPaid ||
                   _featureAccess!.calculatorsPaid))

@@ -114,6 +114,7 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
   List<Map<String, dynamic>> _plans = [];
   List<Map<String, dynamic>> _paymentMethods = [];
   List<Map<String, dynamic>> _myRequests = [];
+  Map<String, dynamic>? _activeSub;
   double _sarRate = 3.75;
   double _yerRate = 530.0;
 
@@ -161,6 +162,17 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
             .order('created_at', ascending: false)
             .limit(10);
         _myRequests = (rRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+
+        final subRes = await supabase
+            .from('alt_user_subscriptions')
+            .select('id, plan_id, plan_title, expires_at, status')
+            .eq('user_id', uid)
+            .eq('status', 'active')
+            .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+            .order('expires_at', ascending: false)
+            .limit(1);
+        final subList = (subRes as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _activeSub = subList.isNotEmpty ? subList.first : null;
       }
     } catch (_) {}
     if (!mounted) return;
@@ -491,6 +503,53 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
                       ],
                     ),
                   ),
+                if (_activeSub != null)
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 16),
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF064E3B), Color(0xFF047857)],
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: const Color(0xFF34D399), width: 1.5),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.verified_rounded, color: Color(0xFF6EE7B7), size: 30),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'باقتك الشاملة المفعّلة حالياً ✅',
+                                style: TextStyle(color: Color(0xFFA7F3D0), fontSize: 12, fontWeight: FontWeight.w800),
+                              ),
+                              const SizedBox(height: 3),
+                              Text(
+                                (_activeSub!['plan_title'] ?? 'الباقة الشاملة').toString().split(' — ').first,
+                                style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
+                              ),
+                              if (_activeSub!['expires_at'] != null) ...[
+                                const SizedBox(height: 2),
+                                Builder(builder: (_) {
+                                  final exp = DateTime.tryParse(_activeSub!['expires_at'].toString());
+                                  final days = exp != null ? exp.difference(DateTime.now().toUtc()).inDays.clamp(0, 9999) : 0;
+                                  return Text(
+                                    'متبقي $days يوماً — يمكنك الترقية لأي باقة أعلى أدناه',
+                                    style: const TextStyle(color: Colors.white70, fontSize: 12, fontWeight: FontWeight.w600),
+                                  );
+                                }),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                 ..._plans.map((p) {
                   final usd = double.tryParse((p['price_usd'] ?? '0').toString()) ?? 0;
                   final origUsd = double.tryParse((p['original_price_usd'] ?? '0').toString()) ?? 0;
@@ -509,6 +568,21 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
                   final hasPending = pendingReq != null;
                   final isThisPlanPending = hasPending &&
                       pendingReq['plan_id']?.toString() == p['id']?.toString();
+                  final activePlanId = _activeSub?['plan_id']?.toString();
+                  final isCurrentActivePlan = activePlanId != null && activePlanId == p['id']?.toString();
+                  final activePlanObj = activePlanId == null
+                      ? null
+                      : _plans.cast<Map<String, dynamic>?>().firstWhere(
+                            (x) => x?['id']?.toString() == activePlanId,
+                            orElse: () => null,
+                          );
+                  final activeUsd = double.tryParse((activePlanObj?['price_usd'] ?? '0').toString()) ?? 0;
+                  final activeMins = (activePlanObj?['duration_minutes'] as int?) ?? 0;
+                  final isUpgradeOption = _activeSub != null &&
+                      !isCurrentActivePlan &&
+                      (usd > activeUsd || mins > activeMins);
+                  final isLowerIncluded = _activeSub != null && !isCurrentActivePlan && !isUpgradeOption;
+                  final isButtonDisabled = hasPending || isCurrentActivePlan || isLowerIncluded;
                   return Container(
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(18),
@@ -645,43 +719,59 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
                         SizedBox(
                           width: double.infinity,
                           child: ElevatedButton.icon(
-                            onPressed: hasPending ? null : () => _openPaymentSheet(p),
+                            onPressed: isButtonDisabled ? null : () => _openPaymentSheet(p),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: isThisPlanPending
-                                  ? const Color(0xFF92400E)
-                                  : hasPending
-                                      ? const Color(0xFF475569)
-                                      : isPopular
-                                          ? const Color(0xFF22D3EE)
-                                          : LamhahColors.navy,
-                              disabledBackgroundColor: isThisPlanPending
-                                  ? const Color(0xFF92400E)
-                                  : const Color(0xFF475569),
+                              backgroundColor: isCurrentActivePlan
+                                  ? const Color(0xFF065F46)
+                                  : isThisPlanPending
+                                      ? const Color(0xFF92400E)
+                                      : (hasPending || isLowerIncluded)
+                                          ? const Color(0xFF475569)
+                                          : isPopular
+                                              ? const Color(0xFF22D3EE)
+                                              : LamhahColors.navy,
+                              disabledBackgroundColor: isCurrentActivePlan
+                                  ? const Color(0xFF065F46)
+                                  : isThisPlanPending
+                                      ? const Color(0xFF92400E)
+                                      : const Color(0xFF475569),
                               foregroundColor: isPopular ? const Color(0xFF07162B) : Colors.white,
                               disabledForegroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                             icon: Icon(
-                              isThisPlanPending
-                                  ? Icons.hourglass_top_rounded
-                                  : hasPending
-                                      ? Icons.lock_clock_rounded
-                                      : Icons.workspace_premium,
-                              color: isThisPlanPending
-                                  ? LamhahColors.gold
-                                  : hasPending
-                                      ? Colors.white70
-                                      : isPopular
-                                          ? const Color(0xFF07162B)
-                                          : LamhahColors.gold,
+                              isCurrentActivePlan
+                                  ? Icons.verified_rounded
+                                  : isThisPlanPending
+                                      ? Icons.hourglass_top_rounded
+                                      : (hasPending || isLowerIncluded)
+                                          ? Icons.lock_clock_rounded
+                                          : isUpgradeOption
+                                              ? Icons.upgrade_rounded
+                                              : Icons.workspace_premium,
+                              color: isCurrentActivePlan
+                                  ? const Color(0xFF6EE7B7)
+                                  : isThisPlanPending
+                                      ? LamhahColors.gold
+                                      : (hasPending || isLowerIncluded)
+                                          ? Colors.white70
+                                          : isPopular
+                                              ? const Color(0xFF07162B)
+                                              : LamhahColors.gold,
                             ),
                             label: Text(
-                              isThisPlanPending
-                                  ? 'طلبك لهذه الباقة قيد المراجعة — بانتظار موافقة الإدارة ⏳'
-                                  : hasPending
-                                      ? 'لديك طلب قيد المراجعة لباقة أخرى'
-                                      : 'اشترك الآن في هذه الباقة',
+                              isCurrentActivePlan
+                                  ? 'باقتك الحالية المفعّلة ✅'
+                                  : isThisPlanPending
+                                      ? 'طلبك لهذه الباقة قيد المراجعة — بانتظار موافقة الإدارة ⏳'
+                                      : hasPending
+                                          ? 'لديك طلب قيد المراجعة لباقة أخرى'
+                                          : isLowerIncluded
+                                              ? 'مشمولة ضمن باقتك الحالية ✓'
+                                              : isUpgradeOption
+                                                  ? 'ترقية إلى هذه الباقة ⬆️'
+                                                  : 'اشترك الآن في هذه الباقة',
                               style: const TextStyle(fontWeight: FontWeight.w900),
                             ),
                           ),
