@@ -393,33 +393,146 @@ class _MedicationAdminMasteryPageState extends State<MedicationAdminMasteryPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        // 1. Live Interactive Dose & IV Drip Calculator
+        // 1. Ultra-Luxury Interactive Smart Pump, Graduated Syringe & Dose Lab
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_emeraldDark, _emerald, _emeraldMid]),
+            gradient: const LinearGradient(
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+              colors: [_emeraldDark, _emerald, _emeraldMid],
+            ),
             borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _gold, width: 1.6),
+            border: Border.all(color: _gold, width: 1.8),
+            boxShadow: [
+              BoxShadow(
+                color: _emeraldDark.withValues(alpha: 0.28),
+                blurRadius: 16,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('🧮 حاسبة الجرعات ومعدل التسريب الوريدي الحية',
-                  style: TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 14.5)),
-              const SizedBox(height: 10),
               Row(
                 children: [
-                  _calcBox('الجرعة المسحوبة', '${calcDoseMl.toStringAsFixed(1)} mL'),
+                  Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: _gold.withValues(alpha: 0.5)),
+                    ),
+                    child: const Icon(Icons.medication_liquid_rounded, color: _goldLight, size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('مختبر المضخة الذكية والمحقنة التفاعلي الحي',
+                            style: TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 14.5)),
+                        Text('محاكاة فورية للسحب بالمحقنة وبرمجة مضخة التسريب الوريدي (ISMP Safe Lab)',
+                            style: TextStyle(color: Colors.white70, fontSize: 11)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              // Live Smart Pump Digital Readout
+              Row(
+                children: [
+                  _calcBox('السحب بالمحقنة', '${calcDoseMl.toStringAsFixed(1)} mL'),
                   const SizedBox(width: 8),
                   _calcBox('معدل المضخة', '${calcMlHr.toStringAsFixed(0)} mL/hr'),
                   const SizedBox(width: 8),
                   _calcBox('التنقيط اليدوي', '${calcGttMin.toStringAsFixed(0)} gtt/min'),
                 ],
               ),
+              const SizedBox(height: 12),
+              // Visual Graduated Syringe Bar (0 - 10 mL live fill)
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.24),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _gold.withValues(alpha: 0.35)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('💉 مؤشر المحقنة الحي (D ÷ H × V)',
+                            style: TextStyle(color: _goldLight, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                        Text(
+                          calcDoseMl > 10
+                              ? '⚠️ الحجم (${calcDoseMl.toStringAsFixed(1)} mL) يتطلب محقنة 20 mL أو تخفيف IV!'
+                              : '✅ جاهز للسحب: ${calcDoseMl.toStringAsFixed(1)} mL',
+                          style: TextStyle(
+                            color: calcDoseMl > 10 ? Colors.amberAccent : const Color(0xFF6EE7B7),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: LinearProgressIndicator(
+                        value: (calcDoseMl / 10).clamp(0.05, 1.0),
+                        minHeight: 10,
+                        backgroundColor: Colors.white12,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          calcDoseMl > 10 ? Colors.amberAccent : const Color(0xFF34D399),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 10),
               _sliderRow('المطلوب (D): ${_desiredDose.toInt()} mg', _desiredDose, 100, 1500, (v) => setState(() => _desiredDose = v)),
               _sliderRow('المتوفر (H): ${_onHandDose.toInt()} mg في ${_vehicleVol.toInt()} mL', _onHandDose, 100, 1000, (v) => setState(() => _onHandDose = v)),
-              _sliderRow('حجم المحلول: ${_ivVolume.toInt()} mL خلال ${_ivHours.toInt()} ساعات', _ivVolume, 250, 2000, (v) => setState(() => _ivVolume = v)),
+              _sliderRow('حجم المحلول: ${_ivVolume.toInt()} mL', _ivVolume, 250, 2000, (v) => setState(() => _ivVolume = v)),
+              _sliderRow('زمن التسريب: ${_ivHours.toInt()} ساعات (عامل التقطير ${_dropFactor.toInt()} gtt/mL)', _ivHours, 1, 24, (v) => setState(() => _ivHours = v)),
+              const SizedBox(height: 6),
+              // Drop Factor Selector Pills (10, 15, 20, 60 gtt/mL)
+              Row(
+                children: [
+                  const Text('عامل التقطير:', style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                  const SizedBox(width: 8),
+                  ...[10.0, 15.0, 20.0, 60.0].map((df) {
+                    final active = _dropFactor == df;
+                    return Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: InkWell(
+                        onTap: () => setState(() => _dropFactor = df),
+                        borderRadius: BorderRadius.circular(10),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: active ? _gold : Colors.white12,
+                            borderRadius: BorderRadius.circular(10),
+                          ),
+                          child: Text(
+                            df == 60 ? '60 (Micro)' : '${df.toInt()}',
+                            style: TextStyle(
+                              color: active ? _emeraldDark : Colors.white,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11,
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+              ),
             ],
           ),
         ),
