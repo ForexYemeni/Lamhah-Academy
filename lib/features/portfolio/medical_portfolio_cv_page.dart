@@ -1077,6 +1077,342 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
     );
   }
 
+  Widget _buildLuxuryLiveCvSheet(Map<String, dynamic> template, Color primary, Color accent) {
+    final slug = (template['slug'] ?? '').toString();
+    final isTwoCol = slug != 'ats_classic';
+    final name = _nameCtrl.text.trim().isEmpty ? 'الاسم الكامل' : _nameCtrl.text.trim();
+    final headline = _headlineCtrl.text.trim().isEmpty ? 'ممارس طبي محترف' : _headlineCtrl.text.trim();
+    final summary = _summaryCtrl.text.trim().isEmpty
+        ? 'ممارس صحي متميز يسعى لتقديم أعلى معايير الرعاية السريرية والتطوير المهني المستمر.'
+        : _summaryCtrl.text.trim();
+    final previewSkills = _skills.isNotEmpty ? _skills : ['العناية السريرية', 'إدارة الطوارئ', 'التواصل مع المرضى'];
+    final previewLangs = _languages.isNotEmpty ? _languages : ['العربية (اللغة الأم)', 'الإنجليزية (متقدم)'];
+
+    Widget avatarCircle() => Container(
+          width: 72,
+          height: 72,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: Colors.white,
+            border: Border.all(color: accent, width: 3),
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 10, offset: const Offset(0, 4))],
+          ),
+          child: Center(
+            child: Icon(Icons.medical_services_rounded, color: primary, size: 34),
+          ),
+        );
+
+    Widget timelineItem(String title, String sub, String period, String details) => Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Column(
+                children: [
+                  Container(
+                    width: 10,
+                    height: 10,
+                    margin: const EdgeInsets.only(top: 4),
+                    decoration: BoxDecoration(color: accent, shape: BoxShape.circle, border: Border.all(color: primary, width: 1.5)),
+                  ),
+                  Container(width: 1.6, height: 36, color: primary.withOpacity(0.25)),
+                ],
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2, color: primary)),
+                        ),
+                        if (period.isNotEmpty)
+                          Text(period, style: const TextStyle(fontSize: 9.8, color: Colors.black54, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 10.8, fontWeight: FontWeight.w700, color: Colors.black87)),
+                    if (details.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(details, style: const TextStyle(fontSize: 10.2, color: Colors.black54, height: 1.35)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+
+    Widget skillBar(String label, double ratio, {bool light = false}) => Padding(
+          padding: const EdgeInsets.only(bottom: 7),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: TextStyle(
+                      fontSize: 10.5, fontWeight: FontWeight.w800, color: light ? Colors.white : Colors.black87)),
+              const SizedBox(height: 3),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  value: ratio,
+                  minHeight: 5.5,
+                  backgroundColor: light ? Colors.white24 : primary.withOpacity(0.14),
+                  valueColor: AlwaysStoppedAnimation<Color>(light ? accent : primary),
+                ),
+              ),
+            ],
+          ),
+        );
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: primary.withOpacity(0.35), width: 1.5),
+        boxShadow: [BoxShadow(color: primary.withOpacity(0.14), blurRadius: 20, offset: const Offset(0, 8))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: isTwoCol
+          ? IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // RIGHT/START LUXURY COLORED SIDEBAR (like reference #3 & #1)
+                  Container(
+                    width: 138,
+                    padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [primary, primary.withOpacity(0.88)],
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(child: avatarCircle()),
+                        const SizedBox(height: 12),
+                        _sidebarRibbon('نبذة عني', accent),
+                        Text(summary,
+                            maxLines: 5,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: Colors.white70, fontSize: 9.8, height: 1.45)),
+                        const SizedBox(height: 12),
+                        _sidebarRibbon('المهارات', accent),
+                        ...previewSkills.take(4).toList().asMap().entries.map(
+                              (e) => skillBar(e.value, (0.94 - e.key * 0.08).clamp(0.6, 0.95), light: true),
+                            ),
+                        const SizedBox(height: 10),
+                        _sidebarRibbon('اللغات', accent),
+                        ...previewLangs.take(3).map((l) => Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(l,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                                  ),
+                                  Row(
+                                    children: List.generate(
+                                      4,
+                                      (idx) => Container(
+                                        width: 6,
+                                        height: 6,
+                                        margin: const EdgeInsets.only(right: 2),
+                                        decoration: BoxDecoration(
+                                          color: idx < 3 ? accent : Colors.white24,
+                                          borderRadius: BorderRadius.circular(1.5),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            )),
+                        const SizedBox(height: 10),
+                        _sidebarRibbon('التواصل', accent),
+                        if (_phoneCtrl.text.trim().isNotEmpty)
+                          Text('📞 ${_phoneCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
+                        if (_emailCtrl.text.trim().isNotEmpty)
+                          Text('✉️ ${_emailCtrl.text.trim()}',
+                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+                        if (_cityCtrl.text.trim().isNotEmpty)
+                          Text('📍 ${_cityCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
+                        const Spacer(),
+                        const SizedBox(height: 10),
+                        Center(
+                          child: Container(
+                            padding: const EdgeInsets.all(5),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                            child: Column(
+                              children: [
+                                Icon(Icons.qr_code_2_rounded, color: primary, size: 36),
+                                const Text('QR موثّق', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  // MAIN WHITE COLUMN WITH RIBBON HEADERS & TIMELINE
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: primary)),
+                          const SizedBox(height: 2),
+                          Text(headline, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: accent)),
+                          if (_specialtyCtrl.text.trim().isNotEmpty)
+                            Text(_specialtyCtrl.text.trim(), style: const TextStyle(fontSize: 10.5, color: Colors.black54)),
+                          const SizedBox(height: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                            decoration: BoxDecoration(
+                              color: primary.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(99),
+                              border: Border.all(color: primary.withOpacity(0.25)),
+                            ),
+                            child: Text(
+                              _isVerifiedByAdmin ? '$_roleBadge • موثّق رسمياً ✓' : '$_roleBadge • أكاديمية لمحة',
+                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: primary),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+
+                          _mainRibbon('الخبرة السريرية والمهنية', primary),
+                          const SizedBox(height: 8),
+                          if (_experience.isEmpty)
+                            timelineItem('ممارس سريري', 'مستشفى / مركز طبي', '2024 - الآن', 'أضف خبراتك من تبويب «بناء الـ CV» لتظهر هنا تلقائياً.')
+                          else
+                            ..._experience.map((e) => timelineItem(
+                                  (e['title'] ?? '').toString(),
+                                  (e['org'] ?? '').toString(),
+                                  (e['period'] ?? '').toString(),
+                                  (e['details'] ?? '').toString(),
+                                )),
+
+                          _mainRibbon('التعليم والمؤهلات العلمية', primary),
+                          const SizedBox(height: 8),
+                          if (_education.isEmpty)
+                            timelineItem('بكالوريوس علوم طبية / تمريض', 'الجامعة الطبية', '2024', '')
+                          else
+                            ..._education.map((e) => timelineItem(
+                                  (e['degree'] ?? '').toString(),
+                                  (e['institution'] ?? '').toString(),
+                                  (e['year'] ?? '').toString(),
+                                  '',
+                                )),
+
+                          if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
+                            _mainRibbon('شهادات أكاديمية لمحة الموثّقة', primary),
+                            const SizedBox(height: 6),
+                            ..._lamhahCerts.map((c) => Padding(
+                                  padding: const EdgeInsets.only(bottom: 4),
+                                  child: Text('✓ ${c['title']} (${c['code']})',
+                                      style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w800, color: primary)),
+                                )),
+                          ],
+
+                          if (_licenses.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            _mainRibbon('التراخيص والاعتمادات', primary),
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 5,
+                              runSpacing: 5,
+                              children: _licenses
+                                  .map((l) => Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: accent.withOpacity(0.15),
+                                          borderRadius: BorderRadius.circular(99),
+                                          border: Border.all(color: accent),
+                                        ),
+                                        child: Text(l, style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w800)),
+                                      ))
+                                  .toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          : Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: primary)),
+                            Text(headline, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: accent)),
+                          ],
+                        ),
+                      ),
+                      Icon(Icons.qr_code_2_rounded, color: primary, size: 42),
+                    ],
+                  ),
+                  const Divider(height: 18),
+                  _previewSecHeader('الملف الشخصي', primary, accent),
+                  Text(summary, style: const TextStyle(fontSize: 12, height: 1.5)),
+                  _previewSecHeader('الخبرات السريرية', primary, accent),
+                  if (_experience.isEmpty)
+                    const Text('أضف خبراتك السريرية في تبويب «بناء الـ CV».', style: TextStyle(fontSize: 11.5, color: Colors.black54))
+                  else
+                    ..._experience.map((e) => timelineItem(
+                          (e['title'] ?? '').toString(),
+                          (e['org'] ?? '').toString(),
+                          (e['period'] ?? '').toString(),
+                          (e['details'] ?? '').toString(),
+                        )),
+                  _previewSecHeader('المهارات', primary, accent),
+                  ...previewSkills.take(4).map((s) => skillBar(s, 0.88)),
+                ],
+              ),
+            ),
+    );
+  }
+
+  Widget _sidebarRibbon(String title, Color accent) => Container(
+        width: double.infinity,
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: Colors.black.withOpacity(0.22),
+          border: Border(right: BorderSide(color: accent, width: 3)),
+          borderRadius: BorderRadius.circular(4),
+        ),
+        child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w900)),
+      );
+
+  Widget _mainRibbon(String title, Color primary) => Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4.5),
+        decoration: BoxDecoration(
+          color: primary,
+          borderRadius: BorderRadius.circular(5),
+        ),
+        child: Text(title, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900)),
+      );
+
   Widget _previewSecHeader(String title, Color primary, Color accent) => Container(
         margin: const EdgeInsets.only(top: 12, bottom: 6),
         padding: const EdgeInsets.only(bottom: 4),
@@ -1190,43 +1526,17 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         }),
 
         if (selected != null) ...[
-          const SizedBox(height: 10),
-          const Text('معاينة حية للقالب المختار:', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: LamhahColors.navy)),
-          const SizedBox(height: 8),
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: selPrimary, width: 1.5),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: selPrimary, borderRadius: BorderRadius.circular(10)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(_nameCtrl.text.trim().isEmpty ? 'الاسم الكامل' : _nameCtrl.text.trim(),
-                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900)),
-                      Text(_headlineCtrl.text.trim().isEmpty ? 'المسمى المهني الطبي' : _headlineCtrl.text.trim(),
-                          style: TextStyle(color: selAccent, fontSize: 12.5, fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _summaryCtrl.text.trim().isEmpty
-                      ? 'ستظهر هنا نبذتك المهنية، خبراتك السريرية، مؤهلاتك، وشهاداتك الموثّقة من أكاديمية لمحة مع رمز QR للتحقق الفوري.'
-                      : _summaryCtrl.text.trim(),
-                  style: const TextStyle(fontSize: 12.5, height: 1.5),
-                ),
-              ],
-            ),
+          const SizedBox(height: 12),
+          const Row(
+            children: [
+              Icon(Icons.auto_awesome_rounded, color: LamhahColors.gold, size: 18),
+              SizedBox(width: 6),
+              Text('معاينة حية فاخرة للسيرة الذاتية (A4):',
+                  style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: LamhahColors.navy)),
+            ],
           ),
+          const SizedBox(height: 10),
+          _buildLuxuryLiveCvSheet(selected, selPrimary, selAccent),
           const SizedBox(height: 16),
           SizedBox(
             width: double.infinity,
