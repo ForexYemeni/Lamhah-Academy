@@ -2897,8 +2897,9 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
     final isPaid = template['is_paid'] == true;
     final priceYer = int.tryParse('${template['price_yer'] ?? 500}') ?? 500;
     final tplId = template['id'].toString();
-    final hasApproved = _approvedOrderFor(tplId) != null;
-    final hasPending = _pendingOrderFor(tplId) != null;
+    final hasApproved = _approvedUnusedOrderForTemplate(tplId) != null;
+    final latestOrder = _latestOrderForTemplate(tplId);
+    final hasPending = latestOrder != null && latestOrder['status'] == 'pending';
 
     showDialog<void>(
       context: context,
@@ -2990,11 +2991,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                             ? null
                             : () {
                                 Navigator.of(dialogCtx).pop();
-                                if (isPaid && !hasApproved && !hasPending) {
-                                  _openPaidTemplateOrderDialog(template);
-                                } else if (!isPaid || hasApproved) {
-                                  _exportCvPdf();
-                                }
+                                _downloadPdf();
                               },
                         style: ElevatedButton.styleFrom(
                           backgroundColor: (isPaid && hasPending) ? Colors.amber.shade800 : primary,
