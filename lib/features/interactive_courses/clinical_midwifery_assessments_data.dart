@@ -447,7 +447,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "زيارة واحدة",
       "20 زيارة"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "اعتمدت WHO 2016 نموذج 8 زيارات على الأقل لتكثيف الرعاية في الثلث الثالث وخفض وفيات ما حول الولادة."
   },
   {
     "question": "2. ما الفترة المثلى لإعطاء لقاح Tdap للحامل في كل حمل؟",
@@ -457,7 +458,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "بعد الولادة بـ 6 أشهر",
       "ممنوع في الحمل"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "إعطاء Tdap بين 27–36 أسبوعاً في كل حمل يحقق أعلى عبور للأجسام المضادة عبر المشيمة لحماية المولود من السعال الديكي."
   },
   {
     "question": "3. ما هو الإجراء الأهم في بروتوكول AMTSL الذي يخفض خطر PPH بنسبة > 60%؟",
@@ -467,7 +469,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "شد الحبل السري بعنف بدون دعم الرحم",
       "إعطاء مضاد حيوي فقط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "إعطاء Oxytocin 10 IU IM (أو Carbetocin) خلال دقيقة من الولادة هو الركيزة الأهم في AMTSL ويخفض PPH بأكثر من 60%."
   },
   {
     "question": "4. ما هي أخطر فترة لحدوث نزيف ما بعد الولادة (PPH)؟",
@@ -477,7 +480,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "الأسبوع 20 من الحمل",
       "المرحلة الأولى الكامنة"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "المرحلة الرابعة (أول ساعتين بعد الولادة) هي ذروة حدوث نزيف ما بعد الولادة وتتطلب فحص الرحم والعلامات الحيوية كل 15 دقيقة."
   },
   {
     "question": "5. ما المدى الطبيعي لخط أساس نبض الجنين (Baseline FHR) على تخطيط CTG؟",
@@ -487,7 +491,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "170–200 bpm",
       "60–90 bpm"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "خط الأساس الطبيعي لنبض الجنين على CTG هو 110–160 نبضة/دقيقة وفق تصنيف ACOG وFIGO."
   },
   {
     "question": "6. ما المدى الطبيعي لتقلب نبض الجنين (Moderate Variability)؟",
@@ -497,7 +502,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "> 40 bpm",
       "1–2 bpm"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "التقلب المعتدل (6–25 bpm) هو أقوى مؤشر مطمئن على سلامة الجهاز العصبي الذاتي وعدم وجود حماض جنيني."
   },
   {
     "question": "7. على ماذا يدل التباطؤ المتأخر المتكرر (Recurrent Late Decelerations) على CTG؟",
@@ -507,7 +513,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "نوم الجنين الطبيعي",
       "وضعية طبيعية"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "التباطؤ المتأخر المتكرر ينتج عن قصور التروية المشيمية ونقص أكسجة الجنين ويستدعي الإنعاش داخل الرحم فوراً."
   },
   {
     "question": "8. ما السبب الأشيع للتباطؤ المتغير (Variable Decelerations) على CTG؟",
@@ -517,7 +524,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "نضج الرئة",
       "تخدير موضعي"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "التباطؤ المتغير المفاجئ (شكل V/W) ينجم عن انضغاط الحبل السري ويستدعي تغيير الوضعية وفحص PV لاستبعاد التدلي."
   },
   {
     "question": "9. ما الدلالة السريرية للنمط الجيبي الحقيقي (True Sinusoidal Pattern) على CTG؟",
@@ -527,7 +535,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "نوم الجنين",
       "مخاض كاذب"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "النمط الجيبي الحقيقي (True Sinusoidal) يشير إلى فقر دم جنيني حاد قاتل (Category III) ويستدعي ولادة طارئة فورية."
   },
   {
     "question": "10. ما المناورة الأولى الفورية عند حدوث عسر ولادة الكتفين (Shoulder Dystocia)؟",
@@ -537,7 +546,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "شد الرأس بقوة",
       "الانتظار 10 دقائق"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "مناورة McRoberts مع الضغط فوق العانة (Suprapubic) تنجح في تحرير الكتف المنحشر في 50–60% من الحالات؛ ويُمنع Fundal Pressure قطعياً."
   },
   {
     "question": "11. ما الإجراء الفوري الأول عند اكتشاف تدلي الحبل السري (Umbilical Cord Prolapse)؟",
@@ -547,7 +557,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "إعطاء Oxytocin",
       "ترك المريضة تمشي"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "رفع الجزء المتقدم باليد داخل المهبل وإبقاء اليد حتى استخراج الجنين في القيصرية الطارئة هو الإجراء المنقذ لحياة الجنين في تدلي الحبل السري."
   },
   {
     "question": "12. ما الزاوية الصحيحة لبضع الفرج الجانبي المتوسط (Mediolateral Episiotomy) للوقاية من OASIS؟",
@@ -557,7 +568,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "180°",
       "90°"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "بضع الفرج الجانبي المتوسط بزاوية 45°–60° يحمي المصرة الشرجية ويخفض خطر تمزقات الدرجة 3 و4 (OASIS)."
   },
   {
     "question": "13. امرأة في الأسبوع 33 بنزيف مهبلي أحمر فاتح غير مؤلم ورحم لين — ما الإجراء الممنوع قطعياً؟",
@@ -567,7 +579,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "تركيب خط وريدي",
       "مراقبة FHR"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "النزيف غير المؤلم في الثلث الثالث يشتبه بـ Placenta Previa ويُمنع الفحص المهبلي الإصبعي قطعياً حتى يستبعدها السونار!"
   },
   {
     "question": "14. ما العلامة الجسّية الكلاسيكية لانفصال المشيمة المبكر (Placenta Abruption)؟",
@@ -577,7 +590,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "غياب الألم تماماً",
       "ارتفاع حرارة فقط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الرحم الخشبي الصلب المؤلم (Woody Uterus) مع الضائقة الجنينية هو العلامة الكلاسيكية لانفصال المشيمة المبكر."
   },
   {
     "question": "15. ما الدواء المعطى بين 24–34 أسبوعاً في الولادة المبكرة لتسريع نضج رئة الجنين؟",
@@ -587,7 +601,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "Aspirin 500 mg",
       "Metformin"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "جرعتا Betamethasone 12 mg IM بفاصل 24 ساعة بين 24–34 أسبوعاً تخفضان RDS وIVH ووفيات الخدج بأكثر من 40%."
   },
   {
     "question": "16. ما السبب الأشيع لنزيف ما بعد الولادة (PPH — 70% من الحالات)؟",
@@ -597,7 +612,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "التهاب البول",
       "فقر الدم فقط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "رخاوة الرحم (Uterine Atony — Tone) تمثل 70% من أسباب نزيف ما بعد الولادة الأولي."
   },
   {
     "question": "17. أي دواء من أدوية PPH يُمنع قطعياً في مريضة Preeclampsia وارتفاع الضغط؟",
@@ -607,7 +623,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "Tranexamic Acid",
       "Misoprostol"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "Ergometrine يسبب تضيقاً وعائياً شديداً ويُمنع قطعياً في ارتفاع الضغط وPreeclampsia لخطر النزيف الدماغي."
   },
   {
     "question": "18. ما الترياق النوعي الفوري لتسمم كبريتات المغنيسيوم (MgSO4 Toxicity)؟",
@@ -617,7 +634,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "Naloxone",
       "Vitamin K"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "عند تسمم MgSO4 (غياب المنعكس الرضفي أو هبوط التنفس) نوقف التسريب فوراً ونعطي Calcium Gluconate 1g (10%) IV ببطء."
   },
   {
     "question": "19. ما المعايير الثلاثة لمتلازمة HELLP؟",
@@ -627,7 +645,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "Headache + Epilepsy + Low BP",
       "Hypoglycemia + Fever + Pain"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "متلازمة HELLP تتكون من انحلال الدم (Hemolysis) وارتفاع إنزيمات الكبد ونقص الصفائح (< 100,000) وتستدعي ولادة عاجلة بعد الاستقرار."
   },
   {
     "question": "20. ما الخط العلاجي الأول لالتهاب بطانة الرحم بعد القيصرية (Postpartum Endometritis)؟",
@@ -637,7 +656,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "مسكن فموي",
       "مضاد فطري"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "التهاب بطانة الرحم النفاسي متعدد الجراثيم (هوائية ولاهوائية)، لذا المعيار الذهبي هو Clindamycin + Gentamicin IV."
   },
   {
     "question": "21. ما أكثر وسيلة منع حمل طارئ فعالية (> 99%) حتى 120 ساعة؟",
@@ -647,7 +667,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "حبوب الحديد",
       "الرضاعة فقط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "اللولب النحاسي (Copper IUD) خلال 120 ساعة هو الأكثر فعالية (> 99%) لمنع الحمل الطارئ ولا تتأثر فعاليته بالوزن."
   },
   {
     "question": "22. أي حالة مما يلي تُصنّف WHO MEC 4 (ممنوع مطلقاً) لحبوب COC؟",
@@ -657,7 +678,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "فقر دم خفيف",
       "الرضاعة بعد سنتين"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الشقيقة المصحوبة بهالة (Migraine with Aura) تُصنّف WHO MEC 4 لحبوب COC بسبب ارتفاع خطر السكتة الدماغية الإقفارية."
   },
   {
     "question": "23. ما هي الخطوة الأهم في إنعاش حديثي الولادة (NRP) إذا كان HR < 100 أو توقف تنفس؟",
@@ -667,7 +689,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "ضغطات الصدر قبل التهوية",
       "إعطاء سوائل فموية"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "التهوية الفعّالة بالضغط الإيجابي (PPV) بهواء الغرفة 21% مع MR. SOPA هي الخطوة الأهم والأكثر إنقاذاً في NRP."
   },
   {
     "question": "24. ما نسبة ضغطات الصدر إلى التهوية في إنعاش حديثي الولادة (NRP) عندما يبقى HR < 60؟",
@@ -677,7 +700,8 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "15:2",
       "5:1"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "نسبة ضغطات الصدر إلى التهوية في NRP هي 3:1 (90 ضغطة + 30 نفس/دقيقة) مع رفع الأكسجين إلى 100%."
   },
   {
     "question": "25. متى يُعد اليرقان عند حديث الولادة مرضياً (Pathologic Jaundice) دائماً؟",
@@ -687,6 +711,7 @@ const List<Map<String, dynamic>> kMidwiferyFinalExam = [
       "إذا كان الوليد يرضع جيداً في اليوم 5",
       "لا يوجد يرقان مرضي"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "أي يرقان يظهر خلال أول 24 ساعة من عمر الوليد يُعد مرضياً دائماً (انحلال دم أو إنتان) ويستدعي فحص Bilirubin فوراً."
   }
 ];

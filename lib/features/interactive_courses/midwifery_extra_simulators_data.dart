@@ -1,4 +1,4 @@
-// Course 7 Extra: 20 Additional Authentic Midwifery & Obstetrics Simulators (Total = 30 Simulators)
+// Extra 20 Intrapartum Fetal CTG Clinical Scenarios (Total 30 CTG Scenarios)
 const List<Map<String, dynamic>> kMidwiferyExtraCtgPatterns = [
   {
     "id": "late_decel",
@@ -64,25 +64,25 @@ const List<Map<String, dynamic>> kMidwiferyExtraCtgPatterns = [
     "delivery_decision": "Prompt Delivery بعد الاستقرار (العلاج الشافي الوحيد)"
   },
   {
-    "id": "tachycardia",
-    "name": "14. Postpartum Hemorrhage (PPH — Uterine Atony)",
-    "category": "طوارئ نزيف — Tone 70%",
-    "fhr_baseline": 140,
-    "variability": "Postpartum (Mother Monitor)",
-    "toco_freq": "Boggy Uterus",
+    "id": "late_decel",
+    "name": "14. Uterine Tachysystole with Recurrent Late Decelerations",
+    "category": "Category II/III — فرط تنبيه رحمي",
+    "fhr_baseline": 152,
+    "variability": "Minimal (4 bpm)",
+    "toco_freq": "7 / 10 min (Tachysystole)",
     "maternal": {
-      "bp": "82/48",
-      "hr": 134,
-      "spo2": 93,
-      "temp": 36.6,
-      "rr": 26
+      "bp": "116/72",
+      "hr": 94,
+      "spo2": 98,
+      "temp": 36.8,
+      "rr": 20
     },
-    "diagnosis": "نزيف حاد ما بعد الولادة بسبب رخاوة الرحم (PPH — 1100 mL)",
-    "workup": "CBC، Type & Crossmatch، Coagulation Profile (PT/aPTT/Fibrinogen)، حساب Shock Index (HR÷SBP ≥ 1.0)",
-    "medications": "Oxytocin 10 IU IM + 40 IU IV + Tranexamic Acid 1g IV + Ergometrine 0.2 mg IM (إن لم يكن BP مرتفعاً) + Carboprost 250 mcg IM + Misoprostol 800 mcg",
-    "physiology": "فشل انقباض الألياف العضلية للرحم يترك الأوعية الحلزونية مفتوحة مما يسبب نزيفاً صاعقاً (70% من حالات PPH).",
-    "first_action": "تدليك الرحم بكلتا اليدين (Bimanual Massage) + خطان وريديان 16G + Oxytocin + TXA 1g IV ← ثم Bakri Balloon.",
-    "delivery_decision": "Bakri Balloon / B-Lynch / MTP (1:1:1) عند استمرار النزيف"
+    "diagnosis": "فرط تنبيه رحمي (> 5 انقباضات/10د) مع تباطؤ متأخر متكرر أثناء تسريب Oxytocin",
+    "workup": "تقييم فوري لمعدل تسريب Oxytocin، فحص مهبلي (PV) لتقييم التقدم واستبعاد Cord Prolapse",
+    "medications": "إيقاف Oxytocin فوراً + بلعة 500 mL Ringer's Lactate + Terbutaline 0.25 mg SC لإرخاء الرحم",
+    "physiology": "تقارب الانقباضات (> 5/10د) يمنع استعادة التروية الدموية عبر الشرايين اللولبية المشيمية ويسبب نقص أكسجة جنيني.",
+    "first_action": "إيقاف Oxytocin فوراً + وضعية الجانب الأيسر (Left Lateral) + سوائل وريدية + Terbutaline 0.25 mg SC.",
+    "delivery_decision": "مراقبة الاستجابة خلال 10–15 دقيقة؛ STAT C-Section إذا استمر التدهور"
   },
   {
     "id": "bradycardia",
@@ -296,108 +296,108 @@ const List<Map<String, dynamic>> kMidwiferyExtraCtgPatterns = [
   },
   {
     "id": "normal",
-    "name": "25. Rh-Negative Mother — Postpartum Anti-D Protocol",
-    "category": "وقاية Rh — Anti-D",
-    "fhr_baseline": 138,
-    "variability": "Moderate (12 bpm)",
-    "toco_freq": "Postpartum",
-    "maternal": {
-      "bp": "116/74",
-      "hr": 80,
-      "spo2": 99,
-      "temp": 36.8,
-      "rr": 16
-    },
-    "diagnosis": "أم Rh-Negative ولدت طفلاً Rh-Positive (وقاية Anti-D)",
-    "workup": "فحص فصيلة دم الحبل السري للوليد (Rh+)، اختبار Coombs المباشر للوليد، اختبار Rosette/Kleihauer-Betke لحساب النزيف الجنيني-الأمومي",
-    "medications": "Rho(D) Immune Globulin (Anti-D) 300 mcg IM خلال 72 ساعة من الولادة (جرعة إضافية إذا زاد النزيف الجنيني > 30 mL)",
-    "physiology": "تمنع حقنة Anti-D تحسس جهاز مناعة الأم وتكوين أجسام مضادة قد تسبب انحلال دم قاتل (Hydrops Fetalis) في الحمل القادم.",
-    "first_action": "تأكيد فصيلة الوليد وإعطاء Anti-D 300 mcg IM وتوثيق رقم التشغيلة قبل خروج الأم.",
-    "delivery_decision": "Postpartum Prophylaxis Completed ✓"
-  },
-  {
-    "id": "tachycardia",
-    "name": "26. Postpartum Endometritis / Maternal Sepsis",
-    "category": "إنتان نفاسي — Sepsis",
-    "fhr_baseline": 140,
-    "variability": "Postpartum (Day 3)",
-    "toco_freq": "Tender Uterus",
-    "maternal": {
-      "bp": "88/54",
-      "hr": 124,
-      "spo2": 95,
-      "temp": 39.4,
-      "rr": 24
-    },
-    "diagnosis": "التهاب بطانة الرحم النفاسي مع إنتان (Postpartum Endometritis)",
-    "workup": "مزارع دم × 2، CBC، Lactate، تحليل بول، سونار حوض (استبعاد بقايا مشيمة Retained Products)",
-    "medications": "Clindamycin 900 mg IV كل 8س + Gentamicin 5 mg/kg IV كل 24س (+ Ampicillin إذا لم تتحسن خلال 48س) + سوائل 30 mL/kg IV",
-    "physiology": "عدوى متعددة الجراثيم (هوائية ولاهوائية) في بطانة الرحم خاصة بعد القيصرية الطارئة وتمزق الأغشية المطوّل.",
-    "first_action": "تطبيق حزمة الإنتان خلال ساعة (مزارع + مضادات حيوية وريدية + سوائل + لاكتات).",
-    "delivery_decision": "IV Antibiotics حتى زوال الحمى لمدة 24–48 ساعة"
-  },
-  {
-    "id": "normal",
-    "name": "27. Neonatal Resuscitation (NRP — Apgar 4, HR 54)",
-    "category": "طوارئ حديثي الولادة — NRP",
-    "fhr_baseline": 54,
-    "variability": "Newborn HR < 60!",
-    "toco_freq": "Post-Delivery",
-    "maternal": {
-      "bp": "118/74",
-      "hr": 86,
-      "spo2": 99,
-      "temp": 36.8,
-      "rr": 16
-    },
-    "diagnosis": "اختناق وليدي حاد (Neonatal Asphyxia — HR 54 bpm رغم PPV)",
-    "workup": "تقييم التنفس وHR عبر ECG الوليد + Pulse Oximetry في اليد اليمنى (Pre-ductal SpO2)، فحص غازات الحبل السري",
-    "medications": "O2 100% + تنبيب رغامي + ضغطات صدر 3:1 (90 ضغطة + 30 نفس/د) + Epinephrine IV (0.01–0.03 mg/kg عبر الوريد السري UV) + Normal Saline 10 mL/kg عند الصدمة",
-    "physiology": "استمرار HR < 60 بعد 30 ثانية من PPV الفعّالة (التي ترفع الصدر بعد MR. SOPA) يستدعي ضغطات الصدر وإيبينيفرين.",
-    "first_action": "تطبيق MR. SOPA وتأكيد ارتفاع الصدر ← بدء ضغطات الصدر 3:1 + أكسجين 100% + تحضير Epinephrine UV.",
-    "delivery_decision": "NICU Admission & Therapeutic Hypothermia Assessment"
-  },
-  {
-    "id": "tachycardia",
-    "name": "28. Acute Mastitis vs Breast Abscess (Postpartum)",
-    "category": "رعاية ما بعد الولادة",
+    "name": "25. Normal Fetal Sleep Cycle (Transient Minimal Variability)",
+    "category": "Category II مؤقت — نوم الجنين",
     "fhr_baseline": 136,
-    "variability": "Postpartum (Day 14)",
-    "toco_freq": "Breast Care",
+    "variability": "Minimal (4 bpm — 25 min)",
+    "toco_freq": "3 / 10 min",
     "maternal": {
-      "bp": "114/72",
-      "hr": 106,
+      "bp": "114/70",
+      "hr": 82,
       "spo2": 99,
-      "temp": 38.9,
-      "rr": 18
+      "temp": 36.7,
+      "rr": 16
     },
-    "diagnosis": "التهاب ثدي حاد (Acute Lactational Mastitis — S. aureus)",
-    "workup": "فحص سريري للثدي (احمرار مثلثي وألم؛ استبعاد كتلة متموجة Fluctuant = خراج يحتاج سونار وتصريف!)",
-    "medications": "Dicloxacillin 500 mg PO كل 6س أو Cephalexin 500 mg (أو Clindamycin في MRSA) لمدة 10–14 يوماً + Ibuprofen للتسكين",
-    "physiology": "ركود الحليب مع شقوق الحلمة يسمح بدخول المكورات العنقودية؛ استمرار الرضاعة وتفريغ الثدي أساسي للشفاء!",
-    "first_action": "بدء المضاد الحيوي وتشجيع استمرار الرضاعة الطبيعية والكمادات الدافئة قبل الرضاعة والباردة بعدها.",
-    "delivery_decision": "Outpatient Antibiotics + Continue Breastfeeding"
+    "diagnosis": "دورة نوم جنيني طبيعية (Fetal Quiet Sleep — تستمر عادةً 20–40 دقيقة بدون تباطؤات)",
+    "workup": "مراجعة التاريخ الدوائي (هل أخذت الأم أفيونات أو MgSO4؟)، مراقبة مستمرة لـ 20 دقيقة إضافية",
+    "medications": "لا حاجة لأي دواء — طمأنة الأم وترطيب فموي وتغيير الوضعية",
+    "physiology": "يمر الجنين الطبيعي بدورات نوم هادئ (20–40 دقيقة) ينخفض فيها التقلب مؤقتاً ثم يعود Moderate مع Accelerations.",
+    "first_action": "تغيير وضعية الأم + تحفيز لطيف/مراقبة مستمرة حتى 40 دقيقة للتأكد من عودة Moderate Variability.",
+    "delivery_decision": "متابعة المخاض الطبيعي (التدخل فقط إذا استمر Minimal > 40–50 دقيقة أو ظهرت Decelerations)"
   },
   {
-    "id": "normal",
-    "name": "29. Postpartum Depression vs Psychosis (EPDS 18)",
-    "category": "الصحة النفسية النفاسية",
-    "fhr_baseline": 138,
-    "variability": "Postpartum (Week 3)",
-    "toco_freq": "Mental Health",
+    "id": "tachycardia",
+    "name": "26. Maternal Fever & Intrapartum Fetal Tachycardia",
+    "category": "Category II — حمى أمومية / تسرع جنيني",
+    "fhr_baseline": 176,
+    "variability": "Moderate (8 bpm)",
+    "toco_freq": "4 / 10 min",
     "maternal": {
-      "bp": "118/74",
-      "hr": 92,
+      "bp": "112/68",
+      "hr": 116,
+      "spo2": 98,
+      "temp": 38.6,
+      "rr": 22
+    },
+    "diagnosis": "تسرع قلب الجنين الثانوي لحمى الأم (اشتباه التهاب السلى والمشيمة Chorioamnionitis)",
+    "workup": "قياس حرارة الأم، فحص إيلام الرحم ورائحة السائل الأمنيوسي، CBC، مزارع دم عند اللزوم",
+    "medications": "Paracetamol 1 g IV لخفض الحرارة + سوائل وريدية + Ampicillin 2 g IV q6h + Gentamicin 5 mg/kg IV q24h",
+    "physiology": "ارتفاع حرارة الأم يزيد معدل الأيض الجنيني واستهلاك الأكسجين ويرفع FHR بنحو 10–15 bpm لكل درجة مئوية.",
+    "first_action": "خفض حرارة الأم بـ Paracetamol IV + سوائل وريدية + بدء المضادات الحيوية الوريدية وإبلاغ طبيب التوليد والأطفال.",
+    "delivery_decision": "إتمام الولادة المهبلية إن أمكن (ليست استطباباً للقيصرية وحدها) مع تحضير فريق NRP"
+  },
+  {
+    "id": "prolonged_decel",
+    "name": "27. Epidural-Induced Maternal Hypotension (Prolonged Decel)",
+    "category": "Category II/III — هبوط ضغط بعد الإيبيدورال",
+    "fhr_baseline": 138,
+    "variability": "Moderate (10 bpm before decel)",
+    "toco_freq": "3 / 10 min",
+    "maternal": {
+      "bp": "78/46",
+      "hr": 118,
+      "spo2": 98,
+      "temp": 36.8,
+      "rr": 20
+    },
+    "diagnosis": "تباطؤ مطوّل (3 دقائق إلى 85 bpm) نتيجة هبوط ضغط الأم الحاد بعد جرعة Epidural",
+    "workup": "قياس فوري لضغط الأم كل دقيقتين، استبعاد انضغاط الوريد الأجوف السفلي أو تدلي الحبل السري بـ PV",
+    "medications": "بلعة سريعة 500–1000 mL Crystalloid IV + Phenylephrine 50–100 mcg IV أو Ephedrine 5–10 mg IV (بواسطة طبيب التخدير)",
+    "physiology": "الإحصار الودي من Epidural يوسع الأوعية الدموية ويخفض ضغط الأم فتقل التروية المشيمية مؤقتاً.",
+    "first_action": "وضعية الجانب الأيسر الكامل + بلعة سوائل وريدية سريعة + استدعاء طبيب التخدير لإعطاء رافع ضغط.",
+    "delivery_decision": "غالباً يعود FHR للطبيعي خلال دقائق بعد تصحيح ضغط الأم؛ قيصرية طارئة فقط إذا فشل التعافي"
+  },
+  {
+    "id": "variable_decel",
+    "name": "28. Post-Term Oligohydramnios (Recurrent Variable Decels)",
+    "category": "Category II — قلة السائل الأمنيوسي",
+    "fhr_baseline": 142,
+    "variability": "Moderate (9 bpm)",
+    "toco_freq": "4 / 10 min",
+    "maternal": {
+      "bp": "120/76",
+      "hr": 88,
       "spo2": 99,
       "temp": 36.8,
       "rr": 18
     },
-    "diagnosis": "اكتئاب حاد ما بعد الولادة / اشتباه ذهان نفاسي (EPDS = 18)",
-    "workup": "مقياس Edinburgh (EPDS ≥ 13)، استبعاد أسباب عضوية (TSH، CBC لفقر الدم)، تقييم خطر إيذاء النفس أو الوليد",
-    "medications": "في PPD: Sertraline (آمن مع الرضاعة!) + علاج نفسي CBT | في Postpartum Psychosis: تنويم طارئ + مضادات ذهان وحماية الوليد",
-    "physiology": "الهبوط الحاد في الإستروجين والبروجستيرون مع الحرمان من النوم يحفّز اضطرابات المزاج النفاسية.",
-    "first_action": "تقييم السلامة الفورية للأم والوليد، عدم ترك الأم وحدها إذا وُجدت هلوسات، وتحويل عاجل للطب النفسي.",
-    "delivery_decision": "Urgent Psychiatric Evaluation & Safety Plan"
+    "diagnosis": "تباطؤات متغيرة متكررة وعميقة في حمل متجاوز الموعد (41+4w) مع قلة السائل الأمنيوسي (AFI < 5 cm)",
+    "workup": "فحص PV لاستبعاد تدلي الحبل السري، تقييم وجود العقي (Meconium)، متابعة Variability",
+    "medications": "إيقاف Oxytocin + تغيير الوضعية المتكرر + التفكير في Amnioinfusion (بإشراف طبيب التوليد)",
+    "physiology": "نقص السائل الأمنيوسي يزيل الوسادة الواقية حول الحبل السري فينضغط مع كل انقباضة رحمية.",
+    "first_action": "تغيير وضعية الأم (الجانب الأيمن/الأيسر/Knee-Chest) + فحص PV + إيقاف Oxytocin وإبلاغ الطبيب.",
+    "delivery_decision": "مراقبة لصيقة أو Amnioinfusion؛ ولادة عاجلة إذا فُقدت Variability أو تحوّل لـ Category III"
+  },
+  {
+    "id": "absent_var",
+    "name": "29. Marked / Saltatory Variability (> 25 bpm — Acute Hypoxia)",
+    "category": "Category II/III — تقلب مفرط حاد",
+    "fhr_baseline": 148,
+    "variability": "Marked / Saltatory (> 30 bpm)",
+    "toco_freq": "5 / 10 min",
+    "maternal": {
+      "bp": "122/78",
+      "hr": 96,
+      "spo2": 98,
+      "temp": 36.9,
+      "rr": 20
+    },
+    "diagnosis": "نمط التقلب القافز المفرط (Saltatory Pattern > 25 bpm لأكثر من 30 دقيقة — إنذار نقص أكسجة متسارع)",
+    "workup": "تقييم فرط التنبيه الرحمي، فحص PV، استبعاد انضغاط الحبل السري أو قصور مشيمي سريع التطور",
+    "medications": "إيقاف Oxytocin فوراً + سوائل وريدية + Terbutaline 0.25 mg SC إذا وُجد Tachysystole",
+    "physiology": "تذبذب عنيف وسريع في الجهاز العصبي الذاتي للجنين استجابةً لنقص أكسجة حاد متكرر (غالباً في المرحلة الثانية).",
+    "first_action": "إيقاف Oxytocin + وضعية الجانب الأيسر + إيقاف الدفع مؤقتاً + استدعاء طبيب التوليد للتقييم العاجل.",
+    "delivery_decision": "تسريع الولادة (مهبلية بأداة أو قيصرية) إذا استمر النمط > 30 دقيقة أو ظهر تباطؤ متأخر"
   },
   {
     "id": "variable_decel",
