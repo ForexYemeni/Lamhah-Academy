@@ -35,6 +35,15 @@ PdfColor _parsePdfHexColor(String hex, [PdfColor fallback = PdfColors.blueGrey90
   return fallback;
 }
 
+double _parseLangRatio(String raw) {
+  final m = RegExp(r'(\d{1,3})\s*%').firstMatch(raw);
+  if (m != null) {
+    final v = int.tryParse(m.group(1) ?? '');
+    if (v != null) return (v.clamp(10, 100)) / 100.0;
+  }
+  return 0.85;
+}
+
 Future<Uint8List> _buildMedicalCvPdf({
   required Map<String, dynamic> profile,
   required Map<String, dynamic> template,
@@ -1595,6 +1604,66 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
     );
   }
 
+  Future<void> _addLanguageWithPercentDialog() async {
+    final nameCtrl = TextEditingController();
+    double pct = 85;
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+            title: const Text('إضافة لغة ونسبة الإتقان', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'اسم اللغة (مثلاً: العربية، الإنجليزية)',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text('نسبة الإتقان الحقيقية:', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13)),
+                    Text('${pct.round()}%', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: LamhahColors.navy)),
+                  ],
+                ),
+                Slider(
+                  value: pct,
+                  min: 10,
+                  max: 100,
+                  divisions: 18,
+                  activeColor: LamhahColors.navy,
+                  label: '${pct.round()}%',
+                  onChanged: (v) => setDlg(() => pct = v),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+              ElevatedButton(
+                onPressed: () {
+                  final n = nameCtrl.text.trim();
+                  if (n.isEmpty) return;
+                  setState(() => _languages.add('$n (${pct.round()}%)'));
+                  Navigator.pop(ctx);
+                },
+                style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+                child: const Text('إضافة'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildLuxuryLiveCvSheet(Map<String, dynamic> template, Color primary, Color accent) {
     final idx = _templates.indexWhere((t) => t['id']?.toString() == template['id']?.toString());
     final rawKey = (template['layout_key'] ?? template['slug'] ?? '').toString();
@@ -2629,25 +2698,6 @@ class _AdminCvTemplatesAndPortfoliosPageState extends State<AdminCvTemplatesAndP
                                   .from('professional_profiles')
                                   .update({'is_verified_by_admin': !verified})
                                   .eq('id', p['id']);
-                              _loadAll();
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: verified ? Colors.grey.shade200 : const Color(0xFF059669),
-                              foregroundColor: verified ? Colors.black87 : Colors.white,
-                            ),
-                            child: Text(verified ? 'إلغاء التوثيق' : 'توثيق رسمي ✓'),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
-              ),
-      ),
-    );
-  }
-}
-, p['id']);
                               _loadAll();
                             },
                             style: ElevatedButton.styleFrom(
