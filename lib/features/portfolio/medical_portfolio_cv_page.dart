@@ -243,7 +243,6 @@ Future<Uint8List> _buildMedicalCvPdf({
                 padding: const pw.EdgeInsets.all(8),
                 decoration: pw.BoxDecoration(
                   color: PdfColors.grey100,
-                  borderRadius: pw.BorderRadius.circular(6),
                   border: pw.Border(right: pw.BorderSide(color: primary, width: 3)),
                 ),
                 child: pw.Column(
@@ -451,8 +450,20 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         supabase.from('profiles').select('full_name, role, email').eq('id', user.id).maybeSingle(),
         AltSystemService.checkAccess(),
         FeatureAccessService.load(),
-        supabase.from('diploma_certificates').select('track_title, certificate_code').eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
-        supabase.from('certificates').select('course_title, certificate_code').eq('user_id', user.id).catchError((_) => <Map<String, dynamic>>[]),
+        () async {
+          try {
+            return await supabase.from('diploma_certificates').select('track_title, certificate_code').eq('user_id', user.id);
+          } catch (_) {
+            return <Map<String, dynamic>>[];
+          }
+        }(),
+        () async {
+          try {
+            return await supabase.from('certificates').select('course_title, certificate_code').eq('user_id', user.id);
+          } catch (_) {
+            return <Map<String, dynamic>>[];
+          }
+        }(),
       ]);
 
       final templates = (results[0] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -785,7 +796,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             unselectedLabelColor: Colors.white70,
             tabs: const [
               Tab(icon: Icon(Icons.verified_user_rounded), text: 'ملفي الموثّق'),
-              Tab(icon: Icon(Icons.edit_document), text: 'بناء الـ CV'),
+              Tab(icon: Icon(Icons.edit_note_rounded), text: 'بناء الـ CV'),
               Tab(icon: Icon(Icons.picture_as_pdf_rounded), text: 'القوالب وPDF'),
             ],
           ),
