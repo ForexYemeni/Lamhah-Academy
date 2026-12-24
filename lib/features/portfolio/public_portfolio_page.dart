@@ -158,10 +158,10 @@ class _PublicMedicalPortfolioPageState extends State<PublicMedicalPortfolioPage>
     final email = (p['email'] ?? '').toString().trim();
     final city = (p['city_country'] ?? '').toString().trim();
     final avatarUrl = (p['avatar_url'] ?? '').toString().trim();
-    final experience = _asMapList(p['experience']);
-    final education = _asMapList(p['education']);
-    final skills = _asStringList(p['skills']);
-    final languages = _asStringList(p['languages']);
+    final experience = _asMapList(p['experience_json'] ?? p['experience']);
+    final education = _asMapList(p['education_json'] ?? p['education']);
+    final skills = _asStringList(p['skills_json'] ?? p['skills']);
+    final languages = _asStringList(p['languages_json'] ?? p['languages']);
 
     final contacts = [
       if (phone.isNotEmpty) '📞 $phone',
