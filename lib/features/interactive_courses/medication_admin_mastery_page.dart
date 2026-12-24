@@ -499,14 +499,14 @@ class _MedicationAdminMasteryPageState extends State<MedicationAdminMasteryPage>
               _sliderRow('المطلوب (D): ${_desiredDose.toInt()} mg', _desiredDose, 100, 1500, (v) => setState(() => _desiredDose = v)),
               _sliderRow('المتوفر (H): ${_onHandDose.toInt()} mg في ${_vehicleVol.toInt()} mL', _onHandDose, 100, 1000, (v) => setState(() => _onHandDose = v)),
               _sliderRow('حجم المحلول: ${_ivVolume.toInt()} mL', _ivVolume, 250, 2000, (v) => setState(() => _ivVolume = v)),
-              _sliderRow('زمن التسريب: ${_ivHours.toInt()} ساعات (عامل التقطير ${_dropFactor.toInt()} gtt/mL)', _ivHours, 1, 24, (v) => setState(() => _ivHours = v)),
+              _sliderRow('زمن التسريب: ${_ivHours.toInt()} ساعات (عامل التقطير $_dropFactor gtt/mL)', _ivHours, 1, 24, (v) => setState(() => _ivHours = v)),
               const SizedBox(height: 6),
               // Drop Factor Selector Pills (10, 15, 20, 60 gtt/mL)
               Row(
                 children: [
                   const Text('عامل التقطير:', style: TextStyle(color: Colors.white70, fontSize: 11.5, fontWeight: FontWeight.w700)),
                   const SizedBox(width: 8),
-                  ...[10.0, 15.0, 20.0, 60.0].map((df) {
+                  ...[10, 15, 20, 60].map((df) {
                     final active = _dropFactor == df;
                     return Padding(
                       padding: const EdgeInsets.only(left: 6),
@@ -520,7 +520,7 @@ class _MedicationAdminMasteryPageState extends State<MedicationAdminMasteryPage>
                             borderRadius: BorderRadius.circular(10),
                           ),
                           child: Text(
-                            df == 60 ? '60 (Micro)' : '${df.toInt()}',
+                            df == 60 ? '60 (Micro)' : '$df',
                             style: TextStyle(
                               color: active ? _emeraldDark : Colors.white,
                               fontWeight: FontWeight.w900,
