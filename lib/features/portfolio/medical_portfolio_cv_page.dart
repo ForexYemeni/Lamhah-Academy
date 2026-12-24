@@ -1566,9 +1566,9 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                 .toList(),
           ),
           TextButton.icon(
-            onPressed: () => _addSimpleChipDialog('إضافة لغة', 'مثلاً: العربية (ممتاز) / الإنجليزية (جيد جداً)', _languages),
+            onPressed: _addLanguageWithPercentDialog,
             icon: const Icon(Icons.add),
-            label: const Text('إضافة لغة'),
+            label: const Text('إضافة لغة مع نسبة الإتقان %'),
           ),
         ]),
         const SizedBox(height: 18),
@@ -1739,10 +1739,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
               ],
               if (_languages.isNotEmpty) ...[
                 _sidebarRibbon('اللغات', accent),
-                ..._languages.take(4).map((l) => Padding(
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Text('• $l', style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
-                    )),
+                ..._languages.take(5).map((l) => skillBar(l, _parseLangRatio(l), light: true)),
                 const SizedBox(height: 8),
               ],
               _sidebarRibbon('التواصل', accent),
@@ -1980,7 +1977,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                             children: [
                               Text('اللغات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: primary)),
                               const SizedBox(height: 6),
-                              ..._languages.map((l) => Text('✓ $l', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700))),
+                              ..._languages.map((l) => skillBar(l, _parseLangRatio(l))),
                             ],
                           ),
                         ),
@@ -2632,6 +2629,25 @@ class _AdminCvTemplatesAndPortfoliosPageState extends State<AdminCvTemplatesAndP
                                   .from('professional_profiles')
                                   .update({'is_verified_by_admin': !verified})
                                   .eq('id', p['id']);
+                              _loadAll();
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: verified ? Colors.grey.shade200 : const Color(0xFF059669),
+                              foregroundColor: verified ? Colors.black87 : Colors.white,
+                            ),
+                            child: Text(verified ? 'إلغاء التوثيق' : 'توثيق رسمي ✓'),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+      ),
+    );
+  }
+}
+, p['id']);
                               _loadAll();
                             },
                             style: ElevatedButton.styleFrom(
