@@ -28,6 +28,7 @@ import '../career_tracks/career_tracks_admin_page.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
+import '../portfolio/medical_portfolio_cv_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
@@ -1935,6 +1936,11 @@ class _UserDashboardState extends State<UserDashboard> {
                   icon: Icons.shield_rounded,
                   page: AdminAltSystemPage(),
                 ),
+                RoyalHubTab(
+                  label: 'قوالب الـ CV والملفات المهنية',
+                  icon: Icons.badge_rounded,
+                  page: AdminCvTemplatesAndPortfoliosPage(),
+                ),
               ],
             ),
           ),
@@ -3047,6 +3053,14 @@ class _UserDashboardState extends State<UserDashboard> {
         accent: const Color(0xFF0F766E),
         deep: const Color(0xFF0D9488),
         sections: [
+          PremiumSectionData(
+            id: 'medical_portfolio_cv',
+            title: 'ملفي المهني الموثّق وصانع الـ CV',
+            subtitle: 'أنشئ سيرتك الذاتية الطبية الفاخرة وملفك الموثّق بشهادات لمحة ونزّلها PDF مع QR',
+            icon: Icons.badge_rounded,
+            accent: const Color(0xFF0F766E),
+            onTap: () => _openAndRefreshSync(const MedicalPortfolioCvHubPage()),
+          ),
           if (_altAccess != null && _altAccess!.status != 'disabled')
             PremiumSectionData(
               id: 'alt_vip_system',
