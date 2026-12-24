@@ -726,10 +726,20 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
     setState(() => _exportingPdf = true);
     try {
       await _saveProfile();
+      final tplIdx = _templates.indexWhere((t) => t['id']?.toString() == tplId);
+      final resolvedLayout = switch (tplIdx >= 0 ? tplIdx % 6 : 0) {
+        0 => 'ats_classic',
+        1 => 'modern_clinical',
+        2 => 'royal_navy',
+        3 => 'european_med',
+        4 => 'executive_cyan',
+        _ => 'academic_gold',
+      };
       final bytes = await _buildMedicalCvPdf(
         profile: _currentProfileMap(),
         template: tpl,
         lamhahCerts: _lamhahCerts,
+        layoutMode: resolvedLayout,
       );
       final safeName = (_nameCtrl.text.trim().isEmpty ? 'lamhah-medical-cv' : _nameCtrl.text.trim())
           .replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '-');
