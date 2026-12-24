@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:qr/qr.dart';
 import '../../core/app_core.dart';
 import '../../core/web_download.dart';
 import '../subscriptions/alt_system_page.dart';
@@ -215,11 +216,35 @@ Future<Uint8List> _buildMedicalCvPdf({
                 ),
                 child: pw.Column(
                   children: [
-                    pw.BarcodeWidget(
-                      barcode: pw.Barcode.qrCode(),
-                      data: verifyUrl,
-                      width: 58,
-                      height: 58,
+                    pw.SizedBox(
+                      width: 56,
+                      height: 56,
+                      child: pw.CustomPaint(
+                        size: const PdfPoint(56, 56),
+                        painter: (canvas, size) {
+                          final qrCode = QrCode.fromData(
+                            data: verifyUrl,
+                            errorCorrectLevel: QrErrorCorrectLevel.M,
+                          );
+                          final qrImg = QrImage(qrCode);
+                          final count = qrImg.moduleCount;
+                          final cell = size.x / count;
+                          canvas.setFillColor(PdfColors.black);
+                          for (var y = 0; y < count; y++) {
+                            for (var x = 0; x < count; x++) {
+                              if (qrImg.isDark(y, x)) {
+                                canvas.drawRect(
+                                  x * cell,
+                                  size.y - (y + 1) * cell,
+                                  cell,
+                                  cell,
+                                );
+                                canvas.fillPath();
+                              }
+                            }
+                          }
+                        },
+                      ),
                     ),
                     pw.SizedBox(height: 3),
                     pw.Text(
