@@ -1077,6 +1077,13 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
     );
   }
 
+  Widget _previewSecHeader(String title, Color primary, Color accent) => Container(
+        margin: const EdgeInsets.only(top: 12, bottom: 6),
+        padding: const EdgeInsets.only(bottom: 4),
+        decoration: BoxDecoration(border: Border(bottom: BorderSide(color: accent, width: 1.6))),
+        child: Text(title, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w900, color: primary)),
+      );
+
   Widget _editorCard(String title, List<Widget> children) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
