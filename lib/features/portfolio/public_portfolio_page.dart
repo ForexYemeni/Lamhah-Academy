@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../core/supabase_config.dart';
-import '../../core/theme.dart';
+import '../../core/app_core.dart';
 
 class PublicMedicalPortfolioPage extends StatefulWidget {
   final String slug;
