@@ -23,9 +23,8 @@ class _PharmacyClinicalToolsPageState extends State<PharmacyClinicalToolsPage>
     with SingleTickerProviderStateMixin {
   late TabController _tabs;
 
-  // Interaction checker state
-  final List<Map<String, dynamic>> _selectedForCheck = [];
-  String _pickerQuery = '';
+  // Interaction checker state (Drug vs Drug selector, expandable up to 5 drugs)
+  final List<Map<String, dynamic>?> _interactionSlots = [null, null];
 
   // Comparison state
   Map<String, dynamic>? _drugA;
@@ -123,11 +122,12 @@ class _PharmacyClinicalToolsPageState extends State<PharmacyClinicalToolsPage>
   ];
 
   List<Map<String, String>> _analyzeInteractions() {
+    final chosen = _interactionSlots.whereType<Map<String, dynamic>>().toList();
     final findings = <Map<String, String>>[];
-    for (int i = 0; i < _selectedForCheck.length; i++) {
-      for (int j = i + 1; j < _selectedForCheck.length; j++) {
-        final d1 = _selectedForCheck[i];
-        final d2 = _selectedForCheck[j];
+    for (int i = 0; i < chosen.length; i++) {
+      for (int j = i + 1; j < chosen.length; j++) {
+        final d1 = chosen[i];
+        final d2 = chosen[j];
         final g1 = (d1['generic_name'] ?? '').toString().toLowerCase();
         final g2 = (d2['generic_name'] ?? '').toString().toLowerCase();
         final a1 = (d1['arabic_name'] ?? g1).toString();
@@ -236,145 +236,425 @@ class _PharmacyClinicalToolsPageState extends State<PharmacyClinicalToolsPage>
     );
   }
 
-  Widget _buildInteractionTab() {
-    final filtered = widget.drugs.where((d) {
-      if (_pickerQuery.trim().isEmpty) return true;
-      final q = _pickerQuery.trim().toLowerCase();
-      return (d['generic_name'] ?? '').toString().toLowerCase().contains(q) ||
-          (d['arabic_name'] ?? '').toString().toLowerCase().contains(q);
-    }).take(25).toList();
+  Future<void> _openDrugPickerSheet(int slotIndex) async {
+    String selectedCat = 'الكل';
+    String quickFilter = '';
+    final cats = <String>{'الكل'};
+    for (final d in widget.drugs) {
+      final c = (d['category'] ?? '').toString().trim();
+      if (c.isNotEmpty) cats.add(c);
+    }
+    final catList = cats.toList();
 
+    final picked = await showModalBottomSheet<Map<String, dynamic>>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) {
+          final list = widget.drugs.where((d) {
+            if (selectedCat != 'الكل' && (d['category'] ?? '').toString() != selectedCat) {
+              return false;
+            }
+            if (quickFilter.trim().isNotEmpty) {
+              final q = quickFilter.trim().toLowerCase();
+              final hay = '${d['arabic_name'] ?? ''} ${d['generic_name'] ?? ''} ${d['brand_names'] ?? ''}'.toLowerCase();
+              return hay.contains(q);
+            }
+            return true;
+          }).toList();
+
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Container(
+              height: MediaQuery.of(ctx).size.height * 0.78,
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(colors: [LamhahColors.navy, Color(0xFF17365E)]),
+                      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: LamhahColors.gold.withOpacity(0.7),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            const Icon(Icons.medication_liquid_rounded, color: LamhahColors.gold),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'اختر الدواء رقم ${slotIndex + 1} من القائمة (${list.length} دواء)',
+                                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                              ),
+                            ),
+                            IconButton(
+                              onPressed: () => Navigator.pop(ctx),
+                              icon: const Icon(Icons.close_rounded, color: Colors.white70),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: 36,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: catList.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 6),
+                            itemBuilder: (_, i) {
+                              final c = catList[i];
+                              final active = c == selectedCat;
+                              return ChoiceChip(
+                                label: Text(c, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: active ? LamhahColors.navy : Colors.white)),
+                                selected: active,
+                                selectedColor: LamhahColors.gold,
+                                backgroundColor: Colors.white.withOpacity(0.14),
+                                side: BorderSide.none,
+                                onSelected: (_) => setSheet(() => selectedCat = c),
+                              );
+                            },
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+                    child: TextField(
+                      decoration: InputDecoration(
+                        hintText: 'تصفية سريعة اختيارية (أو تصفح القائمة مباشرة)...',
+                        prefixIcon: const Icon(Icons.filter_list_rounded, color: LamhahColors.navy),
+                        filled: true,
+                        fillColor: Colors.white,
+                        isDense: true,
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: Colors.blueGrey.shade200)),
+                      ),
+                      onChanged: (v) => setSheet(() => quickFilter = v),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(14, 4, 14, 20),
+                      itemCount: list.length,
+                      itemBuilder: (_, idx) {
+                        final d = list[idx];
+                        final isHigh = d['is_high_alert'] == true;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                            side: BorderSide(color: isHigh ? Colors.red.shade200 : Colors.blueGrey.shade100),
+                          ),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: isHigh ? Colors.red.shade50 : LamhahColors.navy.withOpacity(0.08),
+                              child: Icon(Icons.medication_rounded, color: isHigh ? Colors.red.shade700 : LamhahColors.navy, size: 20),
+                            ),
+                            title: Text((d['arabic_name'] ?? d['generic_name'] ?? '').toString(),
+                                style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy, fontSize: 14)),
+                            subtitle: Text('${d['generic_name'] ?? ''}  •  ${d['category'] ?? ''}',
+                                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: Colors.blueGrey.shade600)),
+                            trailing: const Icon(Icons.check_circle_outline_rounded, color: LamhahColors.goldDeep),
+                            onTap: () => Navigator.pop(ctx, d),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    if (picked != null) {
+      setState(() => _interactionSlots[slotIndex] = picked);
+    }
+  }
+
+  Widget _buildDrugSlotCard(int index) {
+    final d = _interactionSlots[index];
+    final hasDrug = d != null;
+    return InkWell(
+      onTap: () => _openDrugPickerSheet(index),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: hasDrug ? Colors.white : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: hasDrug ? LamhahColors.gold : Colors.blueGrey.shade200,
+            width: hasDrug ? 1.8 : 1.2,
+          ),
+          boxShadow: hasDrug
+              ? [BoxShadow(color: LamhahColors.navy.withOpacity(0.06), blurRadius: 10, offset: const Offset(0, 4))]
+              : null,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: hasDrug
+                      ? [LamhahColors.navy, const Color(0xFF1E3A5F)]
+                      : [Colors.blueGrey.shade300, Colors.blueGrey.shade400],
+                ),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Center(
+                child: Text(
+                  '${index + 1}',
+                  style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 16),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: hasDrug
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          (d['arabic_name'] ?? d['generic_name'] ?? '').toString(),
+                          style: const TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy, fontSize: 14.5),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${d['generic_name'] ?? ''}  •  ${d['category'] ?? ''}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: Colors.blueGrey.shade600, fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          index == 0 ? 'اضغط لاختيار الدواء الأول' : (index == 1 ? 'اضغط لاختيار الدواء الثاني' : 'اضغط لاختيار الدواء رقم ${index + 1}'),
+                          style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.navy, fontSize: 13.5),
+                        ),
+                        Text(
+                          'اختيار مباشر من قائمة الـ ${widget.drugs.length} دواء بدون كتابة',
+                          style: TextStyle(fontSize: 11, color: Colors.blueGrey.shade500),
+                        ),
+                      ],
+                    ),
+            ),
+            if (hasDrug)
+              IconButton(
+                tooltip: 'تغيير أو إزالة',
+                icon: const Icon(Icons.close_rounded, color: Colors.redAccent, size: 20),
+                onPressed: () => setState(() => _interactionSlots[index] = null),
+              )
+            else
+              const Icon(Icons.keyboard_arrow_down_rounded, color: LamhahColors.navy, size: 26),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildInteractionTab() {
+    final chosenCount = _interactionSlots.whereType<Map<String, dynamic>>().length;
     final findings = _analyzeInteractions();
 
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [LamhahColors.navy, Color(0xFF17365E)]),
-            borderRadius: BorderRadius.circular(14),
+            gradient: const LinearGradient(
+              colors: [LamhahColors.navy, Color(0xFF17365E)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: LamhahColors.gold.withOpacity(0.55)),
           ),
-          child: const Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: const Row(
             children: [
-              Text('فاحص التداخلات الدوائية المتعدد (2 – 5 أدوية)',
-                  style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 14.5)),
-              SizedBox(height: 4),
-              Text('اختر من قاعدة الـ 500 دواء لفحص التداخلات الخطيرة والمتوسطة فوراً مع البديل الآمن.',
-                  style: TextStyle(color: Colors.white70, fontSize: 12)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        if (_selectedForCheck.isNotEmpty) ...[
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: _selectedForCheck
-                .map((d) => Chip(
-                      backgroundColor: LamhahColors.navy,
-                      label: Text((d['arabic_name'] ?? d['generic_name'] ?? '').toString(),
-                          style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
-                      deleteIconColor: LamhahColors.gold,
-                      onDeleted: () => setState(() => _selectedForCheck.remove(d)),
-                    ))
-                .toList(),
-          ),
-          const SizedBox(height: 10),
-        ],
-        if (_selectedForCheck.length >= 2) ...[
-          if (findings.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFD1FAE5),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFF059669)),
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: Color(0x33D4AF37),
+                child: Icon(Icons.compare_arrows_rounded, color: LamhahColors.gold, size: 24),
               ),
-              child: const Row(
-                children: [
-                  Icon(Icons.check_circle_rounded, color: Color(0xFF065F46)),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text('لا يوجد تداخل دوائي خطير مسجّل بين الأدوية المختارة ✓ (راجع دائماً الحالة الكلوية والجرعات).',
-                        style: TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF065F46), fontSize: 12.5)),
-                  ),
-                ],
-              ),
-            )
-          else
-            ...findings.map((f) {
-              final isSevere = f['level']!.contains('خطير');
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: isSevere ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: isSevere ? const Color(0xFFDC2626) : const Color(0xFFD97706), width: 1.5),
-                ),
+              SizedBox(width: 12),
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(f['pair']!, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: LamhahColors.navy)),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: isSevere ? const Color(0xFFDC2626) : const Color(0xFFD97706),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Text(f['level']!, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(f['desc']!, style: const TextStyle(fontSize: 12.5, height: 1.5, fontWeight: FontWeight.w700)),
+                    Text('فحص التداخلات الدوائية (دواء مقابل دواء)',
+                        style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 14.5)),
+                    SizedBox(height: 3),
+                    Text('اختر الدواء الأول ثم الدواء الثاني مباشرة من القائمة لإظهار التداخل السريري فوراً.',
+                        style: TextStyle(color: Colors.white70, fontSize: 12)),
                   ],
                 ),
-              );
-            }),
-          const SizedBox(height: 12),
-        ],
-        TextField(
-          decoration: InputDecoration(
-            hintText: 'ابحث لإضافة دواء للفحص (مثلاً: Warfarin, Sildenafil, Clopidogrel)...',
-            prefixIcon: const Icon(Icons.search_rounded),
-            filled: true,
-            fillColor: Colors.white,
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+              ),
+            ],
           ),
-          onChanged: (v) => setState(() => _pickerQuery = v),
         ),
-        const SizedBox(height: 10),
-        ...filtered.map((d) {
-          final already = _selectedForCheck.any((x) => x['id'] == d['id']);
-          return Card(
-            margin: const EdgeInsets.only(bottom: 6),
-            child: ListTile(
-              dense: true,
-              title: Text((d['arabic_name'] ?? d['generic_name'] ?? '').toString(), style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text((d['generic_name'] ?? '').toString(), style: const TextStyle(fontSize: 11.5)),
-              trailing: Icon(already ? Icons.check_circle_rounded : Icons.add_circle_outline_rounded,
-                  color: already ? const Color(0xFF059669) : LamhahColors.navy),
-              onTap: () {
-                setState(() {
-                  if (already) {
-                    _selectedForCheck.removeWhere((x) => x['id'] == d['id']);
-                  } else if (_selectedForCheck.length < 5) {
-                    _selectedForCheck.add(d);
-                  } else {
-                    showMessage(context, 'يمكن فحص حتى 5 أدوية في المرة الواحدة.');
-                  }
-                });
-              },
+        const SizedBox(height: 16),
+
+        // Drug 1 vs Drug 2 (+ optional up to 5)
+        for (int i = 0; i < _interactionSlots.length; i++) ...[
+          _buildDrugSlotCard(i),
+          if (i < _interactionSlots.length - 1)
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: LamhahColors.navy,
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: LamhahColors.gold),
+                  ),
+                  child: const Text('مقابل  VS', style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 11.5)),
+                ),
+              ),
             ),
-          );
-        }),
+        ],
+
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            if (_interactionSlots.length < 5)
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: () => setState(() => _interactionSlots.add(null)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: LamhahColors.navy,
+                    side: const BorderSide(color: LamhahColors.navy),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    padding: const EdgeInsets.symmetric(vertical: 11),
+                  ),
+                  icon: const Icon(Icons.add_circle_outline_rounded, size: 18),
+                  label: const Text('إضافة دواء إضافي للفحص', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
+                ),
+              ),
+            if (_interactionSlots.length < 5 && chosenCount > 0) const SizedBox(width: 8),
+            if (chosenCount > 0)
+              TextButton.icon(
+                onPressed: () => setState(() {
+                  _interactionSlots
+                    ..clear()
+                    ..addAll([null, null]);
+                }),
+                icon: const Icon(Icons.refresh_rounded, color: Colors.redAccent, size: 18),
+                label: const Text('مسح الكل', style: TextStyle(color: Colors.redAccent, fontWeight: FontWeight.w800)),
+              ),
+          ],
+        ),
+
+        const SizedBox(height: 18),
+        if (chosenCount < 2)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: Colors.blueGrey.shade100),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.touch_app_rounded, color: LamhahColors.goldDeep.withOpacity(0.9)),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text(
+                    'اختر دواءين على الأقل بالأعلى ليظهر تقرير التداخل الدوائي السريري فوراً.',
+                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: LamhahColors.navy),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else if (findings.isEmpty)
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFD1FAE5),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFF059669), width: 1.5),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.verified_user_rounded, color: Color(0xFF065F46), size: 28),
+                SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('آمن سريرياً — لا يوجد تداخل خطير مسجّل ✓',
+                          style: TextStyle(fontWeight: FontWeight.w900, color: Color(0xFF065F46), fontSize: 14)),
+                      SizedBox(height: 3),
+                      Text('لم يُسجّل تداخل خطير مباشر بين الأدوية المختارة (احرص دائماً على مراجعة وظائف الكلى والجرعة المناسبة).',
+                          style: TextStyle(fontWeight: FontWeight.w600, color: Color(0xFF047857), fontSize: 12)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ...findings.map((f) {
+            final isSevere = f['level']!.contains('خطير');
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isSevere ? const Color(0xFFFEE2E2) : const Color(0xFFFEF3C7),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: isSevere ? const Color(0xFFDC2626) : const Color(0xFFD97706), width: 1.6),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(isSevere ? Icons.dangerous_rounded : Icons.warning_amber_rounded,
+                          color: isSevere ? const Color(0xFFDC2626) : const Color(0xFFD97706)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(f['pair']!, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: LamhahColors.navy)),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: isSevere ? const Color(0xFFDC2626) : const Color(0xFFD97706),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(f['level']!, style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.w900)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(f['desc']!, style: const TextStyle(fontSize: 13, height: 1.55, fontWeight: FontWeight.w700, color: Color(0xFF1F2937))),
+                ],
+              ),
+            );
+          }),
       ],
     );
   }

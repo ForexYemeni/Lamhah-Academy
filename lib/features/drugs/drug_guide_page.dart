@@ -430,79 +430,154 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
   Widget _drugCard(Map<String, dynamic> d) {
     final isHighAlert = d['is_high_alert'] == true;
     final isFda = d['source'] == 'LamhahExtended';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        onTap: () => _openDrugDetails(d),
-        leading: CircleAvatar(
-          backgroundColor: isHighAlert
-              ? Colors.red.shade50
-              : (isFda ? Colors.indigo.shade50 : LamhahColors.softBlue),
-          child: Icon(
-            isHighAlert ? Icons.priority_high : Icons.medication,
-            color: isHighAlert
-                ? Colors.red.shade700
-                : (isFda ? Colors.indigo : LamhahColors.navy),
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isHighAlert ? const Color(0xFFFCA5A5) : LamhahColors.gold.withOpacity(0.32),
+          width: isHighAlert ? 1.5 : 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: LamhahColors.navy.withOpacity(0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onTap: () => _openDrugDetails(d),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: isHighAlert
+                          ? const [Color(0xFFDC2626), Color(0xFF991B1B)]
+                          : (isFda
+                              ? const [Color(0xFF4338CA), Color(0xFF312E81)]
+                              : const [LamhahColors.navy, Color(0xFF1E3A5F)]),
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: LamhahColors.gold.withOpacity(0.5)),
+                  ),
+                  child: Icon(
+                    isHighAlert ? Icons.warning_amber_rounded : Icons.medication_liquid_rounded,
+                    color: isHighAlert ? Colors.white : LamhahColors.gold,
+                    size: 24,
+                  ),
+                ),
+                const SizedBox(width: 13),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              (d['arabic_name'] ?? d['generic_name'] ?? '').toString(),
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w900,
+                                color: LamhahColors.navy,
+                                fontSize: 15.5,
+                              ),
+                            ),
+                          ),
+                          if (isHighAlert)
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFEE2E2),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: const Color(0xFFDC2626)),
+                              ),
+                              child: const Text(
+                                'عالي الخطورة',
+                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Color(0xFF991B1B)),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        (d['generic_name'] ?? '').toString(),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                          color: Colors.blueGrey.shade700,
+                        ),
+                      ),
+                      if ((d['brand_names'] ?? '').toString().isNotEmpty) ...[
+                        const SizedBox(height: 2),
+                        Text(
+                          'التجاري: ${d['brand_names']}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 11.5, color: Colors.blueGrey.shade500),
+                        ),
+                      ],
+                      const SizedBox(height: 6),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: LamhahColors.gold.withOpacity(0.14),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          (d['category'] ?? '').toString(),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            color: LamhahColors.goldDeep,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (_isAdmin && !isFda)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'تعديل',
+                        icon: const Icon(Icons.edit_outlined, size: 20, color: LamhahColors.navy),
+                        onPressed: () => _showDrugEditor(existing: d),
+                      ),
+                      IconButton(
+                        tooltip: 'حذف',
+                        icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
+                        onPressed: () => _deleteDrug(d),
+                      ),
+                    ],
+                  )
+                else
+                  Container(
+                    width: 32,
+                    height: 32,
+                    decoration: BoxDecoration(
+                      color: LamhahColors.navy.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: const Icon(Icons.chevron_left_rounded, color: LamhahColors.navy, size: 20),
+                  ),
+              ],
+            ),
           ),
         ),
-        title: Text(
-          (d['arabic_name'] ?? d['generic_name'] ?? '').toString(),
-          style: const TextStyle(
-            fontWeight: FontWeight.w800,
-            color: LamhahColors.navy,
-            fontSize: 15.5,
-          ),
-        ),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 2),
-            Text(
-              (d['generic_name'] ?? '').toString(),
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: Colors.blueGrey.shade700,
-              ),
-            ),
-            if ((d['brand_names'] ?? '').toString().isNotEmpty)
-              Text(
-                'التجاري: ${d['brand_names']}',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(fontSize: 12, color: Colors.blueGrey.shade600),
-              ),
-            const SizedBox(height: 4),
-            Text(
-              (d['category'] ?? '').toString(),
-              style: const TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w700,
-                color: LamhahColors.goldDeep,
-              ),
-            ),
-          ],
-        ),
-        trailing: (_isAdmin && !isFda)
-            ? Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'تعديل',
-                    icon: const Icon(Icons.edit_outlined, size: 20, color: LamhahColors.navy),
-                    onPressed: () => _showDrugEditor(existing: d),
-                  ),
-                  IconButton(
-                    tooltip: 'حذف',
-                    icon: const Icon(Icons.delete_outline, size: 20, color: Colors.red),
-                    onPressed: () => _deleteDrug(d),
-                  ),
-                ],
-              )
-            : const Icon(Icons.chevron_left, color: LamhahColors.navy),
       ),
     );
   }
@@ -688,59 +763,128 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
               : Column(
         children: [
           Container(
-            color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [LamhahColors.navy, Color(0xFF152D4F), Color(0xFF1E3A5F)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+            ),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final tool in const [
-                        (0, 'فاحص التداخلات 🚨', Color(0xFF991B1B)),
-                        (1, 'حلّ الوريدي 💉', Color(0xFF0F766E)),
-                        (2, 'الترياقات وعالية الخطورة 🛡️', Color(0xFF92400E)),
-                        (3, 'مقارنة دواءين ⚖️', LamhahColors.navy),
-                      ])
-                        Padding(
-                          padding: const EdgeInsets.only(left: 8, bottom: 10),
-                          child: InkWell(
-                            onTap: () => Navigator.of(context).push(
-                              MaterialPageRoute(
-                                builder: (_) => PharmacyClinicalToolsPage(
-                                  drugs: _localDrugs,
-                                  initialTab: tool.$1,
-                                ),
-                              ),
-                            ),
-                            borderRadius: BorderRadius.circular(99),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                              decoration: BoxDecoration(
-                                color: tool.$3,
-                                borderRadius: BorderRadius.circular(99),
-                                border: Border.all(color: LamhahColors.gold.withOpacity(0.6)),
-                              ),
-                              child: Text(
-                                tool.$2,
-                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900),
-                              ),
+                // Luxury Stats Strip
+                Row(
+                  children: [
+                    const Icon(Icons.auto_awesome_rounded, color: LamhahColors.gold, size: 18),
+                    const SizedBox(width: 6),
+                    const Expanded(
+                      child: Text(
+                        'الموسوعة الدوائية والصيدلة السريرية الفائقة',
+                        style: TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 13.5),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: LamhahColors.gold.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(color: LamhahColors.gold.withOpacity(0.6)),
+                      ),
+                      child: Text(
+                        '${_localDrugs.length} دواء معتمد',
+                        style: const TextStyle(color: LamhahColors.gold, fontWeight: FontWeight.w900, fontSize: 11),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+
+                // 2x2 Luxury Clinical Pharmacy Tools Grid
+                GridView.count(
+                  crossAxisCount: 2,
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 8,
+                  crossAxisSpacing: 8,
+                  childAspectRatio: 3.1,
+                  children: [
+                    for (final tool in const [
+                      (0, 'فاحص التداخلات', 'دواء مقابل دواء', Icons.compare_arrows_rounded, Color(0xFF991B1B)),
+                      (1, 'حلّ الوريدي IV', 'المذيبات والتسريب', Icons.vaccines_rounded, Color(0xFF0F766E)),
+                      (2, 'الترياقات والخطورة', 'طوارئ وعالية الخطورة', Icons.shield_rounded, Color(0xFF92400E)),
+                      (3, 'مقارنة دواءين', 'مقارنة سريرية شاملة', Icons.balance_rounded, Color(0xFF1D4ED8)),
+                    ])
+                      InkWell(
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => PharmacyClinicalToolsPage(
+                              drugs: _localDrugs,
+                              initialTab: tool.$1,
                             ),
                           ),
                         ),
-                    ],
-                  ),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withOpacity(0.10),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: LamhahColors.gold.withOpacity(0.45)),
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: tool.$5,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(tool.$4, color: Colors.white, size: 17),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      tool.$2,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w900),
+                                    ),
+                                    Text(
+                                      tool.$3,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(color: Colors.white70, fontSize: 10),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
+                const SizedBox(height: 12),
+
+                // Luxury Search Input
                 TextField(
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
                   onSubmitted: (_) => _searchOpenFda(),
                   decoration: InputDecoration(
                     hintText: 'ابحث بالاسم العلمي أو التجاري (مثل: Panadol أو Ceftriaxone)...',
-                    prefixIcon: const Icon(Icons.search, color: LamhahColors.navy),
+                    prefixIcon: const Icon(Icons.search_rounded, color: LamhahColors.navy),
                     suffixIcon: _searchCtrl.text.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear),
+                            icon: const Icon(Icons.clear_rounded),
                             onPressed: () {
                               _searchCtrl.clear();
                               setState(() {
@@ -751,10 +895,11 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
                           )
                         : null,
                     filled: true,
-                    fillColor: LamhahColors.inputFill,
+                    fillColor: Colors.white,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                     border: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide(color: Colors.blueGrey.shade200),
+                      borderSide: BorderSide.none,
                     ),
                   ),
                 ),
@@ -765,11 +910,11 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
                       child: ElevatedButton.icon(
                         onPressed: _loadingFda ? null : _searchOpenFda,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: LamhahColors.navy,
-                          foregroundColor: Colors.white,
+                          backgroundColor: LamhahColors.gold,
+                          foregroundColor: LamhahColors.navy,
                           padding: const EdgeInsets.symmetric(vertical: 11),
                           shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
+                            borderRadius: BorderRadius.circular(12),
                           ),
                         ),
                         icon: _loadingFda
