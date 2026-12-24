@@ -192,6 +192,12 @@ Future<Uint8List> _buildMedicalCvPdf({
   final showLamhahBranding = includeCerts && lamhahCerts.isNotEmpty;
 
   if (layoutMode == 'ats_classic') {
+    pw.Widget atsTitle(String t) => pw.Container(
+          margin: const pw.EdgeInsets.only(top: 12, bottom: 6),
+          padding: const pw.EdgeInsets.only(bottom: 3),
+          decoration: pw.BoxDecoration(border: pw.Border(bottom: pw.BorderSide(color: accent, width: 1.5))),
+          child: pw.Text(t, style: pw.TextStyle(font: cairo, fontSize: 12.5, fontWeight: pw.FontWeight.bold, color: primary)),
+        );
     doc.addPage(
       pw.MultiPage(
         pageTheme: pw.PageTheme(
@@ -559,6 +565,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
   String _roleBadge = 'طالب طبي';
   String _slug = '';
   String _avatarUrl = '';
+  Uint8List? _avatarBytes;
   bool _uploadingAvatar = false;
   List<Map<String, dynamic>> _myCvOrders = [];
   final GlobalKey _cvPreviewKey = GlobalKey();
@@ -696,11 +703,22 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           .map((e) => Map<String, dynamic>.from(e as Map))
           .toList();
 
+      Uint8List? loadedAvatarBytes;
+      if (_avatarUrl.isNotEmpty) {
+        try {
+          final resp = await http.get(Uri.parse(_avatarUrl)).timeout(const Duration(seconds: 6));
+          if (resp.statusCode == 200 && resp.bodyBytes.isNotEmpty) {
+            loadedAvatarBytes = resp.bodyBytes;
+          }
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
         _templates = templates;
         _lamhahCerts = certs;
         _myCvOrders = myOrders;
+        _avatarBytes = loadedAvatarBytes;
         _hasPaidAccess = feat.isAdmin;
         _loading = false;
       });
@@ -803,6 +821,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
       if (!mounted) return;
       setState(() {
         _avatarUrl = url;
+        _avatarBytes = bytes;
         _uploadingAvatar = false;
       });
       await _saveProfile();
@@ -1724,9 +1743,11 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 10, offset: const Offset(0, 4))],
           ),
           clipBehavior: Clip.antiAlias,
-          child: _avatarUrl.isNotEmpty
-              ? Image.network(_avatarUrl, fit: BoxFit.cover)
-              : Center(child: Icon(Icons.person_rounded, color: primary, size: size * 0.52)),
+          child: _avatarBytes != null
+              ? Image.memory(_avatarBytes!, fit: BoxFit.cover)
+              : (_avatarUrl.isNotEmpty
+                  ? Image.network(_avatarUrl, fit: BoxFit.cover)
+                  : Center(child: Icon(Icons.person_rounded, color: primary, size: size * 0.52))),
         );
 
     Widget timelineItem(String title, String sub, String period, String details) => Padding(
