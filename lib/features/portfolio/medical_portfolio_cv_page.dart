@@ -1584,9 +1584,9 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                 .toList(),
           ),
           OutlinedButton.icon(
-            onPressed: () => _addSimpleChipDialog('إضافة مهارة سريرية', 'مثلاً: قراءة تخطيط القلب ECG / إنعاش قلبي CPR', _skills),
-            icon: const Icon(Icons.add),
-            label: const Text('إضافة مهارة'),
+            onPressed: _addBulkSkillsDialog,
+            icon: const Icon(Icons.playlist_add_rounded),
+            label: const Text('إضافة مهارة أو عدة مهارات دفعة واحدة'),
           ),
           const Divider(height: 24),
           Wrap(
@@ -1650,6 +1650,61 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           ),
         ),
       ],
+    );
+  }
+
+  Future<void> _addBulkSkillsDialog() async {
+    final ctrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Text('إضافة مهارات سريرية (دفعة واحدة)', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'اكتب كل مهارة في سطر منفصل (أو افصل بينها بفاصلة «،») لإضافتها جميعاً دفعة واحدة:',
+                style: TextStyle(fontSize: 12, color: Colors.black54, height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                controller: ctrl,
+                maxLines: 5,
+                decoration: const InputDecoration(
+                  hintText: 'التعامل مع حالات الطوارئ\nالعناية المركزة ICU\nقراءة تخطيط القلب ECG\nتركيب الكانيولا وسحب الدم',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
+            ElevatedButton(
+              onPressed: () {
+                final items = ctrl.text
+                    .split(RegExp(r'[\n،,]'))
+                    .map((e) => e.trim())
+                    .where((e) => e.isNotEmpty)
+                    .toList();
+                if (items.isNotEmpty) {
+                  setState(() {
+                    for (final s in items) {
+                      if (!_skills.contains(s)) _skills.add(s);
+                    }
+                  });
+                }
+                Navigator.pop(ctx);
+              },
+              style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+              child: const Text('إضافة المهارات'),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -1816,16 +1871,18 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           ),
         );
 
-    Widget qrBox() => Container(
-          padding: const EdgeInsets.all(5),
-          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: primary.withOpacity(0.2))),
-          child: Column(
-            children: [
-              Icon(Icons.qr_code_2_rounded, color: primary, size: 34),
-              const Text('QR موثّق', style: TextStyle(fontSize: 7.8, fontWeight: FontWeight.w900)),
-            ],
-          ),
-        );
+    Widget qrBox() => (_includeLamhahCerts && _lamhahCerts.isNotEmpty)
+        ? Container(
+            padding: const EdgeInsets.all(5),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: primary.withOpacity(0.2))),
+            child: Column(
+              children: [
+                Icon(Icons.qr_code_2_rounded, color: primary, size: 34),
+                const Text('QR موثّق', style: TextStyle(fontSize: 7.8, fontWeight: FontWeight.w900)),
+              ],
+            ),
+          )
+        : const SizedBox.shrink();
 
     Widget buildSidebarColumn() => Container(
           width: 136,
@@ -1888,19 +1945,21 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                 Text(headline, style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w800, color: accent)),
                 if (_specialtyCtrl.text.trim().isNotEmpty)
                   Text(_specialtyCtrl.text.trim(), style: const TextStyle(fontSize: 10.5, color: Colors.black54)),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                  decoration: BoxDecoration(
-                    color: primary.withOpacity(0.08),
-                    borderRadius: BorderRadius.circular(99),
-                    border: Border.all(color: primary.withOpacity(0.25)),
+                if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                    decoration: BoxDecoration(
+                      color: primary.withOpacity(0.08),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: primary.withOpacity(0.25)),
+                    ),
+                    child: Text(
+                      '$_roleBadge • شهادات موثّقة من أكاديمية لمحة ✓',
+                      style: TextStyle(fontSize: 9.4, fontWeight: FontWeight.w800, color: primary),
+                    ),
                   ),
-                  child: Text(
-                    _isVerifiedByAdmin ? '$_roleBadge • موثّق رسمياً ✓' : '$_roleBadge • أكاديمية لمحة',
-                    style: TextStyle(fontSize: 9.4, fontWeight: FontWeight.w800, color: primary),
-                  ),
-                ),
+                ],
                 const SizedBox(height: 12),
                 if (_experience.isNotEmpty) ...[
                   _mainRibbon('الخبرة السريرية والمهنية', primary),
@@ -2021,7 +2080,21 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             ],
             if (_skills.isNotEmpty) ...[
               _previewSecHeader('المهارات السريرية', primary, accent),
-              Wrap(spacing: 6, runSpacing: 6, children: _skills.map((s) => Chip(label: Text(s, style: const TextStyle(fontSize: 10.5)))).toList()),
+              ..._skills.map((s) => Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 6,
+                          height: 6,
+                          margin: const EdgeInsets.only(top: 6, left: 8),
+                          decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
+                        ),
+                        Expanded(child: Text(s, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, height: 1.4))),
+                      ],
+                    ),
+                  )),
             ],
             if (_languages.isNotEmpty) ...[
               _previewSecHeader('اللغات', primary, accent),
