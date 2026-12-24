@@ -1346,7 +1346,7 @@ class _AdminCvTemplatesAndPortfoliosPageState extends State<AdminCvTemplatesAndP
                     onChanged: (v) => setDlg(() => isPaid = v),
                   ),
                   if (isPaid)
-                    TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر المرجعي ($)')),
+                    TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'السعر المرجعي (USD)')),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     title: const Text('قالب مميّز ⭐'),
