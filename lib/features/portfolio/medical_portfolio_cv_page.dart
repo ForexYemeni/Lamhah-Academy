@@ -896,12 +896,56 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             final pngBytes = byteData.buffer.asUint8List();
             final doc = pw.Document();
             final img = pw.MemoryImage(pngBytes);
+            final primaryPdf = _parsePdfHexColor(
+              (tpl['primary_color'] ?? '#0F2A4A').toString(),
+              PdfColor.fromHex('#0F2A4A'),
+            );
+            final accentPdf = _parsePdfHexColor(
+              (tpl['accent_color'] ?? '#C89B3C').toString(),
+              PdfColor.fromHex('#C89B3C'),
+            );
             doc.addPage(
               pw.Page(
                 pageFormat: PdfPageFormat.a4,
-                margin: const pw.EdgeInsets.all(16),
-                build: (ctx) => pw.Center(
-                  child: pw.Image(img, fit: pw.BoxFit.contain),
+                margin: const pw.EdgeInsets.all(14),
+                build: (ctx) => pw.Container(
+                  width: double.infinity,
+                  height: double.infinity,
+                  decoration: pw.BoxDecoration(
+                    color: PdfColors.white,
+                    border: pw.Border.all(color: primaryPdf, width: 2.2),
+                  ),
+                  padding: const pw.EdgeInsets.all(4.5),
+                  child: pw.Container(
+                    width: double.infinity,
+                    height: double.infinity,
+                    decoration: pw.BoxDecoration(
+                      color: PdfColors.white,
+                      border: pw.Border.all(color: accentPdf, width: 0.9),
+                    ),
+                    child: pw.Column(
+                      children: [
+                        pw.Container(
+                          height: 3.5,
+                          width: double.infinity,
+                          color: primaryPdf,
+                        ),
+                        pw.Expanded(
+                          child: pw.Padding(
+                            padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                            child: pw.Center(
+                              child: pw.Image(img, fit: pw.BoxFit.contain),
+                            ),
+                          ),
+                        ),
+                        pw.Container(
+                          height: 3.5,
+                          width: double.infinity,
+                          color: accentPdf,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             );
