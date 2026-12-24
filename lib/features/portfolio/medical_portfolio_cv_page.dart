@@ -1410,7 +1410,21 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
   }
 
   Widget _buildLuxuryLiveCvSheet(Map<String, dynamic> template, Color primary, Color accent) {
-    final slug = (template['slug'] ?? '').toString();
+    final idx = _templates.indexWhere((t) => t['id']?.toString() == template['id']?.toString());
+    final rawKey = (template['layout_key'] ?? template['slug'] ?? '').toString();
+    final layoutMode = switch (idx >= 0 ? idx % 6 : 0) {
+      0 => 'ats_classic',
+      1 => 'modern_clinical',
+      2 => 'royal_navy',
+      3 => 'european_med',
+      4 => 'executive_cyan',
+      _ => 'academic_gold',
+    };
+    final slug = rawKey.isNotEmpty &&
+            const {'ats_classic', 'modern_clinical', 'royal_navy', 'european_med', 'executive_cyan', 'academic_gold'}
+                .contains(rawKey)
+        ? rawKey
+        : layoutMode;
     final name = _nameCtrl.text.trim().isEmpty ? 'الاسم الكامل' : _nameCtrl.text.trim();
     final headline = _headlineCtrl.text.trim().isEmpty ? 'ممارس طبي محترف' : _headlineCtrl.text.trim();
     final summary = _summaryCtrl.text.trim();
