@@ -277,9 +277,9 @@ class _AdminUnifiedPaymentsHubPageState
               id: r['id'].toString(),
               table: 'alt_subscription_requests',
               sourceGroup: 'plan',
-              categoryLabel: 'دليل الأدوية / باقة',
-              icon: Icons.medication_rounded,
-              title: (r['plan_title'] ?? 'اشتراك دليل الأدوية').toString(),
+              categoryLabel: 'الباقة الشاملة VIP',
+              icon: Icons.diamond_rounded,
+              title: (r['plan_title'] ?? 'الباقة الشاملة VIP').toString(),
               userName: userNameOf(
                 uid,
                 fallbackName: r['user_name']?.toString(),
@@ -472,6 +472,28 @@ class _AdminUnifiedPaymentsHubPageState
           if (uid != null) 'approved_by': uid,
           'starts_at': DateTime.now().toUtc().toIso8601String(),
         }).eq('id', order.id);
+      } else if (order.table == 'alt_subscription_requests') {
+        final req = await supabase
+            .from('alt_subscription_requests')
+            .select('id, user_id, plan_id, plan_title, user_name, user_email, duration_minutes')
+            .eq('id', order.id)
+            .maybeSingle();
+        if (req != null) {
+          final mins = (req['duration_minutes'] as num?)?.toInt() ?? 43200;
+          final exp = DateTime.now().toUtc().add(Duration(minutes: mins)).toIso8601String();
+          await supabase.from('alt_user_subscriptions').insert({
+            'user_id': req['user_id'],
+            'plan_id': req['plan_id'],
+            'plan_title': '${req['plan_title'] ?? 'الباقة الشاملة'} — ${req['user_name'] ?? ''}',
+            'status': 'active',
+            'expires_at': exp,
+            'notes': req['user_email'] ?? '',
+          });
+        }
+        await supabase
+            .from('alt_subscription_requests')
+            .update({'status': 'approved'})
+            .eq('id', order.id);
       } else {
         await supabase
             .from(order.table)
