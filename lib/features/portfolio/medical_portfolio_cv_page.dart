@@ -2893,6 +2893,141 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         ),
       );
 
+  void _openLuxuryCvPreviewPopup(Map<String, dynamic> template, Color primary, Color accent) {
+    final isPaid = template['is_paid'] == true;
+    final priceYer = int.tryParse('${template['price_yer'] ?? 500}') ?? 500;
+    final tplId = template['id'].toString();
+    final hasApproved = _approvedOrderFor(tplId) != null;
+    final hasPending = _pendingOrderFor(tplId) != null;
+
+    showDialog<void>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogCtx) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 20),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: 620,
+            maxHeight: MediaQuery.of(dialogCtx).size.height * 0.88,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Luxury Popup Header
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [primary, Color.lerp(primary, accent, 0.2) ?? primary],
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.auto_awesome_rounded, color: accent, size: 20),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            (template['name'] ?? 'معاينة القالب').toString(),
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 14),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          Text(
+                            isPaid ? (hasApproved ? 'مفتوح للتنزيل ✓' : '$priceYer ريال • تنزيل معتمد 👑') : 'قالب مجاني ✓',
+                            style: TextStyle(color: accent, fontSize: 11, fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                    IconButton(
+                      onPressed: () => Navigator.of(dialogCtx).pop(),
+                      icon: const Icon(Icons.close_rounded, color: Colors.white),
+                      tooltip: 'إغلاق',
+                    ),
+                  ],
+                ),
+              ),
+              // Scrollable Live Luxury CV Preview
+              Flexible(
+                child: Container(
+                  color: const Color(0xFFF3F4F6),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(12),
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: primary.withOpacity(0.25), width: 1.4),
+                        boxShadow: [
+                          BoxShadow(color: Colors.black.withOpacity(0.1), blurRadius: 16, offset: const Offset(0, 6)),
+                        ],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: _buildLuxuryLiveCvSheet(template, primary, accent),
+                    ),
+                  ),
+                ),
+              ),
+              // Bottom Action Bar
+              Container(
+                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  border: Border(top: BorderSide(color: Color(0xFFE5E7EB))),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: ElevatedButton.icon(
+                        onPressed: _exportingPdf
+                            ? null
+                            : () {
+                                Navigator.of(dialogCtx).pop();
+                                if (isPaid && !hasApproved && !hasPending) {
+                                  _openPaidTemplateOrderDialog(template);
+                                } else if (!isPaid || hasApproved) {
+                                  _exportCvPdf();
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: (isPaid && hasPending) ? Colors.amber.shade800 : primary,
+                          foregroundColor: Colors.white,
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        ),
+                        icon: Icon(
+                          isPaid && !hasApproved
+                              ? (hasPending ? Icons.hourglass_top_rounded : Icons.lock_open_rounded)
+                              : Icons.picture_as_pdf_rounded,
+                          size: 19,
+                        ),
+                        label: Text(
+                          isPaid && !hasApproved
+                              ? (hasPending
+                                  ? 'طلبك قيد مراجعة الإدارة ⏳'
+                                  : 'طلب فتح هذا القالب ($priceYer ريال) 👑')
+                              : 'تنزيل السيرة الذاتية PDF فوراً',
+                          style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildTemplatesAndPdfTab() {
     final selected = _selectedTemplate;
     final selPrimary = _parseHexColor((selected?['primary_color'] ?? '#0B1D3A').toString());
@@ -2913,7 +3048,10 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           final accent = _parseHexColor((t['accent_color'] ?? '#D4AF37').toString());
 
           return GestureDetector(
-            onTap: () => setState(() => _selectedTemplateId = t['id'].toString()),
+            onTap: () {
+              setState(() => _selectedTemplateId = t['id'].toString());
+              _openLuxuryCvPreviewPopup(t, primary, accent);
+            },
             child: Container(
               margin: const EdgeInsets.only(bottom: 12),
               padding: const EdgeInsets.all(14),
