@@ -1814,7 +1814,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
 
   Widget _buildLuxuryLiveCvSheet(Map<String, dynamic> template, Color primary, Color accent) {
     final idx = _templates.indexWhere((t) => t['id']?.toString() == template['id']?.toString());
-    final rawKey = (template['layout_key'] ?? template['slug'] ?? '').toString();
+    final rawKey = (template['layout_style'] ?? template['layout_key'] ?? template['slug'] ?? '').toString();
     final layoutMode = switch (idx >= 0 ? idx % 6 : 0) {
       0 => 'ats_classic',
       1 => 'modern_clinical',
@@ -1823,11 +1823,30 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
       4 => 'executive_cyan',
       _ => 'academic_gold',
     };
-    final slug = rawKey.isNotEmpty &&
-            const {'ats_classic', 'modern_clinical', 'royal_navy', 'european_med', 'executive_cyan', 'academic_gold'}
-                .contains(rawKey)
-        ? rawKey
-        : layoutMode;
+    const knownSlugs = {
+      'ats_classic',
+      'modern_clinical',
+      'royal_navy',
+      'european_med',
+      'executive_cyan',
+      'academic_gold',
+      'obsidian_gold',
+      'emerald_palace',
+      'burgundy_diplomat',
+      'sapphire_prism',
+      'platinum_minimal',
+      'rose_velvet',
+      'amber_imperial',
+      'teal_aurora',
+      'indigo_horizon',
+      'crimson_consultant',
+      'slate_nordic',
+      'violet_prestige',
+      'bronze_heritage',
+      'ocean_vanguard',
+      'ivory_crown',
+    };
+    final slug = rawKey.isNotEmpty && knownSlugs.contains(rawKey) ? rawKey : layoutMode;
     final name = _nameCtrl.text.trim().isEmpty ? 'الاسم الكامل' : _nameCtrl.text.trim();
     final headline = _headlineCtrl.text.trim().isEmpty ? 'ممارس طبي محترف' : _headlineCtrl.text.trim();
     final summary = _summaryCtrl.text.trim();
@@ -1944,11 +1963,9 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
               Center(child: avatarCircle()),
               const SizedBox(height: 12),
               if (summary.isNotEmpty) ...[
-                _sidebarRibbon('نبذة عني', accent),
+                _sidebarRibbon('نبذة مختصرة', accent),
                 Text(summary,
-                    maxLines: 5,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: Colors.white70, fontSize: 9.6, height: 1.45)),
+                    style: const TextStyle(color: Colors.white, fontSize: 9.8, height: 1.5)),
                 const SizedBox(height: 10),
               ],
               if (_skills.isNotEmpty) ...[
@@ -2080,9 +2097,364 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           ),
         );
 
-    // 6 COMPLETELY DISTINCT STRUCTURAL LAYOUTS!
+    // 21 COMPLETELY DISTINCT LUXURY STRUCTURAL LAYOUTS!
+    const luxury15 = {
+      'obsidian_gold',
+      'emerald_palace',
+      'burgundy_diplomat',
+      'sapphire_prism',
+      'platinum_minimal',
+      'rose_velvet',
+      'amber_imperial',
+      'teal_aurora',
+      'indigo_horizon',
+      'crimson_consultant',
+      'slate_nordic',
+      'violet_prestige',
+      'bronze_heritage',
+      'ocean_vanguard',
+      'ivory_crown',
+    };
     Widget sheetBody;
-    if (slug == 'ats_classic') {
+    if (luxury15.contains(slug)) {
+      final isDarkHero = const {
+        'obsidian_gold',
+        'emerald_palace',
+        'burgundy_diplomat',
+        'sapphire_prism',
+        'amber_imperial',
+        'teal_aurora',
+        'indigo_horizon',
+        'crimson_consultant',
+        'violet_prestige',
+        'ocean_vanguard',
+      }.contains(slug);
+      final isWarmPaper = const {'bronze_heritage', 'ivory_crown', 'amber_imperial'}.contains(slug);
+      final isSoftPastel = const {'rose_velvet', 'teal_aurora', 'violet_prestige'}.contains(slug);
+      final isCenteredCrest = const {'ivory_crown', 'obsidian_gold', 'bronze_heritage', 'platinum_minimal'}.contains(slug);
+      final isTwoColCards = const {
+        'emerald_palace',
+        'sapphire_prism',
+        'indigo_horizon',
+        'slate_nordic',
+        'ocean_vanguard',
+        'crimson_consultant',
+      }.contains(slug);
+
+      final pageBg = isWarmPaper
+          ? const Color(0xFFFFFCF5)
+          : isSoftPastel
+              ? accent.withOpacity(0.03)
+              : Colors.white;
+
+      final contactItems = [
+        if (_phoneCtrl.text.trim().isNotEmpty) '📞 ${_phoneCtrl.text.trim()}',
+        if (_emailCtrl.text.trim().isNotEmpty) '✉️ ${_emailCtrl.text.trim()}',
+        if (_cityCtrl.text.trim().isNotEmpty) '📍 ${_cityCtrl.text.trim()}',
+      ];
+
+      Widget luxurySummaryBox() => summary.isEmpty
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _previewSecHeader('نبذة مختصرة', primary, accent),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [primary.withOpacity(0.05), accent.withOpacity(0.05)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border(
+                      right: BorderSide(color: accent, width: 4),
+                      top: BorderSide(color: primary.withOpacity(0.1)),
+                      left: BorderSide(color: primary.withOpacity(0.1)),
+                      bottom: BorderSide(color: primary.withOpacity(0.1)),
+                    ),
+                  ),
+                  child: Text(
+                    summary,
+                    style: const TextStyle(
+                      fontSize: 11.4,
+                      height: 1.65,
+                      color: Color(0xFF1F2937),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
+            );
+
+      Widget luxurySkillsBlock() => _skills.isEmpty
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _previewSecHeader('المهارات السريرية', primary, accent),
+                if (slug == 'rose_velvet' || slug == 'teal_aurora' || slug == 'indigo_horizon')
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: _skills
+                        .map((s) => Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                              decoration: BoxDecoration(
+                                color: primary.withOpacity(0.07),
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(color: accent.withOpacity(0.45)),
+                              ),
+                              child: Text(s, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: primary)),
+                            ))
+                        .toList(),
+                  )
+                else
+                  ..._skills.map((s) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4.5),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 6.5,
+                              height: 6.5,
+                              margin: const EdgeInsets.only(top: 5, left: 8),
+                              decoration: BoxDecoration(
+                                color: accent,
+                                shape: slug == 'platinum_minimal' || slug == 'slate_nordic'
+                                    ? BoxShape.rectangle
+                                    : BoxShape.circle,
+                              ),
+                            ),
+                            Expanded(
+                              child: Text(s, style: const TextStyle(fontSize: 11.2, height: 1.4, fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                      )),
+              ],
+            );
+
+      Widget luxuryLanguagesBlock() => _languages.isEmpty
+          ? const SizedBox.shrink()
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _previewSecHeader('اللغات', primary, accent),
+                ..._languages.map((l) => skillBar(l, _parseLangRatio(l))),
+              ],
+            );
+
+      Widget heroHeader;
+      if (isDarkHero) {
+        heroHeader = Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primary, Color.lerp(primary, accent, 0.25) ?? primary],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            border: Border(bottom: BorderSide(color: accent, width: 3.5)),
+          ),
+          child: isCenteredCrest
+              ? Column(
+                  children: [
+                    if (_avatarUrl.isNotEmpty) ...[avatarCircle(size: 70), const SizedBox(height: 8)],
+                    Text(name,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+                    const SizedBox(height: 3),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.22),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: accent.withOpacity(0.7)),
+                      ),
+                      child: Text(headline, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: accent)),
+                    ),
+                    if (contactItems.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 12,
+                        runSpacing: 4,
+                        alignment: WrapAlignment.center,
+                        children: contactItems
+                            .map((c) => Text(c, style: const TextStyle(color: Colors.white70, fontSize: 10)))
+                            .toList(),
+                      ),
+                    ],
+                  ],
+                )
+              : Row(
+                  children: [
+                    if (_avatarUrl.isNotEmpty) ...[avatarCircle(size: 66), const SizedBox(width: 14)],
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(name, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white)),
+                          const SizedBox(height: 2),
+                          Text(headline, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent)),
+                          if (contactItems.isNotEmpty) ...[
+                            const SizedBox(height: 6),
+                            Wrap(
+                              spacing: 10,
+                              runSpacing: 3,
+                              children: contactItems
+                                  .map((c) => Text(c, style: const TextStyle(color: Colors.white70, fontSize: 9.8)))
+                                  .toList(),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+        );
+      } else {
+        heroHeader = Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 14),
+          decoration: BoxDecoration(
+            color: primary.withOpacity(0.045),
+            border: Border(
+              top: BorderSide(color: primary, width: 5),
+              bottom: BorderSide(color: accent.withOpacity(0.6), width: 1.5),
+            ),
+          ),
+          child: Column(
+            children: [
+              if (_avatarUrl.isNotEmpty) ...[avatarCircle(size: 68), const SizedBox(height: 8)],
+              Text(name,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: primary)),
+              const SizedBox(height: 3),
+              Text(headline,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w800, color: accent)),
+              if (contactItems.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 4,
+                  alignment: WrapAlignment.center,
+                  children: contactItems
+                      .map((c) => Text(c, style: const TextStyle(color: Colors.black54, fontSize: 10)))
+                      .toList(),
+                ),
+              ],
+            ],
+          ),
+        );
+      }
+
+      sheetBody = Container(
+        color: pageBg,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            heroHeader,
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  luxurySummaryBox(),
+                  if (isTwoColCards)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          flex: 6,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (_experience.isNotEmpty) ...[
+                                _previewSecHeader('الخبرات السريرية والعملية', primary, accent),
+                                ..._experience
+                                    .map((e) => timelineItem('${e['title']}', '${e['org']}', '${e['period']}', '${e['details']}')),
+                              ],
+                              if (_education.isNotEmpty) ...[
+                                _previewSecHeader('التعليم والمؤهلات العلمية', primary, accent),
+                                ..._education.map((e) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 4),
+                                      child: Text('• ${e['degree']} — ${e['institution']} (${e['year']})',
+                                          style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w700)),
+                                    )),
+                              ],
+                              if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
+                                _previewSecHeader('الشهادات الموثّقة', primary, accent),
+                                ..._lamhahCerts.take(4).map((c) => Padding(
+                                      padding: const EdgeInsets.only(bottom: 3),
+                                      child: Text('✓ ${c['course_title']} (${c['certificate_code'] ?? ''})',
+                                          style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w700, color: primary)),
+                                    )),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 14),
+                        Expanded(
+                          flex: 4,
+                          child: Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(
+                              color: primary.withOpacity(0.03),
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: primary.withOpacity(0.1)),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                luxurySkillsBlock(),
+                                luxuryLanguagesBlock(),
+                                if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  qrBox(),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    )
+                  else ...[
+                    if (_experience.isNotEmpty) ...[
+                      _previewSecHeader('الخبرات السريرية والعملية', primary, accent),
+                      ..._experience
+                          .map((e) => timelineItem('${e['title']}', '${e['org']}', '${e['period']}', '${e['details']}')),
+                    ],
+                    if (_education.isNotEmpty) ...[
+                      _previewSecHeader('التعليم والمؤهلات العلمية', primary, accent),
+                      ..._education.map((e) => Padding(
+                            padding: const EdgeInsets.only(bottom: 4),
+                            child: Text('• ${e['degree']} — ${e['institution']} (${e['year']})',
+                                style: const TextStyle(fontSize: 11.4, fontWeight: FontWeight.w700)),
+                          )),
+                    ],
+                    luxurySkillsBlock(),
+                    luxuryLanguagesBlock(),
+                    if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
+                      _previewSecHeader('الشهادات الموثّقة', primary, accent),
+                      ..._lamhahCerts.take(4).map((c) => Text('✓ ${c['course_title']} (${c['certificate_code'] ?? ''})',
+                          style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: primary))),
+                      const SizedBox(height: 10),
+                      qrBox(),
+                    ],
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else if (slug == 'ats_classic') {
       // 1) Classic Centered Academic ATS (Single Column, Clean Rules)
       sheetBody = Padding(
         padding: const EdgeInsets.all(16),
