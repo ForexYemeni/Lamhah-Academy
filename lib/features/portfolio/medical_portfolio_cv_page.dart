@@ -1057,7 +1057,12 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         SizedBox(
           width: double.infinity,
           child: ElevatedButton.icon(
-            onPressed: _saving ? null : _saveProfile,
+            onPressed: _saving
+                ? null
+                : () async {
+                    await _saveProfile();
+                    if (mounted) _tabCtrl.animateTo(2);
+                  },
             style: ElevatedButton.styleFrom(
               backgroundColor: LamhahColors.navy,
               foregroundColor: Colors.white,
