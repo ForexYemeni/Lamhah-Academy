@@ -97,10 +97,12 @@ Future<Uint8List> _buildMedicalCvPdf({
 
   doc.addPage(
     pw.MultiPage(
-      pageFormat: PdfPageFormat.a4,
-      margin: const pw.EdgeInsets.all(24),
-      textDirection: pw.TextDirection.rtl,
-      theme: pw.ThemeData.withFont(base: cairo, bold: cairo),
+      pageTheme: pw.PageTheme(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(24),
+        textDirection: pw.TextDirection.rtl,
+        theme: pw.ThemeData.withFont(base: cairo, bold: cairo),
+      ),
       build: (ctx) => [
         // Header Banner
         pw.Container(
