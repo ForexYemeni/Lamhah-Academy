@@ -295,6 +295,45 @@ class _AdminUnifiedPaymentsHubPageState
         } catch (_) {}
       }(),
 
+      // 4b. cv_template_orders (Paid Medical CV PDF single-download orders - 500 YER)
+      () async {
+        try {
+          final rows = await supabase
+              .from('cv_template_orders')
+              .select('*')
+              .order('created_at', ascending: false)
+              .limit(100);
+          for (final r in List<Map<String, dynamic>>.from(rows)) {
+            final uid = r['user_id']?.toString();
+            final amt = (r['amount_yer'] ?? 500).toString();
+            final used = r['download_used'] == true;
+            final extraNote = [
+              if ((r['student_phone'] ?? '').toString().trim().isNotEmpty) 'هاتف: ${r['student_phone']}',
+              if ((r['notes'] ?? '').toString().trim().isNotEmpty) (r['notes'] ?? '').toString(),
+              used ? 'تم التنزيل ✓' : 'تنزيل واحد متاح بعد الموافقة',
+            ].join(' • ');
+            all.add(_AdminUnifiedOrder(
+              id: r['id'].toString(),
+              table: 'cv_template_orders',
+              sourceGroup: 'plan',
+              categoryLabel: 'سيرة ذاتية طبية PDF',
+              icon: Icons.badge_rounded,
+              title: 'قالب CV: ${r['template_title'] ?? 'قالب مدفوع'}',
+              userName: userNameOf(
+                uid,
+                fallbackName: r['student_name']?.toString(),
+                fallbackEmail: r['student_email']?.toString(),
+              ),
+              amountLabel: '$amt ريال',
+              status: _normStatus((r['status'] ?? 'pending').toString()),
+              createdAt: r['created_at']?.toString() ?? '',
+              receiptUrl: (r['receipt_url'] ?? '').toString(),
+              note: extraNote,
+            ));
+          }
+        } catch (_) {}
+      }(),
+
       // 5. subscription_requests
       () async {
         try {
@@ -493,6 +532,14 @@ class _AdminUnifiedPaymentsHubPageState
         await supabase
             .from('alt_subscription_requests')
             .update({'status': 'approved'})
+            .eq('id', order.id);
+      } else if (order.table == 'cv_template_orders') {
+        await supabase
+            .from('cv_template_orders')
+            .update({
+              'status': 'approved',
+              'reviewed_at': DateTime.now().toUtc().toIso8601String(),
+            })
             .eq('id', order.id);
       } else {
         await supabase
