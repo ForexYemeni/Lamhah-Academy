@@ -156,7 +156,7 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
       if (uid != null) {
         final rRes = await supabase
             .from('alt_subscription_requests')
-            .select('id, status')
+            .select('id, status, plan_id, plan_title')
             .eq('user_id', uid)
             .order('created_at', ascending: false)
             .limit(10);
@@ -434,6 +434,7 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('تم إرسال طلب الاشتراك الشامل ✓ سيتم التفعيل فور موافقة الإدارة!')),
       );
+      await _load();
     }
   }
 
@@ -501,7 +502,13 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
                   final incSim = p['includes_simulations'] != false;
                   final mins = (p['duration_minutes'] as int?) ?? 43200;
                   final yer = (usd * _yerRate).round();
-                  final hasPending = _myRequests.any((r) => (r['status'] ?? '').toString() == 'pending');
+                  final pendingReq = _myRequests.cast<Map<String, dynamic>?>().firstWhere(
+                    (r) => (r?['status'] ?? '').toString() == 'pending',
+                    orElse: () => null,
+                  );
+                  final hasPending = pendingReq != null;
+                  final isThisPlanPending = hasPending &&
+                      pendingReq['plan_id']?.toString() == p['id']?.toString();
                   return Container(
                     margin: const EdgeInsets.only(bottom: 16),
                     padding: const EdgeInsets.all(18),
@@ -640,29 +647,41 @@ class _AltSubscriptionPaywallPageState extends State<AltSubscriptionPaywallPage>
                           child: ElevatedButton.icon(
                             onPressed: hasPending ? null : () => _openPaymentSheet(p),
                             style: ElevatedButton.styleFrom(
-                              backgroundColor: hasPending
+                              backgroundColor: isThisPlanPending
                                   ? const Color(0xFF92400E)
-                                  : isPopular
-                                      ? const Color(0xFF22D3EE)
-                                      : LamhahColors.navy,
-                              disabledBackgroundColor: const Color(0xFF92400E),
+                                  : hasPending
+                                      ? const Color(0xFF475569)
+                                      : isPopular
+                                          ? const Color(0xFF22D3EE)
+                                          : LamhahColors.navy,
+                              disabledBackgroundColor: isThisPlanPending
+                                  ? const Color(0xFF92400E)
+                                  : const Color(0xFF475569),
                               foregroundColor: isPopular ? const Color(0xFF07162B) : Colors.white,
                               disabledForegroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(vertical: 12),
                               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                             ),
                             icon: Icon(
-                              hasPending ? Icons.hourglass_top_rounded : Icons.workspace_premium,
-                              color: hasPending
+                              isThisPlanPending
+                                  ? Icons.hourglass_top_rounded
+                                  : hasPending
+                                      ? Icons.lock_clock_rounded
+                                      : Icons.workspace_premium,
+                              color: isThisPlanPending
                                   ? LamhahColors.gold
-                                  : isPopular
-                                      ? const Color(0xFF07162B)
-                                      : LamhahColors.gold,
+                                  : hasPending
+                                      ? Colors.white70
+                                      : isPopular
+                                          ? const Color(0xFF07162B)
+                                          : LamhahColors.gold,
                             ),
                             label: Text(
-                              hasPending
-                                  ? 'طلبك قيد المراجعة — بانتظار موافقة الإدارة ⏳'
-                                  : 'اشترك الآن في هذه الباقة',
+                              isThisPlanPending
+                                  ? 'طلبك لهذه الباقة قيد المراجعة — بانتظار موافقة الإدارة ⏳'
+                                  : hasPending
+                                      ? 'لديك طلب قيد المراجعة لباقة أخرى'
+                                      : 'اشترك الآن في هذه الباقة',
                               style: const TextStyle(fontWeight: FontWeight.w900),
                             ),
                           ),
