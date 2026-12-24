@@ -12,6 +12,21 @@ import 'features/auth/auth_pages.dart';
 import 'features/certificates/verify_certificate_page.dart';
 import 'features/courses/course_deep_link_page.dart';
 import 'features/drugs/drug_guide_page.dart';
+import 'features/portfolio/public_portfolio_page.dart';
+
+/// Extracts <slug> from a `/p/<slug>` public portfolio deep link (path or hash form).
+String? _extractPortfolioSlug(String name) {
+  try {
+    final cleaned = name.replaceFirst('/#', '');
+    final match = RegExp(r'(?:^|/)p/([^/?#]+)').firstMatch(cleaned);
+    if (match != null) {
+      return Uri.decodeComponent(match.group(1)!).trim();
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
 
 /// Extracts <slug> from a `/course/<slug>` deep link (path or hash form).
 String? _extractCourseSlug(String name) {
@@ -156,6 +171,15 @@ class LamhahApp extends StatelessWidget {
         if (name == '/drugs' || name.endsWith('/drugs') || name.contains('#/drugs')) {
           return MaterialPageRoute(
             builder: (_) => const DrugGuidePage(),
+            settings: settings,
+          );
+        }
+        // Public Medical Portfolio / CV deep link —
+        // https://lamhaacademy.web.app/#/p/<slug> or /p/<slug> (no login needed).
+        final portfolioSlug = _extractPortfolioSlug(name);
+        if (portfolioSlug != null && portfolioSlug.isNotEmpty) {
+          return MaterialPageRoute(
+            builder: (_) => PublicMedicalPortfolioPage(slug: portfolioSlug),
             settings: settings,
           );
         }
