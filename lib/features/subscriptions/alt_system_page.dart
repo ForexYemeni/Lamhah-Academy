@@ -126,7 +126,7 @@ class AltSystemService {
             }
           } catch (_) {}
         }
-        return AltAccessResult(
+        final res = AltAccessResult(
           status: status,
           message: (raw['message'] ?? '').toString(),
           remainingMinutes: (raw['remaining_minutes'] as num?)?.toInt() ?? 0,
@@ -137,6 +137,8 @@ class AltSystemService {
           includesDrugGuide: incDrug,
           includesSimulations: incSim,
         );
+        lastResult = res;
+        return res;
       }
     } catch (_) {}
     return const AltAccessResult(status: 'disabled');
