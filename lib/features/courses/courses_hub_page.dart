@@ -6,6 +6,7 @@ import '../icu_simulation/icu_simulation_center_page.dart';
 import '../interactive_courses/deferred_course_router.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../career_tracks/career_tracks_pages.dart';
+import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 import 'courses_pages.dart';
@@ -26,6 +27,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   late final TabController _tabCtrl;
   bool loadingInteractive = true;
   FeatureAccessState _access = const FeatureAccessState();
+  AltAccessResult? _altAccess;
   List<Map<String, dynamic>> categories = [];
   static final Map<String, Map<String, dynamic>> _hubCache = {};
 
@@ -49,6 +51,58 @@ class _CoursesHubPageState extends State<CoursesHubPage>
       loadingInteractive = false;
     }
     _loadInteractive();
+    AltSystemService.checkAccess().then((r) {
+      if (mounted) setState(() => _altAccess = r);
+    });
+  }
+
+  void _showVipUpgradeDialog(String featureName) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.diamond_rounded, color: Color(0xFF0891B2)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text('ميزة متاحة في الباقات الأعلى',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+              ),
+            ],
+          ),
+          content: Text(
+            'باقتك الشاملة الحالية لا تشمل قسم «$featureName».\nيمكنك الترقية الآن إلى الباقة الفصلية أو السنوية VIP لفتح الوصول الكامل فوراً.',
+            style: const TextStyle(height: 1.5),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('لاحقاً'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () {
+                Navigator.pop(ctx);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => const AltSubscriptionPaywallPage(isBlocking: false),
+                  ),
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: LamhahColors.navy,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.upgrade_rounded, color: LamhahColors.gold),
+              label: const Text('ترقية باقتي الآن'),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -1518,9 +1572,17 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(16),
-                        onTap: () => Navigator.of(context).push(
-                          MaterialPageRoute(builder: (_) => s.page),
-                        ),
+                        onTap: () {
+                          if (_altAccess != null &&
+                              _altAccess!.status == 'active_sub' &&
+                              !_altAccess!.includesSimulations) {
+                            _showVipUpgradeDialog('المحاكيات السريرية');
+                            return;
+                          }
+                          Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => s.page),
+                          );
+                        },
                         child: const Padding(
                           padding: EdgeInsets.symmetric(vertical: 13),
                           child: Row(

@@ -34,6 +34,10 @@ class AltAccessResult {
   final int remainingMinutes;
   final String planTitle;
   final DateTime? trialEndsAt;
+  final bool includesCourses;
+  final bool includesInteractiveCourses;
+  final bool includesDrugGuide;
+  final bool includesSimulations;
 
   const AltAccessResult({
     this.status = 'disabled',
@@ -41,6 +45,10 @@ class AltAccessResult {
     this.remainingMinutes = 0,
     this.planTitle = '',
     this.trialEndsAt,
+    this.includesCourses = true,
+    this.includesInteractiveCourses = true,
+    this.includesDrugGuide = true,
+    this.includesSimulations = true,
   });
 
   bool get grantsFullAccess =>
@@ -86,13 +94,48 @@ class AltSystemService {
         'p_ip': ip,
       });
       if (raw is Map) {
+        final status = (raw['status'] ?? 'disabled').toString();
         final endRaw = raw['trial_ends_at']?.toString();
+        bool incCourses = true;
+        bool incInteractive = true;
+        bool incDrug = true;
+        bool incSim = true;
+        if (status == 'active_sub') {
+          try {
+            final subRes = await supabase
+                .from('alt_user_subscriptions')
+                .select('plan_id')
+                .eq('user_id', user.id)
+                .eq('status', 'active')
+                .gt('expires_at', DateTime.now().toUtc().toIso8601String())
+                .order('expires_at', ascending: false)
+                .limit(1);
+            final subs = (subRes as List);
+            if (subs.isNotEmpty && subs.first['plan_id'] != null) {
+              final plan = await supabase
+                  .from('alt_subscription_plans')
+                  .select('includes_courses, includes_interactive_courses, includes_drug_guide, includes_simulations')
+                  .eq('id', subs.first['plan_id'])
+                  .maybeSingle();
+              if (plan != null) {
+                incCourses = plan['includes_courses'] != false;
+                incInteractive = plan['includes_interactive_courses'] != false;
+                incDrug = plan['includes_drug_guide'] != false;
+                incSim = plan['includes_simulations'] != false;
+              }
+            }
+          } catch (_) {}
+        }
         return AltAccessResult(
-          status: (raw['status'] ?? 'disabled').toString(),
+          status: status,
           message: (raw['message'] ?? '').toString(),
           remainingMinutes: (raw['remaining_minutes'] as num?)?.toInt() ?? 0,
           planTitle: (raw['plan_title'] ?? '').toString(),
           trialEndsAt: endRaw != null ? DateTime.tryParse(endRaw)?.toLocal() : null,
+          includesCourses: incCourses,
+          includesInteractiveCourses: incInteractive,
+          includesDrugGuide: incDrug,
+          includesSimulations: incSim,
         );
       }
     } catch (_) {}
