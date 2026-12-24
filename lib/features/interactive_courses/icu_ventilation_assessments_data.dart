@@ -934,6 +934,107 @@ const List<Map<String, dynamic>> kIcuFlashcards = [
     "front": "ما علامة وذمة الحنجرة الخطرة بعد نزع الأنبوب؟",
     "back": "الصرير الشهيقي (Post-Extubation Stridor)."
   }
+,
+{
+  "front": "ما الهدف القياسي لـ MAP في الصدمة الإنتانية (SSC 2021)؟",
+  "back": "MAP ≥ 65 mmHg لضمان تروية الكلى والدماغ والقلب (معادلة MAP = [SBP + 2×DBP] ÷ 3)."
+},
+{
+  "front": "أين يوضع محوّل القسطرة الشريانية (Phlebostatic Axis)؟",
+  "back": "عند الورب الرابع عند منتصف الخط الإبطي (مستوى الأذين الأيمن)؛ كل ارتفاع 10 سم يخفض القراءة بـ 7.4 mmHg كذباً."
+},
+{
+  "front": "ماذا يعني التخميد المفرط (Overdamped) في اختبار الموجة المربعة؟",
+  "back": "موجة مسطحة بلا تذبذبات (فقاعات/خثرة/كيس ضغط < 300 mmHg) ← تعطي SBP منخفضاً كذباً وDBP مرتفعاً كذباً."
+},
+{
+  "front": "ما هدف SpO2 في مريض COPD مقارنةً بالمريض العادي في ICU؟",
+  "back": "في COPD: 88–92% (لتجنب تفاقم احتباس CO2)؛ وفي معظم مرضى ICU: 92–96%."
+},
+{
+  "front": "ما القيمة الطبيعية لـ EtCO2 وأهميته عند التنبيب؟",
+  "back": "35–45 mmHg؛ وهو المعيار الذهبي لتأكيد دخول أنبوب ETT في الرغامى (وليس المريء) ومراقبة جودة CPR."
+},
+{
+  "front": "ما العلاج النوعي الفوري لاضطراب Torsades de Pointes؟",
+  "back": "Magnesium Sulfate 2 g IV (مع تصحيح البوتاسيوم والمغنيسيوم وإيقاف الأدوية المطوّلة لـ QT)."
+},
+{
+  "front": "كيف تحسب فجوة الأنيون (Anion Gap) وما مداها الطبيعي؟",
+  "back": "AG = Na − (Cl + HCO3)؛ الطبيعي 8–12 mEq/L. ارتفاعها (> 12) = HAGMA (DKA، لاكتات، يوريميا، سموم)."
+},
+{
+  "front": "ما تصنيف شدة ARDS حسب نسبة P/F (معيار Berlin)؟",
+  "back": "خفيف: 200–300 | متوسط: 100–200 | شديد: < 100 mmHg (عند PEEP ≥ 5 cmH2O)."
+},
+{
+  "front": "ما الحجم الجاري (Vt) المعتمد في ARDS وكيف يُحسب؟",
+  "back": "4–6 mL/kg من الوزن المثالي (PBW حسب الطول والجنس — وليس الوزن الفعلي!) مع إبقاء Pplat ≤ 30 cmH2O."
+},
+{
+  "front": "متى نطبّق الاستلقاء البطني (Prone Positioning) في ARDS وكم مدته؟",
+  "back": "في ARDS المتوسط-الشديد (P/F < 150) لمدة 16 ساعة يومياً (خفض الوفيات > 15% في تجربة PROSEVA)."
+},
+{
+  "front": "ما هو Driving Pressure وما حده الآمن في ICU؟",
+  "back": "Driving Pressure = Pplat − PEEP؛ الحد الآمن < 15 cmH2O لحماية الأسناخ من الإصابة الرئوية (VILI)."
+},
+{
+  "front": "كيف تكتشف Auto-PEEP (احتباس الهواء) على موجة التدفق؟",
+  "back": "موجة التدفق الزفيرية لا تعود إلى خط الصفر قبل بدء النفس الشهيقي التالي (شائع في COPD والربو)."
+},
+{
+  "front": "ما الفرق السريري بين ارتفاع PIP فقط مقابل ارتفاع PIP + Pplat معاً؟",
+  "back": "PIP فقط (PIP−Pplat > 5) = مشكلة مقاومة (إفرازات/تشنج قصبي/عض أنبوب). PIP+Pplat معاً = مشكلة مطاوعة (استرواح صدري/وذمة/ARDS)."
+},
+{
+  "front": "ما المدى الآمن لضغط كفة أنبوب ETT ولماذا؟",
+  "back": "20–30 cmH2O؛ < 20 يسبب تسريباً وVAP، و> 30 يسبب نخراً وتضيقاً في الرغامى."
+},
+{
+  "front": "ما المدة القصوى للشفط الرغامي (Suctioning) وضغط الشفط الآمن؟",
+  "back": "≤ 10–15 ثانية أثناء السحب فقط، بضغط 80–120 mmHg (حد أقصى 150) مع أكسجة مسبقة 100% ومنع تقطير NS الروتيني."
+},
+{
+  "front": "ما حزمة ABCDEF في العناية المركزة (SCCM ICU Liberation)؟",
+  "back": "A ألم (CPOT) | B إيقاف تهدئة وفطام (SAT/SBT) | C تهدئة خفيفة (RASS 0 إلى -2) | D هذيان (CAM-ICU) | E تحريك مبكر | F إشراك العائلة."
+},
+{
+  "front": "ما الدواء الأول (First-Line Vasopressor) في الصدمة الإنتانية؟",
+  "back": "Norepinephrine (نورإبينفرين) عبر خط مركزي مخصص (CVC) لتحقيق MAP ≥ 65 mmHg؛ والخط الثاني Vasopressin 0.03 units/min."
+},
+{
+  "front": "ما الترياق الموضعي عند تسرب رافع ضغط (Vasopressor Extravasation)؟",
+  "back": "إيقاف التسريب فوراً + حقن موضعي لـ Phentolamine (5–10 mg في 10 mL NS) لمنع النخر النسيجي."
+},
+{
+  "front": "ما هي متلازمة تسريب البروبوفول (PRIS)؟",
+  "back": "مضاعفة نادرة قاتلة للجرعات العالية المطوّلة من Propofol: حماض لاكتيكي شديد، انحلال عضلات، فرط بوتاسيوم، وفشل قلبي."
+},
+{
+  "front": "لماذا يُفضّل تجنب Midazolam للتهدئة المستمرة في ICU؟",
+  "back": "لأنه يتراكم في القصور الكلوي ويضاعف الهذيان (Delirium) وأيام التنفس الصناعي مقارنة بـ Propofol/Dexmedetomidine."
+},
+{
+  "front": "ما قيمة مؤشر RSBI التي تتنبأ بنجاح الفطام من التنفس الصناعي؟",
+  "back": "RSBI = RR ÷ Vt(L)؛ قيمة < 105 تتنبأ بنجاح الفطام، بينما ≥ 105 تشير لارتفاع احتمال الفشل وإعياء العضلات."
+},
+{
+  "front": "ما اختبار تسريب الكفة (Cuff Leak Test) ومتى يُجرى؟",
+  "back": "تفريغ كفة ETT قبل نزع الأنبوب للتأكد من وجود تسريب هواء حوله (غياب التسريب ينذر بوذمة حنجرة وصرير بعد النزع!)."
+},
+{
+  "front": "ما العلاج الفوري للصرير الشهيقي (Stridor) بعد نزع الأنبوب؟",
+  "back": "تبخيرة Racemic Epinephrine + Dexamethasone IV + أكسجين مع تجهيز فوري لإعادة التنبيب."
+},
+{
+  "front": "ما هي قاعدة DOPES للتدهور المفاجئ لمريض على جهاز التنفس؟",
+  "back": "Displacement (انزياح) | Obstruction (انسداد) | Pneumothorax (استرواح) | Equipment (عطل) | Stacked Breaths (Auto-PEEP) — وافصل الجهاز وهوِّ بـ Ambu 100%!"
+},
+{
+  "front": "ما الإجراء الممنوع عند خروج أنبوب التنفس غير المقصود (Unplanned Extubation)؟",
+  "back": "يُمنع دفع الأنبوب المنزلق للداخل! قيّم التنفس فوراً وهوِّ بـ Bag-Mask 100% O2 ونادِ الفريق لإعادة التنبيب الآمن."
+}
 ];
 
 const List<Map<String, dynamic>> kIcuFinalExam = [
@@ -945,7 +1046,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "الانتظار 10 دقائق",
       "إطفاء الشاشة"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "الإجابة الصحيحة هي (تقييم المريض سريرياً مباشرة (ABCDE) بالتوازي مع فحص الجهاز) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "2. أين يُضبط مستوى محوّل الضغط الشرياني (Transducer) لضمان قراءة IBP دقيقة؟",
@@ -955,7 +1057,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "أسفل السرير",
       "مستوى القدم"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "الإجابة الصحيحة هي (المحور الوريدي (Phlebostatic Axis)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "3. ما دلالة اختفاء موجة EtCO2 فجأة لمريض على جهاز التنفس الصناعي؟",
@@ -965,7 +1068,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "زيادة الأكسجة",
       "وضع طبيعي"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "الإجابة الصحيحة هي (انفصال الدائرة أو خروج ETT أو توقف القلب — تقييم فوري!) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "4. ما الهدف العام للضغط الشرياني الوسطي (MAP) في معظم مرضى الصدمة؟",
@@ -975,7 +1079,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "≥ 110 mmHg",
       "≥ 30 mmHg"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "الإجابة الصحيحة هي (≥ 65 mmHg) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "5. ما المدى الطبيعي المرجعي للضغط الوريدي المركزي (CVP)؟",
@@ -985,7 +1090,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "30–40 mmHg",
       "0 فقط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (2–8 mmHg) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "6. أي مما يلي يُعد من أدق المؤشرات السريرية لتحسن التروية النسيجية في الصدمة؟",
@@ -995,7 +1101,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "لون الورقة",
       "عدم وجود إنذار"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (انخفاض اللاكتات + إدرار بول ≥ 0.5 mL/kg/hr + CRT < 3 ثوانٍ) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "7. ما تفسير ABG: pH 7.28، PaCO2 58، HCO3 24؟",
@@ -1005,7 +1112,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "قلاء تنفسي",
       "قلاء استقلابي"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "الإجابة الصحيحة هي (حماض تنفسي غير معوّض) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "8. ما تفسير ABG: pH 7.22، PaCO2 26، HCO3 10؟",
@@ -1015,7 +1123,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "قلاء استقلابي",
       "نتيجة طبيعية"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (حماض استقلابي مع تعويض تنفسي جزئي) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "9. ما تفسير ABG: pH 7.52، PaCO2 28، HCO3 24؟",
@@ -1025,7 +1134,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "حماض استقلابي",
       "قلاء استقلابي"
     ],
-    "correct_index": 1
+    "correct_index": 1,
+    "explanation": "الإجابة الصحيحة هي (قلاء تنفسي غير معوّض) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "10. في قاعدة ROME، كيف يتحرك PaCO2 بالنسبة لـ pH في الاضطراب التنفسي؟",
@@ -1035,7 +1145,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "لا يتغير",
       "يصبح صفراً"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (في الاتجاه المعاكس (Opposite)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "11. أي إعدادَين في جهاز التنفس الصناعي يتحكمان أساساً في الأكسجة (PaO2/SpO2)؟",
@@ -1045,7 +1156,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "الحرارة والنبض",
       "الوزن فقط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (FiO2 وPEEP) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "12. أي إعدادَين يتحكمان أساساً في طرح ثاني أكسيد الكربون (PaCO2)؟",
@@ -1055,7 +1167,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "الرطوبة فقط",
       "درجة الحرارة"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (Tidal Volume (Vt) وRespiratory Rate (RR)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "13. على أي وزن يُحسب الحجم الجاري (Tidal Volume) في التهوية الحامية للرئة؟",
@@ -1065,7 +1178,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "الوزن مع السرير",
       "عشوائياً"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (الوزن المثالي حسب الطول (Predicted Body Weight — PBW)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "14. ما الأثر الجانبي الدوراني المهم عند رفع PEEP لمستويات عالية؟",
@@ -1075,7 +1189,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "توقف البول فوراً",
       "لا يوجد أي أثر"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (انخفاض العود الوريدي وهبوط ضغط الدم) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "15. أي نمط تنفس صناعي يُستخدم شائعاً في اختبار التنفس التلقائي والفطام؟",
@@ -1085,7 +1200,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "إيقاف الجهاز",
       "CMV بدون تحفيز"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (PSV (Pressure Support Ventilation)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "16. ما الشرط الأساسي لوضع المريض على التهوية غير الغازية BiPAP؟",
@@ -1095,7 +1211,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "أن يكون في توقف قلب",
       "لا يوجد شروط"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (أن يكون واعياً متعاوناً وقادراً على حماية مجرى هوائه) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "17. ارتفاع PIP (44) مع بقاء Pplat طبيعياً (22) يدل على:",
@@ -1105,7 +1222,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "انفصال الدائرة",
       "تحسن المريض"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (مشكلة مقاومة مجرى الهواء (إفرازات، عض، التواء، تشنج قصبي)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "18. ارتفاع PIP وPplat معاً (> 30 cmH2O) يدل على:",
@@ -1115,7 +1233,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "تسرب الكفة",
       "انفصال الدائرة"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (انخفاض مطاوعة الرئة (ARDS، وذمة رئوية، استرواح صدري)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "19. عدم عودة موجة التدفق الزفيري (Flow-Time) للصفر قبل النفس التالي يعني:",
@@ -1125,7 +1244,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "انفصال الدائرة",
       "زيادة الأكسجة"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (احتباس الهواء (Auto-PEEP / Air Trapping)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "20. ما السبب الأكثر شيوعاً لإنذار الضغط المنخفض (Low Pressure Alarm)؟",
@@ -1135,7 +1255,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "عض الأنبوب",
       "تشنج قصبي"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (انفصال الدائرة أو تسرب الكفة أو خروج الأنبوب) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "21. ما الإجراء الإنقاذي الذهبي عند تدهور المريض على الجهاز دون معرفة السبب خلال ثوانٍ؟",
@@ -1145,7 +1266,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "إعادة تشغيل الشاشة فقط",
       "خفض الأكسجين"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (فصل المريض والتهوية اليدوية بـ Ambu Bag مع 100% O2 واستدعاء الفريق) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "22. ما المدى الآمن لضغط كفة أنبوب ETT؟",
@@ -1155,7 +1277,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "50–60 cmH2O",
       "80 cmH2O"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (20–30 cmH2O) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "23. ما زاوية رفع رأس السرير الموصى بها للوقاية من VAP؟",
@@ -1165,7 +1288,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "90° دائماً",
       "-15°"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (30°–45°) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "24. ما المدة القصوى الموصى بها لمحاولة الشفط الرغامي الواحدة؟",
@@ -1175,7 +1299,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "دقيقتان",
       "5 دقائق"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (10–15 ثانية) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "25. ما الحكم الصحيح حول حقن محلول ملحي روتينياً في أنبوب ETT قبل الشفط؟",
@@ -1185,7 +1310,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "يرفع الأكسجة دائماً",
       "يمنع العدوى"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (ممارسة غير موصى بها (ملغاة) لأنها ترفع خطر VAP وهبوط الأكسجة) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "26. ما ميزة نظام الشفط المغلق (Inline Suction) لمرضى ARDS؟",
@@ -1195,7 +1321,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "لا يحتاج أكسجة",
       "يغني عن التقييم"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (يحافظ على PEEP ويمنع انخماص الحويصلات وهبوط الأكسجة) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "27. ما الحد الأقصى المستهدف لـ Pplat في بروتوكول ARDSNet؟",
@@ -1205,7 +1332,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "≤ 60 cmH2O",
       "لا حد"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (≤ 30 cmH2O) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "28. ما هدف الأكسجة (SpO2) لمريض COPD في العناية المركزة؟",
@@ -1215,7 +1343,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "70–75%",
       "98–100%"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (88–92%) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "29. ما الدواء المصنّف خطاً أولاً لرفع MAP في الصدمة الإنتانية؟",
@@ -1225,7 +1354,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "Propofol",
       "Furosemide"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (Norepinephrine) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "30. لماذا يُمنع غسل خط Norepinephrine بمحلول ملحي لإعطاء دواء آخر؟",
@@ -1235,7 +1365,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "لا بأس بذلك",
       "لأنه يخفض الحرارة"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (لأنه يدفع جرعة Bolus خطيرة تسبب ارتفاعاً حاداً ومفاجئاً في الضغط) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "31. ما الأثر الجانبي الأشهر لدواء Propofol عند تسريبه في ICU؟",
@@ -1245,7 +1376,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "ارتفاع سكر الدم دائماً",
       "تصلب العضلات"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (هبوط ضغط الدم (Hypotension)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "32. ما القيمة المستهدفة لمؤشر RSBI (RR ÷ Vt باللتر) لنجاح الفطام؟",
@@ -1255,7 +1387,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "> 300",
       "400"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (< 105) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "33. أي مما يلي يُعد علامة واضحة لفشل اختبار التنفس التلقائي (SBT)؟",
@@ -1265,7 +1398,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "SpO2 97%",
       "هدوء المريض"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (RR > 35 وهبوط SpO2 < 90% وتعرق وقلق شديد) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "34. ما العلامة الخطيرة التي تستدعي تدخلاً فورياً بعد نزع أنبوب ETT؟",
@@ -1275,7 +1409,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "SpO2 98%",
       "السعال الخفيف"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (الصرير الشهيقي (Post-Extubation Stridor)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "35. ماذا يمثل حرف (P) في قاعدة DOPES للتدهور المفاجئ على التنفس الصناعي؟",
@@ -1285,7 +1420,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "Position",
       "Pulse"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (Pneumothorax (استرواح صدري)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "36. ماذا يمثل حرف (S) في قاعدة DOPES؟",
@@ -1295,7 +1431,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "Sedation",
       "Sugar"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (Stacked Breaths (احتباس الهواء / Auto-PEEP)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "37. ما التصرف الصحيح عند حدوث تسرع بطيني (VT) مع نبض وهبوط ضغط (74/42)؟",
@@ -1305,7 +1442,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "إعطاء أسبرين فقط",
       "إطفاء الشاشة"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (استدعاء الفريق فوراً والتحضير للصدمة المتزامنة (Synchronized Cardioversion)) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "38. ما الأداة المعتمدة لتقييم الهذيان (Delirium) في وحدة العناية المركزة؟",
@@ -1315,7 +1453,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "Apgar",
       "Norton"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (CAM-ICU) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "39. ما نطاق الصلاحيات الصحيح لممرض العناية المركزة بخصوص تعديل إعدادات التنفس الصناعي؟",
@@ -1325,7 +1464,8 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "إيقاف الجهاز متى شاء",
       "وصف أدوية جديدة مستقلاً"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (تقييم المريض ورصد الإنذارات والتدخل التمريضي الآمن وإبلاغ الطبيب/تنفيذ البروتوكول المعتمد) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   },
   {
     "question": "40. ما الفحص السريع الذي يجب إجراؤه للتأكد من دقة موجة IBP (القسطرة الشريانية)؟",
@@ -1335,6 +1475,7 @@ const List<Map<String, dynamic>> kIcuFinalExam = [
       "فحص السكر",
       "قياس الطول"
     ],
-    "correct_index": 0
+    "correct_index": 0,
+    "explanation": "الإجابة الصحيحة هي (اختبار الموجة المربعة (Square Wave / Fast-Flush Test) ومحاذاة Phlebostatic Axis) وفق إرشادات العناية المركزة والتنفس الصناعي المعتمدة (SCCM / SSC 2021 / ARDSNet / ATS-CHEST / AHA ACLS)."
   }
 ];
