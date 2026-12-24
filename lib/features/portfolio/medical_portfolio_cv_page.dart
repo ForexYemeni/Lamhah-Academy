@@ -237,7 +237,7 @@ Future<Uint8List> _buildMedicalCvPdf({
           pw.SizedBox(height: 10),
           pw.Divider(color: primary, thickness: 1.5),
           if (summary.isNotEmpty) ...[
-            secTitle('الملف الشخصي'),
+            secTitle('نبذة مختصرة'),
             pw.Text(summary, style: pw.TextStyle(font: cairo, fontSize: 10.5, lineSpacing: 3)),
           ],
           if (experience.isNotEmpty) ...[
@@ -2066,8 +2066,30 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             ),
             Divider(height: 20, thickness: 1.5, color: primary),
             if (summary.isNotEmpty) ...[
-              _previewSecHeader('الملف الشخصي', primary, accent),
-              Text(summary, style: const TextStyle(fontSize: 11.8, height: 1.5)),
+              _previewSecHeader('نبذة مختصرة', primary, accent),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+                decoration: BoxDecoration(
+                  color: primary.withOpacity(0.035),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border(
+                    right: BorderSide(color: accent, width: 3.5),
+                    top: BorderSide(color: primary.withOpacity(0.08)),
+                    left: BorderSide(color: primary.withOpacity(0.08)),
+                    bottom: BorderSide(color: primary.withOpacity(0.08)),
+                  ),
+                ),
+                child: Text(
+                  summary,
+                  style: const TextStyle(
+                    fontSize: 11.8,
+                    height: 1.65,
+                    color: Color(0xFF1F2937),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
             ],
             if (_experience.isNotEmpty) ...[
               _previewSecHeader('الخبرات السريرية والعملية', primary, accent),
@@ -2238,8 +2260,30 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         if (summary.isNotEmpty) ...[
-                          _previewSecHeader('الملف الشخصي', primary, accent),
-                          Text(summary, style: const TextStyle(fontSize: 10.8, height: 1.45)),
+                          _previewSecHeader('نبذة مختصرة', primary, accent),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+                            decoration: BoxDecoration(
+                              color: primary.withOpacity(0.035),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border(
+                                right: BorderSide(color: accent, width: 3),
+                                top: BorderSide(color: primary.withOpacity(0.08)),
+                                left: BorderSide(color: primary.withOpacity(0.08)),
+                                bottom: BorderSide(color: primary.withOpacity(0.08)),
+                              ),
+                            ),
+                            child: Text(
+                              summary,
+                              style: const TextStyle(
+                                fontSize: 10.8,
+                                height: 1.55,
+                                color: Color(0xFF1F2937),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          ),
                         ],
                         if (_skills.isNotEmpty) ...[
                           _previewSecHeader('المهارات', primary, accent),
