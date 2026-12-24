@@ -5,6 +5,7 @@ import 'package:http/http.dart' as http;
 import '../../core/app_core.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../subscriptions/lamhah_pdf_exporter.dart';
+import 'pharmacy_clinical_tools.dart';
 
 /// Hybrid Clinical Drug Guide for Lamhah Academy:
 /// 1. Instant Arabic clinical database in Supabase (`public.medications`).
@@ -691,6 +692,45 @@ class _DrugGuidePageState extends State<DrugGuidePage> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
             child: Column(
               children: [
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final tool in const [
+                        (0, 'فاحص التداخلات 🚨', Color(0xFF991B1B)),
+                        (1, 'حلّ الوريدي 💉', Color(0xFF0F766E)),
+                        (2, 'الترياقات وعالية الخطورة 🛡️', Color(0xFF92400E)),
+                        (3, 'مقارنة دواءين ⚖️', LamhahColors.navy),
+                      ])
+                        Padding(
+                          padding: const EdgeInsets.only(left: 8, bottom: 10),
+                          child: InkWell(
+                            onTap: () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (_) => PharmacyClinicalToolsPage(
+                                  drugs: _localDrugs,
+                                  initialTab: tool.$1,
+                                ),
+                              ),
+                            ),
+                            borderRadius: BorderRadius.circular(99),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                              decoration: BoxDecoration(
+                                color: tool.$3,
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: LamhahColors.gold.withOpacity(0.6)),
+                              ),
+                              child: Text(
+                                tool.$2,
+                                style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
                 TextField(
                   controller: _searchCtrl,
                   onChanged: (_) => setState(() {}),
