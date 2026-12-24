@@ -1,9 +1,12 @@
 import 'dart:typed_data';
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:qr/qr.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../../core/web_download.dart';
 import '../subscriptions/alt_system_page.dart';
@@ -427,6 +430,9 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
   bool _includeLamhahCerts = true;
   String _roleBadge = 'طالب طبي';
   String _slug = '';
+  String _avatarUrl = '';
+  bool _uploadingAvatar = false;
+  List<Map<String, dynamic>> _myCvOrders = [];
 
   final _nameCtrl = TextEditingController();
   final _headlineCtrl = TextEditingController();
@@ -439,7 +445,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
   List<Map<String, dynamic>> _education = [];
   List<Map<String, dynamic>> _experience = [];
   List<String> _skills = [];
-  List<String> _languages = ['العربية (اللغة الأم)', 'الإنجليزية (طبي سريري)'];
+  List<String> _languages = [];
   List<String> _licenses = [];
 
   @override
@@ -491,6 +497,17 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             return <Map<String, dynamic>>[];
           }
         }(),
+        () async {
+          try {
+            return await supabase
+                .from('cv_template_orders')
+                .select('*')
+                .eq('user_id', user.id)
+                .order('created_at', ascending: false);
+          } catch (_) {
+            return <Map<String, dynamic>>[];
+          }
+        }(),
       ]);
 
       final templates = (results[0] as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
@@ -521,6 +538,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         _summaryCtrl.text = (prof['summary'] ?? '').toString();
         _roleBadge = (prof['role_badge'] ?? defaultBadge).toString();
         _slug = (prof['slug'] ?? '').toString();
+        _avatarUrl = (prof['avatar_url'] ?? '').toString();
         _isVerifiedByAdmin = prof['is_verified_by_admin'] == true;
         _isPublic = prof['is_public'] != false;
         _includeLamhahCerts = prof['include_lamhah_certs'] != false;
@@ -545,11 +563,16 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         _selectedTemplateId = templates.first['id'].toString();
       }
 
+      final myOrders = (results[7] as List)
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+
       if (!mounted) return;
       setState(() {
         _templates = templates;
         _lamhahCerts = certs;
-        _hasPaidAccess = alt.grantsFullAccess || feat.hasActivePdfSub || feat.hasActiveDrugSub || feat.isAdmin;
+        _myCvOrders = myOrders;
+        _hasPaidAccess = feat.isAdmin;
         _loading = false;
       });
     } catch (e) {
@@ -570,6 +593,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         'city_country': _cityCtrl.text.trim(),
         'summary': _summaryCtrl.text.trim(),
         'slug': _slug,
+        'avatar_url': _avatarUrl,
         'education_json': _education,
         'experience_json': _experience,
         'skills_json': _skills,
@@ -590,6 +614,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
       final payload = {
         'user_id': user.id,
         'slug': _slug,
+        'avatar_url': _avatarUrl,
         'role_badge': _roleBadge,
         'full_name': _nameCtrl.text.trim(),
         'headline': _headlineCtrl.text.trim(),
@@ -625,13 +650,79 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         );
   }
 
+  Future<void> _pickAndUploadAvatar() async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+    try {
+      final res = await FilePicker.platform.pickFiles(
+        type: FileType.image,
+        withData: true,
+      );
+      if (res == null || res.files.isEmpty) return;
+      final file = res.files.first;
+      final bytes = file.bytes;
+      if (bytes == null || bytes.isEmpty) return;
+      setState(() => _uploadingAvatar = true);
+      final ext = (file.extension ?? 'jpg').toLowerCase();
+      final path = 'cv_avatars/${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await supabase.storage.from('receipts').uploadBinary(
+            path,
+            bytes,
+            fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'),
+          );
+      final url = supabase.storage.from('receipts').getPublicUrl(path);
+      if (!mounted) return;
+      setState(() {
+        _avatarUrl = url;
+        _uploadingAvatar = false;
+      });
+      await _saveProfile();
+      if (mounted) showMessage(context, '✅ تم رفع صورتك الشخصية وحفظها في السيرة الذاتية');
+    } catch (e) {
+      if (mounted) {
+        setState(() => _uploadingAvatar = false);
+        showMessage(context, 'تعذر رفع الصورة: $e', isError: true);
+      }
+    }
+  }
+
+  Map<String, dynamic>? _latestOrderForTemplate(String templateId) {
+    for (final o in _myCvOrders) {
+      if (o['template_id']?.toString() == templateId) return o;
+    }
+    return null;
+  }
+
+  Map<String, dynamic>? _approvedUnusedOrderForTemplate(String templateId) {
+    for (final o in _myCvOrders) {
+      if (o['template_id']?.toString() == templateId &&
+          o['status'] == 'approved' &&
+          o['download_used'] != true) {
+        return o;
+      }
+    }
+    return null;
+  }
+
   Future<void> _downloadPdf() async {
     final tpl = _selectedTemplate;
     if (tpl == null) return;
+    final tplId = tpl['id'].toString();
     final isPaid = tpl['is_paid'] == true;
+    Map<String, dynamic>? orderToConsume;
+
     if (isPaid && !_hasPaidAccess) {
-      _showSubscriptionRequiredDialog(tpl);
-      return;
+      final approved = _approvedUnusedOrderForTemplate(tplId);
+      if (approved == null) {
+        final latest = _latestOrderForTemplate(tplId);
+        if (latest != null && latest['status'] == 'pending') {
+          showMessage(context, '⏳ طلبك لهذا القالب قيد المراجعة من الإدارة — سيتم فتح التنزيل فور الموافقة');
+          return;
+        }
+        await _openPaidCvOrderDialog(tpl);
+        return;
+      }
+      orderToConsume = approved;
     }
 
     setState(() => _exportingPdf = true);
@@ -645,12 +736,185 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
       final safeName = (_nameCtrl.text.trim().isEmpty ? 'lamhah-medical-cv' : _nameCtrl.text.trim())
           .replaceAll(RegExp(r'[^\w\u0600-\u06FF]+'), '-');
       await webDownloadBytes(bytes, '$safeName-CV.pdf');
-      if (mounted) showMessage(context, '✅ تم توليد وتنزيل سيرتك الذاتية PDF بنجاح!');
+
+      // Mark single-download order as used
+      if (orderToConsume != null) {
+        await supabase.from('cv_template_orders').update({
+          'download_used': true,
+          'downloaded_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', orderToConsume['id']);
+        await _loadAll();
+      }
+      if (mounted) {
+        showMessage(
+          context,
+          orderToConsume != null
+              ? '✅ تم تنزيل سيرتك الذاتية PDF بنجاح (تم استخدام التنزيل الوحيد المعتمد لهذا القالب)'
+              : '✅ تم توليد وتنزيل سيرتك الذاتية PDF بنجاح!',
+        );
+      }
     } catch (e) {
       if (mounted) showMessage(context, 'تعذر توليد PDF: $e', isError: true);
     } finally {
       if (mounted) setState(() => _exportingPdf = false);
     }
+  }
+
+  Future<void> _openPaidCvOrderDialog(Map<String, dynamic> tpl) async {
+    final user = supabase.auth.currentUser;
+    if (user == null) return;
+    final priceYer = (tpl['price_yer'] ?? 500);
+    final notesCtrl = TextEditingController();
+    Uint8List? receiptBytes;
+    String receiptName = '';
+    bool submitting = false;
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlg) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+            title: Row(
+              children: [
+                const Icon(Icons.workspace_premium_rounded, color: Color(0xFFD4AF37)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text('طلب تنزيل قالب: ${tpl['name']}',
+                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+                ),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF8E1),
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: const Color(0xFFD4AF37)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('السعر: $priceYer ريال يمني (تنزيل واحد موثّق لهذا القالب)',
+                            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: LamhahColors.navy)),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'ارفع صورة إيصال الدفع وسيصل طلبك فوراً لقسم المدفوعات باسمك الكامل، وبعد موافقة الإدارة يُفتح لك زر تنزيل السيرة الذاتية PDF مباشرة.',
+                          style: TextStyle(fontSize: 11.8, height: 1.45, color: Colors.black87),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: submitting
+                          ? null
+                          : () async {
+                              final pick = await FilePicker.platform.pickFiles(
+                                type: FileType.image,
+                                withData: true,
+                              );
+                              if (pick != null && pick.files.isNotEmpty && pick.files.first.bytes != null) {
+                                setDlg(() {
+                                  receiptBytes = pick.files.first.bytes;
+                                  receiptName = pick.files.first.name;
+                                });
+                              }
+                            },
+                      icon: Icon(receiptBytes == null ? Icons.upload_file_rounded : Icons.check_circle_rounded,
+                          color: receiptBytes == null ? LamhahColors.navy : Colors.green),
+                      label: Text(
+                        receiptBytes == null ? 'رفع صورة إيصال الدفع *' : 'تم اختيار الإيصال: $receiptName ✓',
+                        style: const TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                  if (receiptBytes != null) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(10),
+                      child: Image.memory(receiptBytes!, height: 120, width: double.infinity, fit: BoxFit.cover),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: notesCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'ملاحظة أو رقم الحوالة (اختياري)',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(onPressed: submitting ? null : () => Navigator.pop(ctx), child: const Text('إلغاء')),
+              ElevatedButton.icon(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        if (receiptBytes == null) {
+                          showMessage(context, 'يرجى رفع صورة إيصال الدفع أولاً', isError: true);
+                          return;
+                        }
+                        setDlg(() => submitting = true);
+                        try {
+                          await _saveProfile();
+                          final ext = receiptName.contains('.') ? receiptName.split('.').last.toLowerCase() : 'jpg';
+                          final storagePath = 'cv_orders/${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+                          await supabase.storage.from('receipts').uploadBinary(
+                                storagePath,
+                                receiptBytes!,
+                                fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'),
+                              );
+                          final receiptUrl = supabase.storage.from('receipts').getPublicUrl(storagePath);
+                          final studentName = _nameCtrl.text.trim().isNotEmpty
+                              ? _nameCtrl.text.trim()
+                              : (user.email ?? 'طالب أكاديمية لمحة');
+                          await supabase.from('cv_template_orders').insert({
+                            'user_id': user.id,
+                            'student_name': studentName,
+                            'student_email': _emailCtrl.text.trim().isNotEmpty ? _emailCtrl.text.trim() : user.email,
+                            'student_phone': _phoneCtrl.text.trim(),
+                            'template_id': tpl['id'],
+                            'template_title': tpl['name'],
+                            'amount_yer': priceYer,
+                            'receipt_url': receiptUrl,
+                            'notes': notesCtrl.text.trim(),
+                            'status': 'pending',
+                            'download_used': false,
+                          });
+                          if (!mounted) return;
+                          Navigator.pop(ctx);
+                          await _loadAll();
+                          if (mounted) {
+                            showMessage(context, '✅ تم إرسال طلبك وإيصال الدفع لقسم المدفوعات للمراجعة بنجاح!');
+                          }
+                        } catch (e) {
+                          setDlg(() => submitting = false);
+                          if (mounted) showMessage(context, 'تعذر إرسال الطلب: $e', isError: true);
+                        }
+                      },
+                icon: submitting
+                    ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.send_rounded),
+                label: Text(submitting ? 'جارٍ الإرسال...' : 'تأكيد وإرسال للمراجعة ($priceYer ريال)'),
+                style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   void _showSubscriptionRequiredDialog(Map<String, dynamic> tpl) {
@@ -971,6 +1235,49 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        _editorCard('الصورة الشخصية للسيرة الذاتية', [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 34,
+                backgroundColor: LamhahColors.navy.withOpacity(0.1),
+                backgroundImage: _avatarUrl.isNotEmpty ? NetworkImage(_avatarUrl) : null,
+                child: _avatarUrl.isEmpty
+                    ? const Icon(Icons.person_rounded, size: 34, color: LamhahColors.navy)
+                    : null,
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _uploadingAvatar ? null : _pickAndUploadAvatar,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: LamhahColors.navy,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: _uploadingAvatar
+                          ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                          : const Icon(Icons.add_a_photo_rounded, size: 18, color: LamhahColors.gold),
+                      label: Text(_uploadingAvatar
+                          ? 'جاري الرفع...'
+                          : (_avatarUrl.isEmpty ? 'رفع صورتك الشخصية' : 'تغيير الصورة الشخصية')),
+                    ),
+                    if (_avatarUrl.isNotEmpty)
+                      TextButton(
+                        onPressed: () => setState(() => _avatarUrl = ''),
+                        child: const Text('إزالة الصورة', style: TextStyle(color: Colors.red, fontSize: 12)),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ]),
+        const SizedBox(height: 14),
+
         _editorCard('البيانات الأساسية والمهنية', [
           TextField(controller: _nameCtrl, decoration: const InputDecoration(labelText: 'الاسم الكامل')),
           const SizedBox(height: 10),
@@ -1053,6 +1360,31 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             label: const Text('إضافة ترخيص مهني'),
           ),
         ]),
+        const SizedBox(height: 14),
+
+        _editorCard('اللغات ومستوى الإتقان (حقيقية بإضافتك)', [
+          if (_languages.isEmpty)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 8),
+              child: Text('لم تضف أي لغة بعد — أضف اللغات التي تتقنها فقط لتظهر في سيرتك الذاتية.',
+                  style: TextStyle(fontSize: 12, color: Colors.black54)),
+            ),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: _languages
+                .map((lang) => Chip(
+                      label: Text(lang, style: const TextStyle(fontWeight: FontWeight.w700)),
+                      onDeleted: () => setState(() => _languages.remove(lang)),
+                    ))
+                .toList(),
+          ),
+          TextButton.icon(
+            onPressed: () => _addSimpleChipDialog('إضافة لغة', 'مثلاً: العربية (ممتاز) / الإنجليزية (جيد جداً)', _languages),
+            icon: const Icon(Icons.add),
+            label: const Text('إضافة لغة'),
+          ),
+        ]),
         const SizedBox(height: 18),
         SizedBox(
           width: double.infinity,
@@ -1079,27 +1411,23 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
 
   Widget _buildLuxuryLiveCvSheet(Map<String, dynamic> template, Color primary, Color accent) {
     final slug = (template['slug'] ?? '').toString();
-    final isTwoCol = slug != 'ats_classic';
     final name = _nameCtrl.text.trim().isEmpty ? 'الاسم الكامل' : _nameCtrl.text.trim();
     final headline = _headlineCtrl.text.trim().isEmpty ? 'ممارس طبي محترف' : _headlineCtrl.text.trim();
-    final summary = _summaryCtrl.text.trim().isEmpty
-        ? 'ممارس صحي متميز يسعى لتقديم أعلى معايير الرعاية السريرية والتطوير المهني المستمر.'
-        : _summaryCtrl.text.trim();
-    final previewSkills = _skills.isNotEmpty ? _skills : ['العناية السريرية', 'إدارة الطوارئ', 'التواصل مع المرضى'];
-    final previewLangs = _languages.isNotEmpty ? _languages : ['العربية (اللغة الأم)', 'الإنجليزية (متقدم)'];
+    final summary = _summaryCtrl.text.trim();
 
-    Widget avatarCircle() => Container(
-          width: 72,
-          height: 72,
+    Widget avatarCircle({double size = 72}) => Container(
+          width: size,
+          height: size,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: Colors.white,
             border: Border.all(color: accent, width: 3),
             boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.18), blurRadius: 10, offset: const Offset(0, 4))],
           ),
-          child: Center(
-            child: Icon(Icons.medical_services_rounded, color: primary, size: 34),
-          ),
+          clipBehavior: Clip.antiAlias,
+          child: _avatarUrl.isNotEmpty
+              ? Image.network(_avatarUrl, fit: BoxFit.cover)
+              : Center(child: Icon(Icons.person_rounded, color: primary, size: size * 0.52)),
         );
 
     Widget timelineItem(String title, String sub, String period, String details) => Padding(
@@ -1115,7 +1443,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                     margin: const EdgeInsets.only(top: 4),
                     decoration: BoxDecoration(color: accent, shape: BoxShape.circle, border: Border.all(color: primary, width: 1.5)),
                   ),
-                  Container(width: 1.6, height: 36, color: primary.withOpacity(0.25)),
+                  Container(width: 1.6, height: 32, color: primary.withOpacity(0.25)),
                 ],
               ),
               const SizedBox(width: 8),
@@ -1127,17 +1455,17 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.2, color: primary)),
+                          child: Text(title, style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12, color: primary)),
                         ),
                         if (period.isNotEmpty)
                           Text(period, style: const TextStyle(fontSize: 9.8, color: Colors.black54, fontWeight: FontWeight.w700)),
                       ],
                     ),
-                    if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 10.8, fontWeight: FontWeight.w700, color: Colors.black87)),
+                    if (sub.isNotEmpty) Text(sub, style: const TextStyle(fontSize: 10.6, fontWeight: FontWeight.w700, color: Colors.black87)),
                     if (details.isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(details, style: const TextStyle(fontSize: 10.2, color: Colors.black54, height: 1.35)),
+                        child: Text(details, style: const TextStyle(fontSize: 10, color: Colors.black54, height: 1.35)),
                       ),
                   ],
                 ),
@@ -1153,7 +1481,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
             children: [
               Text(label,
                   style: TextStyle(
-                      fontSize: 10.5, fontWeight: FontWeight.w800, color: light ? Colors.white : Colors.black87)),
+                      fontSize: 10.3, fontWeight: FontWeight.w800, color: light ? Colors.white : Colors.black87)),
               const SizedBox(height: 3),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
@@ -1168,6 +1496,495 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           ),
         );
 
+    Widget qrBox() => Container(
+          padding: const EdgeInsets.all(5),
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8), border: Border.all(color: primary.withOpacity(0.2))),
+          child: Column(
+            children: [
+              Icon(Icons.qr_code_2_rounded, color: primary, size: 34),
+              const Text('QR موثّق', style: TextStyle(fontSize: 7.8, fontWeight: FontWeight.w900)),
+            ],
+          ),
+        );
+
+    Widget buildSidebarColumn() => Container(
+          width: 136,
+          padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [primary, primary.withOpacity(0.88)],
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(child: avatarCircle()),
+              const SizedBox(height: 12),
+              if (summary.isNotEmpty) ...[
+                _sidebarRibbon('نبذة عني', accent),
+                Text(summary,
+                    maxLines: 5,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: Colors.white70, fontSize: 9.6, height: 1.45)),
+                const SizedBox(height: 10),
+              ],
+              if (_skills.isNotEmpty) ...[
+                _sidebarRibbon('المهارات', accent),
+                ..._skills.take(5).toList().asMap().entries.map(
+                      (e) => skillBar(e.value, (0.94 - e.key * 0.07).clamp(0.62, 0.95), light: true),
+                    ),
+                const SizedBox(height: 8),
+              ],
+              if (_languages.isNotEmpty) ...[
+                _sidebarRibbon('اللغات', accent),
+                ..._languages.take(4).map((l) => Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Text('• $l', style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
+                    )),
+                const SizedBox(height: 8),
+              ],
+              _sidebarRibbon('التواصل', accent),
+              if (_phoneCtrl.text.trim().isNotEmpty)
+                Text('📞 ${_phoneCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
+              if (_emailCtrl.text.trim().isNotEmpty)
+                Text('✉️ ${_emailCtrl.text.trim()}',
+                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9)),
+              if (_cityCtrl.text.trim().isNotEmpty)
+                Text('📍 ${_cityCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
+              const Spacer(),
+              const SizedBox(height: 10),
+              Center(child: qrBox()),
+            ],
+          ),
+        );
+
+    Widget buildMainColumn({bool useCards = false}) => Expanded(
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: TextStyle(fontSize: 17.5, fontWeight: FontWeight.w900, color: primary)),
+                const SizedBox(height: 2),
+                Text(headline, style: TextStyle(fontSize: 12.2, fontWeight: FontWeight.w800, color: accent)),
+                if (_specialtyCtrl.text.trim().isNotEmpty)
+                  Text(_specialtyCtrl.text.trim(), style: const TextStyle(fontSize: 10.5, color: Colors.black54)),
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: primary.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(99),
+                    border: Border.all(color: primary.withOpacity(0.25)),
+                  ),
+                  child: Text(
+                    _isVerifiedByAdmin ? '$_roleBadge • موثّق رسمياً ✓' : '$_roleBadge • أكاديمية لمحة',
+                    style: TextStyle(fontSize: 9.4, fontWeight: FontWeight.w800, color: primary),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                if (_experience.isNotEmpty) ...[
+                  _mainRibbon('الخبرة السريرية والمهنية', primary),
+                  const SizedBox(height: 8),
+                  ..._experience.map((e) => useCards
+                      ? Container(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          padding: const EdgeInsets.all(9),
+                          decoration: BoxDecoration(
+                            color: primary.withOpacity(0.05),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border(right: BorderSide(color: accent, width: 3.5)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('${e['title']} (${e['period']})',
+                                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: primary)),
+                              if ((e['org'] ?? '').toString().isNotEmpty)
+                                Text((e['org'] ?? '').toString(), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                              if ((e['details'] ?? '').toString().isNotEmpty)
+                                Text((e['details'] ?? '').toString(), style: const TextStyle(fontSize: 10, color: Colors.black54)),
+                            ],
+                          ),
+                        )
+                      : timelineItem(
+                          (e['title'] ?? '').toString(),
+                          (e['org'] ?? '').toString(),
+                          (e['period'] ?? '').toString(),
+                          (e['details'] ?? '').toString(),
+                        )),
+                ],
+                if (_education.isNotEmpty) ...[
+                  _mainRibbon('التعليم والمؤهلات العلمية', primary),
+                  const SizedBox(height: 8),
+                  ..._education.map((e) => timelineItem(
+                        (e['degree'] ?? '').toString(),
+                        (e['institution'] ?? '').toString(),
+                        (e['year'] ?? '').toString(),
+                        '',
+                      )),
+                ],
+                if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
+                  _mainRibbon('شهادات أكاديمية لمحة الموثّقة', primary),
+                  const SizedBox(height: 6),
+                  ..._lamhahCerts.map((c) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text('✓ ${c['title']} (${c['code']})',
+                            style: TextStyle(fontSize: 10.6, fontWeight: FontWeight.w800, color: primary)),
+                      )),
+                ],
+                if (_licenses.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  _mainRibbon('التراخيص والاعتمادات', primary),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 5,
+                    runSpacing: 5,
+                    children: _licenses
+                        .map((l) => Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: accent.withOpacity(0.15),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(color: accent),
+                              ),
+                              child: Text(l, style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w800)),
+                            ))
+                        .toList(),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+
+    // 6 COMPLETELY DISTINCT STRUCTURAL LAYOUTS!
+    Widget sheetBody;
+    if (slug == 'ats_classic') {
+      // 1) Classic Centered Academic ATS (Single Column, Clean Rules)
+      sheetBody = Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Column(
+                children: [
+                  if (_avatarUrl.isNotEmpty) ...[avatarCircle(size: 62), const SizedBox(height: 8)],
+                  Text(name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: primary)),
+                  Text(headline, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: accent)),
+                  const SizedBox(height: 4),
+                  Text(
+                    [
+                      if (_phoneCtrl.text.trim().isNotEmpty) _phoneCtrl.text.trim(),
+                      if (_emailCtrl.text.trim().isNotEmpty) _emailCtrl.text.trim(),
+                      if (_cityCtrl.text.trim().isNotEmpty) _cityCtrl.text.trim(),
+                    ].join('  |  '),
+                    style: const TextStyle(fontSize: 10.5, color: Colors.black54),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 20, thickness: 1.5, color: primary),
+            if (summary.isNotEmpty) ...[
+              _previewSecHeader('الملف الشخصي', primary, accent),
+              Text(summary, style: const TextStyle(fontSize: 11.8, height: 1.5)),
+            ],
+            if (_experience.isNotEmpty) ...[
+              _previewSecHeader('الخبرات السريرية والعملية', primary, accent),
+              ..._experience.map((e) => timelineItem('${e['title']}', '${e['org']}', '${e['period']}', '${e['details']}')),
+            ],
+            if (_education.isNotEmpty) ...[
+              _previewSecHeader('التعليم والمؤهلات العلمية', primary, accent),
+              ..._education.map((e) => Text('• ${e['degree']} — ${e['institution']} (${e['year']})',
+                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))),
+            ],
+            if (_skills.isNotEmpty) ...[
+              _previewSecHeader('المهارات السريرية', primary, accent),
+              Wrap(spacing: 6, runSpacing: 6, children: _skills.map((s) => Chip(label: Text(s, style: const TextStyle(fontSize: 10.5)))).toList()),
+            ],
+            if (_languages.isNotEmpty) ...[
+              _previewSecHeader('اللغات', primary, accent),
+              Text(_languages.join(' • '), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+            ],
+          ],
+        ),
+      );
+    } else if (slug == 'modern_clinical') {
+      // 2) Full Top Banner + Overlapping Avatar + 2-Card Grid
+      sheetBody = Column(
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: [primary, accent], begin: Alignment.topRight, end: Alignment.bottomLeft),
+            ),
+            child: Row(
+              children: [
+                avatarCircle(size: 68),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                      Text(headline, style: const TextStyle(color: Colors.white70, fontSize: 12.5, fontWeight: FontWeight.w700)),
+                      if (_cityCtrl.text.trim().isNotEmpty)
+                        Text('📍 ${_cityCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 10.5)),
+                    ],
+                  ),
+                ),
+                qrBox(),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (summary.isNotEmpty) ...[
+                  _previewSecHeader('نبذة مهنية', primary, accent),
+                  Text(summary, style: const TextStyle(fontSize: 11.5, height: 1.5)),
+                ],
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_skills.isNotEmpty)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: primary.withOpacity(0.06), borderRadius: BorderRadius.circular(12)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('المهارات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: primary)),
+                              const SizedBox(height: 6),
+                              ..._skills.take(4).map((s) => skillBar(s, 0.88)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    if (_skills.isNotEmpty && _languages.isNotEmpty) const SizedBox(width: 8),
+                    if (_languages.isNotEmpty)
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(color: accent.withOpacity(0.08), borderRadius: BorderRadius.circular(12)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('اللغات', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5, color: primary)),
+                              const SizedBox(height: 6),
+                              ..._languages.map((l) => Text('✓ $l', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700))),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                if (_experience.isNotEmpty) ...[
+                  _previewSecHeader('الخبرات السريرية', primary, accent),
+                  ..._experience.map((e) => timelineItem('${e['title']}', '${e['org']}', '${e['period']}', '${e['details']}')),
+                ],
+                if (_education.isNotEmpty) ...[
+                  _previewSecHeader('المؤهلات العلمية', primary, accent),
+                  ..._education.map((e) => timelineItem('${e['degree']}', '${e['institution']}', '${e['year']}', '')),
+                ],
+              ],
+            ),
+          ),
+        ],
+      );
+    } else if (slug == 'european_med') {
+      // 3) Diagonal Geometric Header + Asymmetric 2-Column Split (like Reference #1 & #2)
+      sheetBody = Column(
+        children: [
+          Stack(
+            children: [
+              Container(
+                height: 116,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [primary, accent.withOpacity(0.9)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                ),
+              ),
+              Positioned.fill(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text('السيرة الذاتية الطبية', style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 10, fontWeight: FontWeight.w700)),
+                            Text(name, style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w900)),
+                            Text(headline, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                      avatarCircle(size: 78),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.all(14),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 5,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (summary.isNotEmpty) ...[
+                          _previewSecHeader('الملف الشخصي', primary, accent),
+                          Text(summary, style: const TextStyle(fontSize: 10.8, height: 1.45)),
+                        ],
+                        if (_skills.isNotEmpty) ...[
+                          _previewSecHeader('المهارات', primary, accent),
+                          ..._skills.take(5).map((s) => skillBar(s, 0.85)),
+                        ],
+                        if (_languages.isNotEmpty) ...[
+                          _previewSecHeader('اللغات', primary, accent),
+                          ..._languages.map((l) => Text('◆ $l', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700))),
+                        ],
+                        const SizedBox(height: 10),
+                        qrBox(),
+                      ],
+                    ),
+                  ),
+                  VerticalDivider(width: 18, thickness: 1.2, color: primary.withOpacity(0.25)),
+                  Expanded(
+                    flex: 6,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_experience.isNotEmpty) ...[
+                          _previewSecHeader('الخبرات العملية', primary, accent),
+                          ..._experience.map((e) => timelineItem('${e['title']}', '${e['org']}', '${e['period']}', '${e['details']}')),
+                        ],
+                        if (_education.isNotEmpty) ...[
+                          _previewSecHeader('التحصيل العلمي', primary, accent),
+                          ..._education.map((e) => timelineItem('${e['degree']}', '${e['institution']}', '${e['year']}', '')),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    } else if (slug == 'executive_cyan') {
+      // 4) LEFT-Side Colored Sidebar + Glassy Experience Cards
+      sheetBody = IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            buildMainColumn(useCards: true),
+            buildSidebarColumn(),
+          ],
+        ),
+      );
+    } else if (slug == 'academic_gold') {
+      // 5) Royal Double-Gold Framed Academic Certificate CV
+      sheetBody = Container(
+        margin: const EdgeInsets.all(8),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          border: Border.all(color: accent, width: 2.5),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Column(
+          children: [
+            Row(
+              children: [
+                avatarCircle(size: 66),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: primary)),
+                      Text(headline, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: accent)),
+                      Text(_roleBadge, style: const TextStyle(fontSize: 10.5, color: Colors.black54)),
+                    ],
+                  ),
+                ),
+                qrBox(),
+              ],
+            ),
+            Divider(height: 18, thickness: 2, color: accent),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (_experience.isNotEmpty) ...[
+                          _previewSecHeader('السجل الأكاديمي والتدريبي', primary, accent),
+                          ..._experience.map((e) => timelineItem('${e['title']}', '${e['org']}', '${e['period']}', '${e['details']}')),
+                        ],
+                        if (_education.isNotEmpty) ...[
+                          _previewSecHeader('المؤهلات العلمية', primary, accent),
+                          ..._education.map((e) => timelineItem('${e['degree']}', '${e['institution']}', '${e['year']}', '')),
+                        ],
+                      ],
+                    ),
+                  ),
+                  VerticalDivider(width: 16, thickness: 1.5, color: accent.withOpacity(0.5)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (summary.isNotEmpty) ...[
+                          _previewSecHeader('النبذة الأكاديمية', primary, accent),
+                          Text(summary, style: const TextStyle(fontSize: 10.8, height: 1.45)),
+                        ],
+                        if (_skills.isNotEmpty) ...[
+                          _previewSecHeader('الكفاءات والمهارات', primary, accent),
+                          ..._skills.map((s) => skillBar(s, 0.9)),
+                        ],
+                        if (_languages.isNotEmpty) ...[
+                          _previewSecHeader('اللغات', primary, accent),
+                          ..._languages.map((l) => Text('★ $l', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700))),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    } else {
+      // 6) Royal Navy: RIGHT-Side Luxury Colored Sidebar + Ribbon Headers + Timeline
+      sheetBody = IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            buildSidebarColumn(),
+            buildMainColumn(),
+          ],
+        ),
+      );
+    }
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1176,218 +1993,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
         boxShadow: [BoxShadow(color: primary.withOpacity(0.14), blurRadius: 20, offset: const Offset(0, 8))],
       ),
       clipBehavior: Clip.antiAlias,
-      child: isTwoCol
-          ? IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  // RIGHT/START LUXURY COLORED SIDEBAR (like reference #3 & #1)
-                  Container(
-                    width: 138,
-                    padding: const EdgeInsets.fromLTRB(10, 16, 10, 14),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [primary, primary.withOpacity(0.88)],
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Center(child: avatarCircle()),
-                        const SizedBox(height: 12),
-                        _sidebarRibbon('نبذة عني', accent),
-                        Text(summary,
-                            maxLines: 5,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(color: Colors.white70, fontSize: 9.8, height: 1.45)),
-                        const SizedBox(height: 12),
-                        _sidebarRibbon('المهارات', accent),
-                        ...previewSkills.take(4).toList().asMap().entries.map(
-                              (e) => skillBar(e.value, (0.94 - e.key * 0.08).clamp(0.6, 0.95), light: true),
-                            ),
-                        const SizedBox(height: 10),
-                        _sidebarRibbon('اللغات', accent),
-                        ...previewLangs.take(3).map((l) => Padding(
-                              padding: const EdgeInsets.only(bottom: 4),
-                              child: Row(
-                                children: [
-                                  Expanded(
-                                    child: Text(l,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(color: Colors.white, fontSize: 9.5, fontWeight: FontWeight.w700)),
-                                  ),
-                                  Row(
-                                    children: List.generate(
-                                      4,
-                                      (idx) => Container(
-                                        width: 6,
-                                        height: 6,
-                                        margin: const EdgeInsets.only(right: 2),
-                                        decoration: BoxDecoration(
-                                          color: idx < 3 ? accent : Colors.white24,
-                                          borderRadius: BorderRadius.circular(1.5),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )),
-                        const SizedBox(height: 10),
-                        _sidebarRibbon('التواصل', accent),
-                        if (_phoneCtrl.text.trim().isNotEmpty)
-                          Text('📞 ${_phoneCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
-                        if (_emailCtrl.text.trim().isNotEmpty)
-                          Text('✉️ ${_emailCtrl.text.trim()}',
-                              maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white70, fontSize: 9)),
-                        if (_cityCtrl.text.trim().isNotEmpty)
-                          Text('📍 ${_cityCtrl.text.trim()}', style: const TextStyle(color: Colors.white70, fontSize: 9.2)),
-                        const Spacer(),
-                        const SizedBox(height: 10),
-                        Center(
-                          child: Container(
-                            padding: const EdgeInsets.all(5),
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
-                            child: Column(
-                              children: [
-                                Icon(Icons.qr_code_2_rounded, color: primary, size: 36),
-                                const Text('QR موثّق', style: TextStyle(fontSize: 8, fontWeight: FontWeight.w900)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-
-                  // MAIN WHITE COLUMN WITH RIBBON HEADERS & TIMELINE
-                  Expanded(
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(name, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: primary)),
-                          const SizedBox(height: 2),
-                          Text(headline, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: accent)),
-                          if (_specialtyCtrl.text.trim().isNotEmpty)
-                            Text(_specialtyCtrl.text.trim(), style: const TextStyle(fontSize: 10.5, color: Colors.black54)),
-                          const SizedBox(height: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: primary.withOpacity(0.08),
-                              borderRadius: BorderRadius.circular(99),
-                              border: Border.all(color: primary.withOpacity(0.25)),
-                            ),
-                            child: Text(
-                              _isVerifiedByAdmin ? '$_roleBadge • موثّق رسمياً ✓' : '$_roleBadge • أكاديمية لمحة',
-                              style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: primary),
-                            ),
-                          ),
-                          const SizedBox(height: 12),
-
-                          _mainRibbon('الخبرة السريرية والمهنية', primary),
-                          const SizedBox(height: 8),
-                          if (_experience.isEmpty)
-                            timelineItem('ممارس سريري', 'مستشفى / مركز طبي', '2024 - الآن', 'أضف خبراتك من تبويب «بناء الـ CV» لتظهر هنا تلقائياً.')
-                          else
-                            ..._experience.map((e) => timelineItem(
-                                  (e['title'] ?? '').toString(),
-                                  (e['org'] ?? '').toString(),
-                                  (e['period'] ?? '').toString(),
-                                  (e['details'] ?? '').toString(),
-                                )),
-
-                          _mainRibbon('التعليم والمؤهلات العلمية', primary),
-                          const SizedBox(height: 8),
-                          if (_education.isEmpty)
-                            timelineItem('بكالوريوس علوم طبية / تمريض', 'الجامعة الطبية', '2024', '')
-                          else
-                            ..._education.map((e) => timelineItem(
-                                  (e['degree'] ?? '').toString(),
-                                  (e['institution'] ?? '').toString(),
-                                  (e['year'] ?? '').toString(),
-                                  '',
-                                )),
-
-                          if (_includeLamhahCerts && _lamhahCerts.isNotEmpty) ...[
-                            _mainRibbon('شهادات أكاديمية لمحة الموثّقة', primary),
-                            const SizedBox(height: 6),
-                            ..._lamhahCerts.map((c) => Padding(
-                                  padding: const EdgeInsets.only(bottom: 4),
-                                  child: Text('✓ ${c['title']} (${c['code']})',
-                                      style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w800, color: primary)),
-                                )),
-                          ],
-
-                          if (_licenses.isNotEmpty) ...[
-                            const SizedBox(height: 6),
-                            _mainRibbon('التراخيص والاعتمادات', primary),
-                            const SizedBox(height: 6),
-                            Wrap(
-                              spacing: 5,
-                              runSpacing: 5,
-                              children: _licenses
-                                  .map((l) => Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                        decoration: BoxDecoration(
-                                          color: accent.withOpacity(0.15),
-                                          borderRadius: BorderRadius.circular(99),
-                                          border: Border.all(color: accent),
-                                        ),
-                                        child: Text(l, style: const TextStyle(fontSize: 9.8, fontWeight: FontWeight.w800)),
-                                      ))
-                                  .toList(),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          : Padding(
-              padding: const EdgeInsets.all(16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(name, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: primary)),
-                            Text(headline, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: accent)),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.qr_code_2_rounded, color: primary, size: 42),
-                    ],
-                  ),
-                  const Divider(height: 18),
-                  _previewSecHeader('الملف الشخصي', primary, accent),
-                  Text(summary, style: const TextStyle(fontSize: 12, height: 1.5)),
-                  _previewSecHeader('الخبرات السريرية', primary, accent),
-                  if (_experience.isEmpty)
-                    const Text('أضف خبراتك السريرية في تبويب «بناء الـ CV».', style: TextStyle(fontSize: 11.5, color: Colors.black54))
-                  else
-                    ..._experience.map((e) => timelineItem(
-                          (e['title'] ?? '').toString(),
-                          (e['org'] ?? '').toString(),
-                          (e['period'] ?? '').toString(),
-                          (e['details'] ?? '').toString(),
-                        )),
-                  _previewSecHeader('المهارات', primary, accent),
-                  ...previewSkills.take(4).map((s) => skillBar(s, 0.88)),
-                ],
-              ),
-            ),
+      child: sheetBody,
     );
   }
 
@@ -1499,7 +2105,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
-                                isPaid ? 'VIP مدفوع 👑' : 'مجاني ✓',
+                                isPaid ? '${t['price_yer'] ?? 500} ريال 👑' : 'مجاني ✓',
                                 style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w900,
@@ -1538,30 +2144,47 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
           const SizedBox(height: 10),
           _buildLuxuryLiveCvSheet(selected, selPrimary, selAccent),
           const SizedBox(height: 16),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: _exportingPdf ? null : _downloadPdf,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: (selIsPaid && !_hasPaidAccess) ? const Color(0xFF92400E) : LamhahColors.navy,
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 15),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          Builder(builder: (ctx) {
+            final tplId = selected['id'].toString();
+            final priceYer = selected['price_yer'] ?? 500;
+            final approvedOrder = _approvedUnusedOrderForTemplate(tplId);
+            final latestOrder = _latestOrderForTemplate(tplId);
+            final isPending = selIsPaid && !_hasPaidAccess && approvedOrder == null && latestOrder != null && latestOrder['status'] == 'pending';
+            final canDownloadNow = !selIsPaid || _hasPaidAccess || approvedOrder != null;
+
+            return SizedBox(
+              width: double.infinity,
+              child: ElevatedButton.icon(
+                onPressed: _exportingPdf ? null : _downloadPdf,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: isPending
+                      ? const Color(0xFFB7791F)
+                      : (approvedOrder != null ? const Color(0xFF065F46) : (canDownloadNow ? LamhahColors.navy : const Color(0xFF92400E))),
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: Icon(
+                  isPending
+                      ? Icons.hourglass_top_rounded
+                      : (canDownloadNow ? Icons.picture_as_pdf_rounded : Icons.receipt_long_rounded),
+                  color: LamhahColors.gold,
+                ),
+                label: Text(
+                  _exportingPdf
+                      ? 'جاري تجهيز ملف PDF عالي الجودة...'
+                      : isPending
+                          ? '⏳ طلبك قيد المراجعة من الإدارة ($priceYer ريال)'
+                          : approvedOrder != null
+                              ? '✓ تمت الموافقة — تنزيل السيرة الذاتية PDF (تنزيل واحد متاح)'
+                              : canDownloadNow
+                                  ? 'تنزيل السيرة الذاتية PDF مجاناً (A4 + QR موثّق) ✓'
+                                  : 'شراء وتنزيل هذا القالب ($priceYer ريال) — رفع الإيصال 👑',
+                  style: const TextStyle(fontWeight: FontWeight.w900),
+                ),
               ),
-              icon: Icon(
-                (selIsPaid && !_hasPaidAccess) ? Icons.lock_rounded : Icons.picture_as_pdf_rounded,
-                color: LamhahColors.gold,
-              ),
-              label: Text(
-                _exportingPdf
-                    ? 'جاري تجهيز ملف PDF عالي الجودة...'
-                    : (selIsPaid && !_hasPaidAccess)
-                        ? 'تنزيل PDF (يتطلب اشتراك VIP لهذا القالب 👑)'
-                        : 'تنزيل السيرة الذاتية PDF (A4 + QR موثّق) ✓',
-                style: const TextStyle(fontWeight: FontWeight.w900),
-              ),
-            ),
-          ),
+            );
+          }),
         ],
       ],
     );
