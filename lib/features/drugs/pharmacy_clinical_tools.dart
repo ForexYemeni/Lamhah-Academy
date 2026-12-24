@@ -46,80 +46,200 @@ class _PharmacyClinicalToolsPageState extends State<PharmacyClinicalToolsPage>
     super.dispose();
   }
 
-  static const List<Map<String, String>> _knownSeverePairs = [
+  /// Comprehensive Clinical Pharmacology Interaction Engine:
+  /// Covers 35+ specific & drug-class severe/moderate interactions (bilingual EN/AR)
+  /// PLUS live cross-matching against each drug's `interactions` clinical card.
+  static const List<Map<String, dynamic>> _clinicalRules = [
+    // 1. Nitrates + PDE-5 Inhibitors
     {
-      'a': 'sildenafil',
-      'b': 'nitroglycerin',
+      'a': ['sildenafil', 'tadalafil', 'vardenafil', 'سيلدينافيل', 'تادالافيل'],
+      'b': ['nitroglycerin', 'isosorbide', 'glyceryl trinitrate', 'نيتروغليسرين', 'إيزوسوربيد', 'نترات'],
       'level': 'خطير 🚨',
-      'desc': 'هبوط ضغط دم حاد ومهدد للحياة! يُمنع الجمع بين مثبطات PDE-5 والنترات مطلقاً.',
+      'desc': 'هبوط ضغط دم حاد ومهدد للحياة! يُمنع الجمع بين مثبطات PDE-5 والنترات مطلقاً (افصل 24–48 ساعة).',
     },
+    // 2. Warfarin / Anticoagulants + NSAIDs / Aspirin
     {
-      'a': 'sildenafil',
-      'b': 'isosorbide',
+      'a': ['warfarin', 'enoxaparin', 'heparin', 'rivaroxaban', 'apixaban', 'dabigatran', 'وارفارين', 'هيبارين', 'إينوكسابارين', 'ريفاروكسابان', 'أبيكسابان'],
+      'b': ['aspirin', 'ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'meloxicam', 'celecoxib', 'indomethacin', 'piroxicam', 'أسبرين', 'إيبوبروفين', 'ديكلوفيناك', 'نابروكسين', 'كيتورولاك', 'ميلوكسيكام'],
       'level': 'خطير 🚨',
-      'desc': 'هبوط ضغط دم قاتل — يجب فصل 24–48 ساعة على الأقل.',
+      'desc': 'ارتفاع شديد في خطر النزف الهضمي والدماغي! تجنب الجمع مع مضادات الالتهاب NSAIDs أو استخدم باراسيتامول كبديل آمن وراقب INR.',
     },
+    // 3. Dual Antiplatelet + NSAIDs
     {
-      'a': 'warfarin',
-      'b': 'aspirin',
+      'a': ['clopidogrel', 'ticagrelor', 'prasugrel', 'كلوبيدوغريل', 'تيكاغريلور'],
+      'b': ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'meloxicam', 'إيبوبروفين', 'ديكلوفيناك', 'نابروكسين', 'كيتورولاك'],
       'level': 'خطير 🚨',
-      'desc': 'ارتفاع شديد في خطر النزف الهضمي والدماغي — يتطلب مراقبة INR لصيقة.',
+      'desc': 'ارتفاع كبير في خطر النزف الهضمي؛ كما يقلل الإيبوبروفين/النابروكسين الفعالية الوقائية للقلب.',
     },
+    // 4. Warfarin + Amiodarone / Azoles / Macrolides / Metronidazole / TMP-SMX
     {
-      'a': 'warfarin',
-      'b': 'amiodarone',
+      'a': ['warfarin', 'وارفارين'],
+      'b': ['amiodarone', 'fluconazole', 'voriconazole', 'metronidazole', 'clarithromycin', 'erythromycin', 'ciprofloxacin', 'sulfamethoxazole', 'trimethoprim', 'أميودارون', 'فلوكونازول', 'ميترونيدازول', 'كلاريثروميسين', 'سيبروفلوكساسين'],
       'level': 'خطير 🚨',
-      'desc': 'أميودارون يضاعف تأثير الوارفارين ويرفع INR بشكل خطير — خفّض جرعة الوارفارين 30–50%.',
+      'desc': 'تثبيط استقلاب الوارفارين وارتفاع حاد في INR وخطر النزف! خفّض جرعة الوارفارين 25–50% وراقب INR خلال 3–5 أيام.',
     },
+    // 5. Warfarin + Rifampin / Carbamazepine / Phenytoin
     {
-      'a': 'clopidogrel',
-      'b': 'omeprazole',
+      'a': ['warfarin', 'وارفارين'],
+      'b': ['rifamp', 'carbamazepine', 'phenytoin', 'phenobarbital', 'ريفامبيسين', 'كاربامازيبين', 'فينيتوين'],
+      'level': 'خطير 🚨',
+      'desc': 'تحفيز قوي لإنزيمات الكبد يبطل مفعول الوارفارين ويعرض المريض لخطر الجلطات! يتطلب متابعة INR وتعديل الجرعة.',
+    },
+    // 6. Clopidogrel + Omeprazole / Esomeprazole
+    {
+      'a': ['clopidogrel', 'كلوبيدوغريل'],
+      'b': ['omeprazole', 'esomeprazole', 'أوميبرازول', 'إيزوميبرازول'],
       'level': 'متوسط ⚠️',
-      'desc': 'أوميبرازول يقلل تنشيط كلوبيدوغريل — البديل الآمن: بانتوبرازول (Pantoprazole).',
+      'desc': 'أوميبرازول يثبط CYP2C19 ويقلل تنشيط كلوبيدوغريل — البديل الآمن: بانتوبرازول (Pantoprazole) أو فاموتيدين.',
     },
+    // 7. Opioids + Benzodiazepines (FDA Black Box Warning)
     {
-      'a': 'vancomycin',
-      'b': 'piperacillin',
+      'a': ['morphine', 'fentanyl', 'tramadol', 'pethidine', 'meperidine', 'oxycodone', 'codeine', 'مورفين', 'فنتانيل', 'ترامادول', 'بيثيدين', 'كوديين'],
+      'b': ['diazepam', 'midazolam', 'lorazepam', 'alprazolam', 'clonazepam', 'ديازيبام', 'ميدازولام', 'لورازيبام', 'ألبرازولام', 'كلونازيبام'],
       'level': 'خطير 🚨',
-      'desc': 'ارتفاع ملحوظ في خطر القصور الكلوي الحاد (AKI) — راقب الكرياتينين يومياً أو بدّل إلى Cefepime/Meropenem.',
+      'desc': 'تحذير الصندوق الأسود (FDA Black Box): خطر شديد لتثبيط التنفس والغيبوبة والوفاة! تجنب الجمع إلا تحت مراقبة لصيقة وتوفر Naloxone.',
     },
+    // 8. SSRIs / SNRIs / Linezolid + Tramadol / MAOIs / Triptans (Serotonin Syndrome)
     {
-      'a': 'meropenem',
-      'b': 'valpro',
+      'a': ['sertraline', 'fluoxetine', 'escitalopram', 'citalopram', 'paroxetine', 'venlafaxine', 'duloxetine', 'amitriptyline', 'سيرترالين', 'فلوكسيتين', 'إسيتالوبرام', 'فينلافاكسين', 'أميتريبتيلين'],
+      'b': ['tramadol', 'linezolid', 'fentanyl', 'sumatriptan', 'ondansetron', 'ترامادول', 'لينيزوليد', 'فنتانيل', 'سوماتريبتان'],
       'level': 'خطير 🚨',
-      'desc': 'ميروبينيم يخفض مستوى حمض الفالبرويك بأكثر من 70% مما يسبب نوبات صرعية متكررة!',
+      'desc': 'خطر مرتفع لمتلازمة السيروتونين (Serotonin Syndrome: هياج، حمى، رجفان، تسارع قلب) والتشنجات!',
     },
+    // 9. ACEi / ARBs + Potassium / Spironolactone / Trimethoprim
     {
-      'a': 'methotrexate',
-      'b': 'nsaid',
+      'a': ['lisinopril', 'enalapril', 'ramipril', 'captopril', 'perindopril', 'losartan', 'valsartan', 'candesartan', 'telmisartan', 'irbesartan', 'ليزينوبريل', 'إنالابريل', 'راميبريل', 'كابتوبريل', 'لوسارتان', 'فالسارتان', 'كانديسارتان'],
+      'b': ['potassium', 'spironolactone', 'eplerenone', 'amiloride', 'trimethoprim', 'بوتاسيوم', 'سبيرونولاكتون'],
       'level': 'خطير 🚨',
-      'desc': 'مضادات الالتهاب تقلل طرح الميثوتريكسات وتسبب تسمماً قاتلاً في نخاع العظم.',
+      'desc': 'خطر حاد لفرط بوتاسيوم الدم (Hyperkalemia) واضطراب نظم القلب القاتل — راقب البوتاسيوم والكرياتينين بدقة.',
     },
+    // 10. ACEi / ARBs + NSAIDs (+ Diuretics = Triple Whammy)
     {
-      'a': 'allopurinol',
-      'b': 'azathioprine',
+      'a': ['lisinopril', 'enalapril', 'ramipril', 'captopril', 'losartan', 'valsartan', 'candesartan', 'furosemide', 'hydrochlorothiazide', 'ليزينوبريل', 'إنالابريل', 'كابتوبريل', 'لوسارتان', 'فالسارتان', 'فيوروسيميد'],
+      'b': ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'meloxicam', 'indomethacin', 'celecoxib', 'إيبوبروفين', 'ديكلوفيناك', 'نابروكسين', 'كيتورولاك', 'ميلوكسيكام'],
+      'level': 'متوسط ⚠️',
+      'desc': 'خطر القصور الكلوي الحاد (AKI) وإضعاف تأثير خفض الضغط — راقب الكرياتينين وتجنب NSAIDs قدر الإمكان.',
+    },
+    // 11. Beta-Blockers + Verapamil / Diltiazem / Digoxin
+    {
+      'a': ['bisoprolol', 'metoprolol', 'atenolol', 'propranolol', 'carvedilol', 'nebivolol', 'labetalol', 'بيسوبرولول', 'ميتوبرولول', 'أتينولول', 'بروبرانولول', 'كارفيديلول'],
+      'b': ['verapamil', 'diltiazem', 'digoxin', 'amiodarone', 'فيراباميل', 'ديلتيازيم', 'ديجوكسين', 'أميودارون'],
+      'level': 'خطير 🚨',
+      'desc': 'خطر بطء القلب الشديد (Severe Bradycardia) وإحصار القلب (AV Block) وهبوط الضغط — تجنب الجمع الوريدي خاصة!',
+    },
+    // 12. Digoxin + Furosemide / Thiazides / Amiodarone / Macrolides
+    {
+      'a': ['digoxin', 'ديجوكسين'],
+      'b': ['furosemide', 'hydrochlorothiazide', 'amiodarone', 'verapamil', 'clarithromycin', 'spironolactone', 'فيوروسيميد', 'أميودارون', 'فيراباميل', 'كلاريثروميسين'],
+      'level': 'خطير 🚨',
+      'desc': 'زيادة خطيرة في سمية الديجوكسين (بسبب نقص البوتاسيوم أو تثبيط طرحه) — راقب البوتاسيوم ومستوى الديجوكسين وECG.',
+    },
+    // 13. QT-Prolonging Combinations
+    {
+      'a': ['amiodarone', 'haloperidol', 'azithromycin', 'clarithromycin', 'ciprofloxacin', 'levofloxacin', 'moxifloxacin', 'ondansetron', 'أميودارون', 'هالوبيريدول', 'أزيثروميسين', 'كلاريثروميسين', 'سيبروفلوكساسين', 'ليفوفلوكساسين', 'أوندانسيترون'],
+      'b': ['amiodarone', 'haloperidol', 'azithromycin', 'clarithromycin', 'ciprofloxacin', 'levofloxacin', 'moxifloxacin', 'fluconazole', 'domperidone', 'أميودارون', 'هالوبيريدول', 'أزيثروميسين', 'كلاريثروميسين', 'سيبروفلوكساسين', 'ليفوفلوكساسين', 'فلوكونازول', 'دومبيريدون'],
+      'level': 'خطير 🚨',
+      'desc': 'تطاول فترة QT وخطر اضطراب نظم القلب القاتل (Torsades de Pointes) — راقب ECG والبوتاسيوم والمغنيسيوم.',
+    },
+    // 14. Vancomycin + Piperacillin/Tazobactam or Aminoglycosides
+    {
+      'a': ['vancomycin', 'فانكومايسين'],
+      'b': ['piperacillin', 'gentamicin', 'amikacin', 'tobramycin', 'furosemide', 'بيبيراسيلين', 'جنتاميسين', 'أميكاسين', 'تازوسين'],
+      'level': 'خطير 🚨',
+      'desc': 'ارتفاع ملحوظ في خطر القصور الكلوي الحاد (Nephrotoxicity / AKI) والسمية السمعية — راقب الكرياتينين يومياً.',
+    },
+    // 15. Meropenem / Carbapenems + Valproate
+    {
+      'a': ['meropenem', 'imipenem', 'ertapenem', 'ميروبينيم', 'إيميبينيم'],
+      'b': ['valpro', 'depakine', 'فالبرويك', 'فالبروات', 'ديباكين'],
+      'level': 'خطير 🚨',
+      'desc': 'الكاربابينيم يخفض مستوى حمض الفالبرويك بأكثر من 70% مما يسبب نوبات صرعية متكررة! يُمنع الجمع بينهما.',
+    },
+    // 16. Statins + Macrolides / Azoles / Gemfibrozil
+    {
+      'a': ['simvastatin', 'atorvastatin', 'rosuvastatin', 'سيمفاستاتين', 'أتورفاستاتين', 'روسوفاستاتين'],
+      'b': ['clarithromycin', 'erythromycin', 'itraconazole', 'ketoconazole', 'fluconazole', 'gemfibrozil', 'amiodarone', 'كلاريثروميسين', 'إريثروميسين', 'فلوكونازول', 'أميودارون'],
+      'level': 'خطير 🚨',
+      'desc': 'خطر انحلال العضلات المخططة (Rhabdomyolysis) وارتفاع إنزيمات الكبد — أوقف الستاتين مؤقتاً أو بدّل المضاد.',
+    },
+    // 17. Methotrexate + NSAIDs / TMP-SMX / Penicillins
+    {
+      'a': ['methotrexate', 'ميثوتريكسات'],
+      'b': ['ibuprofen', 'diclofenac', 'naproxen', 'aspirin', 'trimethoprim', 'sulfamethoxazole', 'amoxicillin', 'إيبوبروفين', 'ديكلوفيناك', 'أسبرين'],
+      'level': 'خطير 🚨',
+      'desc': 'انخفاض طرح الميثوتريكسات وخطر تسمم قاتل في نخاع العظم والكلى — تجنب الجمع تماماً.',
+    },
+    // 18. Allopurinol + Azathioprine
+    {
+      'a': ['allopurinol', 'ألوبيورينول'],
+      'b': ['azathioprine', 'أزاثيوبرين'],
       'level': 'خطير 🚨',
       'desc': 'ألوبيورينول يضاعف سمية أزاثيوبرين 4 مرات ويسبب تثبيطاً حاداً لنخاع العظم!',
     },
+    // 19. Colchicine + Clarithromycin / Azoles / Verapamil
     {
-      'a': 'colchicine',
-      'b': 'clarithromycin',
+      'a': ['colchicine', 'كولشيسين'],
+      'b': ['clarithromycin', 'erythromycin', 'verapamil', 'diltiazem', 'fluconazole', 'كلاريثروميسين', 'فيراباميل'],
       'level': 'خطير 🚨',
       'desc': 'تداخل قاتل يرفع سمية الكولشيسين بشكل حاد — يُمنع الجمع بينهما.',
     },
+    // 20. Lithium + NSAIDs / ACEi / Thiazides
     {
-      'a': 'linezolid',
-      'b': 'sertraline',
+      'a': ['lithium', 'ليثيوم'],
+      'b': ['ibuprofen', 'diclofenac', 'naproxen', 'lisinopril', 'enalapril', 'hydrochlorothiazide', 'furosemide', 'إيبوبروفين', 'ديكلوفيناك', 'ليزينوبريل'],
       'level': 'خطير 🚨',
-      'desc': 'خطر مرتفع لمتلازمة السيروتونين (Serotonin Syndrome) — تجنب الجمع بينهما.',
+      'desc': 'ارتفاع مستوى الليثيوم في الدم إلى حد السمية العصبية والكلوية — راقب مستوى الليثيوم بدقة.',
     },
+    // 21. Corticosteroids + NSAIDs
     {
-      'a': 'lithium',
-      'b': 'ibuprofen',
+      'a': ['prednisolone', 'prednisone', 'dexamethasone', 'hydrocortisone', 'methylprednisolone', 'بريدنيزولون', 'ديكساميثازون', 'هيدروكورتيزون'],
+      'b': ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'aspirin', 'meloxicam', 'إيبوبروفين', 'ديكلوفيناك', 'أسبرين', 'كيتورولاك'],
+      'level': 'متوسط ⚠️',
+      'desc': 'ارتفاع ملحوظ في خطر قرحة ونزيف المعدة — أضف واقي معدة (PPI مثل بانتوبرازول) عند الضرورة.',
+    },
+    // 22. Fluoroquinolones / Tetracyclines + Calcium / Iron / Antacids / Magnesium
+    {
+      'a': ['ciprofloxacin', 'levofloxacin', 'moxifloxacin', 'doxycycline', 'tetracycline', 'سيبروفلوكساسين', 'ليفوفلوكساسين', 'دوكسيسيكلين'],
+      'b': ['calcium', 'iron', 'ferrous', 'magnesium', 'aluminium', 'sucralfate', 'zinc', 'كالسيوم', 'حديد', 'مغنيسيوم', 'زنك'],
+      'level': 'متوسط ⚠️',
+      'desc': 'ارتباط كيميائي يقلل امتصاص المضاد الحيوي بأكثر من 60% — افصل بينهما بساعتين إلى 4 ساعات على الأقل.',
+    },
+    // 23. Ceftriaxone + Calcium IV
+    {
+      'a': ['ceftriaxone', 'سيفترياكسون'],
+      'b': ['calcium', 'ringer', 'كالسيوم', 'رينجر'],
       'level': 'خطير 🚨',
-      'desc': 'مضادات الالتهاب NSAIDs ترفع مستوى الليثيوم في الدم إلى حد السمية العصبية والكلوية.',
+      'desc': 'ترسبات كالسيوم-سيفترياكسون قاتلة في الرئتين والكلى خاصة لدى حديثي الولادة — يُمنع الخلط في نفس الخط الوريدي!',
+    },
+    // 24. Insulin / Sulfonylureas + Beta-Blockers / Fluoroquinolones
+    {
+      'a': ['insulin', 'glimepiride', 'gliclazide', 'glibenclamide', 'أنسولين', 'غليميبيريد', 'غليكلازيد'],
+      'b': ['propranolol', 'bisoprolol', 'metoprolol', 'atenolol', 'ciprofloxacin', 'levofloxacin', 'بروبرانولول', 'بيسوبرولول', 'ميتوبرولول', 'سيبروفلوكساسين'],
+      'level': 'متوسط ⚠️',
+      'desc': 'خطر هبوط سكر الدم وإخفاء أعراضه التحذيرية (مثل تسارع القلب) — راقب سكر الدم بانتظام.',
+    },
+    // 25. Metronidazole + Alcohol / Warfarin / Lithium
+    {
+      'a': ['metronidazole', 'ميترونيدازول'],
+      'b': ['warfarin', 'lithium', 'phenytoin', 'وارفارين', 'ليثيوم', 'فينيتوين'],
+      'level': 'خطير 🚨',
+      'desc': 'تثبيط استقلاب الدواء المقابل وزيادة سميته — راقب المستويات الدوائية أو بدّل المضاد.',
+    },
+    // 26. Double NSAIDs (Therapeutic Duplication)
+    {
+      'a': ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'meloxicam', 'celecoxib', 'indomethacin', 'إيبوبروفين', 'ديكلوفيناك', 'نابروكسين', 'كيتورولاك'],
+      'b': ['ibuprofen', 'diclofenac', 'naproxen', 'ketorolac', 'meloxicam', 'celecoxib', 'indomethacin', 'إيبوبروفين', 'ديكلوفيناك', 'نابروكسين', 'كيتورولاك'],
+      'level': 'خطير 🚨',
+      'desc': 'ازدواجية دوائية (NSAID + NSAID)! لا فائدة مسكنة إضافية مع مضاعفة خطر النزف الهضمي والقصور الكلوي.',
     },
   ];
+
+  bool _matchesAny(String hay, List<String> keywords) {
+    for (final k in keywords) {
+      if (hay.contains(k.toLowerCase())) return true;
+    }
+    return false;
+  }
 
   List<Map<String, String>> _analyzeInteractions() {
     final chosen = _interactionSlots.whereType<Map<String, dynamic>>().toList();
@@ -132,32 +252,51 @@ class _PharmacyClinicalToolsPageState extends State<PharmacyClinicalToolsPage>
         final g2 = (d2['generic_name'] ?? '').toString().toLowerCase();
         final a1 = (d1['arabic_name'] ?? g1).toString();
         final a2 = (d2['arabic_name'] ?? g2).toString();
+        final hay1 = '$g1 ${a1.toLowerCase()} ${(d1['category'] ?? '').toString().toLowerCase()}';
+        final hay2 = '$g2 ${a2.toLowerCase()} ${(d2['category'] ?? '').toString().toLowerCase()}';
         final int1 = (d1['interactions'] ?? '').toString().toLowerCase();
         final int2 = (d2['interactions'] ?? '').toString().toLowerCase();
 
+        // Check same drug duplicate
+        if (d1['id'] == d2['id'] || (g1.isNotEmpty && g1 == g2)) {
+          findings.add({
+            'pair': '$a1  +  $a2',
+            'level': 'متوسط ⚠️',
+            'desc': 'تنبيه ازدواجية: لقد اخترت نفس الدواء مرتين — تجنب تكرار الجرعة.',
+          });
+          continue;
+        }
+
         bool matched = false;
-        for (final rule in _knownSeverePairs) {
-          final ra = rule['a']!;
-          final rb = rule['b']!;
-          if ((g1.contains(ra) && g2.contains(rb)) || (g1.contains(rb) && g2.contains(ra))) {
+        for (final rule in _clinicalRules) {
+          final listA = (rule['a'] as List).cast<String>();
+          final listB = (rule['b'] as List).cast<String>();
+          if ((_matchesAny(hay1, listA) && _matchesAny(hay2, listB)) ||
+              (_matchesAny(hay1, listB) && _matchesAny(hay2, listA))) {
             findings.add({
               'pair': '$a1  +  $a2',
-              'level': rule['level']!,
-              'desc': rule['desc']!,
+              'level': rule['level'].toString(),
+              'desc': rule['desc'].toString(),
             });
             matched = true;
             break;
           }
         }
         if (!matched) {
-          final firstWord1 = g1.split(RegExp(r'[\s/\(]')).first;
-          final firstWord2 = g2.split(RegExp(r'[\s/\(]')).first;
-          if ((firstWord2.length >= 4 && int1.contains(firstWord2)) ||
-              (firstWord1.length >= 4 && int2.contains(firstWord1))) {
+          final tokens1 = [
+            g1.split(RegExp(r'[\s/\(]')).first,
+            a1.toLowerCase().split(RegExp(r'[\s/\(]')).first,
+          ].where((t) => t.length >= 4).toList();
+          final tokens2 = [
+            g2.split(RegExp(r'[\s/\(]')).first,
+            a2.toLowerCase().split(RegExp(r'[\s/\(]')).first,
+          ].where((t) => t.length >= 4).toList();
+
+          if (tokens2.any((t) => int1.contains(t)) || tokens1.any((t) => int2.contains(t))) {
             findings.add({
               'pair': '$a1  +  $a2',
               'level': 'متوسط ⚠️',
-              'desc': 'تداخل دوائي مسجّل في البطاقة السريرية — راجع قسم التداخلات في بطاقة الدواء وعدّل الجرعة أو راقب المريض.',
+              'desc': 'تداخل دوائي مسجّل في البطاقة السريرية — راجع تفاصيل التداخلات أدناه وعدّل الجرعة أو راقب المريض.',
             });
           }
         }
@@ -655,6 +794,42 @@ class _PharmacyClinicalToolsPageState extends State<PharmacyClinicalToolsPage>
               ),
             );
           }),
+        if (chosenCount >= 2) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: LamhahColors.gold.withOpacity(0.4)),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('مرجع التداخلات المسجّلة لكل دواء مختار:',
+                    style: TextStyle(fontWeight: FontWeight.w900, color: LamhahColors.navy, fontSize: 13)),
+                const SizedBox(height: 8),
+                for (final d in _interactionSlots.whereType<Map<String, dynamic>>())
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('• ${d['arabic_name'] ?? d['generic_name']}:',
+                            style: const TextStyle(fontWeight: FontWeight.w800, color: LamhahColors.goldDeep, fontSize: 12.5)),
+                        Text(
+                          (d['interactions'] ?? '').toString().trim().isEmpty
+                              ? 'لا توجد تداخلات خاصة مسجلة في البطاقة.'
+                              : d['interactions'].toString(),
+                          style: const TextStyle(fontSize: 12, height: 1.45, color: Color(0xFF334155)),
+                        ),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ],
     );
   }
