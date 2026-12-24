@@ -242,7 +242,7 @@ Future<Uint8List> _buildMedicalCvPdf({
                 margin: const pw.EdgeInsets.only(bottom: 8),
                 padding: const pw.EdgeInsets.all(8),
                 decoration: pw.BoxDecoration(
-                  color: PdfColors.grey50,
+                  color: PdfColors.grey100,
                   borderRadius: pw.BorderRadius.circular(6),
                   border: pw.Border(right: pw.BorderSide(color: primary, width: 3)),
                 ),
