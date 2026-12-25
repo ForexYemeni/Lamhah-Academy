@@ -1,38 +1,18 @@
-import 'dart:convert';
 import 'dart:html' as html;
 import 'dart:js_util' as js_util;
 import 'dart:typed_data';
 
 /// Web implementation: triggers a browser download of [bytes] as [fileName].
-/// Inside Lamhah Android Lite WebView, calls the native LamhahBlobDownloader
-/// bridge directly so the PDF is saved straight into Downloads/أكاديمية لمحة/.
 Future<bool> webDownloadBytes(Uint8List bytes, String fileName) async {
-  final lower = fileName.toLowerCase();
-  final mimeType = lower.endsWith('.png')
+  final mime = fileName.toLowerCase().endsWith('.png')
       ? 'image/png'
-      : (lower.endsWith('.jpg') || lower.endsWith('.jpeg'))
-          ? 'image/jpeg'
-          : lower.endsWith('.webp')
-              ? 'image/webp'
-              : 'application/pdf';
-
-  try {
-    if (js_util.hasProperty(html.window, 'LamhahBlobDownloader')) {
-      final bridge = js_util.getProperty(html.window, 'LamhahBlobDownloader');
-      final b64 = base64Encode(bytes);
-      js_util.callMethod(bridge, 'saveBase64File', [b64, fileName, mimeType]);
-      return true;
-    }
-  } catch (_) {}
-
-  final blob = html.Blob([bytes], mimeType);
+      : 'application/pdf';
+  final blob = html.Blob([bytes], mime);
   final url = html.Url.createObjectUrlFromBlob(blob);
   html.AnchorElement(href: url)
     ..setAttribute('download', fileName)
     ..click();
-  Future.delayed(const Duration(seconds: 10), () {
-    html.Url.revokeObjectUrl(url);
-  });
+  html.Url.revokeObjectUrl(url);
   return true;
 }
 
