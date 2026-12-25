@@ -1163,136 +1163,154 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                   ),
                                 ),
                                 // ===== BOTTOM SIGNATURES + SLOGAN + LARGE QR =====
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.end,
-                                  children: [
-                                    // Bottom-Right: Large QR Verification Card + SN Pill
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.all(5),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white,
-                                            borderRadius: BorderRadius.circular(8),
-                                            border: Border.all(color: goldMid, width: 1.8),
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 10, left: 48, right: 2),
+                                  child: Row(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      // Bottom-Right: Large QR Verification Card + SN Pill
+                                      Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.all(5),
+                                            decoration: BoxDecoration(
+                                              color: Colors.white,
+                                              borderRadius: BorderRadius.circular(8),
+                                              border: Border.all(color: goldMid, width: 1.8),
+                                            ),
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: [
+                                                QrImageView(
+                                                  data: gen.publicVerifyUrl(verifyCode),
+                                                  size: 72,
+                                                  backgroundColor: Colors.white,
+                                                  eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: obsidian),
+                                                  dataModuleStyle: const QrDataModuleStyle(color: obsidian),
+                                                ),
+                                                const SizedBox(height: 3),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+                                                  decoration: BoxDecoration(
+                                                    color: burgundy,
+                                                    borderRadius: BorderRadius.circular(4),
+                                                  ),
+                                                  child: const Text(
+                                                    'للتحقق • Verify',
+                                                    style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
                                           ),
+                                          const SizedBox(height: 3),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                            decoration: BoxDecoration(
+                                              color: creamPill,
+                                              borderRadius: BorderRadius.circular(4),
+                                              border: Border.all(color: goldMid, width: 1),
+                                            ),
+                                            child: Text(
+                                              'SN: $certNo',
+                                              style: const TextStyle(color: obsidian, fontSize: 9, fontWeight: FontWeight.w900),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(width: 24),
+                                      // Right-Center: Course Instructor Signature
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(bottom: 10),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
-                                              QrImageView(
-                                                data: gen.publicVerifyUrl(verifyCode),
-                                                size: 70,
-                                                backgroundColor: Colors.white,
-                                                eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: obsidian),
-                                                dataModuleStyle: const QrDataModuleStyle(color: obsidian),
+                                              if ((_instructorSigUrl ?? '').isNotEmpty)
+                                                SizedBox(
+                                                  height: 44,
+                                                  width: 140,
+                                                  child: Image.network(
+                                                    _instructorSigUrl!,
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder: (_, __, ___) => const SizedBox(height: 44),
+                                                  ),
+                                                )
+                                              else
+                                                const SizedBox(height: 30),
+                                              Container(width: 148, height: 1.5, color: goldDeep),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                _instructorName,
+                                                textAlign: TextAlign.center,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(color: obsidian, fontSize: 13.5, fontWeight: FontWeight.w900),
                                               ),
-                                              const SizedBox(height: 3),
-                                              Container(
-                                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
-                                                decoration: BoxDecoration(
-                                                  color: burgundy,
-                                                  borderRadius: BorderRadius.circular(4),
-                                                ),
-                                                child: const Text(
-                                                  'للتحقق • Verify',
-                                                  style: TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w900),
-                                                ),
+                                              const Text(
+                                                'المدرب • Course Instructor',
+                                                style: TextStyle(color: burgundy, fontSize: 10, fontWeight: FontWeight.w800),
                                               ),
                                             ],
                                           ),
                                         ),
-                                        const SizedBox(height: 3),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: creamPill,
-                                            borderRadius: BorderRadius.circular(4),
-                                            border: Border.all(color: goldMid, width: 1),
-                                          ),
-                                          child: Text(
-                                            'SN: $certNo',
-                                            style: const TextStyle(color: obsidian, fontSize: 9, fontWeight: FontWeight.w900),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    const Spacer(),
-                                    // Course Instructor Signature
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if ((_instructorSigUrl ?? '').isNotEmpty)
-                                          SizedBox(
-                                            height: 44,
-                                            width: 140,
-                                            child: Image.network(
-                                              _instructorSigUrl!,
-                                              fit: BoxFit.contain,
-                                              errorBuilder: (_, __, ___) => const SizedBox(height: 44),
+                                      ),
+                                      // Center Slogan (dead-center under VERIFIED seal)
+                                      const Padding(
+                                        padding: EdgeInsets.only(bottom: 18, left: 10, right: 10),
+                                        child: Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              '— معاً .. نحو تعليم طبي متميز —',
+                                              style: TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900),
                                             ),
-                                          )
-                                        else
-                                          const SizedBox(height: 32),
-                                        Container(width: 155, height: 1.5, color: goldDeep),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          _instructorName,
-                                          style: const TextStyle(color: obsidian, fontSize: 13.5, fontWeight: FontWeight.w900),
-                                        ),
-                                        const Text(
-                                          'المدرب • Course Instructor',
-                                          style: TextStyle(color: burgundy, fontSize: 10.5, fontWeight: FontWeight.w800),
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(width: 24),
-                                    // Center Slogan
-                                    const Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          '— معاً .. نحو تعليم طبي متميز —',
-                                          style: TextStyle(color: burgundy, fontSize: 13.5, fontWeight: FontWeight.w900),
-                                        ),
-                                        Text(
-                                          'Together .. for Excellence in Medical Education',
-                                          style: TextStyle(color: obsidian, fontSize: 10.5, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
-                                        ),
-                                        SizedBox(height: 8),
-                                      ],
-                                    ),
-                                    const SizedBox(width: 24),
-                                    // Academy Director Signature
-                                    Column(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        if ((_directorSigUrl ?? '').isNotEmpty)
-                                          SizedBox(
-                                            height: 44,
-                                            width: 140,
-                                            child: Image.network(
-                                              _directorSigUrl!,
-                                              fit: BoxFit.contain,
-                                              errorBuilder: (_, __, ___) => const SizedBox(height: 44),
+                                            Text(
+                                              'Together .. for Excellence in Medical Education',
+                                              style: TextStyle(color: obsidian, fontSize: 10, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
                                             ),
-                                          )
-                                        else
-                                          const SizedBox(height: 32),
-                                        Container(width: 155, height: 1.5, color: goldDeep),
-                                        const SizedBox(height: 4),
-                                        Text(
-                                          _directorName,
-                                          style: const TextStyle(color: obsidian, fontSize: 13.5, fontWeight: FontWeight.w900),
+                                          ],
                                         ),
-                                        const Text(
-                                          'مدير الأكاديمية • Academy Director',
-                                          style: TextStyle(color: burgundy, fontSize: 10.5, fontWeight: FontWeight.w800),
+                                      ),
+                                      // Left-Center: Academy Director Signature (safely inside ivory parchment, far from corner curve)
+                                      Expanded(
+                                        child: Padding(
+                                          padding: const EdgeInsets.only(bottom: 10),
+                                          child: Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              if ((_directorSigUrl ?? '').isNotEmpty)
+                                                SizedBox(
+                                                  height: 44,
+                                                  width: 140,
+                                                  child: Image.network(
+                                                    _directorSigUrl!,
+                                                    fit: BoxFit.contain,
+                                                    errorBuilder: (_, __, ___) => const SizedBox(height: 44),
+                                                  ),
+                                                )
+                                              else
+                                                const SizedBox(height: 30),
+                                              Container(width: 148, height: 1.5, color: goldDeep),
+                                              const SizedBox(height: 4),
+                                              Text(
+                                                _directorName,
+                                                textAlign: TextAlign.center,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(color: obsidian, fontSize: 13.5, fontWeight: FontWeight.w900),
+                                              ),
+                                              const Text(
+                                                'مدير الأكاديمية • Academy Director',
+                                                style: TextStyle(color: burgundy, fontSize: 10, fontWeight: FontWeight.w800),
+                                              ),
+                                            ],
+                                          ),
                                         ),
-                                      ],
-                                    ),
-                                    const Spacer(),
-                                  ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ],
                             ),
