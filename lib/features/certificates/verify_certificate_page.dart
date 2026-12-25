@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
 import 'certificate_view_page.dart';
 
 class VerifyCertificatePage extends StatefulWidget {
@@ -36,7 +37,7 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
   Future<void> verifyCode() async {
     final code = codeController.text.trim();
     if (code.isEmpty) {
-      showMessage(context, 'أدخل رقم الشهادة أو رمز التحقق', isError: true);
+      showMessage(context, academyUi('أدخل رقم الشهادة أو رمز التحقق'), isError: true);
       return;
     }
 
@@ -128,7 +129,7 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
       });
     } catch (_) {
       if (mounted) {
-        showMessage(context, 'تعذر التحقق من الشهادة حالياً', isError: true);
+        showMessage(context, academyUi('تعذر التحقق من الشهادة حالياً'), isError: true);
       }
     } finally {
       if (mounted) setState(() => checking = false);
@@ -136,11 +137,13 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AcademyLocaleBuilder(builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) {
     final valid = verificationResult?['valid'] == true;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('التحقق من الشهادات')),
+      appBar: AppBar(title: Text(academyUi('التحقق من الشهادات'))),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Center(
@@ -150,9 +153,9 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 buildGradientBanner(
-                  title: 'بوابة التحقق من الشهادات',
-                  subtitle:
-                      'أدخل رقم الشهادة أو رمز التحقق للتأكد من صحتها واعتمادها في أكاديمية لمحة.',
+                  title: academyUi('بوابة التحقق من الشهادات'),
+                  subtitle: academyUi(
+                      'أدخل رقم الشهادة أو رمز التحقق للتأكد من صحتها واعتمادها في أكاديمية لمحة.'),
                   trailing: const Icon(
                     Icons.verified_rounded,
                     color: LamhahColors.gold,
@@ -170,9 +173,9 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                           controller: codeController,
                           onSubmitted: (_) => verifyCode(),
                           decoration: appInput(
-                            'رقم الشهادة أو رمز التحقق',
+                            academyUi('رقم الشهادة أو رمز التحقق'),
                             Icons.qr_code_scanner,
-                            hint: 'مثال: LMH-2026-XXXXXXXX',
+                            hint: academyUi('مثال: LMH-2026-XXXXXXXX'),
                           ),
                         ),
                         const SizedBox(height: 16),
@@ -184,7 +187,7 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                             ),
                             onPressed: checking ? null : verifyCode,
                             icon: const Icon(Icons.search),
-                            label: Text(checking ? 'جاري التحقق...' : 'تحقق الآن'),
+                            label: Text(academyUi(checking ? 'جاري التحقق...' : 'تحقق الآن')),
                           ),
                         ),
                       ],
@@ -201,17 +204,17 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                           ? Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                const Row(
+                                Row(
                                   children: [
-                                    Icon(
+                                    const Icon(
                                       Icons.verified,
                                       color: Colors.green,
                                       size: 30,
                                     ),
-                                    SizedBox(width: 10),
+                                    const SizedBox(width: 10),
                                     Text(
-                                      'شهادة صحيحة ومعتمدة',
-                                      style: TextStyle(
+                                      academyUi('شهادة صحيحة ومعتمدة'),
+                                      style: const TextStyle(
                                         fontSize: 18,
                                         fontWeight: FontWeight.bold,
                                         color: Colors.green,
@@ -248,7 +251,7 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                                       ),
                                     ),
                                     icon: const Icon(Icons.workspace_premium_rounded),
-                                    label: const Text('عرض الشهادة الكاملة (QR + PDF)'),
+                                    label: Text(academyUi('عرض الشهادة الكاملة (QR + PDF)')),
                                   ),
                                 ),
                               ],
@@ -269,9 +272,9 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: Text(
-                                        verificationResult?['revoked'] == true
+                                        academyUi(verificationResult?['revoked'] == true
                                             ? 'هذه الشهادة ملغاة من إدارة الأكاديمية.'
-                                            : 'لم يتم العثور على شهادة مطابقة لهذا الرمز. يرجى التأكد من الرقم والمحاولة مجدداً.',
+                                            : 'لم يتم العثور على شهادة مطابقة لهذا الرمز. يرجى التأكد من الرقم والمحاولة مجدداً.'),
                                         style: TextStyle(
                                           color: verificationResult?['revoked'] == true
                                               ? Colors.orange.shade800
@@ -286,7 +289,7 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
                                   Align(
                                     alignment: Alignment.centerRight,
                                     child: Text(
-                                      'سبب الإبطال: ${verificationResult!['revocation_reason']}',
+                                      academyUi('سبب الإبطال: ${verificationResult!['revocation_reason']}'),
                                       style: const TextStyle(color: Colors.black87, fontSize: 13),
                                     ),
                                   ),
@@ -313,14 +316,14 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
           SizedBox(
             width: 110,
             child: Text(
-              '$label:',
+              '${academyUi(label)}:',
               style: const TextStyle(
                 fontWeight: FontWeight.bold,
                 color: LamhahColors.navy,
               ),
             ),
           ),
-          Expanded(child: SelectableText((value ?? '').toString())),
+          Expanded(child: SelectableText(academyUi((value ?? '').toString()))),
         ],
       ),
     );
@@ -416,18 +419,20 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل الشهادات', isError: true);
+      showMessage(context, academyUi('تعذر تحميل الشهادات'), isError: true);
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AcademyLocaleBuilder(builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('شهاداتي'),
+        title: Text(academyUi('شهاداتي')),
         actions: [
           IconButton(
-            tooltip: 'التحقق من شهادة',
+            tooltip: academyUi('التحقق من شهادة'),
             onPressed: () {
               Navigator.push(
                 context,
@@ -448,10 +453,10 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                 padding: const EdgeInsets.all(16),
                 children: [
                   buildGradientBanner(
-                    title: 'شهاداتي وإنجازاتي',
-                    subtitle:
-                        'تُصدر الشهادة فور إكمال جميع دروس الدورة واجتياز اختباراتها المنشورة.',
-                    badge: 'إجمالي الشهادات: ${certificates.length}',
+                    title: academyUi('شهاداتي وإنجازاتي'),
+                    subtitle: academyUi(
+                        'تُصدر الشهادة فور إكمال جميع دروس الدورة واجتياز اختباراتها المنشورة.'),
+                    badge: academyUi('إجمالي الشهادات: ${certificates.length}'),
                     trailing: const Icon(
                       Icons.workspace_premium,
                       color: LamhahColors.gold,
@@ -460,21 +465,21 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                   ),
                   const SizedBox(height: 18),
                   if (certificates.isEmpty)
-                    const Card(
+                    Card(
                       child: Padding(
-                        padding: EdgeInsets.all(28),
+                        padding: const EdgeInsets.all(28),
                         child: Column(
                           children: [
-                            Icon(
+                            const Icon(
                               Icons.workspace_premium_outlined,
                               size: 48,
                               color: Colors.black38,
                             ),
-                            SizedBox(height: 10),
+                            const SizedBox(height: 10),
                             Text(
-                              'لا توجد شهادات مصدرة بعد.\nأكمل دروس دورتك واطلب إصدار الشهادة من صفحة الدورة.',
+                              academyUi('لا توجد شهادات مصدرة بعد.\nأكمل دروس دورتك واطلب إصدار الشهادة من صفحة الدورة.'),
                               textAlign: TextAlign.center,
-                              style: TextStyle(color: Colors.black54),
+                              style: const TextStyle(color: Colors.black54),
                             ),
                           ],
                         ),
@@ -513,27 +518,27 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                             size: 52,
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            'شهادة إتمام دورة تدريبية',
-                            style: TextStyle(
+                          Text(
+                            academyUi('شهادة إتمام دورة تدريبية'),
+                            style: const TextStyle(
                               fontSize: 19,
                               fontWeight: FontWeight.bold,
                               color: LamhahColors.navy,
                             ),
                           ),
                           const SizedBox(height: 4),
-                          const Text(
-                            'أكاديمية لمحة التعليمية',
-                            style: TextStyle(color: Colors.black54),
+                          Text(
+                            academyUi('أكاديمية لمحة التعليمية'),
+                            style: const TextStyle(color: Colors.black54),
                           ),
                           const Divider(height: 24),
                           Text(
-                            'تشهد أكاديمية لمحة بأن المتدرب/ـة:',
+                            academyUi('تشهد أكاديمية لمحة بأن المتدرب/ـة:'),
                             style: TextStyle(color: Colors.grey.shade700),
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            studentName.isEmpty ? 'طالب الأكاديمية' : studentName,
+                            studentName.isEmpty ? academyUi('طالب الأكاديمية') : studentName,
                             style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.bold,
@@ -541,10 +546,10 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                             ),
                           ),
                           const SizedBox(height: 8),
-                          const Text('قد أتم بنجاح متطلبات دورة:'),
+                          Text(academyUi('قد أتم بنجاح متطلبات دورة:')),
                           const SizedBox(height: 6),
                           Text(
-                            courseTitle,
+                            academyUi(courseTitle),
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 17,
@@ -559,14 +564,14 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                             alignment: WrapAlignment.center,
                             children: [
                               Chip(
-                                label: Text('رقم الشهادة: $certNumber'),
+                                label: Text(academyUi('رقم الشهادة: $certNumber')),
                               ),
                               Chip(
-                                label: Text('رمز التحقق: $verifCode'),
+                                label: Text(academyUi('رمز التحقق: $verifCode')),
                               ),
                               Chip(
                                 label: Text(
-                                  'الإصدار: ${formatDateAr(cert['issued_at'])}',
+                                  academyUi('الإصدار: ${formatDateAr(cert['issued_at'])}'),
                                 ),
                               ),
                             ],
@@ -580,10 +585,10 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                               OutlinedButton.icon(
                                 onPressed: () {
                                   Clipboard.setData(ClipboardData(text: verifCode));
-                                  showMessage(context, 'تم نسخ رمز التحقق');
+                                  showMessage(context, academyUi('تم نسخ رمز التحقق'));
                                 },
                                 icon: const Icon(Icons.copy, size: 18),
-                                label: const Text('نسخ رمز التحقق'),
+                                label: Text(academyUi('نسخ رمز التحقق')),
                               ),
                               // Lamhah 2.1: open the full luxury certificate
                               // surface (QR + PDF + copy + share) without
@@ -600,7 +605,7 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                                   ),
                                 ),
                                 icon: const Icon(Icons.workspace_premium_rounded),
-                                label: const Text('عرض الشهادة الكاملة (QR + PDF)'),
+                                label: Text(academyUi('عرض الشهادة الكاملة (QR + PDF)')),
                               ),
                             ],
                           ),

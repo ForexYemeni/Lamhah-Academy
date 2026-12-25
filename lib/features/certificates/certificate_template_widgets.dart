@@ -5,7 +5,7 @@ import '../../core/translation_and_settings_service.dart';
 /// The filename is intentionally versioned so a previously cached artwork
 /// with embedded certificate text cannot be reused after a web/app update.
 const certificateRoyalTemplateAsset =
-    'assets/images/certificate_royal_template_clean.png';
+    'assets/images/certificate_royal_template_v3.png';
 
 /// One live certificate field. Keeping text out of the artwork lets the
 /// Arabic and English values render exactly once, including in PDF/PNG exports.
@@ -117,6 +117,41 @@ class CertificateTemplatePhrases extends StatelessWidget {
               fontSize: 13,
               fontWeight: FontWeight.w800,
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The QR caption is live text on the artwork's burgundy pill. Arabic and
+/// English are explicit and remain readable in the on-screen and exported copy.
+class CertificateQrCaption extends StatelessWidget {
+  const CertificateQrCaption({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        CertificateTemplateText(
+          text: 'للتحقق من الشهادة',
+          textDirection: TextDirection.rtl,
+          style: TextStyle(
+            color: Colors.white,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            height: 1,
+          ),
+        ),
+        SizedBox(height: 2),
+        CertificateTemplateText(
+          text: 'SCAN TO VERIFY',
+          style: TextStyle(
+            color: Color(0xFFF3D67B),
+            fontSize: 8.5,
+            fontWeight: FontWeight.w800,
+            height: 1,
           ),
         ),
       ],

@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/academy_brand.dart';
 import '../../core/translation_and_settings_service.dart';
 import 'certificate_pdf.dart' as gen;
 import 'certificate_template_widgets.dart';
@@ -199,7 +200,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       }
     } catch (_) {}
     if (id == null || id.isEmpty) {
-      if (mounted) showMessage(context, 'تعذر تحديد الشهادة', isError: true);
+      if (mounted) showMessage(context, academyUi('تعذر تحديد الشهادة'), isError: true);
       return;
     }
     String? reason;
@@ -208,25 +209,25 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('سبب إبطال الشهادة'),
+          title: Text(academyUi('سبب إبطال الشهادة')),
           content: TextField(
             controller: ctrl,
             maxLines: 2,
-            decoration: const InputDecoration(hintText: 'مثال: تحقق مكتشف الغش'),
+            decoration: InputDecoration(hintText: academyUi('مثال: تحقق مكتشف الغش')),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(academyUi('إلغاء'))),
             FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.red),
                 onPressed: () => Navigator.pop(c, true),
-                child: const Text('إبطال الشهادة')),
+                child: Text(academyUi('إبطال الشهادة'))),
           ],
         ),
       );
       if (ok != true) return;
       reason = ctrl.text.trim();
       if (reason.isEmpty) {
-        if (mounted) showMessage(context, 'أدخل سبب الإبطال', isError: true);
+        if (mounted) showMessage(context, academyUi('أدخل سبب الإبطال'), isError: true);
         return;
       }
     }
@@ -235,10 +236,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       if (action == 'revoke') {
         await supabase.rpc('admin_revoke_certificate',
             params: {'p_certificate_id': id, 'p_reason': reason});
-        if (mounted) showMessage(context, 'تم إبطال الشهادة وتسجيل السبب ✓');
+        if (mounted) showMessage(context, academyUi('تم إبطال الشهادة وتسجيل السبب ✓'));
       } else {
         await supabase.rpc('admin_restore_certificate', params: {'p_certificate_id': id});
-        if (mounted) showMessage(context, 'تمت استعادة الشهادة ✓');
+        if (mounted) showMessage(context, academyUi('تمت استعادة الشهادة ✓'));
       }
       await _load();
     } on PostgrestException catch (e) {
@@ -254,7 +255,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       if (mounted) showMessage(context, successMsg, isError: false);
     } catch (_) {
       if (mounted) {
-        showMessage(context, 'تعذر النسخ — انسخ يدوياً: $text', isError: true);
+        showMessage(context, academyUi('تعذر النسخ — انسخ يدوياً: $text'), isError: true);
       }
     }
   }
@@ -265,22 +266,31 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     final code = d['verification_code']?.toString() ?? widget.code;
     final link = gen.publicVerifyUrl(code);
     final student = d['student_name']?.toString() ?? '';
-    final course = d['course_title']?.toString() ?? '';
-    final text = 'شهادة إتمام دورة "$course" من أكاديمية لمحة'
-        '${student.isNotEmpty ? ' باسم $student' : ''}\n'
-        'رقم الشهادة: ${d['certificate_number'] ?? ''}\n'
-        'تحقق من صحة الشهادة: $link';
+    final course = (AcademyTranslationService.instance.isEnglish &&
+            (_translatedCourseEn ?? '').isNotEmpty)
+        ? _translatedCourseEn!
+        : d['course_title']?.toString() ?? '';
+    final text = academyUi(
+      'شهادة إتمام دورة "$course" من أكاديمية لمحة'
+      '${student.isNotEmpty ? ' باسم $student' : ''}\n'
+      'رقم الشهادة: ${d['certificate_number'] ?? ''}\n'
+      'تحقق من صحة الشهادة: $link',
+      'Lamhah Academy course completion certificate for "$course"'
+      '${student.isNotEmpty ? ' — $student' : ''}\n'
+      'Certificate number: ${d['certificate_number'] ?? ''}\n'
+      'Verify the certificate: $link',
+    );
     try {
       final shared = await webShareText(
-        title: 'شهادة أكاديمية لمحة',
+        title: academyUi('شهادة أكاديمية لمحة'),
         text: text,
         url: link,
       );
       if (!shared && mounted) {
-        await _copyToClipboard(text, 'المشاركة غير مدعومة هنا — تم نسخ بيانات الشهادة بدلاً منها');
+        await _copyToClipboard(text, academyUi('المشاركة غير مدعومة هنا — تم نسخ بيانات الشهادة بدلاً منها'));
       }
     } catch (_) {
-      if (mounted) showMessage(context, 'تعذر المشاركة', isError: true);
+      if (mounted) showMessage(context, academyUi('تعذر المشاركة'), isError: true);
     }
   }
 
@@ -341,10 +351,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       final ok = await webDownloadBytes(
           bytes, 'lamhah-certificate-${d['certificate_number'] ?? widget.code}.pdf');
       if (!ok && mounted) {
-        showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
+        showMessage(context, academyUi('التنزيل متاح على الموقع (المتصفح) حالياً'), isError: true);
       }
     } catch (e) {
-      if (mounted) showMessage(context, 'تعذر توليد الـ PDF: $e', isError: true);
+      if (mounted) showMessage(context, academyUi('تعذر توليد الـ PDF: $e'), isError: true);
     }
   }
 
@@ -365,10 +375,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         'lamhah-certificate-${d['certificate_number'] ?? widget.code}.png',
       );
       if (!ok && mounted) {
-        showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
+        showMessage(context, academyUi('التنزيل متاح على الموقع (المتصفح) حالياً'), isError: true);
       }
     } catch (e) {
-      if (mounted) showMessage(context, 'تعذر تنزيل الصورة: $e', isError: true);
+      if (mounted) showMessage(context, academyUi('تعذر تنزيل الصورة: $e'), isError: true);
     }
   }
 
@@ -458,13 +468,15 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => AcademyLocaleBuilder(builder: _buildPage);
+
+  Widget _buildPage(BuildContext context) {
     final valid = data?['valid'] == true;
     final revoked = data?['revoked'] == true;
     final d = data;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('الشهادة')),
+      appBar: AppBar(title: Text(academyUi('الشهادة'))),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -493,12 +505,12 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                 color: revoked ? Colors.orange : Colors.red, size: 44),
             const SizedBox(height: 10),
             Text(
-              revoked ? 'هذه الشهادة ملغاة من إدارة الأكاديمية' : 'لم يتم العثور على الشهادة',
+              academyUi(revoked ? 'هذه الشهادة ملغاة من إدارة الأكاديمية' : 'لم يتم العثور على الشهادة'),
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
             ),
             if (revoked && data?['revocation_reason'] != null) ...[
               const SizedBox(height: 6),
-              Text('السبب: ${data!['revocation_reason']}',
+              Text(academyUi('السبب: ${data!['revocation_reason']}'),
                   style: const TextStyle(color: Colors.black87)),
             ],
           ],
@@ -825,7 +837,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 child: ClipOval(
                                   child: Image.asset(
-                                    'assets/images/lamhah_logo.jpg',
+                                    academyLogoAsset,
                                     fit: BoxFit.cover,
                                   ),
                                 ),
@@ -1131,6 +1143,14 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                               ),
                             ),
+                            // ---- LIVE QR CAPTION (bilingual, separate from the QR and serial) ----
+                            const Positioned(
+                              right: 22,
+                              bottom: 82,
+                              width: 87,
+                              height: 25,
+                              child: CertificateQrCaption(),
+                            ),
                             // ---- REAL SERIAL NUMBER (Inside Gold SN Pill) ----
                             Positioned(
                               right: 22,
@@ -1179,40 +1199,40 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                           backgroundColor: const Color(0xFF0F2A43)),
                       onPressed: _downloadPdf,
                       icon: const Icon(Icons.picture_as_pdf_rounded),
-                      label: const Text('تحميل PDF'),
+                      label: Text(academyUi('تحميل PDF')),
                     ),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF6E0D19)),
                       onPressed: _downloadPng,
                       icon: const Icon(Icons.image_rounded),
-                      label: const Text('تحميل كصورة (PNG)'),
+                      label: Text(academyUi('تحميل كصورة (PNG)')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
                           data?['certificate_number']?.toString() ?? '',
-                          'تم نسخ رقم الشهادة ✓'),
+                          academyUi('تم نسخ رقم الشهادة ✓')),
                       icon: const Icon(Icons.numbers_rounded),
-                      label: const Text('نسخ رقم الشهادة'),
+                      label: Text(academyUi('نسخ رقم الشهادة')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
                           data?['verification_code']?.toString() ?? '',
-                          'تم نسخ رمز التحقق ✓'),
+                          academyUi('تم نسخ رمز التحقق ✓')),
                       icon: const Icon(Icons.copy, size: 18),
-                      label: const Text('نسخ رمز التحقق'),
+                      label: Text(academyUi('نسخ رمز التحقق')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
                           gen.publicVerifyUrl(data?['verification_code']?.toString() ?? widget.code),
-                          'تم نسخ رابط التحقق العام ✓'),
+                          academyUi('تم نسخ رابط التحقق العام ✓')),
                       icon: const Icon(Icons.link_rounded),
-                      label: const Text('نسخ رابط التحقق'),
+                      label: Text(academyUi('نسخ رابط التحقق')),
                     ),
                     OutlinedButton.icon(
                       onPressed: _shareCertificate,
                       icon: const Icon(Icons.share_rounded),
-                      label: const Text('مشاركة'),
+                      label: Text(academyUi('مشاركة')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.push(
@@ -1222,13 +1242,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                         ),
                       ),
                       icon: const Icon(Icons.verified_rounded),
-                      label: const Text('بوابة التحقق'),
+                      label: Text(academyUi('بوابة التحقق')),
                     ),
                   ],
                 ),
                 if (isAdmin) ...[
                   const Divider(height: 24),
-                  Text(isAdmin ? 'إجراءات الإدارة' : '',
+                  Text(isAdmin ? academyUi('إجراءات الإدارة') : '',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Wrap(
@@ -1240,13 +1260,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                           style: FilledButton.styleFrom(backgroundColor: Colors.red),
                           onPressed: _adminWorking ? null : () => _adminAction('revoke'),
                           icon: const Icon(Icons.gpp_bad_rounded),
-                          label: const Text('إبطال الشهادة'),
+                          label: Text(academyUi('إبطال الشهادة')),
                         ),
                       if (revoked)
                         FilledButton.icon(
                           onPressed: _adminWorking ? null : () => _adminAction('restore'),
                           icon: const Icon(Icons.restore_rounded),
-                          label: const Text('استعادة الشهادة'),
+                          label: Text(academyUi('استعادة الشهادة')),
                         ),
                     ],
                   ),

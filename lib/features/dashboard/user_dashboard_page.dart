@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/academy_brand.dart';
 import '../../core/translation_and_settings_service.dart';
 import '../../core/app_updater.dart';
 import '../categories/categories_page.dart';
@@ -512,7 +513,7 @@ class _UserDashboardState extends State<UserDashboard> {
       'suspended': 'حساب معلّق',
       'inactive': 'حساب غير مفعّل',
     };
-    final label = map[status] ?? status;
+    final label = academyUi(map[status] ?? status);
     final id = (profile?['id'] ?? '').toString();
     final short = id.length >= 8 ? '${id.substring(0, 8)}' : id;
     return '$label • #$short';
@@ -530,7 +531,10 @@ class _UserDashboardState extends State<UserDashboard> {
         const SizedBox(width: 6),
         Flexible(
           child: Text(
-            'أنشطتك التعليمية: $en دورة نشطة • $done مكتملة • $pct% تقدّم',
+            academyUi(
+              'أنشطتك التعليمية: $en دورة نشطة • $done مكتملة • $pct% تقدّم',
+              'Learning activity: $en active courses • $done completed • $pct% progress',
+            ),
             style: const TextStyle(color: Colors.white70, fontSize: 11.5),
             overflow: TextOverflow.ellipsis,
           ),
@@ -587,7 +591,7 @@ class _UserDashboardState extends State<UserDashboard> {
         const SizedBox(width: 7),
         Flexible(
           child: Text(
-            quote,
+            academyUi(quote),
             style: const TextStyle(
               color: Color(0xFFBFDBFE),
               fontSize: 12.5,
@@ -603,7 +607,7 @@ class _UserDashboardState extends State<UserDashboard> {
   // ─── Avatar image (falls back to initial letter) ───
   Widget _avatarWidget(String name) {
     final path = (profile?['avatar_path'] ?? '').toString().trim();
-    final letter = name.isNotEmpty ? name.substring(0, 1) : 'ل';
+    final letter = name.isNotEmpty ? name.substring(0, 1) : academyUi('ل', 'L');
     final deco = BoxDecoration(
       shape: BoxShape.circle,
       border: Border.all(color: LamhahColors.gold, width: 2),
@@ -668,8 +672,10 @@ class _UserDashboardState extends State<UserDashboard> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    if (loading) return pageLoading(label: 'جاري تجهيز بوابتك الأكاديمية...');
+  Widget build(BuildContext context) => AcademyLocaleBuilder(builder: _buildDashboard);
+
+  Widget _buildDashboard(BuildContext context) {
+    if (loading) return pageLoading(label: academyUi('جاري تجهيز بوابتك الأكاديمية...'));
 
     if (error != null || profile == null) {
       return Scaffold(
@@ -682,7 +688,7 @@ class _UserDashboardState extends State<UserDashboard> {
                 const Icon(Icons.error_outline, size: 55, color: Colors.red),
                 const SizedBox(height: 15),
                 Text(
-                  error ?? 'تعذر تحميل الحساب',
+                  academyUi(error ?? 'تعذر تحميل الحساب'),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 20),
@@ -691,12 +697,12 @@ class _UserDashboardState extends State<UserDashboard> {
                   children: [
                     OutlinedButton(
                       onPressed: loadProfile,
-                      child: const Text('إعادة المحاولة'),
+                      child: Text(academyUi('إعادة المحاولة')),
                     ),
                     const SizedBox(width: 10),
                     FilledButton(
                       onPressed: logout,
-                      child: const Text('تسجيل الخروج'),
+                      child: Text(academyUi('تسجيل الخروج')),
                     ),
                   ],
                 ),
@@ -710,18 +716,18 @@ class _UserDashboardState extends State<UserDashboard> {
     final role = profile!['role'] as String;
     final name = (profile!['full_name'] ?? '').toString().trim();
 
-    final roleBadge = switch (role) {
+    final roleBadge = academyUi(switch (role) {
       'admin' => 'الإدارة العليا للمنصة',
       'instructor' => 'عضو هيئة التدريس المعتمد',
       _ => 'متعلم أكاديمية لمحة',
-    };
+    });
 
-    final roleSubtitle = switch (role) {
+    final roleSubtitle = academyUi(switch (role) {
       'admin' => 'مركز القيادة المتكامل لإدارة الدورات، المدفوعات، والاعتمادات',
       'instructor' =>
         'استوديو صناعة المحتوى التعليمي ومتابعة المتدربين والأرباح',
       _ => 'بوابتك نحو إتقان المهارات الحديثة والحصول على شهادات معتمدة',
-    };
+    });
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FB),
@@ -732,43 +738,36 @@ class _UserDashboardState extends State<UserDashboard> {
         centerTitle: false,
         title: Row(
           children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [LamhahColors.gold, Color(0xFFD4AF37)],
-                ),
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: const Icon(
-                Icons.school_rounded,
-                color: Color(0xFF0C274C),
-                size: 22,
-              ),
-            ),
+            const AcademyBrandMark(),
             const SizedBox(width: 10),
-            const Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'أكاديمية لمحة',
-                  style: TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 17,
-                    color: Colors.white,
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    academyUi('أكاديمية لمحة'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  'LAMHAH ACADEMY',
-                  style: TextStyle(
-                    fontSize: 9.5,
-                    letterSpacing: 1.4,
-                    color: LamhahColors.gold,
-                    fontWeight: FontWeight.w600,
+                  const Text(
+                    'LAMHAH ACADEMY',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      letterSpacing: 1.4,
+                      color: LamhahColors.gold,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
         ),
@@ -776,7 +775,7 @@ class _UserDashboardState extends State<UserDashboard> {
           const AcademyLanguageToggleButton(),
           const CurrencySelectorAction(darkBackground: true),
           IconButton(
-            tooltip: 'مركز الإشعارات',
+            tooltip: academyUi('مركز الإشعارات'),
             onPressed: () => _openAndRefresh(const NotificationsPage()),
             icon: Badge(
               backgroundColor: LamhahColors.gold,
@@ -790,7 +789,7 @@ class _UserDashboardState extends State<UserDashboard> {
             ),
           ),
           IconButton(
-            tooltip: 'إعدادات الحساب',
+            tooltip: academyUi('إعدادات الحساب'),
             onPressed: () async {
               final changed = await Navigator.push<bool>(
                 context,
@@ -807,7 +806,7 @@ class _UserDashboardState extends State<UserDashboard> {
               clipBehavior: Clip.none,
               children: [
                 IconButton(
-                  tooltip: 'يتوفر تحديث جديد',
+                  tooltip: academyUi('يتوفر تحديث جديد'),
                   onPressed: () => AppUpdater.showUpdateDialog(context, _updateInfo!),
                   icon: const Icon(Icons.download_rounded, color: LamhahColors.gold),
                 ),
@@ -821,7 +820,7 @@ class _UserDashboardState extends State<UserDashboard> {
               ],
             ),
           IconButton(
-            tooltip: 'تسجيل الخروج',
+            tooltip: academyUi('تسجيل الخروج'),
             onPressed: logout,
             icon: const Icon(Icons.logout_rounded),
           ),
@@ -891,7 +890,10 @@ class _UserDashboardState extends State<UserDashboard> {
                                 ),
                                 const SizedBox(height: 6),
                                 Text(
-                                  'أهلاً بك، ${name.isEmpty ? 'ضيفنا الكريم' : name}',
+                                  academyUi(
+                                    'أهلاً بك، ${name.isEmpty ? 'ضيفنا الكريم' : name}',
+                                    'Welcome, ${name.isEmpty ? 'our guest' : name}',
+                                  ),
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 22,
@@ -966,7 +968,7 @@ class _UserDashboardState extends State<UserDashboard> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      '1\$ = ${cfg.formatNumberSmart(yer.exchangeRate)} ${yer.symbol}  •  ${cfg.formatNumberSmart(sar.exchangeRate)} ${sar.symbol}',
+                                      '1\$ = ${cfg.formatNumberSmart(yer.exchangeRate)} ${academyUi(yer.symbol)}  •  ${cfg.formatNumberSmart(sar.exchangeRate)} ${academyUi(sar.symbol)}',
                                       style: const TextStyle(
                                         color: Colors.white,
                                         fontSize: 12.5,
@@ -985,7 +987,10 @@ class _UserDashboardState extends State<UserDashboard> {
                                     ),
                                     const SizedBox(width: 6),
                                     Text(
-                                      'حصة المدرب ${cfg.formatNumberSmart(cfg.instructorShareRate)}% • الأكاديمية ${cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate)}%',
+                                      academyUi(
+                                        'حصة المدرب ${cfg.formatNumberSmart(cfg.instructorShareRate)}% • الأكاديمية ${cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate)}%',
+                                        'Instructor share ${cfg.formatNumberSmart(cfg.instructorShareRate)}% • Academy ${cfg.formatNumberSmart(cfg.defaultAcademyCommissionRate)}%',
+                                      ),
                                       style: const TextStyle(
                                         color: Colors.white70,
                                         fontSize: 12.5,
@@ -1102,7 +1107,7 @@ class _UserDashboardState extends State<UserDashboard> {
                         child: Column(
                           children: [
                             Text(
-                              'أكاديمية لمحة للتعليم والتدريب الإلكتروني',
+                              academyUi('أكاديمية لمحة للتعليم والتدريب الإلكتروني'),
                               style: TextStyle(
                                 color: LamhahColors.navy.withValues(alpha: 0.6),
                                 fontWeight: FontWeight.bold,
@@ -1110,9 +1115,9 @@ class _UserDashboardState extends State<UserDashboard> {
                               ),
                             ),
                             const SizedBox(height: 3),
-                            const Text(
-                              'تعلّم اليوم… واصنع مستقبلك © جميع الحقوق محفوظة',
-                              style: TextStyle(
+                            Text(
+                              academyUi('تعلّم اليوم… واصنع مستقبلك © جميع الحقوق محفوظة'),
+                              style: const TextStyle(
                                 color: Colors.black38,
                                 fontSize: 11.5,
                               ),
@@ -1339,7 +1344,7 @@ class _UserDashboardState extends State<UserDashboard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          k.value,
+                          academyUi(k.value),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -1348,14 +1353,20 @@ class _UserDashboardState extends State<UserDashboard> {
                             fontWeight: FontWeight.bold,
                           ),
                         ),
-                        Text(
-                          k.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: k.badge != null && k.highlight ? Colors.red.shade200 : Colors.white70,
-                            fontSize: 11.5,
-                            fontWeight: k.badge != null && k.highlight ? FontWeight.bold : FontWeight.normal,
+                        SizedBox(
+                          height: AcademyTranslationService.instance.isEnglish ? 28 : null,
+                          child: Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Text(
+                              academyUi(k.label),
+                              maxLines: AcademyTranslationService.instance.isEnglish ? 2 : 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: k.badge != null && k.highlight ? Colors.red.shade200 : Colors.white70,
+                                fontSize: 11.5,
+                                fontWeight: k.badge != null && k.highlight ? FontWeight.bold : FontWeight.normal,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -1760,7 +1771,7 @@ class _UserDashboardState extends State<UserDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      group.title,
+                      academyUi(group.title),
                       style: const TextStyle(
                         fontSize: 19,
                         fontWeight: FontWeight.bold,
@@ -1769,7 +1780,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      group.subtitle,
+                      academyUi(group.subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
@@ -1785,7 +1796,7 @@ class _UserDashboardState extends State<UserDashboard> {
                   border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
                 ),
                 child: Text(
-                  '${group.sections.length} أقسام',
+                  academyUi('${group.sections.length} أقسام'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1852,7 +1863,7 @@ class _UserDashboardState extends State<UserDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      section.title,
+                      academyUi(section.title),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -1863,7 +1874,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      section.subtitle,
+                      academyUi(section.subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
@@ -1871,7 +1882,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     const SizedBox(height: 10),
                     Row(
                       children: [
-                        _statusPill(pending ? '${section.pendingCount} ${section.pendingLabel}' : 'نشط',
+                        _statusPill(pending ? '${section.pendingCount} ${academyUi(section.pendingLabel)}' : academyUi('نشط'),
                             pending ? const Color(0xFFEA580C) : const Color(0xFF059669),
                             pending ? const Color(0xFFFFF7ED) : const Color(0xFFECFDF5)),
                         if (section.countLabel != null) ...[
@@ -1884,7 +1895,7 @@ class _UserDashboardState extends State<UserDashboard> {
                               border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
                             ),
                             child: Text(
-                              section.countLabel!,
+                              academyUi(section.countLabel!),
                               style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.bold, color: Color(0xFF8A6D1D)),
                             ),
                           ),
@@ -1947,10 +1958,10 @@ class _UserDashboardState extends State<UserDashboard> {
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
-        children: const [
-          Text('ادخل', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
-          SizedBox(width: 5),
-          Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
+        children: [
+          Text(academyUi('ادخل'), style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 5),
+          const Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
         ],
       ),
     );
@@ -2010,7 +2021,7 @@ class _UserDashboardState extends State<UserDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      section.title,
+                      academyUi(section.title),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -2021,7 +2032,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      '${group.title}  •  الإدارة الكلية للمنصة',
+                      '${academyUi(group.title)}  •  ${academyUi('الإدارة الكلية للمنصة')}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(color: Colors.white70, fontSize: 11.5),
@@ -2551,7 +2562,7 @@ class _UserDashboardState extends State<UserDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          title,
+          academyUi(title),
           style: const TextStyle(
             fontSize: 20,
             fontWeight: FontWeight.bold,
@@ -2560,7 +2571,7 @@ class _UserDashboardState extends State<UserDashboard> {
         ),
         const SizedBox(height: 3),
         Text(
-          subtitle,
+          academyUi(subtitle),
           style: const TextStyle(fontSize: 13, color: Colors.black54),
         ),
       ],
@@ -2802,13 +2813,13 @@ class _StaffDashboardCard extends StatelessWidget {
               child: const Icon(Icons.workspace_premium_rounded, color: Colors.white, size: 30),
             ),
             const SizedBox(width: 16),
-            const Expanded(
+            Expanded(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text('لوحة الموظفين',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
-                SizedBox(height: 4),
-                Text('المهام، الإحصائيات، الرواتب، والصلاحيات الموكلة إليك',
-                    style: TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
+                Text(academyUi('لوحة الموظفين'),
+                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 17)),
+                const SizedBox(height: 4),
+                Text(academyUi('المهام، الإحصائيات، الرواتب، والصلاحيات الموكلة إليك'),
+                    style: const TextStyle(color: Colors.white70, fontSize: 12, height: 1.4)),
               ]),
             ),
             const Icon(Icons.arrow_forward_rounded, color: Colors.white),

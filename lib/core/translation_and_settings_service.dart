@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'academy_ui_strings.dart';
 import 'app_core.dart';
+
+/// Synchronous translation for fixed interface copy (not user-provided content).
+String academyUi(String arabic, [String? english]) =>
+    AcademyTranslationService.instance.tr(arabic, english);
 
 /// Unified service for:
 /// 1. Admin-controlled Multilingual Toggle (`multilingualEnabled`) & active app locale (`ar` / `en`).
@@ -75,44 +80,13 @@ class AcademyTranslationService {
     'تشخيص الأمراض': 'Clinical Diagnosis',
   };
 
-  /// Core UI strings for instant AR <-> EN switching when multilingual is enabled.
-  static const Map<String, String> _uiStrings = {
-    'الرئيسية': 'Home',
-    'الدورات': 'Courses',
-    'الدورات التفاعلية': 'Interactive Courses',
-    'الدبلومات': 'Diplomas',
-    'شهاداتي': 'My Certificates',
-    'الشهادة': 'Certificate',
-    'التحقق من الشهادة': 'Verify Certificate',
-    'الملف الشخصي': 'Profile',
-    'الإعدادات': 'Settings',
-    'لوحة الإدارة': 'Admin Panel',
-    'تسجيل الدخول': 'Sign In',
-    'تسجيل الخروج': 'Sign Out',
-    'بحث': 'Search',
-    'حفظ': 'Save',
-    'حفظ التغييرات': 'Save Changes',
-    'إلغاء': 'Cancel',
-    'تعديل': 'Edit',
-    'حذف': 'Delete',
-    'تحميل PDF': 'Download PDF',
-    'تحميل كصورة (PNG)': 'Download Image (PNG)',
-    'نسخ رقم الشهادة': 'Copy Certificate No.',
-    'نسخ رمز التحقق': 'Copy Verification Code',
-    'نسخ رابط التحقق': 'Copy Verify Link',
-    'مشاركة': 'Share',
-    'بوابة التحقق': 'Verification Portal',
-    'إدارة الشهادات': 'Certificate Management',
-    'تفعيل الترجمة': 'Enable Translation',
-  };
-
   bool get isEnglish => multilingualEnabled.value && locale.value.languageCode == 'en';
 
-  String tr(String ar, [String? en]) {
-    if (!isEnglish) return ar;
-    if (en != null && en.isNotEmpty) return en;
-    return _uiStrings[ar] ?? ar;
-  }
+  String tr(String ar, [String? en]) => translateAcademyUi(
+        ar,
+        english: isEnglish,
+        override: en,
+      );
 
   Future<void> init({bool force = false}) async {
     if (_initialized && !force) return;
@@ -269,6 +243,26 @@ class AcademyTranslationService {
   }
 }
 
+/// Rebuilds a page when either the selected locale or the admin feature switch
+/// changes. This also covers StatefulWidgets under a cached navigator route.
+class AcademyLocaleBuilder extends StatelessWidget {
+  const AcademyLocaleBuilder({super.key, required this.builder});
+
+  final Widget Function(BuildContext context) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    final svc = AcademyTranslationService.instance;
+    return ValueListenableBuilder<bool>(
+      valueListenable: svc.multilingualEnabled,
+      builder: (context, _, __) => ValueListenableBuilder<Locale>(
+        valueListenable: svc.locale,
+        builder: (context, _, __) => builder(context),
+      ),
+    );
+  }
+}
+
 /// Ultra-compact luxury language pill (`EN` / `ع`) that NEVER squeezes the
 /// Academy logo on mobile screens, and ONLY appears when the Admin has enabled
 /// `multilingualEnabled` in Admin settings.
@@ -287,27 +281,35 @@ class AcademyLanguageToggleButton extends StatelessWidget {
           valueListenable: svc.locale,
           builder: (context, loc, __) {
             final isEn = loc.languageCode == 'en';
+            final label = isEn ? 'Switch to Arabic' : 'التبديل إلى الإنجليزية';
             return Padding(
               padding: const EdgeInsets.symmetric(horizontal: 3),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(8),
-                onTap: svc.toggleLocale,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.14),
+              child: Tooltip(
+                message: label,
+                child: Semantics(
+                  button: true,
+                  label: label,
+                  child: InkWell(
                     borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: const Color(0xFFF3D58D).withValues(alpha: 0.7),
-                      width: 1,
-                    ),
-                  ),
-                  child: Text(
-                    isEn ? 'ع' : 'EN',
-                    style: TextStyle(
-                      color: foregroundColor ?? Colors.white,
-                      fontWeight: FontWeight.w900,
-                      fontSize: 11.5,
+                    onTap: svc.toggleLocale,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(
+                          color: const Color(0xFFF3D58D).withValues(alpha: 0.7),
+                          width: 1,
+                        ),
+                      ),
+                      child: Text(
+                        isEn ? 'ع' : 'EN',
+                        style: TextStyle(
+                          color: foregroundColor ?? Colors.white,
+                          fontWeight: FontWeight.w900,
+                          fontSize: 11.5,
+                        ),
+                      ),
                     ),
                   ),
                 ),
