@@ -1595,8 +1595,26 @@ class _InteractiveCourseContentEditorPageState
     }
   }
 
+  String _builtInSummary(String key) {
+    switch (key) {
+      case 'clinical_cases_encyclopedia':
+        return '24 تخصصاً طبياً وتمريضياً • 1,200 حالة سريرية فريدة • 240 سؤال اختبار نهائي';
+      case 'anesthesia_pharmacology_mastery':
+        return '8 وحدات سريرية • محاكي دوائي تفاعلي • 100 سيناريو غرفة عمليات • 20 بطاقة • اختبار نهائي';
+      case 'ecg_mastery':
+        return '7 وحدات سريرية • محاكي مونيتور حي لـ 10 نظم قلبية • حالات طوارئ • بطاقات • اختبار نهائي';
+      case 'antibiotics_mastery':
+        return '8 وحدات موسعة • 16 درساً • 100 حالة اختيار مضاد حيوي • بطاقات • اختبار نهائي';
+      case 'community_pharmacy_mastery':
+        return 'وحدات الصيدلة المجتمعية والأدوية اللاوصفية OTC • حالات صيدلانية • اختبار نهائي';
+      default:
+        return 'دورة تفاعلية مدمجة بالكامل (وحدات منهجية + محاكيات/حالات سريرية + بطاقات + اختبار نهائي رسمي)';
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final builtInKey = (widget.course['built_in_key'] ?? '').toString().trim();
     return Scaffold(
       backgroundColor: LamhahColors.scaffoldBg,
       appBar: AppBar(
@@ -1617,15 +1635,94 @@ class _InteractiveCourseContentEditorPageState
           labelColor: Color(0xFF22D3EE),
           unselectedLabelColor: Colors.white70,
           tabs: [
-            Tab(text: 'الوحدات (${_modules.length})'),
-            Tab(text: 'الحالات (${_cases.length})'),
-            Tab(text: 'البطاقات (${_flashcards.length})'),
-            Tab(text: 'الاختبار (${_exam.length})'),
+            Tab(text: 'الوحدات الإضافية (${_modules.length})'),
+            Tab(text: 'الحالات الإضافية (${_cases.length})'),
+            Tab(text: 'البطاقات الإضافية (${_flashcards.length})'),
+            Tab(text: 'أسئلة إضافية (${_exam.length})'),
           ],
         ),
       ),
-      body: TabBarView(
-        controller: _tabs,
+      body: Column(
+        children: [
+          if (builtInKey.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.fromLTRB(14, 12, 14, 4),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0A1628), Color(0xFF132F4C)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: const Color(0xFF22D3EE).withValues(alpha: 0.45)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.verified_rounded, color: Color(0xFF4ADE80), size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'محتوى مدمج جاهز ونشط 100% ($builtInKey)',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 13.5,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    _builtInSummary(builtInKey),
+                    style: const TextStyle(
+                      color: Color(0xFF99F6E4),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      height: 1.4,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  const Text(
+                    'التبويبات بالأسفل مخصصة لإضافة محتوى إضافي مخصص من قاعدة البيانات فوق المحتوى المدمج.',
+                    style: TextStyle(color: Colors.white70, fontSize: 11.5),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute(
+                          builder: (_) => buildDeferredInteractiveCoursePage({
+                            ...widget.course,
+                            'is_admin_preview': true,
+                          }),
+                        ),
+                      ),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D9488),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 10),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      icon: const Icon(Icons.visibility_rounded, size: 18),
+                      label: const Text(
+                        'معاينة كامل المحتوى المدمج والإجابات الصحيحة',
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabs,
         children: [
           _buildListTab(
             items: _modules,
@@ -1658,6 +1755,9 @@ class _InteractiveCourseContentEditorPageState
             onEdit: (i) => _addOrEditQuestion(isExam: true, editIndex: i),
             titleOf: (m) => '${m['title'] ?? ''}',
             subOf: (m) => '${m['question'] ?? ''}',
+          ),
+        ],
+            ),
           ),
         ],
       ),
