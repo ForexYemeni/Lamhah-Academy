@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'clinical_cases_encyclopedia_data_1.dart';
 import 'clinical_cases_encyclopedia_data_2.dart';
 import 'clinical_cases_encyclopedia_data_3.dart';
@@ -56,8 +58,9 @@ class _ClinicalCasesEncyclopediaPageState
   final Set<String> _revealedLabs = {};
   final Map<String, int> _selectedCaseOption = {};
   final Set<String> _solvedCases = {};
+  final Set<String> _wrongCases = {};
   final Map<String, int> _pageBySpec = {};
-  final Map<String, String> _filterBySpec = {}; // all | unsolved | solved
+  final Map<String, String> _filterBySpec = {}; // all | unsolved | solved | wrong | مبتدئ | متوسط | متقدم
   final Map<String, String> _searchBySpec = {};
 
   // Final exam states
@@ -67,11 +70,46 @@ class _ClinicalCasesEncyclopediaPageState
 
   static const int _casesPerPage = 12;
   static const int _examPerPage = 10;
+  static const String _prefsKey = 'lamhah_clinical_encyclopedia_progress_v1';
 
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: _specialties.length + 1, vsync: this);
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_prefsKey);
+      if (raw == null || raw.isEmpty) return;
+      final map = jsonDecode(raw) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
+        final solved = (map['solved'] as List?)?.map((e) => e.toString()) ?? const [];
+        final wrong = (map['wrong'] as List?)?.map((e) => e.toString()) ?? const [];
+        final selected = (map['selected'] as Map?) ?? const {};
+        _solvedCases.addAll(solved);
+        _wrongCases.addAll(wrong);
+        for (final entry in selected.entries) {
+          final v = int.tryParse(entry.value.toString());
+          if (v != null) _selectedCaseOption[entry.key.toString()] = v;
+        }
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final payload = jsonEncode({
+        'solved': _solvedCases.toList(),
+        'wrong': _wrongCases.toList(),
+        'selected': _selectedCaseOption,
+      });
+      await prefs.setString(_prefsKey, payload);
+    } catch (_) {}
   }
 
   @override
@@ -195,11 +233,16 @@ class _ClinicalCasesEncyclopediaPageState
 
     final filtered = allCases.where((c) {
       final id = c['id'].toString();
+      final level = (c['level'] ?? 'متوسط').toString();
       if (filter == 'solved' && !_solvedCases.contains(id)) return false;
       if (filter == 'unsolved' && _solvedCases.contains(id)) return false;
+      if (filter == 'wrong' && !_wrongCases.contains(id)) return false;
+      if ((filter == 'مبتدئ' || filter == 'متوسط' || filter == 'متقدم') && level != filter) {
+        return false;
+      }
       if (query.isNotEmpty) {
         final hay =
-            '${c['title']} ${c['patient']} ${c['vitals']} ${c['question']}'
+            '${c['title']} ${c['patient']} ${c['vitals']} ${c['labs']} ${c['question']}'
                 .toLowerCase();
         if (!hay.contains(query)) return false;
       }
@@ -208,6 +251,20 @@ class _ClinicalCasesEncyclopediaPageState
 
     final solvedInSpec =
         allCases.where((c) => _solvedCases.contains(c['id'].toString())).length;
+    final wrongInSpec =
+        allCases.where((c) => _wrongCases.contains(c['id'].toString())).length;
+    final attemptedInSpec = allCases
+        .where((c) =>
+            _solvedCases.contains(c['id'].toString()) ||
+            _wrongCases.contains(c['id'].toString()))
+        .length;
+    final cleanFirstTry =
+        allCases.where((c) {
+          final id = c['id'].toString();
+          return _solvedCases.contains(id) && !_wrongCases.contains(id);
+        }).length;
+    final accuracyPct =
+        attemptedInSpec == 0 ? 100 : ((cleanFirstTry * 100) / attemptedInSpec).round();
     final totalPages =
         filtered.isEmpty ? 1 : ((filtered.length - 1) ~/ _casesPerPage) + 1;
     final curPage = (_pageBySpec[key] ?? 0).clamp(0, totalPages - 1);
@@ -291,6 +348,30 @@ class _ClinicalCasesEncyclopediaPageState
                 ],
               ),
               const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'تم حل $solvedInSpec / ${allCases.length} حالة',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    attemptedInSpec == 0
+                        ? 'ابدأ التدريب الآن'
+                        : 'الدقة من أول محاولة: $accuracyPct%',
+                    style: const TextStyle(
+                      color: Color(0xFF99F6E4),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
               ClipRRect(
                 borderRadius: BorderRadius.circular(8),
                 child: LinearProgressIndicator(
@@ -305,69 +386,70 @@ class _ClinicalCasesEncyclopediaPageState
         ),
         const SizedBox(height: 12),
 
-        // Search + Filter Bar
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                onChanged: (v) => setState(() {
-                  _searchBySpec[key] = v;
-                  _pageBySpec[key] = 0;
-                }),
-                decoration: InputDecoration(
-                  hintText: 'ابحث في حالات $label...',
-                  hintStyle: const TextStyle(fontSize: 13),
-                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                  filled: true,
-                  fillColor: Colors.white,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade300),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
-                    borderSide: BorderSide(color: Colors.grey.shade200),
-                  ),
-                ),
-              ),
+        // Search Bar
+        TextField(
+          onChanged: (v) => setState(() {
+            _searchBySpec[key] = v;
+            _pageBySpec[key] = 0;
+          }),
+          decoration: InputDecoration(
+            hintText: 'ابحث بالمرض أو الدواء أو الفحص في $label (مثل DKA، Warfarin)...',
+            hintStyle: const TextStyle(fontSize: 12.5),
+            prefixIcon: Icon(Icons.search_rounded, color: color, size: 20),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade300),
             ),
-            const SizedBox(width: 8),
-            PopupMenuButton<String>(
-              initialValue: filter,
-              onSelected: (v) => setState(() {
-                _filterBySpec[key] = v;
-                _pageBySpec[key] = 0;
-              }),
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'all', child: Text('جميع الحالات')),
-                PopupMenuItem(value: 'unsolved', child: Text('لم تُحل بعد')),
-                PopupMenuItem(value: 'solved', child: Text('المحلولة فقط')),
-              ],
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.grey.shade200),
-                ),
-                child: Row(
-                  children: [
-                    Icon(Icons.filter_list_rounded, size: 18, color: color),
-                    const SizedBox(width: 4),
-                    Text(
-                      filter == 'all'
-                          ? 'الكل'
-                          : filter == 'solved'
-                              ? 'المحلولة'
-                              : 'لم تُحل',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade200),
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+
+        // Smart Filter Chips
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final chip in <(String, String)>[
+                ('all', 'الكل (${allCases.length})'),
+                ('unsolved', 'غير محلولة'),
+                ('wrong', 'أخطأت فيها ($wrongInSpec)'),
+                ('مبتدئ', 'مبتدئ'),
+                ('متوسط', 'متوسط'),
+                ('متقدم', 'متقدم'),
+                ('solved', 'المحلولة ($solvedInSpec)'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(
+                      chip.$2,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: filter == chip.$1 ? Colors.white : _navy,
+                      ),
                     ),
-                  ],
+                    selected: filter == chip.$1,
+                    selectedColor: chip.$1 == 'wrong' ? const Color(0xFFDC2626) : color,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: filter == chip.$1 ? Colors.transparent : Colors.grey.shade300,
+                    ),
+                    onSelected: (_) => setState(() {
+                      _filterBySpec[key] = chip.$1;
+                      _pageBySpec[key] = 0;
+                    }),
+                  ),
                 ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 12),
 
@@ -498,16 +580,8 @@ class _ClinicalCasesEncyclopediaPageState
           ),
           const SizedBox(height: 6),
 
-          // Vitals
-          Text(
-            'العلامات الحيوية: ${c['vitals']}',
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-              color: Color(0xFF991B1B),
-              height: 1.4,
-            ),
-          ),
+          // ICU-style Vitals Monitor
+          _buildVitalsMonitor(c['vitals'].toString()),
           const SizedBox(height: 10),
 
           // Reveal Labs Button or Box
@@ -553,8 +627,13 @@ class _ClinicalCasesEncyclopediaPageState
                 onTap: () {
                   setState(() {
                     _selectedCaseOption[id] = i;
-                    if (i == correct) _solvedCases.add(id);
+                    if (i == correct) {
+                      _solvedCases.add(id);
+                    } else {
+                      _wrongCases.add(id);
+                    }
                   });
+                  _saveProgress();
                 },
                 child: Container(
                   width: double.infinity,
@@ -673,104 +752,216 @@ class _ClinicalCasesEncyclopediaPageState
     );
   }
 
-  ({String label, Color bg, Color fg, Color border}) _evaluateLabStatus(String item) {
-    final lower = item.toLowerCase();
+  Widget _buildVitalsMonitor(String rawVitals) {
+    final parts = rawVitals
+        .split('•')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
 
-    const highStyle = (
-      label: 'زايد ↑',
-      bg: Color(0xFFFEE2E2),
-      fg: Color(0xFFB91C1C),
-      border: Color(0xFFFCA5A5),
-    );
-    const lowStyle = (
-      label: 'ناقص ↓',
-      bg: Color(0xFFDBEAFE),
-      fg: Color(0xFF1D4ED8),
-      border: Color(0xFF93C5FD),
-    );
-    const normalStyle = (
-      label: 'طبيعي ✓',
-      bg: Color(0xFFDCFCE7),
-      fg: Color(0xFF15803D),
-      border: Color(0xFF86EFAC),
-    );
-    const findingStyle = (
-      label: 'نتيجة سريرية',
-      bg: Color(0xFFFEF3C7),
-      fg: Color(0xFFB45309),
-      border: Color(0xFFFCD34D),
-    );
-
-    // Explicit Arabic/English normal markers
-    if (RegExp(r'(طبيعي|سليم|سالب|لا علامات|لا احتشاء|لا انسداد|لا ورم|لا حمى)').hasMatch(item)) {
-      return normalStyle;
+    Color tileAccent(String p) {
+      final lower = p.toLowerCase();
+      final numM = RegExp(r'([0-9]+(?:\.[0-9]+)?)').firstMatch(p);
+      final val = numM != null ? double.tryParse(numM.group(1)!) : null;
+      if (lower.contains('hr') || lower.contains('نبض')) {
+        if (val != null && (val > 100 || val < 60)) return const Color(0xFFF87171);
+        return const Color(0xFF4ADE80);
+      }
+      if (lower.contains('spo2') || lower.contains('أكسج')) {
+        if (val != null && val < 94) return const Color(0xFFF87171);
+        return const Color(0xFF38BDF8);
+      }
+      if (lower.contains('bp') || lower.contains('ضغط')) {
+        final bpM = RegExp(r'(\d+)\s*/\s*(\d+)').firstMatch(p);
+        if (bpM != null) {
+          final sys = int.tryParse(bpM.group(1)!) ?? 120;
+          if (sys < 95 || sys >= 145) return const Color(0xFFF87171);
+        }
+        return const Color(0xFFFBBF24);
+      }
+      if (lower.contains('temp') || lower.contains('حرار')) {
+        if (val != null && (val >= 38.0 || val < 36.0)) return const Color(0xFFF87171);
+        return const Color(0xFFC084FC);
+      }
+      if (lower.contains('rr') || lower.contains('تنفس')) {
+        if (val != null && (val > 22 || val < 10)) return const Color(0xFFF87171);
+        return const Color(0xFF2DD4BF);
+      }
+      return const Color(0xFF94A3B8);
     }
 
-    // Numeric reference ranges: (regex, low, high, isK)
+    IconData tileIcon(String p) {
+      final lower = p.toLowerCase();
+      if (lower.contains('hr') || lower.contains('نبض')) return Icons.favorite_rounded;
+      if (lower.contains('spo2') || lower.contains('أكسج')) return Icons.air_rounded;
+      if (lower.contains('bp') || lower.contains('ضغط')) return Icons.speed_rounded;
+      if (lower.contains('temp') || lower.contains('حرار')) return Icons.thermostat_rounded;
+      if (lower.contains('rr') || lower.contains('تنفس')) return Icons.waves_rounded;
+      return Icons.monitor_heart_rounded;
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0B1220),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF1E293B)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.monitor_heart_rounded, color: Color(0xFF4ADE80), size: 14),
+              SizedBox(width: 5),
+              Text(
+                'شاشة العلامات الحيوية (ICU Monitor)',
+                style: TextStyle(
+                  color: Color(0xFF94A3B8),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              for (final p in parts)
+                Builder(
+                  builder: (_) {
+                    final accent = tileAccent(p);
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: accent.withValues(alpha: 0.45)),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(tileIcon(p), size: 13, color: accent),
+                          const SizedBox(width: 5),
+                          Text(
+                            p,
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  ({String label, String? range, Color bg, Color fg, Color border}) _evaluateLabStatus(String item) {
+    final lower = item.toLowerCase();
+
+    ({String label, String? range, Color bg, Color fg, Color border}) mkHigh([String? r]) => (
+      label: 'زايد ↑',
+      range: r,
+      bg: const Color(0xFFFEE2E2),
+      fg: const Color(0xFFB91C1C),
+      border: const Color(0xFFFCA5A5),
+    );
+    ({String label, String? range, Color bg, Color fg, Color border}) mkLow([String? r]) => (
+      label: 'ناقص ↓',
+      range: r,
+      bg: const Color(0xFFDBEAFE),
+      fg: const Color(0xFF1D4ED8),
+      border: const Color(0xFF93C5FD),
+    );
+    ({String label, String? range, Color bg, Color fg, Color border}) mkNormal([String? r]) => (
+      label: 'طبيعي ✓',
+      range: r,
+      bg: const Color(0xFFDCFCE7),
+      fg: const Color(0xFF15803D),
+      border: const Color(0xFF86EFAC),
+    );
+    ({String label, String? range, Color bg, Color fg, Color border}) mkFinding() => (
+      label: 'نتيجة سريرية',
+      range: null,
+      bg: const Color(0xFFFEF3C7),
+      fg: const Color(0xFFB45309),
+      border: const Color(0xFFFCD34D),
+    );
+
+    if (RegExp(r'(طبيعي|سليم|سالب|لا علامات|لا احتشاء|لا انسداد|لا ورم|لا حمى)').hasMatch(item)) {
+      return mkNormal();
+    }
+
     final numMatch = RegExp(r'([0-9]+(?:\.[0-9]+)?)\s*(k)?', caseSensitive: false);
     double? extractNum(String pattern) {
       final m = RegExp(pattern, caseSensitive: false).firstMatch(item);
       if (m == null) return null;
       final nm = numMatch.firstMatch(m.group(0)!);
       if (nm == null) return null;
-      final val = double.tryParse(nm.group(1)!);
-      if (val == null) return null;
-      return val;
+      return double.tryParse(nm.group(1)!);
     }
 
-    final checks = <(String, double, double)>[
-      (r'\bwbc\b[^0-9]*[0-9]+(?:\.[0-9]+)?k?', 4.0, 11.0),
-      (r'\b(hb|hgb)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 12.0, 16.5),
-      (r'\bplt\b[^0-9]*[0-9]+(?:\.[0-9]+)?k?', 150.0, 400.0),
-      (r'\banc\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 1500.0, 8000.0),
-      (r'\b(cr|creatinine)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.6, 1.2),
-      (r'\bbun\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.0, 20.0),
-      (r'\begfr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 60.0, 140.0),
-      (r'\bna\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 135.0, 145.0),
-      (r'\bk\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 3.5, 5.1),
-      (r'\bcl\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 98.0, 107.0),
-      (r'\bhco3\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 22.0, 26.0),
-      (r'\bca\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 8.5, 10.5),
-      (r'\bmg\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 1.7, 2.4),
-      (r'\bast\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 10.0, 40.0),
-      (r'\balt\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.0, 45.0),
-      (r'\bbilirubin\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.2, 1.2),
-      (r'\bpt\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 11.0, 13.5),
-      (r'\b(aptt|ptt)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 25.0, 35.0),
-      (r'\binr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.8, 1.2),
-      (r'\bfibrinogen\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 200.0, 400.0),
-      (r'\blactate\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.5, 2.0),
-      (r'\bph\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.35, 7.45),
-      (r'\b(paco2|pco2)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 35.0, 45.0),
-      (r'\bpao2\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 80.0, 100.0),
-      (r'\bglucose\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 70.0, 140.0),
-      (r'\bhba1c\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 4.0, 5.7),
-      (r'\bammonia\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 15.0, 45.0),
-      (r'\blithium\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.6, 1.2),
-      (r'\bferritin\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 30.0, 300.0),
-      (r'\besr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 20.0),
-      (r'\bcrp\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 5.0),
-      (r'\bpvr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 100.0),
-      (r'\biop\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 10.0, 21.0),
+    final checks = <(String, double, double, String)>[
+      (r'\bwbc\b[^0-9]*[0-9]+(?:\.[0-9]+)?k?', 4.0, 11.0, '4.0 – 11.0k /µL'),
+      (r'\b(hb|hgb)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 12.0, 16.5, '12.0 – 16.5 g/dL'),
+      (r'\bplt\b[^0-9]*[0-9]+(?:\.[0-9]+)?k?', 150.0, 400.0, '150 – 400k /µL'),
+      (r'\banc\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 1500.0, 8000.0, '1500 – 8000 /µL'),
+      (r'\b(cr|creatinine)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.6, 1.2, '0.6 – 1.2 mg/dL'),
+      (r'\bbun\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.0, 20.0, '7 – 20 mg/dL'),
+      (r'\begfr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 60.0, 140.0, '> 60 mL/min'),
+      (r'\bna\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 135.0, 145.0, '135 – 145 mEq/L'),
+      (r'\bk\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 3.5, 5.1, '3.5 – 5.1 mEq/L'),
+      (r'\bcl\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 98.0, 107.0, '98 – 107 mEq/L'),
+      (r'\bhco3\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 22.0, 26.0, '22 – 26 mEq/L'),
+      (r'\bca\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 8.5, 10.5, '8.5 – 10.5 mg/dL'),
+      (r'\bmg\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 1.7, 2.4, '1.7 – 2.4 mg/dL'),
+      (r'\bast\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 10.0, 40.0, '10 – 40 U/L'),
+      (r'\balt\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.0, 45.0, '7 – 45 U/L'),
+      (r'\bbilirubin\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.2, 1.2, '0.2 – 1.2 mg/dL'),
+      (r'\bpt\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 11.0, 13.5, '11.0 – 13.5 sec'),
+      (r'\b(aptt|ptt)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 25.0, 35.0, '25 – 35 sec'),
+      (r'\binr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.8, 1.2, '0.8 – 1.2'),
+      (r'\bfibrinogen\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 200.0, 400.0, '200 – 400 mg/dL'),
+      (r'\blactate\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.5, 2.0, '0.5 – 2.0 mmol/L'),
+      (r'\bph\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.35, 7.45, '7.35 – 7.45'),
+      (r'\b(paco2|pco2)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 35.0, 45.0, '35 – 45 mmHg'),
+      (r'\bpao2\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 80.0, 100.0, '80 – 100 mmHg'),
+      (r'\bglucose\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 70.0, 140.0, '70 – 140 mg/dL'),
+      (r'\bhba1c\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 4.0, 5.7, '< 5.7%'),
+      (r'\bammonia\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 15.0, 45.0, '15 – 45 µmol/L'),
+      (r'\blithium\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.6, 1.2, '0.6 – 1.2 mEq/L'),
+      (r'\bferritin\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 30.0, 300.0, '30 – 300 ng/mL'),
+      (r'\besr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 20.0, '0 – 20 mm/hr'),
+      (r'\bcrp\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 5.0, '< 5 mg/L'),
+      (r'\bpvr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 100.0, '< 100 mL'),
+      (r'\biop\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 10.0, 21.0, '10 – 21 mmHg'),
     ];
 
-    for (final (pat, low, high) in checks) {
+    for (final (pat, low, high, rangeText) in checks) {
       if (pat.startsWith(r'\bph\b') && lower.contains('urine')) continue;
       final v = extractNum(pat);
       if (v != null) {
-        // Handle WBC written as 15000 vs 15.0k
         final adjusted = (pat.contains('wbc') && v > 100) ? v / 1000.0 : v;
-        if (adjusted < low) return lowStyle;
-        if (adjusted > high) return highStyle;
-        return normalStyle;
+        if (adjusted < low) return mkLow(rangeText);
+        if (adjusted > high) return mkHigh(rangeText);
+        return mkNormal(rangeText);
       }
     }
 
-    // Explicit high/low Arabic/symbol indicators
-    if (RegExp(r'(مرتفع|ارتفاع|زيادة|تطاول|>)').hasMatch(item)) return highStyle;
-    if (RegExp(r'(منخفض|نقص|انخفاض|<|غائب)').hasMatch(item)) return lowStyle;
+    if (RegExp(r'(مرتفع|ارتفاع|زيادة|تطاول|>)').hasMatch(item)) return mkHigh();
+    if (RegExp(r'(منخفض|نقص|انخفاض|<|غائب)').hasMatch(item)) return mkLow();
 
-    return findingStyle;
+    return mkFinding();
   }
 
   Widget _buildLuxuryLabsPanel(String rawLabs) {
@@ -838,14 +1029,31 @@ class _ClinicalCasesEncyclopediaPageState
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          items[i],
-                          style: const TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF0F172A),
-                            height: 1.35,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              items[i],
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF0F172A),
+                                height: 1.35,
+                              ),
+                            ),
+                            if (st.range != null)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: Text(
+                                  'الطبيعي: ${st.range}',
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       const SizedBox(width: 8),
