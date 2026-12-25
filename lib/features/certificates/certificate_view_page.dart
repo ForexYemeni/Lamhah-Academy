@@ -1230,8 +1230,12 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                 style: const TextStyle(color: obsidian, fontSize: 13.5, fontWeight: FontWeight.w900),
                                               ),
                                               const Text(
-                                                'المدرب • Course Instructor',
-                                                style: TextStyle(color: burgundy, fontSize: 10, fontWeight: FontWeight.w800),
+                                                'المسؤول التدريبي',
+                                                style: TextStyle(color: burgundy, fontSize: 10.5, fontWeight: FontWeight.w800, height: 1.15),
+                                              ),
+                                              const Text(
+                                                'Course Instructor',
+                                                style: TextStyle(color: obsidian, fontSize: 9.5, fontWeight: FontWeight.w700, height: 1.15),
                                               ),
                                             ],
                                           ),
@@ -1283,8 +1287,12 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                 style: const TextStyle(color: obsidian, fontSize: 13.5, fontWeight: FontWeight.w900),
                                               ),
                                               const Text(
-                                                'مدير الأكاديمية • Academy Director',
-                                                style: TextStyle(color: burgundy, fontSize: 10, fontWeight: FontWeight.w800),
+                                                'مدير الأكاديمية',
+                                                style: TextStyle(color: burgundy, fontSize: 10.5, fontWeight: FontWeight.w800, height: 1.15),
+                                              ),
+                                              const Text(
+                                                'Academy Director',
+                                                style: TextStyle(color: obsidian, fontSize: 9.5, fontWeight: FontWeight.w700, height: 1.15),
                                               ),
                                             ],
                                           ),
