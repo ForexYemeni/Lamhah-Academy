@@ -531,23 +531,7 @@ class _ClinicalCasesEncyclopediaPageState
               ),
             )
           else ...[
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(11),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
-              ),
-              child: Text(
-                'الفحوصات: ${c['labs']}',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF0F172A),
-                ),
-              ),
-            ),
+            _buildLuxuryLabsPanel(c['labs'].toString()),
             const SizedBox(height: 12),
 
             // Clinical Question
@@ -684,6 +668,208 @@ class _ClinicalCasesEncyclopediaPageState
                 ),
               ),
           ],
+        ],
+      ),
+    );
+  }
+
+  ({String label, Color bg, Color fg, Color border}) _evaluateLabStatus(String item) {
+    final lower = item.toLowerCase();
+
+    const highStyle = (
+      label: 'زايد ↑',
+      bg: Color(0xFFFEE2E2),
+      fg: Color(0xFFB91C1C),
+      border: Color(0xFFFCA5A5),
+    );
+    const lowStyle = (
+      label: 'ناقص ↓',
+      bg: Color(0xFFDBEAFE),
+      fg: Color(0xFF1D4ED8),
+      border: Color(0xFF93C5FD),
+    );
+    const normalStyle = (
+      label: 'طبيعي ✓',
+      bg: Color(0xFFDCFCE7),
+      fg: Color(0xFF15803D),
+      border: Color(0xFF86EFAC),
+    );
+    const findingStyle = (
+      label: 'نتيجة سريرية',
+      bg: Color(0xFFFEF3C7),
+      fg: Color(0xFFB45309),
+      border: Color(0xFFFCD34D),
+    );
+
+    // Explicit Arabic/English normal markers
+    if (RegExp(r'(طبيعي|سليم|سالب|لا علامات|لا احتشاء|لا انسداد|لا ورم|لا حمى)').hasMatch(item)) {
+      return normalStyle;
+    }
+
+    // Numeric reference ranges: (regex, low, high, isK)
+    final numMatch = RegExp(r'([0-9]+(?:\.[0-9]+)?)\s*(k)?', caseSensitive: false);
+    double? extractNum(String pattern) {
+      final m = RegExp(pattern, caseSensitive: false).firstMatch(item);
+      if (m == null) return null;
+      final nm = numMatch.firstMatch(m.group(0)!);
+      if (nm == null) return null;
+      final val = double.tryParse(nm.group(1)!);
+      if (val == null) return null;
+      return val;
+    }
+
+    final checks = <(String, double, double)>[
+      (r'\bwbc\b[^0-9]*[0-9]+(?:\.[0-9]+)?k?', 4.0, 11.0),
+      (r'\b(hb|hgb)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 12.0, 16.5),
+      (r'\bplt\b[^0-9]*[0-9]+(?:\.[0-9]+)?k?', 150.0, 400.0),
+      (r'\banc\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 1500.0, 8000.0),
+      (r'\b(cr|creatinine)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.6, 1.2),
+      (r'\bbun\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.0, 20.0),
+      (r'\begfr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 60.0, 140.0),
+      (r'\bna\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 135.0, 145.0),
+      (r'\bk\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 3.5, 5.1),
+      (r'\bcl\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 98.0, 107.0),
+      (r'\bhco3\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 22.0, 26.0),
+      (r'\bca\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 8.5, 10.5),
+      (r'\bmg\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 1.7, 2.4),
+      (r'\bast\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 10.0, 40.0),
+      (r'\balt\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.0, 45.0),
+      (r'\bbilirubin\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.2, 1.2),
+      (r'\bpt\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 11.0, 13.5),
+      (r'\b(aptt|ptt)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 25.0, 35.0),
+      (r'\binr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.8, 1.2),
+      (r'\bfibrinogen\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 200.0, 400.0),
+      (r'\blactate\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.5, 2.0),
+      (r'\bph\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 7.35, 7.45),
+      (r'\b(paco2|pco2)\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 35.0, 45.0),
+      (r'\bpao2\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 80.0, 100.0),
+      (r'\bglucose\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 70.0, 140.0),
+      (r'\bhba1c\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 4.0, 5.7),
+      (r'\bammonia\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 15.0, 45.0),
+      (r'\blithium\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.6, 1.2),
+      (r'\bferritin\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 30.0, 300.0),
+      (r'\besr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 20.0),
+      (r'\bcrp\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 5.0),
+      (r'\bpvr\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 0.0, 100.0),
+      (r'\biop\b[^0-9]*[0-9]+(?:\.[0-9]+)?', 10.0, 21.0),
+    ];
+
+    for (final (pat, low, high) in checks) {
+      if (pat.startsWith(r'\bph\b') && lower.contains('urine')) continue;
+      final v = extractNum(pat);
+      if (v != null) {
+        // Handle WBC written as 15000 vs 15.0k
+        final adjusted = (pat.contains('wbc') && v > 100) ? v / 1000.0 : v;
+        if (adjusted < low) return lowStyle;
+        if (adjusted > high) return highStyle;
+        return normalStyle;
+      }
+    }
+
+    // Explicit high/low Arabic/symbol indicators
+    if (RegExp(r'(مرتفع|ارتفاع|زيادة|تطاول|>)').hasMatch(item)) return highStyle;
+    if (RegExp(r'(منخفض|نقص|انخفاض|<|غائب)').hasMatch(item)) return lowStyle;
+
+    return findingStyle;
+  }
+
+  Widget _buildLuxuryLabsPanel(String rawLabs) {
+    final items = rawLabs
+        .split('•')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFCBD5E1)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0F172A).withOpacity(0.04),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0F172A), Color(0xFF1E3A5F)],
+              ),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.biotech_rounded, color: Color(0xFF38BDF8), size: 16),
+                SizedBox(width: 6),
+                Text(
+                  'تقرير الفحوصات المخبرية والسريرية',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          for (int i = 0; i < items.length; i++)
+            Builder(
+              builder: (_) {
+                final st = _evaluateLabStatus(items[i]);
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: i.isEven ? Colors.white : const Color(0xFFF8FAFC),
+                    border: i < items.length - 1
+                        ? const Border(
+                            bottom: BorderSide(color: Color(0xFFE2E8F0), width: 0.8),
+                          )
+                        : null,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          items[i],
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w700,
+                            color: Color(0xFF0F172A),
+                            height: 1.35,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: st.bg,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: st.border, width: 0.9),
+                        ),
+                        child: Text(
+                          st.label,
+                          style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                            color: st.fg,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
         ],
       ),
     );
