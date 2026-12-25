@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
 
 // ─── Data ─────────────────────────────────────────────────────────────
 
@@ -78,7 +79,7 @@ class PremiumSectionHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                academyUi(title),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -88,7 +89,7 @@ class PremiumSectionHeader extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                subtitle,
+                academyUi(subtitle),
                 style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.4),
               ),
             ],
@@ -203,7 +204,7 @@ class PremiumKpiStrip extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              k.value,
+                              academyUi(k.value),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -216,7 +217,7 @@ class PremiumKpiStrip extends StatelessWidget {
                             ),
                             const SizedBox(height: 1),
                             Text(
-                              k.label,
+                              academyUi(k.label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -329,7 +330,7 @@ class PremiumGroupShell extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      group.title,
+                      academyUi(group.title),
                       style: const TextStyle(
                         fontSize: 18.5,
                         fontWeight: FontWeight.bold,
@@ -338,7 +339,7 @@ class PremiumGroupShell extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      group.subtitle,
+                      academyUi(group.subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
@@ -354,7 +355,7 @@ class PremiumGroupShell extends StatelessWidget {
                   border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
                 ),
                 child: Text(
-                  '${group.sections.length} أقسام',
+                  academyUi('${group.sections.length} أقسام'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -482,7 +483,7 @@ class PremiumLuxurySquareTile extends StatelessWidget {
                 const SizedBox(height: 8),
                 // Title
                 Text(
-                  section.title,
+                  academyUi(section.title),
                   textAlign: TextAlign.center,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
@@ -503,7 +504,7 @@ class PremiumLuxurySquareTile extends StatelessWidget {
                     border: Border.all(color: badgeColor.withValues(alpha: 0.25)),
                   ),
                   child: Text(
-                    section.countLabel ?? section.statusText,
+                    academyUi(section.countLabel ?? section.statusText),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -592,7 +593,7 @@ class PremiumSectionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      section.title,
+                      academyUi(section.title),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -603,7 +604,7 @@ class PremiumSectionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      section.subtitle,
+                      academyUi(section.subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -616,7 +617,7 @@ class PremiumSectionCard extends StatelessWidget {
                     Row(
                       children: [
                         _statusPill(
-                          section.statusText,
+                          academyUi(section.statusText),
                           pillColor,
                           pillBg,
                         ),
@@ -630,7 +631,7 @@ class PremiumSectionCard extends StatelessWidget {
                               border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
                             ),
                             child: Text(
-                              section.countLabel!,
+                              academyUi(section.countLabel!),
                               style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
@@ -696,12 +697,12 @@ class PremiumSectionCard extends StatelessWidget {
           BoxShadow(color: Color(0x140C274C), blurRadius: 8, offset: Offset(0, 3)),
         ],
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('ادخل', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
-          SizedBox(width: 5),
-          Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
+          Text(academyUi('ادخل'), style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 5),
+          const Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
         ],
       ),
     );

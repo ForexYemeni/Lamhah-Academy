@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
 
 /// Reusable Executive Royal Partnership & Commission Agreement Card/Dialog
 class PartnershipAgreementSheet extends StatelessWidget {
@@ -773,7 +774,7 @@ class ApplicationStatusCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    info.$1,
+                    academyUi(info.$1),
                     style: TextStyle(
                       fontWeight: FontWeight.bold,
                       color: info.$3,
@@ -783,12 +784,12 @@ class ApplicationStatusCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 9),
-            Text(info.$2),
+            Text(academyUi(info.$2)),
             if (note.isNotEmpty) ...[
               const Divider(height: 24),
-              const Text(
-                'ملاحظة الإدارة:',
-                style: TextStyle(fontWeight: FontWeight.bold),
+              Text(
+                academyUi('ملاحظة الإدارة:'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 5),
               Text(note),

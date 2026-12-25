@@ -5,6 +5,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'academy_ui_strings.dart';
+
 // HARDCODED Supabase URL and anon key. These are PUBLIC values — safe to embed
 // in client code. We DO NOT use --dart-define because it produces empty strings
 // in some build environments leading to malformed URLs like "https://:ref.supabase.co".
@@ -399,9 +401,13 @@ class CurrencySelectorAction extends StatelessWidget {
         final cfg = PlatformConfig.instance;
         final active = cfg.activeCurrencies;
         final current = cfg.selectedCurrency;
+        String ui(String value) => translateAcademyUi(
+              value,
+              english: Localizations.maybeLocaleOf(context)?.languageCode == 'en',
+            );
 
         return PopupMenuButton<String>(
-          tooltip: 'تغيير عملة العرض وسعر الصرف',
+          tooltip: ui('تغيير عملة العرض وسعر الصرف'),
           onSelected: cfg.selectCurrency,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
@@ -409,8 +415,8 @@ class CurrencySelectorAction extends StatelessWidget {
           itemBuilder: (context) => active.map((c) {
             final isSel = c.code == current.code;
             final rateNote = c.code == 'USD'
-                ? 'العملة المرجعية'
-                : '1\$ = ${cfg.formatNumberSmart(c.exchangeRate)} ${c.symbol}';
+                ? ui('العملة المرجعية')
+                : '1\$ = ${cfg.formatNumberSmart(c.exchangeRate)} ${ui(c.symbol)}';
             return PopupMenuItem<String>(
               value: c.code,
               child: Row(
@@ -440,7 +446,7 @@ class CurrencySelectorAction extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          '${c.nameAr} (${c.symbol})',
+                          '${ui(c.nameAr)} (${ui(c.symbol)})',
                           style: TextStyle(
                             fontWeight:
                                 isSel ? FontWeight.bold : FontWeight.w600,
