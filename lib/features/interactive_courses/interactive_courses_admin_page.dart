@@ -10,6 +10,13 @@ import 'interactive_exam_widget.dart';
 import 'deferred_course_router.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
+import 'clinical_cases_encyclopedia_data_1.dart';
+import 'clinical_cases_encyclopedia_data_2.dart';
+import 'clinical_cases_encyclopedia_data_3.dart';
+import 'clinical_cases_encyclopedia_data_4.dart';
+import 'clinical_cases_encyclopedia_data_5.dart';
+import 'clinical_cases_encyclopedia_data_6.dart';
+import 'clinical_cases_encyclopedia_exam_data.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -1404,15 +1411,47 @@ class _InteractiveCourseContentEditorPageState
   late List<Map<String, dynamic>> _flashcards;
   late List<Map<String, dynamic>> _exam;
   bool _saving = false;
+  String _editorSearch = '';
+  int _editorPage = 0;
+  static const int _editorPerPage = 30;
 
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
+    _tabs.addListener(() {
+      if (mounted) setState(() => _editorPage = 0);
+    });
     _modules = List<Map<String, dynamic>>.from((widget.course['modules_json'] as List?) ?? []);
     _cases = List<Map<String, dynamic>>.from((widget.course['cases_json'] as List?) ?? []);
     _flashcards = List<Map<String, dynamic>>.from((widget.course['flashcards_json'] as List?) ?? []);
     _exam = List<Map<String, dynamic>>.from((widget.course['exam_json'] as List?) ?? []);
+
+    final builtInKey = (widget.course['built_in_key'] ?? '').toString().trim();
+    if (builtInKey == 'clinical_cases_encyclopedia') {
+      if (_cases.isEmpty) {
+        final parts = [
+          kClinicalCasesEncyclopediaPart1,
+          kClinicalCasesEncyclopediaPart2,
+          kClinicalCasesEncyclopediaPart3,
+          kClinicalCasesEncyclopediaPart4,
+          kClinicalCasesEncyclopediaPart5,
+          kClinicalCasesEncyclopediaPart6,
+        ];
+        for (final part in parts) {
+          for (final entry in part.entries) {
+            for (final c in entry.value) {
+              _cases.add({...c, 'specialty': entry.key});
+            }
+          }
+        }
+      }
+      if (_exam.isEmpty) {
+        _exam = kClinicalCasesEncyclopediaFinalExam
+            .map((q) => Map<String, dynamic>.from(q))
+            .toList();
+      }
+    }
   }
 
   @override
@@ -1772,40 +1811,116 @@ class _InteractiveCourseContentEditorPageState
     required String Function(Map<String, dynamic>) titleOf,
     required String Function(Map<String, dynamic>) subOf,
   }) {
+    final q = _editorSearch.trim().toLowerCase();
+    final indexed = <int>[];
+    for (int i = 0; i < items.length; i++) {
+      if (q.isEmpty) {
+        indexed.add(i);
+      } else {
+        final t = titleOf(items[i]).toLowerCase();
+        final s = subOf(items[i]).toLowerCase();
+        final sp = (items[i]['specialty'] ?? items[i]['id'] ?? '').toString().toLowerCase();
+        if (t.contains(q) || s.contains(q) || sp.contains(q)) {
+          indexed.add(i);
+        }
+      }
+    }
+    final totalPages = (indexed.length / _editorPerPage).ceil().clamp(1, 9999);
+    final safePage = _editorPage.clamp(0, totalPages - 1);
+    final start = safePage * _editorPerPage;
+    final end = (start + _editorPerPage).clamp(0, indexed.length);
+    final pageIndices = indexed.sublist(start, end);
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        ElevatedButton.icon(
-          onPressed: onAdd,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: LamhahColors.navy,
-            foregroundColor: Colors.white,
-            padding: const EdgeInsets.symmetric(vertical: 13),
-          ),
-          icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF22D3EE)),
-          label: Text(addLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: onAdd,
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: LamhahColors.navy,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 13),
+                ),
+                icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF22D3EE)),
+                label: Text(addLabel, style: const TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 12),
-        for (int i = 0; i < items.length; i++)
+        if (items.length > 10) ...[
+          const SizedBox(height: 10),
+          TextField(
+            decoration: InputDecoration(
+              hintText: 'ابحث في ${items.length} عنصر (بالعنوان، النص، أو التخصص)...',
+              prefixIcon: const Icon(Icons.search_rounded),
+              isDense: true,
+              filled: true,
+              fillColor: Colors.white,
+              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+            onChanged: (v) => setState(() {
+              _editorSearch = v;
+              _editorPage = 0;
+            }),
+          ),
+        ],
+        if (indexed.length > _editorPerPage) ...[
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'عرض ${start + 1} - $end من أصل ${indexed.length} عنصر',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+              ),
+              Row(
+                children: [
+                  IconButton(
+                    icon: const Icon(Icons.chevron_right_rounded),
+                    onPressed: safePage > 0 ? () => setState(() => _editorPage = safePage - 1) : null,
+                  ),
+                  Text('${safePage + 1} / $totalPages', style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 12)),
+                  IconButton(
+                    icon: const Icon(Icons.chevron_left_rounded),
+                    onPressed: safePage < totalPages - 1 ? () => setState(() => _editorPage = safePage + 1) : null,
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ],
+        const SizedBox(height: 8),
+        for (final realIdx in pageIndices)
           Card(
             margin: const EdgeInsets.only(bottom: 8),
             child: ListTile(
-              onTap: () => onEdit(i),
-              title: Text(titleOf(items[i]), style: const TextStyle(fontWeight: FontWeight.w800)),
-              subtitle: Text(subOf(items[i]), maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => onEdit(realIdx),
+              leading: CircleAvatar(
+                radius: 16,
+                backgroundColor: LamhahColors.navy.withOpacity(0.1),
+                child: Text(
+                  '${realIdx + 1}',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: LamhahColors.navy),
+                ),
+              ),
+              title: Text(titleOf(items[realIdx]), style: const TextStyle(fontWeight: FontWeight.w800)),
+              subtitle: Text(subOf(items[realIdx]), maxLines: 2, overflow: TextOverflow.ellipsis),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   IconButton(
                     tooltip: 'تعديل',
                     icon: const Icon(Icons.edit_rounded, color: LamhahColors.navy),
-                    onPressed: () => onEdit(i),
+                    onPressed: () => onEdit(realIdx),
                   ),
                   IconButton(
                     tooltip: 'حذف',
                     icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
                     onPressed: () async {
-                      setState(() => items.removeAt(i));
+                      setState(() => items.removeAt(realIdx));
                       await _saveToDb();
                     },
                   ),
