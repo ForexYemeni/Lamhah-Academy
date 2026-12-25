@@ -371,7 +371,6 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       final ok = await webDownloadBytes(
         pngBytes,
         'lamhah-certificate-${d['certificate_number'] ?? widget.code}.png',
-        mimeType: 'image/png',
       );
       if (!ok && mounted) {
         showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
