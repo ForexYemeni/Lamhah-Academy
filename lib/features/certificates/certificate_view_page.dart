@@ -1145,7 +1145,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 // ===== BOTTOM SIGNATURES + SLOGAN + LARGE QR =====
                                 Padding(
-                                  padding: const EdgeInsets.only(bottom: 10, left: 48, right: 2),
+                                  padding: const EdgeInsets.only(bottom: 26, left: 92, right: 6),
                                   child: Row(
                                     crossAxisAlignment: CrossAxisAlignment.end,
                                     children: [
@@ -1165,7 +1165,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                               children: [
                                                 QrImageView(
                                                   data: gen.publicVerifyUrl(verifyCode),
-                                                  size: 72,
+                                                  size: 70,
                                                   backgroundColor: Colors.white,
                                                   eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: obsidian),
                                                   dataModuleStyle: const QrDataModuleStyle(color: obsidian),
@@ -1200,27 +1200,27 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                           ),
                                         ],
                                       ),
-                                      const SizedBox(width: 24),
+                                      const SizedBox(width: 20),
                                       // Right-Center: Course Instructor Signature
                                       Expanded(
                                         child: Padding(
-                                          padding: const EdgeInsets.only(bottom: 10),
+                                          padding: const EdgeInsets.only(bottom: 14),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               if ((_instructorSigUrl ?? '').isNotEmpty)
                                                 SizedBox(
-                                                  height: 44,
-                                                  width: 140,
+                                                  height: 54,
+                                                  width: 165,
                                                   child: Image.network(
                                                     _instructorSigUrl!,
                                                     fit: BoxFit.contain,
-                                                    errorBuilder: (_, __, ___) => const SizedBox(height: 44),
+                                                    errorBuilder: (_, __, ___) => const SizedBox(height: 54),
                                                   ),
                                                 )
                                               else
-                                                const SizedBox(height: 30),
-                                              Container(width: 148, height: 1.5, color: goldDeep),
+                                                const SizedBox(height: 36),
+                                              Container(width: 146, height: 1.5, color: goldDeep),
                                               const SizedBox(height: 4),
                                               Text(
                                                 _instructorName,
@@ -1239,7 +1239,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       ),
                                       // Center Slogan (dead-center under VERIFIED seal)
                                       const Padding(
-                                        padding: EdgeInsets.only(bottom: 18, left: 10, right: 10),
+                                        padding: EdgeInsets.only(bottom: 22, left: 8, right: 8),
                                         child: Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -1254,26 +1254,26 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                           ],
                                         ),
                                       ),
-                                      // Left-Center: Academy Director Signature (safely inside ivory parchment, far from corner curve)
+                                      // Left-Center: Academy Director Signature (100% clear of bottom-left gold/burgundy curve)
                                       Expanded(
                                         child: Padding(
-                                          padding: const EdgeInsets.only(bottom: 10),
+                                          padding: const EdgeInsets.only(bottom: 14),
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               if ((_directorSigUrl ?? '').isNotEmpty)
                                                 SizedBox(
-                                                  height: 44,
-                                                  width: 140,
+                                                  height: 54,
+                                                  width: 165,
                                                   child: Image.network(
                                                     _directorSigUrl!,
                                                     fit: BoxFit.contain,
-                                                    errorBuilder: (_, __, ___) => const SizedBox(height: 44),
+                                                    errorBuilder: (_, __, ___) => const SizedBox(height: 54),
                                                   ),
                                                 )
                                               else
-                                                const SizedBox(height: 30),
-                                              Container(width: 148, height: 1.5, color: goldDeep),
+                                                const SizedBox(height: 36),
+                                              Container(width: 146, height: 1.5, color: goldDeep),
                                               const SizedBox(height: 4),
                                               Text(
                                                 _directorName,
