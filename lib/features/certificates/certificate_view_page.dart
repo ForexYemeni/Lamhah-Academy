@@ -636,6 +636,180 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 fit: BoxFit.fill,
                               ),
                             ),
+                            // ---- DYNAMIC ADMIN-CUSTOMIZED OVERLAYS (apply immediately whenever Admin edits any text) ----
+                            if ((certCfg['country_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['country_ar'] ||
+                                (certCfg['academy_name_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['academy_name_ar'] ||
+                                (certCfg['academy_subtitle_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['academy_subtitle_ar']) ...[
+                              // Right Arabic Header override
+                              Positioned(
+                                right: 48,
+                                top: 28,
+                                width: 295,
+                                height: 74,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Text(certCfg['country_ar'] ?? '', style: const TextStyle(color: burgundy, fontSize: 15, fontWeight: FontWeight.w900)),
+                                        Text(certCfg['academy_name_ar'] ?? '', style: const TextStyle(color: obsidian, fontSize: 21, fontWeight: FontWeight.w900, height: 1.15)),
+                                        Text(certCfg['academy_subtitle_ar'] ?? '', style: const TextStyle(color: goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              // Left English Header override (100% Auto-Translated)
+                              Positioned(
+                                left: 68,
+                                top: 28,
+                                width: 275,
+                                height: 74,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text((certCfg['country_en'] ?? '').toUpperCase(), style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
+                                      Text(certCfg['academy_name_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 18, fontWeight: FontWeight.w900, height: 1.15), textAlign: TextAlign.center),
+                                      Text(certCfg['academy_subtitle_en'] ?? '', style: const TextStyle(color: goldDeep, fontSize: 10.5, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic), textAlign: TextAlign.center),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                            if ((certCfg['cert_title_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['cert_title_ar']) ...[
+                              // Right Arabic Banner Title override
+                              Positioned(
+                                right: 56,
+                                top: 133,
+                                width: 278,
+                                height: 36,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [burgundyDark, burgundy, burgundyDark]),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: Text(certCfg['cert_title_ar'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w900)),
+                                  ),
+                                ),
+                              ),
+                              // Left English Banner Title override (100% Auto-Translated)
+                              Positioned(
+                                left: 56,
+                                top: 133,
+                                width: 278,
+                                height: 36,
+                                child: Container(
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(colors: [burgundyDark, burgundy, burgundyDark]),
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  alignment: Alignment.center,
+                                  child: Text((certCfg['cert_title_en'] ?? '').toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
+                                ),
+                              ),
+                            ],
+                            if ((certCfg['intro_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['intro_ar']) ...[
+                              Positioned(
+                                right: 42,
+                                top: 181,
+                                width: 310,
+                                height: 22,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: Text(certCfg['intro_ar'] ?? '', style: const TextStyle(color: obsidian, fontSize: 13, fontWeight: FontWeight.w800)),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 42,
+                                top: 181,
+                                width: 310,
+                                height: 22,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Text(certCfg['intro_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 12, fontWeight: FontWeight.w700)),
+                                ),
+                              ),
+                            ],
+                            if ((certCfg['completion_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['completion_ar']) ...[
+                              Positioned(
+                                right: 42,
+                                top: 257,
+                                width: 310,
+                                height: 22,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Directionality(
+                                    textDirection: TextDirection.rtl,
+                                    child: Text(certCfg['completion_ar'] ?? '', style: const TextStyle(color: obsidian, fontSize: 12.5, fontWeight: FontWeight.w800)),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 42,
+                                top: 257,
+                                width: 310,
+                                height: 22,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Text(certCfg['completion_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                ),
+                              ),
+                            ],
+                            if ((certCfg['slogan_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['slogan_ar'])
+                              Positioned(
+                                left: 265,
+                                bottom: 92,
+                                width: 312,
+                                height: 42,
+                                child: Container(
+                                  color: const Color(0xFFFBF7EC),
+                                  alignment: Alignment.center,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    children: [
+                                      Text(certCfg['slogan_ar'] ?? '', style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900)),
+                                      Text(certCfg['slogan_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 10, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            if ((certCfg['footer_website'] ?? '') != AcademyTranslationService.defaultCertificateConfig['footer_website'] ||
+                                (certCfg['footer_email'] ?? '') != AcademyTranslationService.defaultCertificateConfig['footer_email'] ||
+                                (certCfg['footer_trust'] ?? '') != AcademyTranslationService.defaultCertificateConfig['footer_trust'])
+                              Positioned(
+                                left: 72,
+                                right: 72,
+                                bottom: 13,
+                                height: 28,
+                                child: Container(
+                                  color: burgundyDark,
+                                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                                  child: Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      Text(certCfg['footer_website'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                                      Text(certCfg['footer_email'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                                      Text(certCfg['footer_trust'] ?? '', style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700)),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             // ---- 100% OFFICIAL LAMHAH ACADEMY CIRCULAR EMBLEM (Top Center) ----
                             Positioned(
                               left: 366,
