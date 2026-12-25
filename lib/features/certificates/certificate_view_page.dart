@@ -41,7 +41,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   bool _adminWorking = false;
   String _directorName = 'إدارة أكاديمية لمحة الطبية';
   String? _directorSigUrl;
-  String _instructorName = 'المدرب المعتمد';
+  String _instructorName = 'أكاديمية لمحة الطبية';
   String? _instructorSigUrl;
 
   @override
