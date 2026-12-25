@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'clinical_cases_encyclopedia_data_1.dart';
 import 'clinical_cases_encyclopedia_data_2.dart';
+import 'clinical_cases_encyclopedia_data_3.dart';
+import 'clinical_cases_encyclopedia_data_4.dart';
+import 'clinical_cases_encyclopedia_data_5.dart';
+import 'clinical_cases_encyclopedia_data_6.dart';
 import 'clinical_cases_encyclopedia_exam_data.dart';
 
 class ClinicalCasesEncyclopediaPage extends StatefulWidget {
@@ -30,6 +34,22 @@ class _ClinicalCasesEncyclopediaPageState
     {'key': 'anesthesia', 'label': 'تخدير', 'icon': Icons.air_rounded, 'color': Color(0xFF0891B2)},
     {'key': 'medications', 'label': 'الأدوية', 'icon': Icons.medication_rounded, 'color': Color(0xFFD97706)},
     {'key': 'surgery', 'label': 'الجراحة', 'icon': Icons.medical_services_rounded, 'color': Color(0xFF059669)},
+    {'key': 'cardiology', 'label': 'القلب والـ ECG', 'icon': Icons.favorite_rounded, 'color': Color(0xFFE11D48)},
+    {'key': 'internal_endocrine', 'label': 'الباطنية والغدد', 'icon': Icons.biotech_rounded, 'color': Color(0xFF4F46E5)},
+    {'key': 'pediatrics', 'label': 'طب الأطفال', 'icon': Icons.escalator_warning_rounded, 'color': Color(0xFF0EA5E9)},
+    {'key': 'infectious_abx', 'label': 'المضادات والعدوى', 'icon': Icons.coronavirus_rounded, 'color': Color(0xFF16A34A)},
+    {'key': 'labs_abg', 'label': 'المختبرات والغازات', 'icon': Icons.science_rounded, 'color': Color(0xFF9333EA)},
+    {'key': 'radiology', 'label': 'الأشعة والتصوير', 'icon': Icons.document_scanner_rounded, 'color': Color(0xFF334155)},
+    {'key': 'neurology', 'label': 'العصبية والسكتة', 'icon': Icons.psychology_rounded, 'color': Color(0xFF6366F1)},
+    {'key': 'pulmonology', 'label': 'الصدرية والتنفس', 'icon': Icons.masks_rounded, 'color': Color(0xFF0F766E)},
+    {'key': 'nephrology', 'label': 'الكلى والغسيل', 'icon': Icons.water_drop_rounded, 'color': Color(0xFF1D4ED8)},
+    {'key': 'orthopedics', 'label': 'العظام والكسور', 'icon': Icons.accessibility_new_rounded, 'color': Color(0xFFB45309)},
+    {'key': 'burns_wounds', 'label': 'الحروق والجروح', 'icon': Icons.local_fire_department_rounded, 'color': Color(0xFFEA580C)},
+    {'key': 'toxicology', 'label': 'السموم والترياق', 'icon': Icons.warning_amber_rounded, 'color': Color(0xFF991B1B)},
+    {'key': 'oncology', 'label': 'الأورام والتلطيفية', 'icon': Icons.health_and_safety_rounded, 'color': Color(0xFFBE185D)},
+    {'key': 'psychiatry', 'label': 'الصحة النفسية', 'icon': Icons.self_improvement_rounded, 'color': Color(0xFF6D28D9)},
+    {'key': 'ent_ophth', 'label': 'الأنف والأذن والعيون', 'icon': Icons.visibility_rounded, 'color': Color(0xFF0369A1)},
+    {'key': 'urology', 'label': 'المسالك البولية', 'icon': Icons.healing_rounded, 'color': Color(0xFF047857)},
   ];
 
   // Case interaction states
@@ -63,6 +83,10 @@ class _ClinicalCasesEncyclopediaPageState
   List<Map<String, dynamic>> _casesFor(String key) {
     return kClinicalCasesEncyclopediaPart1[key] ??
         kClinicalCasesEncyclopediaPart2[key] ??
+        kClinicalCasesEncyclopediaPart3[key] ??
+        kClinicalCasesEncyclopediaPart4[key] ??
+        kClinicalCasesEncyclopediaPart5[key] ??
+        kClinicalCasesEncyclopediaPart6[key] ??
         const [];
   }
 
@@ -104,7 +128,7 @@ class _ClinicalCasesEncyclopediaPageState
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                     ),
                     Text(
-                      'دورة مجانية شاملة • +1,280 حالة سريرية حقيقية',
+                      'دورة مجانية شاملة • +3,840 حالة سريرية في 24 تخصصاً',
                       style: TextStyle(fontSize: 11, color: Colors.white70),
                     ),
                   ],
@@ -657,9 +681,12 @@ class _ClinicalCasesEncyclopediaPageState
     final start = curPage * _examPerPage;
     final end = (start + _examPerPage).clamp(0, questions.length);
     final pageQs = questions.sublist(start, end);
+    final totalQ = questions.length;
+    final passScore = (totalQ * 0.7).ceil();
     final answered = _examAnswers.length;
     final score = _examCorrectCount;
-    final passed = _examSubmitted && score >= 70;
+    final pct = totalQ == 0 ? 0 : ((score / totalQ) * 100).round();
+    final passed = _examSubmitted && score >= passScore;
 
     return ListView(
       padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
@@ -678,27 +705,27 @@ class _ClinicalCasesEncyclopediaPageState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                '🎓 الاختبار النهائي الشامل — 100 سؤال',
-                style: TextStyle(
+              Text(
+                '🎓 الاختبار النهائي الشامل — $totalQ سؤال',
+                style: const TextStyle(
                   color: Colors.white,
                   fontWeight: FontWeight.w900,
                   fontSize: 17,
                 ),
               ),
               const SizedBox(height: 6),
-              const Text(
-                'يغطي جميع التبويبات الثمانية (50 سؤال صح/خطأ + 50 اختيار من متعدد). درجة النجاح والشهادة: 70 / 100.',
-                style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.45),
+              Text(
+                'يغطي جميع التخصصات الـ ${_specialties.length} (120 سؤال صح/خطأ + 120 اختيار من متعدد). درجة النجاح والشهادة: $passScore / $totalQ (70%).',
+                style: const TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.45),
               ),
               const SizedBox(height: 12),
               Row(
                 children: [
-                  _examPill('المُجاب: $answered / 100', Colors.white24),
+                  _examPill('المُجاب: $answered / $totalQ', Colors.white24),
                   const SizedBox(width: 8),
                   if (_examSubmitted)
                     _examPill(
-                      'النتيجة: $score / 100 (${passed ? 'ناجح 🎉' : 'حاول مجدداً'})',
+                      'النتيجة: $score / $totalQ ($pct% ${passed ? 'ناجح 🎉' : 'حاول مجدداً'})',
                       passed ? const Color(0xFF10B981) : const Color(0xFFEF4444),
                     ),
                 ],
@@ -734,7 +761,7 @@ class _ClinicalCasesEncyclopediaPageState
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'الدرجة النهائية: $score / 100 ($score%) — إتقان سريري شامل لجميع التخصصات الثمانية',
+                  'الدرجة النهائية: $score / $totalQ ($pct%) — إتقان سريري شامل لجميع التخصصات الـ 24',
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontWeight: FontWeight.w700,
@@ -870,7 +897,7 @@ class _ClinicalCasesEncyclopediaPageState
               ),
               const Spacer(),
               Text(
-                'سؤال $numIdx / 100',
+                'سؤال $numIdx / ${kClinicalCasesEncyclopediaFinalExam.length}',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
