@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'antibiotics_mastery_data.dart';
+import 'antibiotics_selector_100_cases_data.dart';
 import 'antibiotics_mastery_modules_data.dart';
 import 'interactive_exam_widget.dart';
 import 'structured_lesson_view.dart';
@@ -39,6 +40,7 @@ class _AntibioticsMasteryInteractivePageState
 
   // Mode 0: Antibiotic Selection
   int _selCaseIdx = 0;
+  String _selCategory = 'الكل';
   int? _selPickedDrug;
 
   // Mode 1: Culture & Antibiogram
@@ -845,59 +847,118 @@ class _AntibioticsMasteryInteractivePageState
   }
 
   Widget _buildSimSelection() {
-    final scenarios = [
-      (
-        title: 'مريض CAP منوّم في الجناح (غير ICU)',
-        patient: 'ذكر 60 سنة • الوزن 80 كغم • لا حساسية • CrCl 88 mL/min • BP 124/76 • Temp 38.9°C • WBC 15,800 • تكثف رئوي أيمن',
-        drugs: [
-          ('Ceftriaxone IV + Azithromycin', true, 'اختيار مرجعي ممتاز (IDSA/ATS 2019): يغطي S. pneumoniae واللانمطيات (Mycoplasma/Legionella) دون إفراط في الطيف.'),
-          ('Meropenem + Vancomycin', false, 'غير مناسب: إفراط غير مبرر في الطيف لعدم وجود عوامل خطورة لـ MRSA أو Pseudomonas مما يزيد المقاومة وC. difficile.'),
-          ('Nitrofurantoin PO', false, 'خطأ خطير: Nitrofurantoin يتركز في المثانة فقط ولا يعالج الالتهاب الرئوي إطلاقاً.'),
-        ],
-      ),
-      (
-        title: 'التهاب سحايا بكتيري لمريض عمره 64 سنة',
-        patient: 'ذكر 64 سنة • الوزن 74 كغم • صداع شديد وتيبس رقبة وGCS 12/15 • Temp 39.6°C • لا حساسية',
-        drugs: [
-          ('Dexamethasone + Ceftriaxone (2g q12h) + Vancomycin + Ampicillin', true, 'قرار سريري مثالي (IDSA Meningitis): يغطي S. pneumoniae وN. meningitidis وListeria (لأنه >50 سنة) مع اختراق عالٍ للـ CSF.'),
-          ('Amoxicillin فموي فقط', false, 'خطأ قاتل: التهاب السحايا يتطلب مضادات Bactericidal وريدية عالية الاختراق فوراً.'),
-          ('Daptomycin IV', false, 'غير مناسب: Daptomycin لا يخترق السائل الدماغي الشوكي بفعالية كافية ولا يغطي سالبة الغرام.'),
-        ],
-      ),
+    const categories = [
+      'الكل',
+      'التنفسية',
+      'المسالك البولية',
+      'الجلد والعظام',
+      'الجهاز العصبي',
+      'الإنتان والدم',
+      'البطن والجهاز الهضمي',
+      'النسائية والتوليد',
+      'الأطفال',
+      'المقاومة والترشيد',
+      'المدارية والنوعية',
     ];
-    final sc = scenarios[_selCaseIdx];
+    final filtered = _selCategory == 'الكل'
+        ? kAntibioticsSelector100Cases
+        : kAntibioticsSelector100Cases.where((c) => c['category'] == _selCategory).toList();
+    final safeIdx = _selCaseIdx.clamp(0, filtered.length - 1);
+    final sc = filtered[safeIdx];
+    final drugs = (sc['drugs'] as List).cast<Map<String, dynamic>>();
+    final caseId = sc['id'] as int;
+
     return _simCard(
-      title: '💊 محاكي اختيار المضاد الحيوي',
-      patient: sc.patient,
-      switcher: Row(
-        children: List.generate(scenarios.length, (i) => Padding(
-          padding: const EdgeInsets.only(left: 8),
-          child: OutlinedButton(
-            onPressed: () => setState(() {
-              _selCaseIdx = i;
-              _selPickedDrug = null;
-            }),
-            child: Text('حالة ${i + 1}'),
+      title: '💊 محاكي اختيار المضاد الحيوي (${kAntibioticsSelector100Cases.length} حالة سريرية)',
+      patient: sc['patient'] as String,
+      switcher: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: categories.map((cat) {
+                final active = _selCategory == cat;
+                return Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(cat, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: active ? Colors.white : _navyDark)),
+                    selected: active,
+                    selectedColor: _navyDark,
+                    backgroundColor: const Color(0xFFF1F5F9),
+                    onSelected: (_) => setState(() {
+                      _selCategory = cat;
+                      _selCaseIdx = 0;
+                      _selPickedDrug = null;
+                    }),
+                  ),
+                );
+              }).toList(),
+            ),
           ),
-        )),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              OutlinedButton.icon(
+                onPressed: safeIdx > 0
+                    ? () => setState(() {
+                          _selCaseIdx = safeIdx - 1;
+                          _selPickedDrug = null;
+                        })
+                    : null,
+                icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 14),
+                label: const Text('السابقة'),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFCBD5E1)),
+                  ),
+                  child: Text(
+                    'الحالة ${safeIdx + 1} من ${filtered.length} • ${sc['category']}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5, color: _navyDark),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: _navyDark),
+                onPressed: safeIdx < filtered.length - 1
+                    ? () => setState(() {
+                          _selCaseIdx = safeIdx + 1;
+                          _selPickedDrug = null;
+                        })
+                    : null,
+                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                label: const Text('التالية'),
+              ),
+            ],
+          ),
+        ],
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(sc.title, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _navyDark)),
+          Text('#$caseId — ${sc['title']}', style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _navyDark)),
           const SizedBox(height: 10),
-          ...List.generate(sc.drugs.length, (i) {
-            final d = sc.drugs[i];
+          ...List.generate(drugs.length, (i) {
+            final d = drugs[i];
             final picked = _selPickedDrug == i;
+            final isCorrect = d['is_correct'] == true;
             return _simOptionTile(
-              label: d.$1,
+              label: d['label'] as String,
               picked: picked,
               revealed: _selPickedDrug != null,
-              isCorrect: d.$2,
-              feedback: d.$3,
+              isCorrect: isCorrect,
+              feedback: d['feedback'] as String,
               onTap: () => setState(() {
                 _selPickedDrug = i;
-                if (d.$2) _awardSimPoint('sel_$_selCaseIdx');
+                if (isCorrect) _awardSimPoint('sel_$caseId');
               }),
             );
           }),
