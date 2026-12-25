@@ -1007,8 +1007,125 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     );
   }
 
+  Widget _buildAdminExamPreview() {
+    final qs = widget.exam;
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 32),
+      itemCount: qs.length + 1,
+      itemBuilder: (_, idx) {
+        if (idx == 0) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFF0A1628), Color(0xFFB45309)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
+              ),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.admin_panel_settings_rounded, color: Colors.white, size: 28),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '🛡️ وضع معاينة الإدارة للاختبار النهائي',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'عرض كامل لـ ${qs.length} سؤالاً مع كشف الإجابات الصحيحة 100% للمراجعة الإدارية (بدون مؤقت أو تسجيل محاولة)',
+                        style: const TextStyle(color: Colors.white70, fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final i = idx - 1;
+        final q = qs[i];
+        final qText = (q['question'] ?? q['q'] ?? q['prompt'] ?? q['stem'] ?? q['title'] ?? '').toString().trim();
+        final opts = List<String>.from((q['options'] as List?) ?? const []);
+        final correctIdx = ((q['correct_index'] ?? q['correct'] ?? q['correctIndex'] ?? q['answer'] ?? 0) as num).toInt();
+        final explain = (q['explanation'] ?? q['explain'] ?? '').toString().trim();
+
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: const Color(0xFFE2E8F0)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'س${i + 1}. $qText',
+                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: _navyDark, height: 1.4),
+              ),
+              const SizedBox(height: 10),
+              for (int j = 0; j < opts.length; j++)
+                Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: j == correctIdx ? const Color(0xFFDCFCE7) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: j == correctIdx ? const Color(0xFF10B981) : const Color(0xFFE2E8F0),
+                      width: j == correctIdx ? 1.5 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        j == correctIdx ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                        size: 17,
+                        color: j == correctIdx ? const Color(0xFF059669) : Colors.black38,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          opts[j],
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: j == correctIdx ? FontWeight.w900 : FontWeight.w600,
+                            color: j == correctIdx ? const Color(0xFF065F46) : const Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              if (explain.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '💡 التعليل: $explain',
+                  style: const TextStyle(fontSize: 12, color: Color(0xFF0F766E), fontWeight: FontWeight.w700),
+                ),
+              ],
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    super.build(context);
+    if (widget.course['is_admin_preview'] == true) {
+      return _buildAdminExamPreview();
+    }
     if (_loadingInit) {
       return const Center(
         child: CircularProgressIndicator(color: _navyDark),
