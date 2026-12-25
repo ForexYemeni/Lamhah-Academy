@@ -623,6 +623,28 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 fit: BoxFit.fill,
                               ),
                             ),
+                            // ---- 100% OFFICIAL LAMHAH ACADEMY CIRCULAR EMBLEM (Top Center) ----
+                            Positioned(
+                              left: 366,
+                              top: 9,
+                              width: 110,
+                              height: 110,
+                              child: Container(
+                                padding: const EdgeInsets.all(3),
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    colors: [goldDeep, goldBright, goldDeep],
+                                  ),
+                                ),
+                                child: ClipOval(
+                                  child: Image.asset(
+                                    'assets/images/lamhah_logo.jpg',
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              ),
+                            ),
                             // ---- ENGLISH STUDENT NAME (Left) ----
                             Positioned(
                               left: 38,
