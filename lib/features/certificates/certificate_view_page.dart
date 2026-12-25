@@ -636,180 +636,162 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 fit: BoxFit.fill,
                               ),
                             ),
-                            // ---- DYNAMIC ADMIN-CUSTOMIZED OVERLAYS (apply immediately whenever Admin edits any text) ----
-                            if ((certCfg['country_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['country_ar'] ||
-                                (certCfg['academy_name_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['academy_name_ar'] ||
-                                (certCfg['academy_subtitle_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['academy_subtitle_ar']) ...[
-                              // Right Arabic Header override
-                              Positioned(
-                                right: 48,
-                                top: 28,
-                                width: 295,
-                                height: 74,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Directionality(
-                                    textDirection: TextDirection.rtl,
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
-                                      children: [
-                                        Text(certCfg['country_ar'] ?? '', style: const TextStyle(color: burgundy, fontSize: 15, fontWeight: FontWeight.w900)),
-                                        Text(certCfg['academy_name_ar'] ?? '', style: const TextStyle(color: obsidian, fontSize: 21, fontWeight: FontWeight.w900, height: 1.15)),
-                                        Text(certCfg['academy_subtitle_ar'] ?? '', style: const TextStyle(color: goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800)),
-                                      ],
+                            // ---- TRANSPARENT LIVE HEADER (ARABIC RIGHT + AUTO-EN LEFT) ----
+                            Positioned(
+                              right: 48,
+                              top: 28,
+                              width: 295,
+                              height: 74,
+                              child: Directionality(
+                                textDirection: TextDirection.rtl,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      certCfg['country_ar'] ?? 'الجمهورية اليمنية',
+                                      style: const TextStyle(color: burgundy, fontSize: 15, fontWeight: FontWeight.w900),
+                                    ),
+                                    Text(
+                                      certCfg['academy_name_ar'] ?? 'أكاديمية لمحة الطبية',
+                                      style: const TextStyle(color: obsidian, fontSize: 21, fontWeight: FontWeight.w900, height: 1.15),
+                                    ),
+                                    Text(
+                                      certCfg['academy_subtitle_ar'] ?? 'للتدريب الطبي والاستشارات المتقدمة',
+                                      style: const TextStyle(color: goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              left: 66,
+                              top: 28,
+                              width: 278,
+                              height: 74,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    (certCfg['country_en'] ?? 'REPUBLIC OF YEMEN').toUpperCase(),
+                                    style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8),
+                                  ),
+                                  Text(
+                                    certCfg['academy_name_en'] ?? 'Lamhah Medical Academy',
+                                    style: const TextStyle(color: obsidian, fontSize: 18, fontWeight: FontWeight.w900, height: 1.15),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                  Text(
+                                    certCfg['academy_subtitle_en'] ?? 'Advanced Medical Training & Consultation',
+                                    style: const TextStyle(color: goldDeep, fontSize: 10.5, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
+                            Positioned(
+                              right: 58,
+                              top: 133,
+                              width: 274,
+                              height: 36,
+                              child: Center(
+                                child: Directionality(
+                                  textDirection: TextDirection.rtl,
+                                  child: FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    child: Text(
+                                      certCfg['cert_title_ar'] ?? 'شهادة إتمام برنامج تدريبي',
+                                      style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w900),
                                     ),
                                   ),
                                 ),
                               ),
-                              // Left English Header override (100% Auto-Translated)
-                              Positioned(
-                                left: 68,
-                                top: 28,
-                                width: 275,
-                                height: 74,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text((certCfg['country_en'] ?? '').toUpperCase(), style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8)),
-                                      Text(certCfg['academy_name_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 18, fontWeight: FontWeight.w900, height: 1.15), textAlign: TextAlign.center),
-                                      Text(certCfg['academy_subtitle_en'] ?? '', style: const TextStyle(color: goldDeep, fontSize: 10.5, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic), textAlign: TextAlign.center),
-                                    ],
+                            ),
+                            Positioned(
+                              left: 58,
+                              top: 133,
+                              width: 274,
+                              height: 36,
+                              child: Center(
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    (certCfg['cert_title_en'] ?? 'CERTIFICATE OF EXCELLENCE').toUpperCase(),
+                                    style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
                                   ),
                                 ),
                               ),
-                            ],
-                            if ((certCfg['cert_title_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['cert_title_ar']) ...[
-                              // Right Arabic Banner Title override
-                              Positioned(
-                                right: 56,
-                                top: 133,
-                                width: 278,
-                                height: 36,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(colors: [burgundyDark, burgundy, burgundyDark]),
-                                    borderRadius: BorderRadius.circular(20),
+                            ),
+                            // ---- TRANSPARENT LIVE CENTER SLOGAN (AR + AUTO-EN) ----
+                            Positioned(
+                              left: 265,
+                              bottom: 92,
+                              width: 312,
+                              height: 44,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    certCfg['slogan_ar'] ?? '— معاً .. نحو تعليم طبي متميز —',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900),
                                   ),
-                                  alignment: Alignment.center,
-                                  child: Directionality(
-                                    textDirection: TextDirection.rtl,
-                                    child: Text(certCfg['cert_title_ar'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w900)),
+                                  Text(
+                                    certCfg['slogan_en'] ?? 'Together .. for Excellence in Medical Education',
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(color: obsidian, fontSize: 10, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
                                   ),
+                                ],
+                              ),
+                            ),
+                            // ---- TRANSPARENT LIVE BOTTOM BURGUNDY FOOTER BAR ----
+                            Positioned(
+                              left: 72,
+                              right: 72,
+                              bottom: 13,
+                              height: 28,
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 14),
+                                child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.language_rounded, color: goldBright, size: 13),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          certCfg['footer_website'] ?? 'www.lamhaacademy.web.app',
+                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.email_outlined, color: goldBright, size: 13),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          certCfg['footer_email'] ?? 'info@lamhah-academy.com',
+                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
+                                    ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.verified_user_rounded, color: goldBright, size: 13),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          certCfg['footer_trust'] ?? 'Trusted • Verified • Professional',
+                                          style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ),
                               ),
-                              // Left English Banner Title override (100% Auto-Translated)
-                              Positioned(
-                                left: 56,
-                                top: 133,
-                                width: 278,
-                                height: 36,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    gradient: const LinearGradient(colors: [burgundyDark, burgundy, burgundyDark]),
-                                    borderRadius: BorderRadius.circular(20),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text((certCfg['cert_title_en'] ?? '').toUpperCase(), style: const TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w900, letterSpacing: 0.6)),
-                                ),
-                              ),
-                            ],
-                            if ((certCfg['intro_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['intro_ar']) ...[
-                              Positioned(
-                                right: 42,
-                                top: 181,
-                                width: 310,
-                                height: 22,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Directionality(
-                                    textDirection: TextDirection.rtl,
-                                    child: Text(certCfg['intro_ar'] ?? '', style: const TextStyle(color: obsidian, fontSize: 13, fontWeight: FontWeight.w800)),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                left: 42,
-                                top: 181,
-                                width: 310,
-                                height: 22,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Text(certCfg['intro_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 12, fontWeight: FontWeight.w700)),
-                                ),
-                              ),
-                            ],
-                            if ((certCfg['completion_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['completion_ar']) ...[
-                              Positioned(
-                                right: 42,
-                                top: 257,
-                                width: 310,
-                                height: 22,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Directionality(
-                                    textDirection: TextDirection.rtl,
-                                    child: Text(certCfg['completion_ar'] ?? '', style: const TextStyle(color: obsidian, fontSize: 12.5, fontWeight: FontWeight.w800)),
-                                  ),
-                                ),
-                              ),
-                              Positioned(
-                                left: 42,
-                                top: 257,
-                                width: 310,
-                                height: 22,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Text(certCfg['completion_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                ),
-                              ),
-                            ],
-                            if ((certCfg['slogan_ar'] ?? '') != AcademyTranslationService.defaultCertificateConfig['slogan_ar'])
-                              Positioned(
-                                left: 265,
-                                bottom: 92,
-                                width: 312,
-                                height: 42,
-                                child: Container(
-                                  color: const Color(0xFFFBF7EC),
-                                  alignment: Alignment.center,
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Text(certCfg['slogan_ar'] ?? '', style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900)),
-                                      Text(certCfg['slogan_en'] ?? '', style: const TextStyle(color: obsidian, fontSize: 10, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic)),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            if ((certCfg['footer_website'] ?? '') != AcademyTranslationService.defaultCertificateConfig['footer_website'] ||
-                                (certCfg['footer_email'] ?? '') != AcademyTranslationService.defaultCertificateConfig['footer_email'] ||
-                                (certCfg['footer_trust'] ?? '') != AcademyTranslationService.defaultCertificateConfig['footer_trust'])
-                              Positioned(
-                                left: 72,
-                                right: 72,
-                                bottom: 13,
-                                height: 28,
-                                child: Container(
-                                  color: burgundyDark,
-                                  padding: const EdgeInsets.symmetric(horizontal: 14),
-                                  child: Row(
-                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(certCfg['footer_website'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                                      Text(certCfg['footer_email'] ?? '', style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
-                                      Text(certCfg['footer_trust'] ?? '', style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700)),
-                                    ],
-                                  ),
-                                ),
-                              ),
+                            ),
                             // ---- 100% OFFICIAL LAMHAH ACADEMY CIRCULAR EMBLEM (Top Center) ----
                             Positioned(
                               left: 366,
