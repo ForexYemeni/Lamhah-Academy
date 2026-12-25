@@ -150,14 +150,14 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           'built_in_key': 'clinical_cases_encyclopedia',
           'title': 'موسوعة الحالات السريرية | Clinical Cases Encyclopedia',
           'subtitle':
-              'دورة تفاعلية مجانية شاملة: 8 تخصصات طبية (+1,280 حالة سريرية حقيقية دون تكرار) + اختبار نهائي من 100 سؤال (صح/خطأ ومتعدد)',
+              'دورة تفاعلية مجانية شاملة: 24 تخصصاً طبياً (+3,840 حالة سريرية حقيقية دون تكرار) + اختبار نهائي من 240 سؤالاً (صح/خطأ ومتعدد)',
           'is_published': true,
           'is_paid': false,
           'price_usd': 0,
           'categories': {'name': 'التمريض والعلوم السريرية'},
-          'modules_json': List.generate(8, (i) => {'id': i}),
-          'cases_json': List.generate(1280, (i) => {'id': i}),
-          'exam_json': List.generate(100, (i) => {'id': i}),
+          'modules_json': List.generate(24, (i) => {'id': i}),
+          'cases_json': List.generate(3840, (i) => {'id': i}),
+          'exam_json': List.generate(240, (i) => {'id': i}),
         });
       }
 
