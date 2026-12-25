@@ -1,38 +1,17 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
-import '../../core/perf_cache.dart';
-import '../../core/typography_service.dart';
-import '../payments/student_my_requests_page.dart';
-import '../payments/admin_unified_payments_page.dart';
-import '../admin/admin_gift_access_page.dart';
-import '../admin/admin_education_unified_hub_page.dart';
-import '../admin/course_categories_admin_page.dart';
-import '../admin/royal_luxury_tabbed_hub_page.dart';
-import '../admin/telegram_channels_admin_page.dart';
-import '../courses/courses_hub_page.dart';
-import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
+import '../certificates/admin_certificate_settings_page.dart';
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
-import '../calculators/clinical_calculators_page.dart';
-import '../interactive_courses/ecg_mastery_page.dart';
-import '../interactive_courses/interactive_courses_admin_page.dart';
-import '../career_tracks/career_tracks_pages.dart';
-import '../career_tracks/career_tracks_admin_page.dart';
-import '../simulations/lamhah_simulation_platform_page.dart';
-import '../drugs/drug_guide_page.dart';
-import '../subscriptions/alt_system_page.dart';
-import '../portfolio/medical_portfolio_cv_page.dart';
-import '../subscriptions/feature_subscriptions_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
-    show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AndroidLiteSettingsTab, AuditLogTab, SiteManagementTab;
+    show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AuditLogTab, SiteManagementTab;
 import '../admin/user_management_page.dart' show UserManagementPage;
 import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -77,97 +56,14 @@ class _UserDashboardState extends State<UserDashboard> {
   RealtimeChannel? _profileChannel;
   AppVersionInfo? _updateInfo;
   bool _checkingUpdate = false;
-  AltAccessResult _altAccess = const AltAccessResult(status: 'disabled');
-
-  bool _sectionsGridMode = false;
-  static const String _kSectionsGridModeKey = 'lamhah_home_sections_grid_mode';
-
-  Future<void> _loadSectionsGridMode() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final saved = prefs.getBool(_kSectionsGridModeKey) ?? false;
-      if (mounted && saved != _sectionsGridMode) {
-        setState(() => _sectionsGridMode = saved);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _toggleSectionsGridMode() async {
-    final next = !_sectionsGridMode;
-    setState(() => _sectionsGridMode = next);
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_kSectionsGridModeKey, next);
-    } catch (_) {}
-  }
-
-  FeatureAccessState? _featureAccess;
-
-  Future<void> _checkAltSystem() async {
-    final results = await Future.wait<dynamic>([
-      AltSystemService.checkAccess(),
-      FeatureAccessService.load(),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _altAccess = results[0] as AltAccessResult;
-      _featureAccess = results[1] as FeatureAccessState;
-    });
-  }
-
-  bool _giftDialogShown = false;
-
-  Future<void> _checkPendingAdminGift() async {
-    if (_giftDialogShown) return;
-    final uid = supabase.auth.currentUser?.id;
-    if (uid == null) return;
-    try {
-      final rows = await supabase
-          .from('notifications')
-          .select('id, title, body')
-          .eq('recipient_id', uid)
-          .eq('type', 'admin_gift')
-          .eq('is_read', false)
-          .order('created_at', ascending: false)
-          .limit(1);
-      final list = List<Map<String, dynamic>>.from(rows);
-      if (list.isEmpty || !mounted) return;
-      _giftDialogShown = true;
-      final gift = list.first;
-      await showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (ctx) => StudentGiftFireworksDialog(
-          title: (gift['title'] ?? '🎁 هدية خاصة من إدارة أكاديمية لمحة!').toString(),
-          body: (gift['body'] ?? '').toString(),
-          onClaim: () async {
-            Navigator.pop(ctx);
-            try {
-              await supabase
-                  .from('notifications')
-                  .update({'is_read': true})
-                  .eq('id', gift['id'].toString());
-            } catch (_) {}
-            loadProfile();
-          },
-        ),
-      );
-    } catch (_) {}
-  }
 
   @override
   void initState() {
     super.initState();
-    _loadSectionsGridMode();
     loadProfile();
-    _checkPendingAdminGift();
     _checkForUpdate();
-    _checkAltSystem();
-    // Periodic check every 20 seconds for account status & Alt System trial/lock
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) {
-      _checkAccountStatus();
-      _checkAltSystem();
-    });
+    // Periodic check every 20 seconds for account status (in case admin suspends while user is online)
+    _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) => _checkAccountStatus());
     // Realtime subscription to my own profile for instant logout
     final uid = supabase.auth.currentUser?.id;
     if (uid != null) {
@@ -462,29 +358,6 @@ class _UserDashboardState extends State<UserDashboard> {
     try {
       final user = supabase.auth.currentUser;
       if (user == null) return;
-      LamhahPerfCache.instance.ensureAuthBound(supabase);
-
-      // Instant SWR render from user-scoped cache (0ms on repeat visits)
-      final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
-        'dashboard_bundle',
-        uid: user.id,
-      );
-      if (cached != null && mounted) {
-        setState(() {
-          profile = Map<String, dynamic>.from(cached['profile'] as Map);
-          application = cached['application'] != null
-              ? Map<String, dynamic>.from(cached['application'] as Map)
-              : null;
-          unreadNotifications = (cached['unread'] as int?) ?? 0;
-          announcements = List<Map<String, dynamic>>.from(cached['announcements'] as List? ?? []);
-          stats = Map<String, dynamic>.from(cached['stats'] as Map? ?? {});
-          instructorStats = Map<String, dynamic>.from(cached['instructorStats'] as Map? ?? {});
-          studentStats = Map<String, dynamic>.from(cached['studentStats'] as Map? ?? {});
-          isStaff = (cached['isStaff'] as bool?) ?? false;
-          loading = false;
-          error = null;
-        });
-      }
 
       final result = await supabase
           .from('profiles')
@@ -598,21 +471,6 @@ class _UserDashboardState extends State<UserDashboard> {
         }(),
       ]);
 
-      LamhahPerfCache.instance.set(
-        'dashboard_bundle',
-        {
-          'profile': result,
-          'application': app,
-          'unread': unreadCount,
-          'announcements': annList,
-          'stats': loadedStats,
-          'instructorStats': loadedInstructorStats,
-          'studentStats': loadedStudentStats,
-          'isStaff': staffActive,
-        },
-        uid: user.id,
-      );
-
       if (!mounted) return;
 
       setState(() {
@@ -624,19 +482,15 @@ class _UserDashboardState extends State<UserDashboard> {
         studentStats = loadedStudentStats;
         isStaff = staffActive;
       });
-
-      // #2 Smart Prefetching: silently warm Courses & Library cache in background
-      // so tapping them opens in 0ms without blocking the dashboard.
-      _prefetchCoursesAndLibrary(user.id);
     } on PostgrestException catch (e) {
-      if (mounted && profile == null) {
+      if (mounted) {
         setState(() {
           error = 'تعذر تحميل بيانات الحساب (${e.message}).';
           loading = false;
         });
       }
     } catch (_) {
-      if (mounted && profile == null) {
+      if (mounted) {
         setState(() {
           error = 'تعذر تحميل بيانات الحساب. تحقق من الاتصال والصلاحيات.';
           loading = false;
@@ -645,54 +499,7 @@ class _UserDashboardState extends State<UserDashboard> {
     }
   }
 
-  Future<void> _prefetchCoursesAndLibrary(String uid) async {
-    try {
-      // Only prefetch if not already warm in cache
-      if (LamhahPerfCache.instance.get<Map<String, dynamic>>('courses_catalog_false', uid: uid) == null) {
-        List<dynamic> catRows = [];
-        List<dynamic> cRows = [];
-        final enrolledSet = <String>{};
-        final favSet = <String>{};
-        await Future.wait([
-          () async {
-            catRows = await supabase.from('categories').select('id, name').eq('is_active', true).order('sort_order', ascending: true);
-          }(),
-          () async {
-            cRows = await supabase.from('courses').select('*, categories(name)').eq('status', 'published').order('created_at', ascending: false);
-          }(),
-          () async {
-            final enrollRows = await supabase.from('enrollments').select('course_id').eq('student_id', uid).not('course_id', 'is', null).inFilter('status', ['active', 'completed']);
-            for (final e in (enrollRows as List)) {
-              final cid = e['course_id']?.toString();
-              if (cid != null && cid.isNotEmpty && cid != 'null') enrolledSet.add(cid);
-            }
-          }(),
-          () async {
-            final favRows = await supabase.from('course_favorites').select('course_id').eq('student_id', uid);
-            favSet.addAll((favRows as List).map((e) => e['course_id'].toString()));
-          }(),
-        ]);
-        LamhahPerfCache.instance.set(
-          'courses_catalog_false',
-          {
-            'categories': List<Map<String, dynamic>>.from(catRows),
-            'courses': List<Map<String, dynamic>>.from(cRows),
-            'enrolled': enrolledSet,
-            'favorites': favSet,
-            'instructors': <String, String>{},
-            'avgRatings': <String, double>{},
-            'reviewCounts': <String, int>{},
-            'progress': <String, double>{},
-            'totalLessons': <String, int>{},
-          },
-          uid: uid,
-        );
-      }
-    } catch (_) {}
-  }
-
   Future<void> logout() async {
-    LamhahPerfCache.instance.clearAll();
     await supabase.auth.signOut();
   }
 
@@ -863,92 +670,6 @@ class _UserDashboardState extends State<UserDashboard> {
   Widget build(BuildContext context) {
     if (loading) return pageLoading(label: 'جاري تجهيز بوابتك الأكاديمية...');
 
-    // "النظام الآخر" enforcement (Admins are always bypassed 100%)
-    final roleStr = (profile?['role'] ?? 'student').toString();
-    final isAdminRole = roleStr == 'admin' || roleStr == 'super_admin';
-    if (!isAdminRole) {
-      if (_altAccess.status == 'multi_account_blocked' ||
-          _altAccess.status == 'blocked_device' ||
-          _altAccess.status == 'different_device') {
-        return Scaffold(
-          backgroundColor: LamhahColors.scaffoldBg,
-          body: Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Card(
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(Icons.security_rounded, size: 60, color: Colors.red),
-                      const SizedBox(height: 14),
-                      const Text(
-                        'تنبيه أمني — الوصول مقيد',
-                        style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: LamhahColors.navy),
-                      ),
-                      const SizedBox(height: 10),
-                      Text(
-                        _altAccess.message.isNotEmpty
-                            ? _altAccess.message
-                            : 'لا يمكن الوصول من هذا الجهاز حالياً. يرجى التواصل مع إدارة أكاديمية لمحة.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(height: 1.5),
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton.icon(
-                          onPressed: () => openAdminWhatsAppForAltSystem(
-                            reason: _altAccess.message.isNotEmpty
-                                ? _altAccess.message
-                                : 'الحساب محظور / مقيد بجهاز آخر وأطلب مراجعة الإدارة',
-                          ),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF25D366),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 13),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          ),
-                          icon: const Icon(Icons.chat_rounded),
-                          label: const Text(
-                            'تواصل مع الإدارة عبر واتساب بضغطة واحدة',
-                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      SizedBox(
-                        width: double.infinity,
-                        child: OutlinedButton.icon(
-                          onPressed: () async => await supabase.auth.signOut(),
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: LamhahColors.navy,
-                            side: const BorderSide(color: LamhahColors.navy),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-                          ),
-                          icon: const Icon(Icons.logout_rounded),
-                          label: const Text(
-                            'تسجيل الخروج والعودة لصفحة الدخول',
-                            style: TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      }
-      if (_altAccess.status == 'trial_expired') {
-        return const AltSubscriptionPaywallPage(isBlocking: true);
-      }
-    }
-
     if (error != null || profile == null) {
       return Scaffold(
         body: Center(
@@ -1004,69 +725,49 @@ class _UserDashboardState extends State<UserDashboard> {
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FB),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF0A1D3D),
+        backgroundColor: const Color(0xFF0C274C),
         foregroundColor: Colors.white,
-        actionsIconTheme: const IconThemeData(color: Colors.white, size: 22),
         elevation: 0,
         centerTitle: false,
-        titleSpacing: 12,
         title: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
             Container(
               width: 38,
               height: 38,
               decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [LamhahColors.gold, Color(0xFFD4AF37)],
+                ),
                 borderRadius: BorderRadius.circular(11),
-                border: Border.all(
-                  color: LamhahColors.gold.withValues(alpha: 0.75),
-                  width: 1.3,
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 6,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
               ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: Image.asset(
-                  'assets/images/lamhah_logo.jpg',
-                  fit: BoxFit.cover,
-                ),
+              child: const Icon(
+                Icons.school_rounded,
+                color: Color(0xFF0C274C),
+                size: 22,
               ),
             ),
-            const SizedBox(width: 9),
-            const Flexible(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    'أكاديمية لمحة',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w900,
-                      fontSize: 15.5,
-                      color: Colors.white,
-                    ),
+            const SizedBox(width: 10),
+            const Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'أكاديمية لمحة',
+                  style: TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 17,
+                    color: Colors.white,
                   ),
-                  Text(
-                    'LAMHAH ACADEMY',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 8.5,
-                      letterSpacing: 1.2,
-                      color: LamhahColors.gold,
-                      fontWeight: FontWeight.w700,
-                    ),
+                ),
+                Text(
+                  'LAMHAH ACADEMY',
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    letterSpacing: 1.4,
+                    color: LamhahColors.gold,
+                    fontWeight: FontWeight.w600,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
           ],
         ),
@@ -1131,12 +832,6 @@ class _UserDashboardState extends State<UserDashboard> {
               child: ListView(
                 padding: EdgeInsets.zero,
                 children: [
-                  if (!isAdminRole && _altAccess.status == 'trial_active')
-                    AltTrialCountdownBanner(
-                      trialEndsAt: _altAccess.trialEndsAt,
-                      fallbackMinutes: _altAccess.remainingMinutes,
-                      onExpired: _checkAltSystem,
-                    ),
                   // Royal Executive Hero Header
             Container(
               padding: const EdgeInsets.fromLTRB(20, 18, 20, 28),
@@ -1733,28 +1428,32 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const UserManagementPage(),
           ),
           _AdminSection(
-            id: 'staff_and_roles',
-            title: 'الموظفون والصلاحيات والأدوار',
-            subtitle: 'إدارة الموظفين والتعيينات والرواتب وإنشاء الأدوار وتحديد الصلاحيات في مركز واحد',
+            id: 'staff',
+            title: 'الموظفون',
+            subtitle: 'إدارة الموظفات والموظفين — تعيينات تفعيل الحسابات والرواتب',
             icon: Icons.badge_rounded,
             accent: const Color(0xFF0D9488),
+            embedded: true,
             countLabel: '$staffCount موظف',
-            pageWidget: const RoyalLuxuryTabbedHubPage(
-              title: 'الموظفون والصلاحيات والأدوار',
-              subtitle: 'إدارة فريق العمل والأدوار الوظيفية بصلاحيات دقيقة',
-              tabs: [
-                RoyalHubTab(
-                  label: 'الموظفون',
-                  icon: Icons.badge_rounded,
-                  page: StaffAdminPage(embedded: true, initialTab: 0),
-                ),
-                RoyalHubTab(
-                  label: 'الصلاحيات والأدوار',
-                  icon: Icons.shield_rounded,
-                  page: StaffAdminPage(embedded: true, initialTab: 1),
-                ),
-              ],
-            ),
+            pageWidget: const StaffAdminPage(embedded: true, initialTab: 0),
+          ),
+          _AdminSection(
+            id: 'roles',
+            title: 'الصلاحيات والأدوار',
+            subtitle: 'إنشاء الأدوار وتحديد الصلاحيات لكل دور في منظومة الموظفين',
+            icon: Icons.shield_rounded,
+            accent: const Color(0xFF7C3AED),
+            embedded: true,
+            pageWidget: const StaffAdminPage(embedded: true, initialTab: 1),
+          ),
+          _AdminSection(
+            id: 'certificates_translation',
+            title: 'إدارة الشهادات والترجمة',
+            subtitle: 'تخصيص نصوص الشهادة بالعربية مع ترجمة تلقائية 100% + تفعيل/تعطيل تعدد اللغات',
+            icon: Icons.workspace_premium_rounded,
+            accent: const Color(0xFF6E0D19),
+            embedded: false,
+            pageWidget: const AdminCertificateSettingsPage(),
           ),
           _AdminSection(
             id: 'audit',
@@ -1766,27 +1465,13 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const AuditLogTab(),
           ),
           _AdminSection(
-            id: 'site_and_typography',
-            title: 'هوية وإعدادات الموقع والخطوط',
-            subtitle: 'هوية الموقع والتواصل والصفحات الثابتة + الخطوط العربية (7 خطوط عالمية فاخرة)',
+            id: 'site',
+            title: 'إدارة الموقع',
+            subtitle: 'هوية الموقع والتواصل والصفحات الثابتة',
             icon: Icons.web_rounded,
             accent: const Color(0xFF1D5D9B),
-            pageWidget: const RoyalLuxuryTabbedHubPage(
-              title: 'هوية وإعدادات الموقع والخطوط',
-              subtitle: 'التحكم الكامل بهوية الأكاديمية وخطوطها العربية',
-              tabs: [
-                RoyalHubTab(
-                  label: 'إدارة الموقع',
-                  icon: Icons.web_rounded,
-                  page: SiteManagementTab(includeAnnouncements: false),
-                ),
-                RoyalHubTab(
-                  label: 'الخطوط العربية',
-                  icon: Icons.font_download_rounded,
-                  page: AdminArabicTypographyPage(),
-                ),
-              ],
-            ),
+            embedded: true,
+            pageWidget: const SiteManagementTab(includeAnnouncements: false),
           ),
         ],
       ),
@@ -1799,31 +1484,22 @@ class _UserDashboardState extends State<UserDashboard> {
         deep: const Color(0xFF0C274C),
         sections: [
           _AdminSection(
-            id: 'education_unified_hub',
-            title: 'مركز إدارة المحتوى التعليمي الشامل',
-            subtitle: 'تحكم كلي من الألف إلى الياء: الدورات والدروس • الدورات التفاعلية • المحاكاة السريرية • الدبلومات',
-            icon: Icons.auto_awesome_mosaic_rounded,
+            id: 'courses',
+            title: 'الدورات والدروس والمحتوى واعتمادها',
+            subtitle: 'إنشاء الدورات واعتمادها ومراجعة محتوى المدربين واعتماد النشر — إدارة الوحدات والدروس',
+            icon: Icons.ondemand_video_rounded,
             accent: const Color(0xFF1D4ED8),
             pendingCount: pendingCourses,
             pendingLabel: 'بانتظار النشر',
-            countLabel: '4 أقسام موحدة',
-            pageWidget: const AdminEducationUnifiedHubPage(),
+            pageWidget: const ManageCoursesPage(isAdmin: true),
           ),
           _AdminSection(
-            id: 'career_tracks_admin',
-            title: 'إدارة الدبلومات ومسارات التخصص',
-            subtitle: 'إضافة وتعديل وحذف الدبلومات المعتمدة وتحديد دوراتها وأسعارها وخصوماتها',
-            icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFF0891B2),
-            pageWidget: const CareerTracksAdminPage(),
-          ),
-          _AdminSection(
-            id: 'course_categories_admin',
-            title: 'إدارة أقسام وتخصصات الدورات',
-            subtitle: 'إضافة أو تعديل أو حذف الأقسام الطبية (المختبرات، التمريض، العناية، القبالة...) للدورات العادية والتفاعلية',
+            id: 'categories',
+            title: 'التصنيفات والمجالات',
+            subtitle: 'تنظيم الأقسام والأقسام التخصصية وترتيب عرضها للطلاب',
             icon: Icons.category_rounded,
-            accent: const Color(0xFF7C3AED),
-            pageWidget: const CourseCategoriesAdminPage(),
+            accent: const Color(0xFF0EA5E9),
+            pageWidget: const CategoriesPage(),
           ),
           _AdminSection(
             id: 'applications',
@@ -1848,28 +1524,55 @@ class _UserDashboardState extends State<UserDashboard> {
       _AdminGroup(
         id: 'finance',
         title: 'الإدارة المالية',
-        subtitle: 'المدفوعات، وسائل الدفع، أسعار الصرف، الاتفاقيات، المحافظ، ومنح الهدايا VIP',
+        subtitle: 'المدفوعات ووسائلها، المحافظ والأرصدة، أسعار الصرف، الاتفاقيات',
         icon: Icons.payments_rounded,
         accent: const Color(0xFF059669),
         deep: const Color(0xFF0C274C),
         sections: [
           _AdminSection(
             id: 'payments',
-            title: 'مركز المدفوعات والإدارة المالية الموحّد',
-            subtitle: 'الطلبات (دورات • محاكاة • ذكاء • أدوية)، وسائل الدفع، أسعار الصرف، الاتفاقية والنسب، والمحافظ في صفحة واحدة',
+            title: 'المدفوعات وتفعيل الاشتراكات',
+            subtitle: 'مراجعة إيصالات الحوالات وإدارة طلبات الدفع واعتمادها وتفعيل الاشتراكات',
             icon: Icons.payments_rounded,
             accent: const Color(0xFF059669),
-            pendingCount: pendingPays + pendingPayouts,
-            pendingLabel: 'طلب معلّق',
-            pageWidget: const AdminUnifiedPaymentsHubPage(initialTab: 0),
+            pendingCount: pendingPays,
+            pendingLabel: 'إيصال معلّق',
+            pageWidget: const AdminPaymentsPage(initialTab: 0),
           ),
           _AdminSection(
-            id: 'admin_gifts',
-            title: 'منح الهدايا وفتح الصلاحيات VIP 🎁',
-            subtitle: 'اختر أي طالب وافتح له دورات مدفوعة ومحاكاة وأدوية وذكاء اصطناعي مع بطاقة هدية فاخرة وألعاب نارية',
-            icon: Icons.card_giftcard_rounded,
-            accent: const Color(0xFFC9A227),
-            pageWidget: const AdminGiftAccessPage(),
+            id: 'methods',
+            title: 'وسائل الدفع والحسابات',
+            subtitle: 'إدارة الحسابات البنكية ووسائل الدفع الآمنة المعتمدة على المنصة',
+            icon: Icons.account_balance_rounded,
+            accent: const Color(0xFF0D9488),
+            pageWidget: const AdminPaymentsPage(initialTab: 1),
+          ),
+          _AdminSection(
+            id: 'wallets',
+            title: 'المحافظ والأرصدة',
+            subtitle: 'محافظ أرباح المدربين ومراجعة طلبات السحب وسحوها واعتمادها',
+            icon: Icons.account_balance_wallet_rounded,
+            accent: const Color(0xFFB45309),
+            embedded: true,
+            pendingCount: pendingPayouts,
+            pendingLabel: 'طلب سحب',
+            pageWidget: const AdminWalletsSection(),
+          ),
+          _AdminSection(
+            id: 'rates',
+            title: 'أسعار الصرف والعملات',
+            subtitle: 'التحكم بسعر صرف الدولار مقابل العملات المدعومة وإضافة عملات جديدة',
+            icon: Icons.currency_exchange_rounded,
+            accent: const Color(0xFF0D9488),
+            pageWidget: const AdminPaymentsPage(initialTab: 2),
+          ),
+          _AdminSection(
+            id: 'agreements',
+            title: 'اتفاقيات نسب المدربين',
+            subtitle: 'تحديد نسبة عمولة الأكاديمية وتحرير بنود اتفاقية الشراكة المالية مع المدربين',
+            icon: Icons.handshake_rounded,
+            accent: const Color(0xFFB45309),
+            pageWidget: const AdminPaymentsPage(initialTab: 3),
           ),
         ],
       ),
@@ -1911,67 +1614,22 @@ class _UserDashboardState extends State<UserDashboard> {
         deep: const Color(0xFF0C274C),
         sections: [
           _AdminSection(
-            id: 'medical_packages_and_features',
-            title: 'إدارة الباقات والميزات والوصول الشامل',
-            subtitle: 'تحكم موحد: الميزات والباقات وPDF • الحاسبات الطبية • النظام الآخر (الوصول الشامل)',
-            icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFFB7791F),
-            countLabel: '3 أنظمة موحدة',
-            pageWidget: const RoyalLuxuryTabbedHubPage(
-              title: 'إدارة الباقات والميزات والوصول الشامل',
-              subtitle: 'تحكم كلي بالميزات والباقات والحاسبات والوصول الشامل',
-              tabs: [
-                RoyalHubTab(
-                  label: 'الميزات وPDF',
-                  icon: Icons.workspace_premium_rounded,
-                  page: AdminFeatureControlPage(),
-                ),
-                RoyalHubTab(
-                  label: 'الحاسبات الطبية',
-                  icon: Icons.calculate_rounded,
-                  page: AdminClinicalCalculatorsPage(),
-                ),
-                RoyalHubTab(
-                  label: 'الوصول الشامل',
-                  icon: Icons.shield_rounded,
-                  page: AdminAltSystemPage(),
-                ),
-                RoyalHubTab(
-                  label: 'قوالب الـ CV والملفات المهنية',
-                  icon: Icons.badge_rounded,
-                  page: AdminCvTemplatesAndPortfoliosPage(),
-                ),
-              ],
-            ),
-          ),
-          _AdminSection(
-            id: 'medical_content_unified',
-            title: 'إدارة المحتوى الطبي الشامل',
-            subtitle: 'دليل الأدوية السريري • الحالات الطبية واعتمادها ($medicalCases حالة) • الأطلس الطبي ($atlasOrgans عضواً)',
+            id: 'medical_cases',
+            title: 'الحالات الطبية واعتمادها',
+            subtitle: 'اعتماد ونشر الحالات الطبية اليومية، تعيين حالة اليوم، تثبيت الحالات',
             icon: Icons.medical_services_rounded,
             accent: const Color(0xFF0F766E),
-            countLabel: '3 مراجع طبية',
-            pageWidget: const RoyalLuxuryTabbedHubPage(
-              title: 'إدارة المحتوى الطبي الشامل',
-              subtitle: 'موسوعة الأدوية • الحالات السريرية • الأطلس الطبي',
-              tabs: [
-                RoyalHubTab(
-                  label: 'دليل الأدوية',
-                  icon: Icons.medication_rounded,
-                  page: DrugGuidePage(adminMode: true),
-                ),
-                RoyalHubTab(
-                  label: 'الحالات الطبية',
-                  icon: Icons.medical_services_rounded,
-                  page: MedicalCasesAdminPage(),
-                ),
-                RoyalHubTab(
-                  label: 'الأطلس الطبي',
-                  icon: Icons.personal_injury_rounded,
-                  page: MedicalAtlasPage(),
-                ),
-              ],
-            ),
+            countLabel: '$medicalCases حالة منشورة',
+            pageWidget: const MedicalCasesAdminPage(),
+          ),
+          _AdminSection(
+            id: 'atlas',
+            title: 'الأطلس الطبي',
+            subtitle: 'استعراض ومعاينة أطلس التشريح الكامل والبحث في 42 عضواً',
+            icon: Icons.personal_injury_rounded,
+            accent: const Color(0xFF4F46E5),
+            countLabel: '$atlasOrgans عضواً',
+            pageWidget: const MedicalAtlasPage(),
           ),
         ],
       ),
@@ -2006,19 +1664,11 @@ class _UserDashboardState extends State<UserDashboard> {
       _AdminGroup(
         id: 'systems',
         title: 'الذكاء الاصطناعي والأنظمة',
-        subtitle: 'الذكاء الاصطناعي، سحابة قنوات تيليجرام (100 قناة)، مفاتيح التشغيل والإعدادات العامة',
+        subtitle: 'الذكاء الاصطناعي ومفاتيح التشغيل والإعدادات العامة',
         icon: Icons.smart_toy_rounded,
         accent: const Color(0xFF4F46E5),
         deep: const Color(0xFF0C274C),
         sections: [
-          _AdminSection(
-            id: 'telegram_channels_cloud',
-            title: 'سحابة قنوات وبوتات تيليجرام (100 قناة)',
-            subtitle: 'إضافة حتى 100 قناة وبوت، قفل القنوات القديمة مع حفظ ملفاتها 100%، وحذف نهائي بكلمة المرور',
-            icon: Icons.cloud_sync_rounded,
-            accent: const Color(0xFF0284C7),
-            pageWidget: const TelegramChannelsAdminPage(),
-          ),
           _AdminSection(
             id: 'ai',
             title: 'إدارة الذكاء الاصطناعي',
@@ -2039,15 +1689,6 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const SystemTogglesTab(),
           ),
           _AdminSection(
-            id: 'android_lite',
-            title: 'إعدادات تطبيق Android Lite',
-            subtitle: 'منع تصوير الشاشة، وضع الصيانة، والتحديث الذكي لتطبيق Lite',
-            icon: Icons.phone_android_rounded,
-            accent: const Color(0xFFB8892B),
-            embedded: true,
-            pageWidget: const AndroidLiteSettingsTab(),
-          ),
-          _AdminSection(
             id: 'settings',
             title: 'الإعدادات العامة',
             subtitle: 'الإعدادات العامة للأكاديمية وهويتها المؤسسية والاتصال',
@@ -2061,150 +1702,6 @@ class _UserDashboardState extends State<UserDashboard> {
     ];
   }
 
-  Widget _buildLayoutToggleBanner() {
-    final r = (profile?['role'] ?? 'student').toString().toLowerCase();
-    final canAdminSearch = r == 'admin' || r == 'super_admin' || r == 'owner';
-    return Column(
-      children: [
-        // Luxury Home Global Search Bar (keeps AppBar 100% clean & uncrowded)
-        InkWell(
-          borderRadius: BorderRadius.circular(18),
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => LamhahGlobalSearchPage(isAdmin: canAdminSearch),
-              ),
-            );
-          },
-          child: Container(
-            margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: LamhahColors.gold.withValues(alpha: 0.45),
-                width: 1.2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF0A1D3D).withValues(alpha: 0.06),
-                  blurRadius: 10,
-                  offset: const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF0A1D3D).withValues(alpha: 0.08),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: const Icon(Icons.search_rounded,
-                      color: Color(0xFF0A1D3D), size: 19),
-                ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    canAdminSearch
-                        ? 'ابحث عن مستخدم، مدرب، بريد، رقم، دورة، أو قسم...'
-                        : 'ابحث عن دورة، محاكاة طبية، دواء، أو قسم...',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: Colors.grey.shade600,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                const Icon(Icons.tune_rounded,
-                    color: LamhahColors.gold, size: 18),
-              ],
-            ),
-          ),
-        ),
-        // Layout Mode Switcher Banner
-        Container(
-          margin: const EdgeInsets.only(bottom: 14),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [Color(0xFF0A1D3D), Color(0xFF15386B)],
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: LamhahColors.gold.withValues(alpha: 0.45),
-              width: 1.1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF0A1D3D).withValues(alpha: 0.16),
-                blurRadius: 12,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            children: [
-              const Icon(Icons.auto_awesome_mosaic_rounded,
-                  color: LamhahColors.gold, size: 20),
-              const SizedBox(width: 9),
-              const Expanded(
-                child: Text(
-                  'نمط عرض الأقسام',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 13.5,
-                  ),
-                ),
-              ),
-              InkWell(
-                borderRadius: BorderRadius.circular(12),
-                onTap: _toggleSectionsGridMode,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [LamhahColors.gold, Color(0xFFD4AF37)],
-                    ),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _sectionsGridMode
-                            ? Icons.view_agenda_rounded
-                            : Icons.grid_view_rounded,
-                        size: 16,
-                        color: const Color(0xFF0A1D3D),
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        _sectionsGridMode ? 'عرض قائمة' : 'مربعات فاخرة',
-                        style: const TextStyle(
-                          color: Color(0xFF0A1D3D),
-                          fontWeight: FontWeight.w900,
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildAdminSuite() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -2213,8 +1710,7 @@ class _UserDashboardState extends State<UserDashboard> {
           'منظومة الإدارة الكلية',
           'جميع أقسام الإدارة والاعتماد الأكاديمي في بوابة واحدة — مركّزة وموحّدة',
         ),
-        const SizedBox(height: 12),
-        _buildLayoutToggleBanner(),
+        const SizedBox(height: 16),
         for (final group in _adminGroups()) ...[
           _buildAdminGroup(group),
           const SizedBox(height: 18),
@@ -2298,158 +1794,11 @@ class _UserDashboardState extends State<UserDashboard> {
             ],
           ),
           const SizedBox(height: 14),
-          if (_sectionsGridMode)
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final w = constraints.maxWidth;
-                final cols = w >= 980 ? 4 : (w >= 620 ? 3 : 2);
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  itemCount: group.sections.length,
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: cols,
-                    crossAxisSpacing: 12,
-                    mainAxisSpacing: 12,
-                    childAspectRatio: w >= 620 ? 1.02 : 0.94,
-                  ),
-                  itemBuilder: (_, idx) =>
-                      _buildAdminLuxurySquareTile(group.sections[idx]),
-                );
-              },
-            )
-          else
-            for (final section in group.sections) ...[
-              _buildAdminCard(section),
-              if (section != group.sections.last) const SizedBox(height: 12),
-            ],
+          for (final section in group.sections) ...[
+            _buildAdminCard(section),
+            if (section != group.sections.last) const SizedBox(height: 12),
+          ],
         ],
-      ),
-    );
-  }
-
-  Widget _buildAdminLuxurySquareTile(_AdminSection section) {
-    final pending = section.pendingCount > 0;
-    final badgeColor = pending ? const Color(0xFFD97706) : section.accent;
-    return Container(
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Colors.white, Color(0xFFF8FAFE)],
-          begin: Alignment.topRight,
-          end: Alignment.bottomLeft,
-        ),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(
-          color: pending
-              ? const Color(0xFFD97706).withValues(alpha: 0.5)
-              : LamhahColors.gold.withValues(alpha: 0.35),
-          width: pending ? 1.5 : 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF0C274C).withValues(alpha: 0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        borderRadius: BorderRadius.circular(22),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(22),
-          onTap: () => _openAdminSection(section),
-          child: Padding(
-            padding: const EdgeInsets.all(13),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 54,
-                      height: 54,
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [section.accent, const Color(0xFF0C274C)],
-                          begin: Alignment.topRight,
-                          end: Alignment.bottomLeft,
-                        ),
-                        borderRadius: BorderRadius.circular(18),
-                        boxShadow: [
-                          BoxShadow(
-                            color: section.accent.withValues(alpha: 0.32),
-                            blurRadius: 10,
-                            offset: const Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Icon(section.icon, color: Colors.white, size: 26),
-                    ),
-                    if (pending)
-                      Positioned(
-                        top: -5,
-                        left: -5,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFDC2626),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: Colors.white, width: 1.5),
-                          ),
-                          child: Text(
-                            '${section.pendingCount}',
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  section.title,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFF0C274C),
-                    height: 1.25,
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.11),
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: badgeColor.withValues(alpha: 0.25)),
-                  ),
-                  child: Text(
-                    pending
-                        ? '${section.pendingCount} ${section.pendingLabel ?? 'معلّق'}'
-                        : 'نشط',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: badgeColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -2753,8 +2102,8 @@ class _UserDashboardState extends State<UserDashboard> {
         sections: [
           PremiumSectionData(
             id: 'my_courses',
-            title: 'استوديو دوراتي ودروسي ومحتواي',
-            subtitle: 'إدارة الدورات والوحدات والدروس ورفع الفيديو والملفات والاختبارات من مكان واحد',
+            title: 'دوراتي التدريبية',
+            subtitle: 'إدارة جميع دوراتك — نشر ومراجعة واعتماد وحذف',
             icon: Icons.video_library_rounded,
             accent: const Color(0xFF1D4ED8),
             countLabel: '$totalCourses دورة • $published منشور',
@@ -2772,6 +2121,42 @@ class _UserDashboardState extends State<UserDashboard> {
             onTap: () => _openNewCourseForInstructor(),
           ),
           PremiumSectionData(
+            id: 'curriculum',
+            title: 'إدارة الوحدات والدروس',
+            subtitle: 'تنظيم الوحدات والدروس داخل كل دورة ورفع المحتوى',
+            icon: Icons.menu_open_rounded,
+            accent: const Color(0xFF7C3AED),
+            countLabel: 'محتوى تدريبي',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+          PremiumSectionData(
+            id: 'lesson_content',
+            title: 'رفع المحتوى',
+            subtitle: 'رفع الفيديو والصوت والملفات والصور وملفات PDF لدروسك',
+            icon: Icons.cloud_upload_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: 'فيديو • صوت • PDF • صور',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+          PremiumSectionData(
+            id: 'quizzes',
+            title: 'الاختبارات والتقييمات',
+            subtitle: 'إنشاء اختبارات لكل دورة ومتابعة نتائجها وسجلاتها',
+            icon: Icons.quiz_rounded,
+            accent: const Color(0xFF4F46E5),
+            countLabel: 'تقييم',
+            onTap: () => _openAndRefreshSync(const ManageCoursesPage(isAdmin: false)),
+          ),
+          PremiumSectionData(
+            id: 'progress',
+            title: 'متابعة تقدم طلابي',
+            subtitle: 'قائمة الطلاب المشتركين واشتراكاتهم والتقدّم في دوراتك',
+            icon: Icons.trending_up_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$totalStudents طالب مشترك',
+            onTap: () => _openAndRefreshSync(const InstructorStudentsPage()),
+          ),
+          PremiumSectionData(
             id: 'certificates',
             title: 'شهادات دوراتي',
             subtitle: 'الشهادات تُصدر تلقائياً لطلاب دوراتك عند إكمال الدورة — راجع دوراتك من هنا',
@@ -2785,19 +2170,37 @@ class _UserDashboardState extends State<UserDashboard> {
       PremiumGroupData(
         id: 'financial',
         title: 'الإدارة المالية والدفع',
-        subtitle: 'المحفظة والأرباح وسجلات المعاملات وطلبات السحب ونسبة الاتفاقية',
+        subtitle: 'المحفظة والأرباح وسجلات المعاملات ونسبة الاتفاقية',
         icon: Icons.account_balance_wallet_rounded,
         accent: const Color(0xFFD97706),
         deep: const Color(0xFFB45309),
         sections: [
           PremiumSectionData(
             id: 'wallet',
-            title: 'محفظة المدرب وأرباحي وطلبات السحب',
-            subtitle: 'الرصيد المتاح والمعلّق، سجل المعاملات، وطلبات سحب الأرباح في صفحة واحدة',
+            title: 'محفظة المدرب',
+            subtitle: 'الرصيد المتاح والمعلّق وتفاصيل كل عملية مالية',
             icon: Icons.account_balance_wallet_rounded,
             accent: const Color(0xFFD97706),
-            countLabel: '${cfg.formatPriceUsd(available)} متاح • $salesCount معاملة',
-            statusText: pendingPayouts > 0 ? '$pendingPayouts سحب معلّق' : 'نشط',
+            countLabel: '${cfg.formatPriceUsd(available)} متاح • ${cfg.formatPriceUsd(pendingBalance)} معلّق',
+            onTap: () => _openAndRefreshSync(const InstructorWalletPage()),
+          ),
+          PremiumSectionData(
+            id: 'transactions',
+            title: 'سجل المعاملات',
+            subtitle: 'جميع الحسابات والإيداعات وترتيب القيمة الزمنية',
+            icon: Icons.receipt_long_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$salesCount معاملة • ${cfg.formatPriceUsd(totalEarned)}',
+            onTap: () => _openAndRefreshSync(const InstructorWalletPage()),
+          ),
+          PremiumSectionData(
+            id: 'payouts',
+            title: 'طلبات السحب',
+            subtitle: 'طلبات سحب أرباحك الحالية وحالات اعتمادها من الإدارة',
+            icon: Icons.payments_rounded,
+            accent: const Color(0xFFEA580C),
+            countLabel: '$pendingPayouts طلب',
+            statusText: pendingPayouts > 0 ? '$pendingPayouts بانتظار الاعتماد' : 'نشط',
             highlightColor: pendingPayouts > 0 ? const Color(0xFFEA580C) : null,
             onTap: () => _openAndRefreshSync(const InstructorWalletPage()),
           ),
@@ -2861,7 +2264,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.rate_review_rounded,
             accent: const Color(0xFFB45309),
             countLabel: avgRating > 0 ? '★ ${avgRating.toStringAsFixed(1)} من $ratingCount تقييم' : null,
-            onTap: () => _openAndRefreshSync(const CoursesHubPage()),
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
           ),
           if (PlatformConfig.instance.isSystemEnabled('ai_enabled'))
             PremiumSectionData(
@@ -2884,12 +2287,10 @@ class _UserDashboardState extends State<UserDashboard> {
           subtitle: 'أنشئ دوراتك وأدر دروسك وأرباحك ومتابعة طلابك — كل شيء من بوابة واحدة',
           badge: pending > 0 ? pending : null,
         ),
-        const SizedBox(height: 12),
-        _buildLayoutToggleBanner(),
+        const SizedBox(height: 16),
         for (final group in sections) ...[
           PremiumGroupShell(
             group: group,
-            gridMode: _sectionsGridMode,
             onSectionTap: (section) => section.onTap(),
           ),
           if (group != sections.last) const SizedBox(height: 18),
@@ -2917,37 +2318,55 @@ class _UserDashboardState extends State<UserDashboard> {
       PremiumGroupData(
         id: 'learning_library',
         title: 'مكتبتي التعليمية',
-        subtitle: 'تصفّح الدورات العادية والتفاعلية والمحاكاة ومتابعة تعلمك من آخر نقطة',
+        subtitle: 'دوراتي، الدروس، متابعة التقدم، والمواد المجانية والمدفوعة',
         icon: Icons.local_library_rounded,
         accent: const Color(0xFF1D4ED8),
         deep: const Color(0xFF0C274C),
         sections: [
           PremiumSectionData(
             id: 'catalog',
-            title: 'تصفّح الدورات (العادية • التفاعلية • المحاكاة)',
-            subtitle: 'استكشف جميع الدورات المجانية والاحترافية والتفاعلية والمحاكاة السريرية في بوابة واحدة',
+            title: 'تصفّح الدورات التدريبية',
+            subtitle: 'استكشف أحدث الدورات المجانية والاحترافية في جميع المجالات',
             icon: Icons.auto_stories_rounded,
             accent: const Color(0xFF1D4ED8),
             countLabel: '$enrolled دورة مسجّلة',
-            onTap: () => _openAndRefreshSync(const CoursesHubPage()),
-          ),
-          PremiumSectionData(
-            id: 'career_tracks_diplomas',
-            title: '🎓 مسارات التخصص والدبلومات المعتمدة',
-            subtitle: 'دبلوم الطوارئ • الصيدلة السريرية • التمريض • الأمومة — باقات بخصم 35% وشهادة دبلوم مجمّعة',
-            icon: Icons.workspace_premium_rounded,
-            accent: const Color(0xFF0891B2),
-            countLabel: '4 دبلومات معتمدة',
-            onTap: () => _openAndRefreshSync(const CareerTracksCatalogPage()),
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
           ),
           PremiumSectionData(
             id: 'my_library',
-            title: 'متابعة التعلم من آخر نقطة ومراجعي',
-            subtitle: 'واصل دروسك ووحداتك ومرفقات الـ PDF والفيديو من حيث توقفت',
+            title: 'متابعة التعلم من آخر نقطة',
+            subtitle: 'واصل مسارك من حيث توقفت — الدروس والتكملة بعد التوقف',
             icon: Icons.play_circle_fill_rounded,
             accent: const Color(0xFF059669),
-            countLabel: '$progressPct% • $completedLessons درساً',
+            countLabel: '$progressPct% من التعلم',
             onTap: () => _openAndRefreshSync(const CoursesCatalogPage(myLibraryOnly: true)),
+          ),
+          PremiumSectionData(
+            id: 'lessons',
+            title: 'الدروس والوحدات',
+            subtitle: 'شاهد دروس الفيديو والصوت والملفات داخل دوراتك المسجّلة',
+            icon: Icons.video_library_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$completedLessons درساً مكتملاً',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage(myLibraryOnly: true)),
+          ),
+          PremiumSectionData(
+            id: 'files',
+            title: 'الفيديوهات والمراجع',
+            subtitle: 'مداخلة ملفات الـ PDF والصور والصوت داخل كل درس',
+            icon: Icons.folder_shared_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: 'محتوى متعدّد الوسائط',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage(myLibraryOnly: true)),
+          ),
+          PremiumSectionData(
+            id: 'free_paid',
+            title: 'المواد المجانية والمدفوعة',
+            subtitle: 'دوراتك المجانية والاحترافية المدفوعة في بوابة واحدة',
+            icon: Icons.card_giftcard_rounded,
+            accent: const Color(0xFFB45309),
+            countLabel: '$enrolled دورة',
+            onTap: () => _openAndRefreshSync(const CoursesCatalogPage()),
           ),
           if (application == null ||
               application!['status'] == 'rejected' ||
@@ -2967,81 +2386,73 @@ class _UserDashboardState extends State<UserDashboard> {
       PremiumGroupData(
         id: 'assessments',
         title: 'الاختبارات والتقييم',
-        subtitle: 'الاختبارات المتاحة وسجل المحاولات وإحصائيات التعلم في مركز واحد',
+        subtitle: 'الاختبارات المتاحة ونتائجك وسجل المحاولات',
         icon: Icons.quiz_rounded,
         accent: const Color(0xFF7C3AED),
         deep: const Color(0xFF4F46E5),
         sections: [
           PremiumSectionData(
-            id: 'assessments_unified',
-            title: 'مركز الاختبارات والنتائج وإحصائياتي',
-            subtitle: 'خُض الاختبارات المتاحة وتابع سجل محاولاتك وإحصائيات تقدمك في واجهة ملكية واحدة',
+            id: 'available',
+            title: 'الاختبارات المتاحة',
+            subtitle: 'خُض الاختبارات التفاعلية في دوراتك وتعرّف على نتيجتك الفورية',
             icon: Icons.quiz_rounded,
             accent: const Color(0xFF7C3AED),
-            countLabel: '$passed ناجح • $progressPct% تقدم',
-            onTap: () => _openAndRefreshSync(
-              const RoyalLuxuryTabbedHubPage(
-                title: 'مركز الاختبارات والنتائج وإحصائياتي',
-                subtitle: 'الاختبارات المتاحة • سجل المحاولات • إحصائيات التعلم',
-                tabs: [
-                  RoyalHubTab(
-                    label: 'الاختبارات والمحاولات',
-                    icon: Icons.quiz_rounded,
-                    page: StudentQuizzesHubPage(),
-                  ),
-                  RoyalHubTab(
-                    label: 'إحصائيات التعلم',
-                    icon: Icons.insights_rounded,
-                    page: LearningStatsPage(),
-                  ),
-                ],
-              ),
-            ),
+            countLabel: '$passed اجتازت',
+            onTap: () => _openAndRefreshSync(const StudentQuizzesHubPage()),
+          ),
+          PremiumSectionData(
+            id: 'attempts',
+            title: 'سجل المحاولات والنتائج',
+            subtitle: 'جميع المحاولات والدرجات والملفات والتوقيتات مرتبة زمنياً',
+            icon: Icons.history_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: '$attempts محاولة / $passed ناجح',
+            onTap: () => _openAndRefreshSync(const StudentQuizzesHubPage()),
+          ),
+          PremiumSectionData(
+            id: 'stats',
+            title: 'إحصائيات التعلم',
+            subtitle: 'تقدمك في الدورات ونتائج الاختبارات والدروس التي تحتاج مراجعة',
+            icon: Icons.insights_rounded,
+            accent: const Color(0xFF0891B2),
+            countLabel: '$progressPct% تقدم',
+            onTap: () => _openAndRefreshSync(const LearningStatsPage()),
           ),
         ],
       ),
       PremiumGroupData(
         id: 'certificates',
-        title: 'الشهادات والإنجازات والمدفوعات',
-        subtitle: 'شهاداتك الملكية والتحقق من الشهادات ومتابعة طلباتك ومدفوعاتك',
+        title: 'الشهادات والإنجازات',
+        subtitle: 'شهادات إتمام الدورات ورموز التحقق الرسمية',
         icon: Icons.workspace_premium_rounded,
         accent: const Color(0xFFD97706),
         deep: const Color(0xFFB45309),
         sections: [
           PremiumSectionData(
-            id: 'my_certs_unified',
-            title: 'شهاداتي الملكية والتحقق',
-            subtitle: 'عرض جميع شهاداتك وإنجازاتك والتحقق الرسمي من رموز الشهادات في مكان واحد',
+            id: 'my_certs',
+            title: 'شهاداتي',
+            subtitle: 'عرض جميع الشهادات التي أُصدرت لك بانتظار إدخال رمز التحقق',
             icon: Icons.workspace_premium_rounded,
             accent: const Color(0xFFD97706),
-            countLabel: '$certs شهادة • $completed مكتملة',
-            onTap: () => _openAndRefreshSync(
-              const RoyalLuxuryTabbedHubPage(
-                title: 'شهاداتي الملكية والتحقق',
-                subtitle: 'شهادات الإتمام الرسمية • التحقق من رمز الشهادة',
-                tabs: [
-                  RoyalHubTab(
-                    label: 'شهاداتي',
-                    icon: Icons.workspace_premium_rounded,
-                    page: StudentCertificatesPage(),
-                  ),
-                  RoyalHubTab(
-                    label: 'التحقق من شهادة',
-                    icon: Icons.verified_rounded,
-                    page: VerifyCertificatePage(),
-                  ),
-                ],
-              ),
-            ),
+            countLabel: '$certs شهادة',
+            onTap: () => _openAndRefreshSync(const StudentCertificatesPage()),
           ),
           PremiumSectionData(
-            id: 'student_my_requests',
-            title: 'طلباتي ومدفوعاتي',
-            subtitle: 'متابعة جميع طلبات الدورات، المحاكاة الطبية، الباقات الشاملة، الذكاء الاصطناعي، وحالة مدفوعاتك',
-            icon: Icons.receipt_long_rounded,
-            accent: const Color(0xFF123B70),
-            countLabel: 'متابعة فورية',
-            onTap: () => _openAndRefreshSync(const StudentMyRequestsPage()),
+            id: 'verify_cert',
+            title: 'التحقق من شهادة',
+            subtitle: 'إدخال رمز التحقق الأصلي ومعرفة تفاصيل الشهادة',
+            icon: Icons.verified_rounded,
+            accent: const Color(0xFF059669),
+            onTap: () => _openAndRefreshSync(const VerifyCertificatePage()),
+          ),
+          PremiumSectionData(
+            id: 'completion_log',
+            title: 'سجل إكمال الدورات',
+            subtitle: 'دوراتك المكتملة وتاريخ إكمال كل دورة',
+            icon: Icons.verified_user_rounded,
+            accent: const Color(0xFF0D9488),
+            countLabel: '$completed مكتملة',
+            onTap: () => _openAndRefreshSync(const LearningStatsPage()),
           ),
         ],
       ),
@@ -3053,52 +2464,6 @@ class _UserDashboardState extends State<UserDashboard> {
         accent: const Color(0xFF0F766E),
         deep: const Color(0xFF0D9488),
         sections: [
-          PremiumSectionData(
-            id: 'medical_portfolio_cv',
-            title: 'ملفي المهني الموثّق وصانع الـ CV',
-            subtitle: 'أنشئ سيرتك الذاتية الطبية الفاخرة وملفك الموثّق بشهادات لمحة ونزّلها PDF مع QR',
-            icon: Icons.badge_rounded,
-            accent: const Color(0xFF0F766E),
-            onTap: () => _openAndRefreshSync(const MedicalPortfolioCvHubPage()),
-          ),
-          if (_altAccess != null && _altAccess!.status != 'disabled')
-            PremiumSectionData(
-              id: 'alt_vip_system',
-              title: 'الاشتراك الشامل VIP — الوصول الكامل',
-              subtitle: 'باقات شاملة بخصومات حصرية تفتح الدورات ودليل الأدوية وPDF والمحاكيات',
-              icon: Icons.diamond_rounded,
-              accent: const Color(0xFF0891B2),
-              onTap: () => _openAndRefreshSync(const AltSubscriptionPaywallPage(isBlocking: false)),
-            ),
-          if ((_altAccess == null || _altAccess!.status == 'disabled') &&
-              _featureAccess != null &&
-              (_featureAccess!.drugGuidePaid ||
-                  _featureAccess!.pdfExportPaid ||
-                  _featureAccess!.calculatorsPaid))
-            PremiumSectionData(
-              id: 'vip_plans',
-              title: 'باقات العضوية المميزة وPDF',
-              subtitle: 'اشترك للوصول الكامل لدليل الأدوية وميزة طباعة وحفظ البطاقات بصيغة PDF',
-              icon: Icons.workspace_premium_rounded,
-              accent: const Color(0xFFB7791F),
-              onTap: () => _openAndRefreshSync(const SubscriptionPlansPage()),
-            ),
-          PremiumSectionData(
-            id: 'drug_guide',
-            title: 'دليل الأدوية السريري',
-            subtitle: 'ابحث عن أي دواء علمي أو تجاري — الاستخدام والجرعات والموانع والأضرار (+10,000 دواء)',
-            icon: Icons.medication_rounded,
-            accent: const Color(0xFF0A224E),
-            onTap: () => _openAndRefreshSync(const DrugGuidePage()),
-          ),
-          PremiumSectionData(
-            id: 'clinical_calculators',
-            title: 'الحاسبات الطبية السريرية',
-            subtitle: 'جرعة الأطفال بالوزن، التنقيط الوريدي IV، وظيفة الكلى CrCl، وBMI/BSA بدقة 100%',
-            icon: Icons.calculate_rounded,
-            accent: const Color(0xFF1D4ED8),
-            onTap: () => _openAndRefreshSync(const ClinicalCalculatorsPage()),
-          ),
           if (PlatformConfig.instance.isSystemEnabled('medical_cases_enabled'))
             PremiumSectionData(
               id: 'medical_cases',
@@ -3167,12 +2532,10 @@ class _UserDashboardState extends State<UserDashboard> {
           subtitle: 'أدوار تعلمك الكاملة — مكتبتك، اختباراتك، شهاداتك، وخدماتك التعليمية',
           badge: certs > 0 ? certs : null,
         ),
-        const SizedBox(height: 12),
-        _buildLayoutToggleBanner(),
+        const SizedBox(height: 16),
         for (final group in visibleSections) ...[
           PremiumGroupShell(
             group: group,
-            gridMode: _sectionsGridMode,
             onSectionTap: (section) => section.onTap(),
           ),
           if (group != visibleSections.last) const SizedBox(height: 18),
