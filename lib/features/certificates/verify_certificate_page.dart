@@ -94,6 +94,8 @@ class _VerifyCertificatePageState extends State<VerifyCertificatePage> {
               'verification_code': code,
               'issued_at': icRow['created_at']?.toString() ?? '',
               'score_pct': icRow['score_pct'],
+              'signer_name': 'إدارة أكاديمية لمحة الطبية',
+              'signer_title': 'المدير الأكاديمي — LAMHAH ACADEMY',
             };
           }
         } catch (_) {}

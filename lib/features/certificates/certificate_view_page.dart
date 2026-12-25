@@ -48,16 +48,93 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
   Future<void> _load() async {
     setState(() => loading = true);
+    Map<String, dynamic>? loaded;
     try {
       final res = await supabase.rpc(
         'verify_certificate_code',
         params: {'p_code': widget.code},
       );
-      if (!mounted) return;
-      setState(() => data = Map<String, dynamic>.from(res as Map));
+      loaded = Map<String, dynamic>.from(res as Map);
     } catch (_) {
-      if (mounted) setState(() => data = null);
+      loaded = null;
     }
+
+    // Fallback 1: Interactive Course Certificates (`interactive_exam_attempts`)
+    if (loaded == null || loaded['valid'] != true) {
+      try {
+        final icRow = await supabase
+            .from('interactive_exam_attempts')
+            .select(
+              'certificate_code, score_pct, created_at, user_id, interactive_courses(title)',
+            )
+            .eq('certificate_code', widget.code.trim())
+            .eq('passed', true)
+            .maybeSingle();
+        if (icRow != null) {
+          String sName = 'متدرب أكاديمية لمحة';
+          try {
+            final prof = await supabase
+                .from('profiles')
+                .select('full_name')
+                .eq('id', icRow['user_id'].toString())
+                .maybeSingle();
+            if (prof != null &&
+                (prof['full_name'] ?? '').toString().trim().isNotEmpty) {
+              sName = prof['full_name'].toString().trim();
+            }
+          } catch (_) {}
+          final rawTitle =
+              ((icRow['interactive_courses'] as Map?)?['title'] ??
+                      'دورة طبية متقدمة')
+                  .toString();
+          final cleanTitle = rawTitle
+              .replaceAll('دورة تفاعلية', '')
+              .replaceAll('التفاعلية', '')
+              .replaceAll('التفاعلي', '')
+              .replaceAll(RegExp(r'\s+'), ' ')
+              .trim();
+          loaded = {
+            'valid': true,
+            'student_name': sName,
+            'course_title': cleanTitle,
+            'certificate_number': widget.code.trim(),
+            'verification_code': widget.code.trim(),
+            'issued_at': icRow['created_at']?.toString() ?? '',
+            'score_pct': icRow['score_pct'],
+            'signer_name': 'إدارة أكاديمية لمحة الطبية',
+            'signer_title': 'المدير الأكاديمي — LAMHAH ACADEMY',
+          };
+        }
+      } catch (_) {}
+    }
+
+    // Fallback 2: Diploma Certificates (`diploma_certificates`)
+    if (loaded == null || loaded['valid'] != true) {
+      try {
+        final dipRow = await supabase
+            .from('diploma_certificates')
+            .select(
+              'certificate_code, student_name, diploma_title, issued_at',
+            )
+            .eq('certificate_code', widget.code.trim())
+            .maybeSingle();
+        if (dipRow != null) {
+          loaded = {
+            'valid': true,
+            'student_name': (dipRow['student_name'] ?? 'متدرب أكاديمية لمحة').toString(),
+            'course_title': (dipRow['diploma_title'] ?? 'دبلوم أكاديمية لمحة').toString(),
+            'certificate_number': widget.code.trim(),
+            'verification_code': widget.code.trim(),
+            'issued_at': dipRow['issued_at']?.toString() ?? '',
+            'signer_name': 'إدارة أكاديمية لمحة الطبية',
+            'signer_title': 'المدير الأكاديمي — LAMHAH ACADEMY',
+          };
+        }
+      } catch (_) {}
+    }
+
+    if (!mounted) return;
+    setState(() => data = loaded);
     // Role check for admin actions (revocation is server-enforced anyway).
     try {
       final uid = supabase.auth.currentUser?.id;
