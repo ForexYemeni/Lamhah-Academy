@@ -10,13 +10,7 @@ import 'interactive_exam_widget.dart';
 import 'deferred_course_router.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
-import 'clinical_cases_encyclopedia_data_1.dart';
-import 'clinical_cases_encyclopedia_data_2.dart';
-import 'clinical_cases_encyclopedia_data_3.dart';
-import 'clinical_cases_encyclopedia_data_4.dart';
-import 'clinical_cases_encyclopedia_data_5.dart';
-import 'clinical_cases_encyclopedia_data_6.dart';
-import 'clinical_cases_encyclopedia_exam_data.dart';
+import 'built_in_course_content_registry.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -1428,32 +1422,72 @@ class _InteractiveCourseContentEditorPageState
     _exam = List<Map<String, dynamic>>.from((widget.course['exam_json'] as List?) ?? []);
 
     final builtInKey = (widget.course['built_in_key'] ?? '').toString().trim();
-    if (builtInKey == 'clinical_cases_encyclopedia') {
-      if (_cases.isEmpty) {
-        final parts = [
-          kClinicalCasesEncyclopediaPart1,
-          kClinicalCasesEncyclopediaPart2,
-          kClinicalCasesEncyclopediaPart3,
-          kClinicalCasesEncyclopediaPart4,
-          kClinicalCasesEncyclopediaPart5,
-          kClinicalCasesEncyclopediaPart6,
-        ];
-        for (final part in parts) {
-          for (final entry in part.entries) {
-            for (final c in entry.value) {
-              _cases.add({...c, 'specialty': entry.key});
-            }
-          }
-        }
-      }
-      if (_exam.isEmpty) {
-        _exam = kClinicalCasesEncyclopediaFinalExam
-            .map((q) => Map<String, dynamic>.from(q))
-            .toList();
-      }
+    if (BuiltInCourseContentRegistry.hasDefaults(builtInKey)) {
+      final defaults = BuiltInCourseContentRegistry.loadDefaults(builtInKey);
+      if (_modules.isEmpty) _modules = defaults['modules']!;
+      if (_cases.isEmpty) _cases = defaults['cases']!;
+      if (_flashcards.isEmpty) _flashcards = defaults['flashcards']!;
+      if (_exam.isEmpty) _exam = defaults['exam']!;
     }
     if (_modules.isEmpty && _cases.isNotEmpty) {
       _tabs.index = 1;
+    }
+  }
+
+  Future<void> _restoreBuiltInDefaults() async {
+    final builtInKey = (widget.course['built_in_key'] ?? '').toString().trim();
+    if (!BuiltInCourseContentRegistry.hasDefaults(builtInKey)) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: const Row(
+            children: [
+              Icon(Icons.restore_rounded, color: Color(0xFFD97706)),
+              SizedBox(width: 8),
+              Text('استعادة النسخة الأصلية', style: TextStyle(fontWeight: FontWeight.w900)),
+            ],
+          ),
+          content: const Text(
+            'سيتم استعادة جميع الوحدات والحالات والبطاقات وأسئلة الاختبار إلى النسخة الأصلية المدمجة، وحفظها في قاعدة البيانات.\n\nهل تريد المتابعة؟',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('إلغاء'),
+            ),
+            ElevatedButton.icon(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFD97706),
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.restore_rounded, size: 18),
+              label: const Text('نعم، استعادة الأصل'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    final defaults = BuiltInCourseContentRegistry.loadDefaults(builtInKey);
+    setState(() {
+      _modules = defaults['modules']!;
+      _cases = defaults['cases']!;
+      _flashcards = defaults['flashcards']!;
+      _exam = defaults['exam']!;
+      _editorPage = 0;
+    });
+    await _saveToDb();
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ تم استعادة النسخة الأصلية الكاملة وحفظها بنجاح'),
+          backgroundColor: Color(0xFF0F766E),
+        ),
+      );
     }
   }
 
@@ -1664,23 +1698,35 @@ class _InteractiveCourseContentEditorPageState
         backgroundColor: LamhahColors.navy,
         foregroundColor: Colors.white,
         actions: [
+          if (BuiltInCourseContentRegistry.hasDefaults(builtInKey))
+            IconButton(
+              tooltip: 'استعادة النسخة الأصلية',
+              icon: const Icon(Icons.restore_rounded, color: Color(0xFFFBBF24)),
+              onPressed: _saving ? null : _restoreBuiltInDefaults,
+            ),
           if (_saving)
             const Padding(
               padding: EdgeInsets.all(14),
               child: SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF22D3EE))),
+            )
+          else
+            IconButton(
+              tooltip: 'حفظ جميع التعديلات',
+              icon: const Icon(Icons.save_rounded, color: Color(0xFF22D3EE)),
+              onPressed: _saveToDb,
             ),
         ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,
-          indicatorColor: Color(0xFF22D3EE),
-          labelColor: Color(0xFF22D3EE),
+          indicatorColor: const Color(0xFF22D3EE),
+          labelColor: const Color(0xFF22D3EE),
           unselectedLabelColor: Colors.white70,
           tabs: [
-            Tab(text: 'الوحدات الإضافية (${_modules.length})'),
-            Tab(text: 'الحالات الإضافية (${_cases.length})'),
-            Tab(text: 'البطاقات الإضافية (${_flashcards.length})'),
-            Tab(text: 'أسئلة إضافية (${_exam.length})'),
+            Tab(text: 'الوحدات (${_modules.length})'),
+            Tab(text: 'الحالات (${_cases.length})'),
+            Tab(text: 'البطاقات (${_flashcards.length})'),
+            Tab(text: 'الاختبار (${_exam.length})'),
           ],
         ),
       ),
