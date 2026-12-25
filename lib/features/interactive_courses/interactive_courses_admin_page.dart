@@ -325,6 +325,8 @@ class _AdminInteractiveCoursesManagerPageState
   List<Map<String, dynamic>> _enrollmentRequests = [];
   Set<String> _permittedUserIds = {};
   final _searchCtrl = TextEditingController();
+  String _courseSearch = '';
+  String _courseFilter = 'all'; // all | paid | free | hidden
 
   @override
   void initState() {
@@ -698,102 +700,420 @@ class _AdminInteractiveCoursesManagerPageState
     );
   }
 
+  Widget _buildAdminKpiPill(String label, String value, Color accent, IconData icon) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.1),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
+        ),
+        child: Column(
+          children: [
+            Icon(icon, size: 16, color: accent),
+            const SizedBox(height: 4),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w900,
+                fontSize: 15,
+              ),
+            ),
+            Text(
+              label,
+              style: const TextStyle(
+                color: Colors.white70,
+                fontSize: 10.5,
+                fontWeight: FontWeight.w700,
+              ),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMetaBadge(IconData icon, String text, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: fg),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildCoursesTab() {
     if (_courses.isEmpty) {
       return const Center(child: Text('لا توجد دورات تفاعلية بعد. اضغط على + إضافة دورة تفاعلية.'));
     }
-    return ListView.builder(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
-      itemCount: _courses.length,
-      itemBuilder: (_, i) {
-        final c = _courses[i];
-        final isPaid = c['is_paid'] == true;
-        final isPub = c['is_published'] != false;
-        final usd = c['price_usd'] ?? 0;
-        final yer = c['price_yer'] ?? 0;
-        final builtIn = (c['built_in_key'] ?? '').toString();
-        final modsCount = (c['modules_json'] as List?)?.length ?? 0;
-        final casesCount = (c['cases_json'] as List?)?.length ?? 0;
-        final examCount = (c['exam_json'] as List?)?.length ?? 0;
 
-        return Card(
-          margin: const EdgeInsets.only(bottom: 12),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        (c['title'] ?? '').toString(),
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15, color: LamhahColors.navy),
-                      ),
-                    ),
-                    Chip(
-                      backgroundColor: isPub ? const Color(0xFFDCFCE7) : Colors.grey.shade200,
-                      label: Text(
-                        isPub ? 'منشورة' : 'مخفية',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          color: isPub ? const Color(0xFF166534) : Colors.black54,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'السعر: ${isPaid ? '\$$usd / $yer ر.ي' : 'مجانية'} • المجال: ${c['category'] ?? 'طب سريري'}',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFFB7791F)),
-                ),
-                if (builtIn != 'ecg_mastery')
+    final totalCount = _courses.length;
+    final pubCount = _courses.where((c) => c['is_published'] != false).length;
+    final paidCount = _courses.where((c) => c['is_paid'] == true).length;
+    final freeCount = totalCount - paidCount;
+
+    final q = _courseSearch.trim().toLowerCase();
+    final filtered = _courses.where((c) {
+      final isPaid = c['is_paid'] == true;
+      final isPub = c['is_published'] != false;
+      if (_courseFilter == 'paid' && !isPaid) return false;
+      if (_courseFilter == 'free' && isPaid) return false;
+      if (_courseFilter == 'hidden' && isPub) return false;
+      if (q.isNotEmpty) {
+        final hay = '${c['title'] ?? ''} ${c['category'] ?? ''} ${c['built_in_key'] ?? ''}'.toLowerCase();
+        if (!hay.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 92),
+      children: [
+        // Executive KPI Summary Banner
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0A1628), Color(0xFF132F4C)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF0A1628).withValues(alpha: 0.18),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, color: Color(0xFF22D3EE), size: 18),
+                  SizedBox(width: 6),
                   Text(
-                    'المحتوى المضاف: $modsCount وحدة • $casesCount حالة • $examCount سؤال اختبار',
-                    style: const TextStyle(fontSize: 12, color: Colors.black54),
+                    'لوحة التحكم التنفيذية للدورات التفاعلية',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 13.5,
+                    ),
                   ),
-                const SizedBox(height: 10),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    ElevatedButton.icon(
-                      onPressed: () => _openCourseForm(existing: c),
-                      style: ElevatedButton.styleFrom(backgroundColor: LamhahColors.navy, foregroundColor: Colors.white),
-                      icon: const Icon(Icons.price_change_rounded, size: 17, color: Color(0xFF22D3EE)),
-                      label: const Text('تعديل السعر والبيانات', style: TextStyle(fontSize: 12)),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () async {
-                        await Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => InteractiveCourseContentEditorPage(course: c),
-                          ),
-                        );
-                        _loadAll();
-                      },
-                      icon: const Icon(Icons.edit_note_rounded, size: 18),
-                      label: const Text('تعديل المحتوى والاختبار', style: TextStyle(fontSize: 12)),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (_) => buildDeferredInteractiveCoursePage(c),
-                        ),
-                      ),
-                      icon: const Icon(Icons.visibility_rounded, size: 17),
-                      label: const Text('معاينة', style: TextStyle(fontSize: 12)),
-                    ),
-                  ],
-                ),
-              ],
+                ],
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  _buildAdminKpiPill('الإجمالي', '$totalCount', const Color(0xFF38BDF8), Icons.library_books_rounded),
+                  const SizedBox(width: 8),
+                  _buildAdminKpiPill('منشورة', '$pubCount', const Color(0xFF4ADE80), Icons.check_circle_rounded),
+                  const SizedBox(width: 8),
+                  _buildAdminKpiPill('مدفوعة', '$paidCount', const Color(0xFFFBBF24), Icons.payments_rounded),
+                  const SizedBox(width: 8),
+                  _buildAdminKpiPill('مجانية', '$freeCount', const Color(0xFFC084FC), Icons.card_giftcard_rounded),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Instant Search Bar
+        TextField(
+          onChanged: (v) => setState(() => _courseSearch = v),
+          decoration: InputDecoration(
+            hintText: 'ابحث باسم الدورة أو التخصص (مثل: موسوعة، ECG، تخدير)...',
+            hintStyle: const TextStyle(fontSize: 12.5),
+            prefixIcon: const Icon(Icons.search_rounded, size: 20, color: LamhahColors.navy),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade300),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(12),
+              borderSide: BorderSide(color: Colors.grey.shade200),
             ),
           ),
-        );
-      },
+        ),
+        const SizedBox(height: 8),
+
+        // Filter Chips
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final f in <(String, String)>[
+                ('all', 'الكل ($totalCount)'),
+                ('paid', 'مدفوعة ($paidCount)'),
+                ('free', 'مجانية ($freeCount)'),
+                ('hidden', 'مخفية (${totalCount - pubCount})'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text(
+                      f.$2,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: _courseFilter == f.$1 ? Colors.white : LamhahColors.navy,
+                      ),
+                    ),
+                    selected: _courseFilter == f.$1,
+                    selectedColor: LamhahColors.navy,
+                    backgroundColor: Colors.white,
+                    side: BorderSide(
+                      color: _courseFilter == f.$1 ? Colors.transparent : Colors.grey.shade300,
+                    ),
+                    onSelected: (_) => setState(() => _courseFilter = f.$1),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        if (filtered.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: Text(
+                'لا توجد دورات مطابقة للبحث أو الفلتر المحدد.',
+                style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ),
+
+        // Ultra-Luxury Course Cards
+        for (int i = 0; i < filtered.length; i++)
+          Builder(
+            builder: (_) {
+              final c = filtered[i];
+              final isPaid = c['is_paid'] == true;
+              final isPub = c['is_published'] != false;
+              final usd = c['price_usd'] ?? 0;
+              final yer = c['price_yer'] ?? 0;
+              final passPct = c['pass_percentage'] ?? 70;
+              final retakeFee = c['retake_fee_yer'] ?? 1000;
+              final builtIn = (c['built_in_key'] ?? '').toString();
+              final modsCount = (c['modules_json'] as List?)?.length ?? 0;
+              final casesCount = (c['cases_json'] as List?)?.length ?? 0;
+              final examCount = (c['exam_json'] as List?)?.length ?? 0;
+
+              return Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF0F172A).withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Top status accent bar
+                    Container(
+                      height: 4,
+                      width: double.infinity,
+                      color: isPub ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: LamhahColors.navy.withValues(alpha: 0.08),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '${i + 1}',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                    color: LamhahColors.navy,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  (c['title'] ?? '').toString(),
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 14.5,
+                                    color: LamhahColors.navy,
+                                    height: 1.35,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                decoration: BoxDecoration(
+                                  color: isPub ? const Color(0xFFDCFCE7) : const Color(0xFFFEF3C7),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(
+                                    color: isPub ? const Color(0xFF86EFAC) : const Color(0xFFFCD34D),
+                                  ),
+                                ),
+                                child: Text(
+                                  isPub ? 'منشورة' : 'مخفية',
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w900,
+                                    color: isPub ? const Color(0xFF166534) : const Color(0xFF92400E),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+
+                          // Rich Metadata Pills
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _buildMetaBadge(
+                                Icons.payments_rounded,
+                                isPaid ? '\$$usd • $yer ر.ي' : 'مجانية 100%',
+                                isPaid ? const Color(0xFFFEF3C7) : const Color(0xFFDCFCE7),
+                                isPaid ? const Color(0xFF92400E) : const Color(0xFF166534),
+                              ),
+                              _buildMetaBadge(
+                                Icons.refresh_rounded,
+                                'إعادة الاختبار: $retakeFee ر.ي',
+                                const Color(0xFFE0F2FE),
+                                const Color(0xFF0369A1),
+                              ),
+                              _buildMetaBadge(
+                                Icons.verified_rounded,
+                                'النجاح: $passPct%',
+                                const Color(0xFFF3E8FF),
+                                const Color(0xFF6B21A8),
+                              ),
+                              _buildMetaBadge(
+                                Icons.category_rounded,
+                                '${c['category'] ?? 'طب سريري'}',
+                                const Color(0xFFF1F5F9),
+                                const Color(0xFF334155),
+                              ),
+                            ],
+                          ),
+
+                          if (builtIn != 'ecg_mastery' && (modsCount > 0 || casesCount > 0 || examCount > 0)) ...[
+                            const SizedBox(height: 8),
+                            Text(
+                              'المحتوى المضاف: $modsCount وحدة • $casesCount حالة • $examCount سؤال اختبار',
+                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600),
+                            ),
+                          ],
+
+                          const SizedBox(height: 12),
+                          const Divider(height: 1, color: Color(0xFFE2E8F0)),
+                          const SizedBox(height: 10),
+
+                          // Clean Aligned Action Row
+                          Row(
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: ElevatedButton.icon(
+                                  onPressed: () => _openCourseForm(existing: c),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: LamhahColors.navy,
+                                    foregroundColor: Colors.white,
+                                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 8),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                    elevation: 0,
+                                  ),
+                                  icon: const Icon(Icons.price_change_rounded, size: 16, color: Color(0xFF22D3EE)),
+                                  label: const Text('السعر والبيانات', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800)),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                flex: 4,
+                                child: OutlinedButton.icon(
+                                  onPressed: () async {
+                                    await Navigator.of(context).push(
+                                      MaterialPageRoute(
+                                        builder: (_) => InteractiveCourseContentEditorPage(course: c),
+                                      ),
+                                    );
+                                    _loadAll();
+                                  },
+                                  style: OutlinedButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+                                    side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                  ),
+                                  icon: const Icon(Icons.edit_note_rounded, size: 16, color: LamhahColors.navy),
+                                  label: const Text('المحتوى', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: LamhahColors.navy)),
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              OutlinedButton(
+                                onPressed: () => Navigator.of(context).push(
+                                  MaterialPageRoute(
+                                    builder: (_) => buildDeferredInteractiveCoursePage(c),
+                                  ),
+                                ),
+                                style: OutlinedButton.styleFrom(
+                                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 10),
+                                  minimumSize: const Size(42, 40),
+                                  side: const BorderSide(color: Color(0xFFCBD5E1)),
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+                                ),
+                                child: const Icon(Icons.visibility_rounded, size: 17, color: LamhahColors.navy),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+      ],
     );
   }
 
