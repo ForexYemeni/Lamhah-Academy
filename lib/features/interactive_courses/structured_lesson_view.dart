@@ -54,13 +54,24 @@ class _StructuredLessonViewState extends State<StructuredLessonView> {
 
   List<String> _splitLines(String raw) {
     final normalized = raw
+        // Split inline bullets • onto their own lines
+        .replaceAll(RegExp(r'\s*•\s*'), '\n')
+        // Split pipe-separated lists (e.g. A | B | C) onto separate lines
+        .replaceAll(RegExp(r'\s+\|\s+'), '\n')
+        // Split ABCDE / lettered chains like "A (...) ← B (...) ← C (...)" onto separate lines
+        .replaceAll(RegExp(r'\s*←\s*(?=[A-Z]\s*\(|\([A-Z]\)|\d+\)|\(\d+\))'), '\n')
+        // Split inline lettered items "(A) ...، (B) ...، (C) ..." onto separate lines
+        .replaceAll(RegExp(r'[،,\s]+\(([A-Z])\)'), '\n(\$1)')
+        // Split inline numbered items "(1) ...، (2) ..." and "1) ... 2) ..." onto separate lines
+        .replaceAll(RegExp(r'[،,\s]+\((\d+)\)'), '\n(\$1)')
         .replaceAll(RegExp(r'\s+(\d+\))'), '\n\$1')
+        // Split semicolon and sentence boundaries cleanly
         .replaceAll('؛ ', '\n')
         .replaceAll('. ', '.\n')
         .replaceAll('! ', '!\n');
     return normalized
         .split('\n')
-        .map((e) => e.trim())
+        .map((e) => e.replaceFirst(RegExp(r'^[•\-\*]+\s*'), '').trim())
         .where((e) => e.isNotEmpty)
         .toList();
   }
