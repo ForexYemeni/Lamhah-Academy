@@ -3,11 +3,13 @@ import 'package:flutter/material.dart';
 import '../../core/app_core.dart';
 import '../../core/translation_and_settings_service.dart';
 
-/// Luxury Admin Page for:
+/// Luxury Admin Page inside «القيادة والإدارة المركزية» for:
 /// 1. Toggling the Academy-wide Multilingual Translation System (`عربي / EN`) ON/OFF.
-/// 2. Editing EVERY static text inside the official Royal Certificate (AR & EN)
-///    while protecting all automatic dynamic fields (Student Name, Course Name,
-///    Grade, Date, Hours, QR, Serial Number) which auto-translate 100%.
+/// 2. Editing EVERY static text inside the official Royal Certificate in ARABIC ONLY —
+///    with 100% automatic English translation on save (works regardless of whether
+///    the Academy-wide language switcher is ON or OFF).
+///    All dynamic fields (Student Name, Course Name, Grade, Date, Hours, QR, SN)
+///    are protected and auto-translated 100%.
 class AdminCertificateSettingsPage extends StatefulWidget {
   const AdminCertificateSettingsPage({super.key});
 
@@ -27,6 +29,18 @@ class _AdminCertificateSettingsPageState
   static const _burgundy = Color(0xFF6E0D19);
   static const _gold = Color(0xFFC89B3C);
 
+  static const _arToEnPairs = <String, String>{
+    'country_ar': 'country_en',
+    'academy_name_ar': 'academy_name_en',
+    'academy_subtitle_ar': 'academy_subtitle_en',
+    'cert_title_ar': 'cert_title_en',
+    'intro_ar': 'intro_en',
+    'completion_ar': 'completion_en',
+    'director_title_ar': 'director_title_en',
+    'instructor_title_ar': 'instructor_title_en',
+    'slogan_ar': 'slogan_en',
+  };
+
   @override
   void initState() {
     super.initState();
@@ -36,9 +50,16 @@ class _AdminCertificateSettingsPageState
   Future<void> _init() async {
     await _svc.refreshSettings();
     final cfg = _svc.certificateConfig.value;
-    for (final key in AcademyTranslationService.defaultCertificateConfig.keys) {
+    for (final key in [
+      ..._arToEnPairs.keys,
+      'footer_website',
+      'footer_email',
+      'footer_trust',
+    ]) {
       _ctrls[key] = TextEditingController(
-        text: cfg[key] ?? AcademyTranslationService.defaultCertificateConfig[key] ?? '',
+        text: cfg[key] ??
+            AcademyTranslationService.defaultCertificateConfig[key] ??
+            '',
       );
     }
     if (!mounted) return;
@@ -65,24 +86,49 @@ class _AdminCertificateSettingsPageState
         context,
         value
             ? '✅ تم تفعيل نظام الترجمة — سيظهر زر (عربي / EN) في الأكاديمية بالكامل'
-            : 'تم تعطيل زر تبديل اللغة (ستعمل الأكاديمية بالعربية فقط)',
+            : 'تم تعطيل زر تبديل اللغة (ستعمل الأكاديمية بالعربية فقط، وترجمة الشهادات تبقى تلقائية 100%)',
       );
     } catch (e) {
       setState(() => _multilingual = !value);
-      if (mounted) showMessage(context, 'تعذر تحديث إعداد الترجمة: $e', isError: true);
+      if (mounted) {
+        showMessage(context, 'تعذر تحديث إعداد الترجمة: $e', isError: true);
+      }
     }
   }
 
   Future<void> _saveAll() async {
     setState(() => _saving = true);
     try {
-      final updated = <String, String>{};
-      for (final entry in _ctrls.entries) {
-        updated[entry.key] = entry.value.text.trim();
+      final updated = Map<String, String>.from(_svc.certificateConfig.value);
+      for (final entry in _arToEnPairs.entries) {
+        final arKey = entry.key;
+        final enKey = entry.value;
+        final arVal = (_ctrls[arKey]?.text ?? '').trim();
+        updated[arKey] = arVal;
+
+        // 100% Automatic English translation for every Arabic text on the certificate
+        final defaultAr =
+            AcademyTranslationService.defaultCertificateConfig[arKey] ?? '';
+        final defaultEn =
+            AcademyTranslationService.defaultCertificateConfig[enKey] ?? '';
+        if (arVal.isEmpty || arVal == defaultAr) {
+          updated[enKey] = defaultEn;
+        } else {
+          final translated = await _svc.translateCourseToEnglish(arVal);
+          updated[enKey] =
+              translated.isNotEmpty ? translated : defaultEn;
+        }
       }
+      updated['footer_website'] = (_ctrls['footer_website']?.text ?? '').trim();
+      updated['footer_email'] = (_ctrls['footer_email']?.text ?? '').trim();
+      updated['footer_trust'] = (_ctrls['footer_trust']?.text ?? '').trim();
+
       await _svc.saveCertificateConfig(updated);
       if (!mounted) return;
-      showMessage(context, '✅ تم حفظ إعدادات الشهادة وتطبيقها فوراً على جميع الشهادات');
+      showMessage(
+        context,
+        '✅ تم الحفظ والترجمة التلقائية 100% وتطبيق التعديلات فوراً على جميع الشهادات',
+      );
     } catch (e) {
       if (mounted) showMessage(context, 'تعذر الحفظ: $e', isError: true);
     } finally {
@@ -91,11 +137,13 @@ class _AdminCertificateSettingsPageState
   }
 
   void _restoreDefaults() {
-    for (final entry in AcademyTranslationService.defaultCertificateConfig.entries) {
-      _ctrls[entry.key]?.text = entry.value;
+    for (final key in _ctrls.keys) {
+      _ctrls[key]?.text =
+          AcademyTranslationService.defaultCertificateConfig[key] ?? '';
     }
     setState(() {});
-    showMessage(context, 'تم استعادة النصوص الافتراضية — اضغط "حفظ التغييرات" لتأكيدها');
+    showMessage(
+        context, 'تم استعادة النصوص الافتراضية — اضغط "حفظ" لتأكيدها');
   }
 
   Widget _field(String key, String label, {bool ltr = false}) {
@@ -222,7 +270,7 @@ class _AdminCertificateSettingsPageState
                                     ),
                                     SizedBox(height: 4),
                                     Text(
-                                      'عند التفعيل يظهر زر التبديل بين العربية والإنجليزية في الأكاديمية بالكامل. ترجمة الشهادات (يمين عربي + يسار إنجليزي) تعمل تلقائياً 100% دائماً.',
+                                      'عند التفعيل يظهر زر التبديل بين العربية والإنجليزية في الأكاديمية بالكامل. أما ترجمة الشهادة فتعمل تلقائياً 100% دائماً سواء فُعّل الزر أم لا.',
                                       style: TextStyle(
                                         color: Colors.white70,
                                         fontSize: 12.5,
@@ -251,11 +299,11 @@ class _AdminCertificateSettingsPageState
                           ),
                           child: const Row(
                             children: [
-                              Icon(Icons.verified_rounded, color: _burgundy),
+                              Icon(Icons.auto_awesome_rounded, color: _burgundy),
                               SizedBox(width: 10),
                               Expanded(
                                 child: Text(
-                                  'الحقول التلقائية المحمية (اسم الطالب، اسم الدورة، التقدير، التاريخ، الساعات، الرقم التسلسلي، والـ QR) تُجلب وتُترجم تلقائياً 100% من قاعدة البيانات ولا تتأثر بالتعديل اليدوي.',
+                                  'أدخل النصوص باللغة العربية فقط وسيقوم النظام بترجمتها للإنجليزية تلقائياً 100% عند الحفظ. الحقول التلقائية (اسم الطالب، اسم الدورة، التقدير، التاريخ، الساعات، الـ QR، والرقم التسلسلي) محمية وتُترجم تلقائياً.',
                                   style: TextStyle(
                                     fontSize: 12.5,
                                     fontWeight: FontWeight.w700,
@@ -267,45 +315,39 @@ class _AdminCertificateSettingsPageState
                           ),
                         ),
 
-                        // ---- 2. HEADER TEXTS ----
+                        // ---- 2. HEADER TEXTS (ARABIC ONLY -> AUTO EN) ----
                         _sectionCard(
-                          title: 'الترويسة العلوية للشهادة (عربي + إنجليزي)',
+                          title: 'الترويسة العلوية للشهادة',
                           icon: Icons.account_balance_rounded,
                           children: [
-                            _field('country_ar', 'اسم الدولة (عربي)'),
-                            _field('country_en', 'Country Name (English)', ltr: true),
-                            _field('academy_name_ar', 'اسم الأكاديمية (عربي)'),
-                            _field('academy_name_en', 'Academy Name (English)', ltr: true),
-                            _field('academy_subtitle_ar', 'الوصف أسفل اسم الأكاديمية (عربي)'),
-                            _field('academy_subtitle_en', 'Academy Subtitle (English)', ltr: true),
+                            _field('country_ar', 'اسم الدولة'),
+                            _field('academy_name_ar', 'اسم الأكاديمية'),
+                            _field('academy_subtitle_ar',
+                                'الوصف أسفل اسم الأكاديمية'),
                           ],
                         ),
 
-                        // ---- 3. CERTIFICATE BODY TITLES & PHRASES ----
+                        // ---- 3. CERTIFICATE BODY TITLES & PHRASES (ARABIC ONLY -> AUTO EN) ----
                         _sectionCard(
                           title: 'عناوين ونصوص الشهادة الرئيسية',
                           icon: Icons.workspace_premium_rounded,
                           children: [
-                            _field('cert_title_ar', 'عنوان الشهادة الرئيسي (عربي)'),
-                            _field('cert_title_en', 'Certificate Banner Title (English)', ltr: true),
-                            _field('intro_ar', 'عبارة التقديم قبل اسم المتدرب (عربي)'),
-                            _field('intro_en', 'Intro Text Before Student Name (English)', ltr: true),
-                            _field('completion_ar', 'عبارة الاجتياز قبل اسم البرنامج (عربي)'),
-                            _field('completion_en', 'Completion Text Before Course Title (English)', ltr: true),
+                            _field('cert_title_ar', 'عنوان الشهادة الرئيسي'),
+                            _field('intro_ar', 'عبارة التقديم قبل اسم المتدرب'),
+                            _field(
+                                'completion_ar', 'عبارة الاجتياز قبل اسم البرنامج'),
                           ],
                         ),
 
-                        // ---- 4. SIGNATORIES & SLOGAN ----
+                        // ---- 4. SIGNATORIES & SLOGAN (ARABIC ONLY -> AUTO EN) ----
                         _sectionCard(
                           title: 'مسميات التوقيعات والشعار السفلي',
                           icon: Icons.draw_rounded,
                           children: [
-                            _field('director_title_ar', 'مسمى مدير الأكاديمية (عربي)'),
-                            _field('director_title_en', 'Academy Director Title (English)', ltr: true),
-                            _field('instructor_title_ar', 'مسمى المسؤول التدريبي (عربي)'),
-                            _field('instructor_title_en', 'Course Instructor Title (English)', ltr: true),
-                            _field('slogan_ar', 'الشعار السفلي الوسطي (عربي)'),
-                            _field('slogan_en', 'Bottom Center Slogan (English)', ltr: true),
+                            _field('director_title_ar', 'مسمى مدير الأكاديمية'),
+                            _field(
+                                'instructor_title_ar', 'مسمى المسؤول التدريبي'),
+                            _field('slogan_ar', 'الشعار السفلي الوسطي'),
                           ],
                         ),
 
@@ -314,9 +356,13 @@ class _AdminCertificateSettingsPageState
                           title: 'الشريط السفلي (التذييل)',
                           icon: Icons.public_rounded,
                           children: [
-                            _field('footer_website', 'رابط الموقع الإلكتروني', ltr: true),
-                            _field('footer_email', 'البريد الإلكتروني الرسمي', ltr: true),
-                            _field('footer_trust', 'عبارة الثقة (Trusted • Verified • Professional)', ltr: true),
+                            _field('footer_website', 'رابط الموقع الإلكتروني',
+                                ltr: true),
+                            _field('footer_email', 'البريد الإلكتروني الرسمي',
+                                ltr: true),
+                            _field('footer_trust',
+                                'عبارة الثقة (Trusted • Verified • Professional)',
+                                ltr: true),
                           ],
                         ),
 
@@ -342,8 +388,11 @@ class _AdminCertificateSettingsPageState
                                   )
                                 : const Icon(Icons.save_rounded),
                             label: Text(
-                              _saving ? 'جاري الحفظ...' : 'حفظ جميع تعديلات الشهادة وتطبيقها فوراً',
-                              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w900),
+                              _saving
+                                  ? 'جاري الحفظ والترجمة التلقائية...'
+                                  : 'حفظ وترجمة تلقائية 100% لجميع الشهادات',
+                              style: const TextStyle(
+                                  fontSize: 15, fontWeight: FontWeight.w900),
                             ),
                           ),
                         ),
