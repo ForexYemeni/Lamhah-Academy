@@ -2,6 +2,8 @@ import 'dart:html' as html;
 
 import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 
+import '../features/auth/password_recovery.dart';
+
 /// Flutter-Web bootstrap:
 ///
 /// 1. PATH URL STRATEGY — Flutter Web defaults to the hash strategy (#/...),
@@ -25,12 +27,16 @@ void bootstrapWebEntry() {
     if (frag.startsWith('/')) {
       final uri = Uri.tryParse(frag);
       if (uri != null && uri.path.isNotEmpty) {
+        final query = isPasswordRecoveryRoute(uri.path) && Uri.base.query.isNotEmpty
+            ? {...Uri.base.queryParametersAll, ...uri.queryParametersAll}
+            : null;
         final target = Uri(
           scheme: Uri.base.scheme,
           host: Uri.base.host,
           port: Uri.base.port == 0 ? null : Uri.base.port,
           path: uri.path,
-          query: uri.query.isEmpty ? null : uri.query,
+          query: query == null ? (uri.query.isEmpty ? null : uri.query) : null,
+          queryParameters: query,
         );
         html.window.history.replaceState(null, '', target.toString());
       }
@@ -59,9 +65,29 @@ String? webInitialRoute() {
     } else {
       route = uri.path + (uri.query.isEmpty ? '' : '?${uri.query}');
     }
+    // A root recovery callback must use the home route, not a Navigator route
+    // named '/?code=...'. The captured link is passed to AuthGate separately.
+    if ((uri.path.isEmpty || uri.path == '/') && PasswordRecoveryLink.fromUri(uri).isRecovery) {
+      return '/';
+    }
     if (route.isEmpty || route == '/') return null;
     return route;
   } catch (_) {
     return null;
+  }
+}
+
+/// Clear the reset route/credentials when leaving recovery without touching
+/// normal public routes or unrelated query parameters.
+void clearPasswordRecoveryWebUrl() {
+  try {
+    final uri = Uri.base;
+    final authMarker = uri.queryParameters.containsKey('sb') ||
+        (!uri.fragment.startsWith('/') && Uri.splitQueryString(uri.fragment).containsKey('sb'));
+    if (!PasswordRecoveryLink.fromUri(uri).isRecovery && !authMarker) return;
+    final cleaned = cleanPasswordRecoveryUri(uri);
+    if (cleaned != uri) html.window.history.replaceState(null, '', cleaned.toString());
+  } catch (_) {
+    // A browser history quirk must not block leaving the recovery page.
   }
 }

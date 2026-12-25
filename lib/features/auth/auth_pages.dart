@@ -1,11 +1,16 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
+import '../../core/web_entry.dart';
 import '../dashboard/user_dashboard_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../certificates/verify_certificate_page.dart';
+import 'password_recovery.dart';
+import 'password_recovery_page.dart';
 
 // ───── Medical ECG decorations ─────
 const _kTeal = Color(0xFF2DD4BF);
@@ -122,34 +127,118 @@ Widget _appTitle(String subtitle) => Column(children: [
 ]);
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
+  final PasswordRecoveryLink initialRecoveryLink;
+  const AuthGate({super.key, this.initialRecoveryLink = const PasswordRecoveryLink.none()});
 
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<AuthGate> {
+  StreamSubscription<AuthState>? _authSubscription;
+  Timer? _recoveryTimeout;
+  late PasswordRecoveryGateState _recovery;
+  Session? _session;
+
   @override
   void initState() {
     super.initState();
+    _recovery = PasswordRecoveryGateState.fromLink(widget.initialRecoveryLink);
+    _session = supabase.auth.currentSession;
+    _authSubscription = supabase.auth.onAuthStateChange.listen(
+      _handleAuthEvent,
+      onError: (Object _, StackTrace __) {
+        if (!mounted) return;
+        final next = _recovery.failed();
+        if (next != _recovery) {
+          _recoveryTimeout?.cancel();
+          setState(() => _recovery = next);
+        }
+      },
+    );
+    if (_recovery.status == PasswordRecoveryStatus.checking) {
+      // Supabase handles the initial URI before runApp and replays its latest
+      // auth state. A failed exchange is not replayed, so the captured URI is
+      // needed to show an actionable error instead of silently opening login.
+      _recoveryTimeout = Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        final next = _recovery.failed();
+        if (next != _recovery) setState(() => _recovery = next);
+      });
+    }
     // Run update check non-blocking in background so AuthGate renders immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_recovery.isRecovery) AppUpdater.guardStartup(context);
+    });
+  }
+
+  void _handleAuthEvent(AuthState data) {
+    if (!mounted) return;
+    final current = supabase.auth.currentSession;
+    final hasSession = data.session != null && current != null &&
+        data.session!.user.id == current.user.id;
+    final next = _recovery.onAuthEvent(data.event,
+        hasSession: hasSession, fromBroadcast: data.fromBroadcast);
+    if (next.status != PasswordRecoveryStatus.checking) _recoveryTimeout?.cancel();
+    setState(() {
+      _recovery = next;
+      _session = current;
+    });
+  }
+
+  Future<void> _leaveRecovery() async {
+    final hadRecoverySession = _recovery.status == PasswordRecoveryStatus.ready;
+    _recoveryTimeout?.cancel();
+    clearPasswordRecoveryWebUrl();
+    if (!mounted) return;
+    setState(() => _recovery = _recovery.exit());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppUpdater.guardStartup(context);
     });
+    if (hadRecoverySession) {
+      try {
+        await supabase.auth.signOut();
+      } catch (_) {
+        // The SDK removes a local session before making the network request.
+      }
+    }
+  }
+
+  void _completeRecovery() {
+    _recoveryTimeout?.cancel();
+    setState(() => _recovery = _recovery.complete());
+    clearPasswordRecoveryWebUrl();
+    // The recovery session must not silently grant dashboard access after a
+    // password change. The success screen stays visible while the session ends.
+    unawaited(supabase.auth.signOut().catchError((Object _) {}));
+  }
+
+  @override
+  void dispose() {
+    _recoveryTimeout?.cancel();
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: supabase.auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        final session = supabase.auth.currentSession;
-        if (session != null) {
-          return UserDashboard(key: ValueKey(session.user.id));
-        }
-        return const LoginPage();
-      },
-    );
+    if (_recovery.isRecovery) {
+      return PasswordRecoveryPage(
+        key: const ValueKey('password-recovery'),
+        status: _recovery.status,
+        onBack: _leaveRecovery,
+        onCompleted: _completeRecovery,
+        onRequestNewLink: () => showDialog<void>(
+          context: context,
+          builder: (_) => const ForgotPasswordDialog(initialEmail: ''),
+        ),
+      );
+    }
+    final session = _session;
+    if (session != null) {
+      return UserDashboard(key: ValueKey(session.user.id));
+    }
+    return const LoginPage();
   }
 }
 
@@ -563,10 +652,10 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     }
     setState(() => sending = true);
     try {
-      await supabase.auth.resetPasswordForEmail(email, redirectTo: 'https://forexyemeni.github.io/Lamhah-Academy/');
+      await sendPasswordRecoveryEmail(email, projectUrl: supabaseUrl, publicKey: supabaseKey);
       if (!mounted) return;
       Navigator.pop(context);
-      showMessage(context, 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.');
+      showMessage(context, 'تم إرسال رابط الاستعادة إلى بريدك الإلكتروني. افتحه على الموقع الرسمي لتغيير كلمة المرور.');
     } on AuthException catch (e) {
       if (mounted) showMessage(context, localizeAuthError(e.message), isError: true);
     } catch (_) {

@@ -5,3 +5,6 @@ void bootstrapWebEntry() {
 
 /// Non-web: no explicit initial route (the engine default applies).
 String? webInitialRoute() => null;
+
+/// Non-web: recovery links open in the official browser, not a native route.
+void clearPasswordRecoveryWebUrl() {}
