@@ -39,6 +39,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   bool isAdmin = false;
   String? _ownRole;
   bool _adminWorking = false;
+  String _directorName = 'إدارة أكاديمية لمحة الطبية';
+  String? _directorSigUrl;
+  String _instructorName = 'المدرب المعتمد';
+  String? _instructorSigUrl;
 
   @override
   void initState() {
@@ -135,6 +139,41 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
     if (!mounted) return;
     setState(() => data = loaded);
+    // Load Academy Director's real name & signature from Supabase
+    try {
+      final adminRows = await supabase
+          .from('profiles')
+          .select('full_name, signature_url, role')
+          .inFilter('role', ['super_admin', 'admin'])
+          .limit(5);
+      final list = List<Map<String, dynamic>>.from(adminRows as List);
+      final withSig = list.where((r) => (r['signature_url'] ?? '').toString().trim().isNotEmpty).toList();
+      final chosen = withSig.isNotEmpty ? withSig.first : (list.isNotEmpty ? list.first : null);
+      if (chosen != null) {
+        final fn = (chosen['full_name'] ?? '').toString().trim();
+        if (fn.isNotEmpty) _directorName = fn;
+        final sig = (chosen['signature_url'] ?? '').toString().trim();
+        if (sig.isNotEmpty) _directorSigUrl = sig;
+      }
+    } catch (_) {}
+
+    // Load Course Instructor's real name & signature if available
+    try {
+      final instRows = await supabase
+          .from('profiles')
+          .select('full_name, signature_url')
+          .eq('role', 'instructor')
+          .not('signature_url', 'is', null)
+          .limit(1);
+      final iList = List<Map<String, dynamic>>.from(instRows as List);
+      if (iList.isNotEmpty) {
+        final fn = (iList.first['full_name'] ?? '').toString().trim();
+        if (fn.isNotEmpty) _instructorName = fn;
+        final sig = (iList.first['signature_url'] ?? '').toString().trim();
+        if (sig.isNotEmpty) _instructorSigUrl = sig;
+      }
+    } catch (_) {}
+
     // Role check for admin actions (revocation is server-enforced anyway).
     try {
       final uid = supabase.auth.currentUser?.id;
@@ -314,6 +353,31 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       }
     } catch (e) {
       if (mounted) showMessage(context, 'تعذر توليد الـ PDF: $e', isError: true);
+    }
+  }
+
+  Future<void> _downloadPng() async {
+    final d = data;
+    if (d == null) return;
+    try {
+      final ctx = _certBoundaryKey.currentContext;
+      if (ctx == null) return;
+      final ro = ctx.findRenderObject();
+      if (ro is! RenderRepaintBoundary) return;
+      final image = await ro.toImage(pixelRatio: 4.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null) return;
+      final pngBytes = byteData.buffer.asUint8List();
+      final ok = await webDownloadBytes(
+        pngBytes,
+        'lamhah-certificate-${d['certificate_number'] ?? widget.code}.png',
+        mimeType: 'image/png',
+      );
+      if (!ok && mounted) {
+        showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
+      }
+    } catch (e) {
+      if (mounted) showMessage(context, 'تعذر تنزيل الصورة: $e', isError: true);
     }
   }
 
@@ -1168,23 +1232,35 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       ],
                                     ),
                                     const Spacer(),
-                                    // Executive Director Signature
+                                    // Course Instructor Signature (Real Name + Drawn Signature)
                                     Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
+                                        if ((_instructorSigUrl ?? '').isNotEmpty)
+                                          SizedBox(
+                                            height: 36,
+                                            width: 120,
+                                            child: Image.network(
+                                              _instructorSigUrl!,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, __, ___) => const SizedBox(height: 36),
+                                            ),
+                                          )
+                                        else
+                                          const SizedBox(height: 26),
                                         Container(width: 135, height: 1.3, color: goldDeep),
-                                        const SizedBox(height: 4),
-                                        const Text(
-                                          'إدارة أكاديمية لمحة الطبية',
-                                          style: TextStyle(color: obsidian, fontSize: 11.5, fontWeight: FontWeight.w900),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          _instructorName,
+                                          style: const TextStyle(color: obsidian, fontSize: 11.5, fontWeight: FontWeight.w900),
                                         ),
                                         const Text(
-                                          'المدير التنفيذي • Executive Director',
+                                          'المدرب • Course Instructor',
                                           style: TextStyle(color: burgundy, fontSize: 9, fontWeight: FontWeight.w700),
                                         ),
                                       ],
                                     ),
-                                    const SizedBox(width: 24),
+                                    const SizedBox(width: 22),
                                     // Center Slogan
                                     const Column(
                                       mainAxisSize: MainAxisSize.min,
@@ -1200,19 +1276,31 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                         SizedBox(height: 6),
                                       ],
                                     ),
-                                    const SizedBox(width: 24),
-                                    // Academic Dean Signature
+                                    const SizedBox(width: 22),
+                                    // Academy Director Signature (Real Name + Drawn Signature)
                                     Column(
                                       mainAxisSize: MainAxisSize.min,
                                       children: [
+                                        if ((_directorSigUrl ?? '').isNotEmpty)
+                                          SizedBox(
+                                            height: 36,
+                                            width: 120,
+                                            child: Image.network(
+                                              _directorSigUrl!,
+                                              fit: BoxFit.contain,
+                                              errorBuilder: (_, __, ___) => const SizedBox(height: 36),
+                                            ),
+                                          )
+                                        else
+                                          const SizedBox(height: 26),
                                         Container(width: 135, height: 1.3, color: goldDeep),
-                                        const SizedBox(height: 4),
-                                        const Text(
-                                          'LAMHAH ACADEMIC BOARD',
-                                          style: TextStyle(color: obsidian, fontSize: 10.5, fontWeight: FontWeight.w900),
+                                        const SizedBox(height: 3),
+                                        Text(
+                                          _directorName,
+                                          style: const TextStyle(color: obsidian, fontSize: 11.5, fontWeight: FontWeight.w900),
                                         ),
                                         const Text(
-                                          'المدير الأكاديمي • Academic Dean',
+                                          'مدير الأكاديمية • Academy Director',
                                           style: TextStyle(color: burgundy, fontSize: 9, fontWeight: FontWeight.w700),
                                         ),
                                       ],
@@ -1251,6 +1339,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                       onPressed: _downloadPdf,
                       icon: const Icon(Icons.picture_as_pdf_rounded),
                       label: const Text('تحميل PDF'),
+                    ),
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                          backgroundColor: const Color(0xFF6E0D19)),
+                      onPressed: _downloadPng,
+                      icon: const Icon(Icons.image_rounded),
+                      label: const Text('تحميل كصورة (PNG)'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
