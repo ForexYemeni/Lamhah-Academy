@@ -317,6 +317,91 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     }
   }
 
+  static String _extractArabicTitle(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('|')) {
+      final parts = trimmed.split('|').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      final ar = parts.where((p) => RegExp(r'[\u0600-\u06FF]').hasMatch(p)).toList();
+      if (ar.isNotEmpty) return ar.first;
+    }
+    // Remove trailing parenthetical English e.g. "(ECG Mastery)"
+    final cleaned = trimmed.replaceAll(RegExp(r'\s*\([A-Za-z0-9\s&\-\+]+\)\s*'), ' ').trim();
+    return cleaned.isNotEmpty ? cleaned : trimmed;
+  }
+
+  static String _extractEnglishTitle(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.contains('|')) {
+      final parts = trimmed.split('|').map((e) => e.trim()).where((e) => e.isNotEmpty).toList();
+      final en = parts.where((p) => !RegExp(r'[\u0600-\u06FF]').hasMatch(p)).toList();
+      if (en.isNotEmpty) return en.first;
+    }
+    final parenMatch = RegExp(r'\(([A-Za-z][A-Za-z0-9\s&\-\+]+)\)').firstMatch(trimmed);
+    if (parenMatch != null) return parenMatch.group(1)!.trim();
+    if (!RegExp(r'[\u0600-\u06FF]').hasMatch(trimmed)) return trimmed;
+    return 'Advanced Clinical Medical Training Program';
+  }
+
+  static String _toEnglishName(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return 'Lamhah Academy Trainee';
+    if (!RegExp(r'[\u0600-\u06FF]').hasMatch(trimmed)) return trimmed;
+
+    const common = <String, String>{
+      'محمد': 'Mohammed',
+      'أحمد': 'Ahmed',
+      'احمد': 'Ahmed',
+      'علي': 'Ali',
+      'عبدالله': 'Abdullah',
+      'عبد الله': 'Abdullah',
+      'عبدالرحمن': 'Abdulrahman',
+      'خالد': 'Khaled',
+      'عمر': 'Omar',
+      'يوسف': 'Youssef',
+      'إبراهيم': 'Ibrahim',
+      'ابراهيم': 'Ibrahim',
+      'حسين': 'Hussein',
+      'حسن': 'Hassan',
+      'سالم': 'Salem',
+      'صالح': 'Saleh',
+      'مراد': 'Murad',
+      'فاطمة': 'Fatima',
+      'عائشة': 'Aisha',
+      'مريم': 'Maryam',
+      'سارة': 'Sarah',
+      'نور': 'Noor',
+      'تجريبي': 'Tajribi',
+      'الشامل': 'Al-Shamil',
+      'الطالب': 'Student',
+    };
+
+    const charMap = <String, String>{
+      'أ': 'A', 'إ': 'E', 'آ': 'A', 'ا': 'a', 'ب': 'b', 'ت': 't', 'ث': 'th',
+      'ج': 'j', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z',
+      'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a',
+      'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n',
+      'ه': 'h', 'ة': 'a', 'و': 'w', 'ي': 'y', 'ى': 'a', 'ئ': 'e', 'ؤ': 'o', 'ء': '',
+    };
+
+    final words = trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty);
+    final out = <String>[];
+    for (final w in words) {
+      if (common.containsKey(w)) {
+        out.add(common[w]!);
+        continue;
+      }
+      final buf = StringBuffer();
+      for (int i = 0; i < w.length; i++) {
+        buf.write(charMap[w[i]] ?? '');
+      }
+      final s = buf.toString();
+      if (s.isNotEmpty) {
+        out.add(s[0].toUpperCase() + s.substring(1));
+      }
+    }
+    return out.isEmpty ? 'Lamhah Academy Trainee' : out.join(' ');
+  }
+
   @override
   Widget build(BuildContext context) {
     final valid = data?['valid'] == true;
@@ -414,8 +499,8 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // ---- The certificate surface (locked to canonical A4 Landscape 842x595
-        //      bilingual Navy & Teal Royal design matching the official template) ----
+        // ---- The certificate surface (Imperial Obsidian, 24K Liquid Gold &
+        //      Royal Burgundy A4 Landscape 842x595 — 100% Bilingual Arabic/English) ----
         FittedBox(
           fit: BoxFit.contain,
           child: SizedBox(
@@ -425,10 +510,21 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
               key: _certBoundaryKey,
               child: Builder(
                 builder: (_) {
-                  const royalNavy = Color(0xFF1A2E6C);
-                  const royalTeal = Color(0xFF1A9A8A);
-                  final studentName = (d['student_name'] ?? 'متدرب أكاديمية لمحة').toString();
-                  final courseTitle = (d['course_title'] ?? 'دورة طبية متقدمة').toString();
+                  const obsidian = Color(0xFF11131C);
+                  const goldBright = Color(0xFFE5C158);
+                  const goldDeep = Color(0xFF9E7B23);
+                  const burgundy = Color(0xFF7C1D26);
+                  const parchmentTop = Color(0xFFFFFDF7);
+                  const parchmentBot = Color(0xFFF6EFE0);
+
+                  final rawStudent = (d['student_name'] ?? 'متدرب أكاديمية لمحة').toString();
+                  final studentAr = rawStudent;
+                  final studentEn = _toEnglishName(rawStudent);
+
+                  final rawCourse = (d['course_title'] ?? 'دورة طبية متقدمة').toString();
+                  final courseAr = _extractArabicTitle(rawCourse);
+                  final courseEn = _extractEnglishTitle(rawCourse);
+
                   final certNo = (d['certificate_number'] ?? verifyCode).toString();
                   final issuedStr = formatDateAr(d['issued_at']);
                   final scorePct = d['score_pct'];
@@ -437,86 +533,104 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
                   return Container(
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(8),
+                      color: obsidian,
+                      borderRadius: BorderRadius.circular(10),
                       boxShadow: [
                         BoxShadow(
-                          color: royalNavy.withValues(alpha: 0.25),
-                          blurRadius: 22,
-                          offset: const Offset(0, 10),
+                          color: Colors.black.withValues(alpha: 0.45),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
                         ),
                       ],
                     ),
-                    padding: const EdgeInsets.all(10),
+                    padding: const EdgeInsets.all(12),
                     child: Container(
+                      // Outer 24K Gold metallic frame
                       decoration: BoxDecoration(
                         gradient: const LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: [royalNavy, royalNavy, royalTeal, royalTeal],
-                          stops: [0.0, 0.48, 0.52, 1.0],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [goldDeep, goldBright, Color(0xFFFFE89E), goldDeep],
                         ),
-                        borderRadius: BorderRadius.circular(6),
+                        borderRadius: BorderRadius.circular(8),
                       ),
-                      padding: const EdgeInsets.all(5),
+                      padding: const EdgeInsets.all(3.5),
                       child: Container(
+                        // Inner Royal Burgundy accent band
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(4),
+                          color: burgundy,
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         padding: const EdgeInsets.all(4),
                         child: Container(
+                          // Warm Pearl Parchment Certificate Canvas
                           decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(3),
-                            border: Border.all(
-                              color: royalNavy.withValues(alpha: 0.65),
-                              width: 1.5,
+                            gradient: const LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [parchmentTop, parchmentBot],
                             ),
+                            borderRadius: BorderRadius.circular(4),
+                            border: Border.all(color: goldDeep, width: 1.4),
                           ),
                           child: Stack(
                             children: [
-                              // Subtle corner ornaments
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: Icon(Icons.auto_awesome, size: 16, color: royalTeal.withValues(alpha: 0.5)),
+                              // Subtle center watermark crest
+                              Positioned.fill(
+                                child: Center(
+                                  child: Opacity(
+                                    opacity: 0.045,
+                                    child: Icon(
+                                      Icons.workspace_premium_rounded,
+                                      size: 320,
+                                      color: goldDeep,
+                                    ),
+                                  ),
+                                ),
                               ),
-                              Positioned(
-                                top: 6,
-                                left: 6,
-                                child: Icon(Icons.auto_awesome, size: 16, color: royalNavy.withValues(alpha: 0.5)),
-                              ),
-                              Positioned(
-                                bottom: 6,
-                                right: 6,
-                                child: Icon(Icons.auto_awesome, size: 16, color: royalTeal.withValues(alpha: 0.5)),
-                              ),
-                              Positioned(
-                                bottom: 6,
-                                left: 6,
-                                child: Icon(Icons.auto_awesome, size: 16, color: royalNavy.withValues(alpha: 0.5)),
-                              ),
+                              // 4 Imperial Gold Corner Medallions
+                              for (final align in const [
+                                Alignment.topRight,
+                                Alignment.topLeft,
+                                Alignment.bottomRight,
+                                Alignment.bottomLeft,
+                              ])
+                                Align(
+                                  alignment: align,
+                                  child: Container(
+                                    margin: const EdgeInsets.all(8),
+                                    width: 24,
+                                    height: 24,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(color: goldDeep, width: 1.4),
+                                      color: goldBright.withValues(alpha: 0.18),
+                                    ),
+                                    child: const Icon(Icons.diamond_rounded, size: 11, color: goldDeep),
+                                  ),
+                                ),
+                              // Main Certificate Content
                               Padding(
-                                padding: const EdgeInsets.fromLTRB(26, 18, 26, 16),
+                                padding: const EdgeInsets.fromLTRB(28, 18, 28, 16),
                                 child: Column(
                                   children: [
                                     if (revoked)
                                       Container(
                                         width: double.infinity,
-                                        padding: const EdgeInsets.symmetric(vertical: 6),
+                                        padding: const EdgeInsets.symmetric(vertical: 5),
                                         margin: const EdgeInsets.only(bottom: 8),
-                                        color: Colors.red.shade700,
+                                        color: Colors.red.shade800,
                                         child: const Text(
-                                          '⚠ هذه الشهادة مُلغاة من إدارة الأكاديمية',
+                                          '⚠ هذه الشهادة مُلغاة من إدارة الأكاديمية — REVOKED CERTIFICATE',
                                           textAlign: TextAlign.center,
-                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 12),
+                                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11.5),
                                         ),
                                       ),
-                                    // ===== TOP HEADER: Arabic (Right) | Lamhah Logo (Center) | English (Left) =====
+                                    // ===== TOP IMPERIAL HEADER =====
                                     Row(
                                       crossAxisAlignment: CrossAxisAlignment.center,
                                       children: [
-                                        // Right side (in RTL): Arabic Header
+                                        // Right (Arabic Header)
                                         Expanded(
                                           flex: 4,
                                           child: Column(
@@ -524,50 +638,45 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                             children: [
                                               const Text(
                                                 'الجمهورية اليمنية',
-                                                style: TextStyle(
-                                                  color: royalTeal,
-                                                  fontSize: 13,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
+                                                style: TextStyle(color: burgundy, fontSize: 12.5, fontWeight: FontWeight.w800),
                                               ),
                                               const Text(
                                                 'أكاديمية لمحة الطبية',
-                                                style: TextStyle(
-                                                  color: royalNavy,
-                                                  fontSize: 15,
-                                                  fontWeight: FontWeight.w900,
-                                                ),
+                                                style: TextStyle(color: obsidian, fontSize: 16, fontWeight: FontWeight.w900),
                                               ),
                                               const Text(
-                                                'للتدريب والتأهيل المهني والصحي',
-                                                style: TextStyle(
-                                                  color: royalTeal,
-                                                  fontSize: 10.5,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
+                                                'للتعليم الطبي والتأهيل السريري المتقدم',
+                                                style: TextStyle(color: goldDeep, fontSize: 10, fontWeight: FontWeight.w700),
                                               ),
                                               const SizedBox(height: 5),
-                                              Container(height: 1.5, width: 170, color: royalTeal.withValues(alpha: 0.6)),
+                                              Container(
+                                                height: 1.8,
+                                                width: 175,
+                                                decoration: const BoxDecoration(
+                                                  gradient: LinearGradient(colors: [Colors.transparent, goldDeep, Colors.transparent]),
+                                                ),
+                                              ),
                                             ],
                                           ),
                                         ),
-                                        // Center: Official Lamhah Academy Logo
+                                        // Center: Official Lamhah Emblem in 24K Gold Ring
                                         Expanded(
                                           flex: 3,
                                           child: Column(
                                             mainAxisSize: MainAxisSize.min,
                                             children: [
                                               Container(
-                                                width: 66,
-                                                height: 66,
+                                                width: 70,
+                                                height: 70,
+                                                padding: const EdgeInsets.all(3),
                                                 decoration: BoxDecoration(
                                                   shape: BoxShape.circle,
-                                                  border: Border.all(color: royalTeal, width: 2.5),
+                                                  gradient: const LinearGradient(colors: [goldDeep, goldBright, goldDeep]),
                                                   boxShadow: [
                                                     BoxShadow(
-                                                      color: royalNavy.withValues(alpha: 0.2),
-                                                      blurRadius: 10,
-                                                      offset: const Offset(0, 3),
+                                                      color: goldDeep.withValues(alpha: 0.35),
+                                                      blurRadius: 12,
+                                                      offset: const Offset(0, 4),
                                                     ),
                                                   ],
                                                 ),
@@ -575,34 +684,31 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                   child: Image.asset(
                                                     'assets/images/lamhah_logo.jpg',
                                                     fit: BoxFit.cover,
-                                                    width: 66,
-                                                    height: 66,
                                                   ),
                                                 ),
                                               ),
-                                              const SizedBox(height: 3),
-                                              const Text(
-                                                'LAMHAH',
-                                                style: TextStyle(
-                                                  color: royalNavy,
-                                                  fontSize: 14,
-                                                  fontWeight: FontWeight.w900,
-                                                  letterSpacing: 1.5,
+                                              const SizedBox(height: 4),
+                                              Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                                                decoration: BoxDecoration(
+                                                  color: obsidian,
+                                                  borderRadius: BorderRadius.circular(12),
+                                                  border: Border.all(color: goldBright, width: 1),
                                                 ),
-                                              ),
-                                              const Text(
-                                                'أكاديمية لمحة • رؤية طبية لمستقبل أفضل',
-                                                style: TextStyle(
-                                                  color: royalTeal,
-                                                  fontSize: 8.5,
-                                                  fontWeight: FontWeight.w700,
+                                                child: const Text(
+                                                  'LAMHAH ACADEMY',
+                                                  style: TextStyle(
+                                                    color: goldBright,
+                                                    fontSize: 9.5,
+                                                    fontWeight: FontWeight.w900,
+                                                    letterSpacing: 1.4,
+                                                  ),
                                                 ),
-                                                textAlign: TextAlign.center,
                                               ),
                                             ],
                                           ),
                                         ),
-                                        // Left side (in RTL): English Header
+                                        // Left (English Header — 100% Pure English)
                                         Expanded(
                                           flex: 4,
                                           child: Directionality(
@@ -611,32 +717,26 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                               crossAxisAlignment: CrossAxisAlignment.center,
                                               children: [
                                                 const Text(
-                                                  'Republic of Yemen',
-                                                  style: TextStyle(
-                                                    color: royalTeal,
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w700,
-                                                  ),
+                                                  'REPUBLIC OF YEMEN',
+                                                  style: TextStyle(color: burgundy, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 1),
                                                 ),
                                                 const Text(
-                                                  'Lamhah Academy',
-                                                  style: TextStyle(
-                                                    color: royalNavy,
-                                                    fontSize: 15,
-                                                    fontWeight: FontWeight.w900,
-                                                  ),
+                                                  'Lamhah Medical Academy',
+                                                  style: TextStyle(color: obsidian, fontSize: 14.5, fontWeight: FontWeight.w900),
                                                 ),
                                                 const Text(
-                                                  'for Medical Training & Qualification',
-                                                  style: TextStyle(
-                                                    color: royalTeal,
-                                                    fontSize: 9.5,
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
+                                                  'Advanced Clinical Training & Qualification',
+                                                  style: TextStyle(color: goldDeep, fontSize: 9.2, fontWeight: FontWeight.w700),
                                                   textAlign: TextAlign.center,
                                                 ),
                                                 const SizedBox(height: 5),
-                                                Container(height: 1.5, width: 170, color: royalNavy.withValues(alpha: 0.6)),
+                                                Container(
+                                                  height: 1.8,
+                                                  width: 175,
+                                                  decoration: const BoxDecoration(
+                                                    gradient: LinearGradient(colors: [Colors.transparent, goldDeep, Colors.transparent]),
+                                                  ),
+                                                ),
                                               ],
                                             ),
                                           ),
@@ -644,202 +744,176 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       ],
                                     ),
                                     const SizedBox(height: 10),
-                                    // ===== MAIN BILINGUAL BODY =====
+                                    // ===== MAIN BILINGUAL BODY (100% Arabic Right | Royal Wax Seal Center | 100% English Left) =====
                                     Expanded(
                                       child: Row(
                                         crossAxisAlignment: CrossAxisAlignment.start,
                                         children: [
-                                          // Right Column: Arabic Certificate Body
+                                          // RIGHT COLUMN: 100% PURE ARABIC
                                           Expanded(
                                             flex: 5,
                                             child: Column(
                                               crossAxisAlignment: CrossAxisAlignment.center,
                                               children: [
-                                                Text(
-                                                  revoked ? 'شهادة مُلغاة' : 'شهادة إتمام وتفوق',
-                                                  style: TextStyle(
-                                                    color: revoked ? Colors.red.shade700 : royalNavy,
-                                                    fontSize: 22,
-                                                    fontWeight: FontWeight.w900,
-                                                  ),
-                                                ),
                                                 Container(
-                                                  margin: const EdgeInsets.only(top: 3, bottom: 8),
-                                                  width: 130,
-                                                  height: 2,
-                                                  color: royalTeal,
-                                                ),
-                                                const Text(
-                                                  'تشهد أكاديمية لمحة للتدريب والتأهيل الطبي\nوالتثقيف الصحي بأن المتدرب/ة:',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                    color: Color(0xFF334155),
-                                                    fontSize: 11.5,
-                                                    fontWeight: FontWeight.w600,
-                                                    height: 1.35,
+                                                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 4),
+                                                  decoration: BoxDecoration(
+                                                    color: obsidian,
+                                                    borderRadius: BorderRadius.circular(20),
+                                                    border: Border.all(color: goldBright, width: 1.2),
                                                   ),
+                                                  child: Text(
+                                                    revoked ? 'شهادة مُلغاة' : 'شهادة إتمام وتفوق مهني',
+                                                    style: const TextStyle(
+                                                      color: goldBright,
+                                                      fontSize: 15,
+                                                      fontWeight: FontWeight.w900,
+                                                    ),
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 10),
+                                                const Text(
+                                                  'تشهد إدارة أكاديمية لمحة الطبية بأن المتدرب/ة:',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(color: Color(0xFF334155), fontSize: 11.5, fontWeight: FontWeight.w600),
                                                 ),
                                                 const SizedBox(height: 6),
                                                 Text(
-                                                  studentName,
+                                                  studentAr,
                                                   textAlign: TextAlign.center,
                                                   maxLines: 1,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    color: royalTeal,
-                                                    fontSize: 18,
+                                                    color: burgundy,
+                                                    fontSize: 20,
                                                     fontWeight: FontWeight.w900,
                                                   ),
                                                 ),
                                                 Container(
                                                   margin: const EdgeInsets.symmetric(vertical: 5),
-                                                  height: 1,
-                                                  width: 210,
-                                                  color: royalNavy.withValues(alpha: 0.2),
-                                                ),
-                                                const Text(
-                                                  'قد استوفى جميع متطلبات الإتمام والاختبار لبرنامج:',
-                                                  textAlign: TextAlign.center,
-                                                  style: TextStyle(
-                                                    color: Color(0xFF334155),
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
+                                                  height: 1.4,
+                                                  width: 190,
+                                                  decoration: const BoxDecoration(
+                                                    gradient: LinearGradient(colors: [Colors.transparent, goldDeep, Colors.transparent]),
                                                   ),
                                                 ),
-                                                const SizedBox(height: 4),
+                                                const Text(
+                                                  'قد أتمّ بنجاح جميع متطلبات واجتاز الاختبار الرسمي لبرنامج:',
+                                                  textAlign: TextAlign.center,
+                                                  style: TextStyle(color: Color(0xFF334155), fontSize: 10.8, fontWeight: FontWeight.w600),
+                                                ),
+                                                const SizedBox(height: 5),
                                                 Text(
-                                                  courseTitle,
+                                                  courseAr,
                                                   textAlign: TextAlign.center,
                                                   maxLines: 2,
                                                   overflow: TextOverflow.ellipsis,
                                                   style: const TextStyle(
-                                                    color: royalTeal,
-                                                    fontSize: 13.5,
+                                                    color: obsidian,
+                                                    fontSize: 14,
                                                     fontWeight: FontWeight.w900,
                                                   ),
                                                 ),
-                                                const SizedBox(height: 8),
+                                                const SizedBox(height: 10),
                                                 Row(
                                                   mainAxisAlignment: MainAxisAlignment.center,
                                                   children: [
-                                                    const Icon(Icons.calendar_month_rounded, size: 13, color: royalTeal),
+                                                    const Icon(Icons.calendar_month_rounded, size: 13, color: goldDeep),
                                                     const SizedBox(width: 4),
                                                     Text(
                                                       'تاريخ الإصدار: $issuedStr',
-                                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: royalNavy),
+                                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: obsidian),
                                                     ),
                                                   ],
                                                 ),
-                                                const SizedBox(height: 3),
-                                                Row(
-                                                  mainAxisAlignment: MainAxisAlignment.center,
-                                                  children: [
-                                                    const Icon(Icons.workspace_premium_rounded, size: 13, color: royalTeal),
-                                                    const SizedBox(width: 4),
-                                                    Text(
-                                                      'وقد حصل على تقدير: $gradeAr',
-                                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: royalTeal),
-                                                    ),
-                                                  ],
+                                                const SizedBox(height: 4),
+                                                Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+                                                  decoration: BoxDecoration(
+                                                    color: burgundy.withValues(alpha: 0.08),
+                                                    borderRadius: BorderRadius.circular(12),
+                                                    border: Border.all(color: burgundy.withValues(alpha: 0.3)),
+                                                  ),
+                                                  child: Text(
+                                                    'التقدير العام: $gradeAr',
+                                                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: burgundy),
+                                                  ),
                                                 ),
                                               ],
                                             ),
                                           ),
-                                          // Center Column: Royal Rosette Badge + Circular Stamp
+                                          // CENTER COLUMN: Royal Burgundy & 24K Gold Wax Seal + Vertical Filigree Divider
                                           SizedBox(
-                                            width: 116,
+                                            width: 112,
                                             child: Column(
                                               mainAxisAlignment: MainAxisAlignment.center,
                                               children: [
-                                                // Navy & Teal Rosette Ribbon Badge
-                                                Stack(
-                                                  alignment: Alignment.center,
-                                                  children: [
-                                                    Container(
-                                                      width: 74,
-                                                      height: 74,
-                                                      decoration: BoxDecoration(
-                                                        shape: BoxShape.circle,
-                                                        gradient: const LinearGradient(
-                                                          begin: Alignment.topLeft,
-                                                          end: Alignment.bottomRight,
-                                                          colors: [royalTeal, royalNavy],
-                                                        ),
-                                                        border: Border.all(color: Colors.white, width: 2.5),
-                                                        boxShadow: [
-                                                          BoxShadow(
-                                                            color: royalNavy.withValues(alpha: 0.25),
-                                                            blurRadius: 10,
-                                                            offset: const Offset(0, 4),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                      child: const Column(
-                                                        mainAxisAlignment: MainAxisAlignment.center,
-                                                        children: [
-                                                          Icon(Icons.star_rounded, color: Color(0xFFFBBF24), size: 14),
-                                                          Text(
-                                                            'LAMHAH',
-                                                            style: TextStyle(
-                                                              color: Colors.white,
-                                                              fontSize: 9.5,
-                                                              fontWeight: FontWeight.w900,
-                                                              letterSpacing: 0.8,
-                                                            ),
-                                                          ),
-                                                          Text(
-                                                            'Excellence in\nMedical\nEducation',
-                                                            textAlign: TextAlign.center,
-                                                            style: TextStyle(
-                                                              color: Color(0xFFE2E8F0),
-                                                              fontSize: 6.5,
-                                                              height: 1.15,
-                                                            ),
-                                                          ),
-                                                        ],
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                                const SizedBox(height: 18),
-                                                // Official Circular Stamp Seal
+                                                Container(width: 1.2, height: 22, color: goldDeep.withValues(alpha: 0.45)),
+                                                const SizedBox(height: 8),
+                                                // 3D Royal Burgundy & Gold Wax Seal
                                                 Container(
-                                                  width: 68,
-                                                  height: 68,
+                                                  width: 82,
+                                                  height: 82,
+                                                  padding: const EdgeInsets.all(4),
                                                   decoration: BoxDecoration(
                                                     shape: BoxShape.circle,
-                                                    border: Border.all(color: royalTeal, width: 2),
-                                                    color: royalTeal.withValues(alpha: 0.06),
+                                                    gradient: const LinearGradient(
+                                                      begin: Alignment.topLeft,
+                                                      end: Alignment.bottomRight,
+                                                      colors: [goldBright, goldDeep, Color(0xFF7A5A12)],
+                                                    ),
+                                                    boxShadow: [
+                                                      BoxShadow(
+                                                        color: burgundy.withValues(alpha: 0.35),
+                                                        blurRadius: 14,
+                                                        offset: const Offset(0, 5),
+                                                      ),
+                                                    ],
                                                   ),
-                                                  child: Center(
-                                                    child: Container(
-                                                      width: 56,
-                                                      height: 56,
-                                                      decoration: BoxDecoration(
-                                                        shape: BoxShape.circle,
-                                                        border: Border.all(color: royalNavy.withValues(alpha: 0.5), width: 1),
+                                                  child: Container(
+                                                    decoration: BoxDecoration(
+                                                      shape: BoxShape.circle,
+                                                      gradient: const RadialGradient(
+                                                        colors: [Color(0xFF991B1B), burgundy, Color(0xFF450A0A)],
                                                       ),
-                                                      child: const Column(
-                                                        mainAxisAlignment: MainAxisAlignment.center,
-                                                        children: [
-                                                          Icon(Icons.verified_rounded, color: royalTeal, size: 18),
-                                                          Text(
-                                                            'أكاديمية لمحة',
-                                                            style: TextStyle(color: royalNavy, fontSize: 7.5, fontWeight: FontWeight.w900),
+                                                      border: Border.all(color: goldBright, width: 1.5),
+                                                    ),
+                                                    child: const Column(
+                                                      mainAxisAlignment: MainAxisAlignment.center,
+                                                      children: [
+                                                        Icon(Icons.workspace_premium_rounded, color: goldBright, size: 22),
+                                                        Text(
+                                                          'VERIFIED',
+                                                          style: TextStyle(
+                                                            color: goldBright,
+                                                            fontSize: 8.5,
+                                                            fontWeight: FontWeight.w900,
+                                                            letterSpacing: 1.1,
                                                           ),
-                                                          Text(
-                                                            'OFFICIAL SEAL',
-                                                            style: TextStyle(color: royalTeal, fontSize: 5.5, fontWeight: FontWeight.w800),
+                                                        ),
+                                                        Text(
+                                                          'ROYAL SEAL',
+                                                          style: TextStyle(
+                                                            color: Colors.white70,
+                                                            fontSize: 6.5,
+                                                            fontWeight: FontWeight.w700,
                                                           ),
-                                                        ],
-                                                      ),
+                                                        ),
+                                                      ],
                                                     ),
                                                   ),
                                                 ),
+                                                const SizedBox(height: 10),
+                                                const Text(
+                                                  'معتمد رقمياً',
+                                                  style: TextStyle(color: goldDeep, fontSize: 9, fontWeight: FontWeight.w900),
+                                                ),
+                                                const SizedBox(height: 8),
+                                                Container(width: 1.2, height: 22, color: goldDeep.withValues(alpha: 0.45)),
                                               ],
                                             ),
                                           ),
-                                          // Left Column: English Certificate Body
+                                          // LEFT COLUMN: 100% PURE ENGLISH
                                           Expanded(
                                             flex: 5,
                                             child: Directionality(
@@ -847,92 +921,91 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                               child: Column(
                                                 crossAxisAlignment: CrossAxisAlignment.center,
                                                 children: [
-                                                  Text(
-                                                    revoked ? 'Revoked Certificate' : 'Completion Certificate',
-                                                    style: TextStyle(
-                                                      color: revoked ? Colors.red.shade700 : royalNavy,
-                                                      fontSize: 18.5,
-                                                      fontWeight: FontWeight.w900,
-                                                    ),
-                                                  ),
                                                   Container(
-                                                    margin: const EdgeInsets.only(top: 5, bottom: 8),
-                                                    width: 130,
-                                                    height: 2,
-                                                    color: royalNavy,
-                                                  ),
-                                                  const Text(
-                                                    'Lamhah Academy for Medical Training &\nQualification certifies that the trainee:',
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      color: Color(0xFF334155),
-                                                      fontSize: 10.5,
-                                                      fontWeight: FontWeight.w600,
-                                                      height: 1.35,
+                                                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+                                                    decoration: BoxDecoration(
+                                                      color: obsidian,
+                                                      borderRadius: BorderRadius.circular(20),
+                                                      border: Border.all(color: goldBright, width: 1.2),
                                                     ),
+                                                    child: Text(
+                                                      revoked ? 'REVOKED CERTIFICATE' : 'CERTIFICATE OF EXCELLENCE',
+                                                      style: const TextStyle(
+                                                        color: goldBright,
+                                                        fontSize: 12,
+                                                        fontWeight: FontWeight.w900,
+                                                        letterSpacing: 0.6,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                  const SizedBox(height: 10),
+                                                  const Text(
+                                                    'Lamhah Medical Academy hereby certifies that:',
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(color: Color(0xFF334155), fontSize: 10.8, fontWeight: FontWeight.w600),
                                                   ),
                                                   const SizedBox(height: 6),
                                                   Text(
-                                                    studentName,
+                                                    studentEn,
                                                     textAlign: TextAlign.center,
                                                     maxLines: 1,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                      color: royalTeal,
-                                                      fontSize: 17,
+                                                      color: burgundy,
+                                                      fontSize: 18.5,
                                                       fontWeight: FontWeight.w900,
+                                                      letterSpacing: 0.3,
                                                     ),
                                                   ),
                                                   Container(
                                                     margin: const EdgeInsets.symmetric(vertical: 5),
-                                                    height: 1,
-                                                    width: 210,
-                                                    color: royalNavy.withValues(alpha: 0.2),
-                                                  ),
-                                                  const Text(
-                                                    'Has fulfilled all completion requirements for:',
-                                                    textAlign: TextAlign.center,
-                                                    style: TextStyle(
-                                                      color: Color(0xFF334155),
-                                                      fontSize: 10.5,
-                                                      fontWeight: FontWeight.w600,
+                                                    height: 1.4,
+                                                    width: 190,
+                                                    decoration: const BoxDecoration(
+                                                      gradient: LinearGradient(colors: [Colors.transparent, goldDeep, Colors.transparent]),
                                                     ),
                                                   ),
-                                                  const SizedBox(height: 4),
+                                                  const Text(
+                                                    'Has successfully completed and passed the official exam of:',
+                                                    textAlign: TextAlign.center,
+                                                    style: TextStyle(color: Color(0xFF334155), fontSize: 10.2, fontWeight: FontWeight.w600),
+                                                  ),
+                                                  const SizedBox(height: 5),
                                                   Text(
-                                                    courseTitle,
+                                                    courseEn,
                                                     textAlign: TextAlign.center,
                                                     maxLines: 2,
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
-                                                      color: royalTeal,
-                                                      fontSize: 13,
+                                                      color: obsidian,
+                                                      fontSize: 13.5,
                                                       fontWeight: FontWeight.w900,
                                                     ),
                                                   ),
-                                                  const SizedBox(height: 8),
+                                                  const SizedBox(height: 10),
                                                   Row(
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
-                                                      const Icon(Icons.calendar_month_rounded, size: 13, color: royalNavy),
+                                                      const Icon(Icons.calendar_month_rounded, size: 13, color: goldDeep),
                                                       const SizedBox(width: 4),
                                                       Text(
                                                         'Issue Date: $issuedStr',
-                                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: royalNavy),
+                                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: obsidian),
                                                       ),
                                                     ],
                                                   ),
-                                                  const SizedBox(height: 3),
-                                                  Row(
-                                                    mainAxisAlignment: MainAxisAlignment.center,
-                                                    children: [
-                                                      const Icon(Icons.workspace_premium_rounded, size: 13, color: royalTeal),
-                                                      const SizedBox(width: 4),
-                                                      Text(
-                                                        'Grade: $gradeEn',
-                                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: royalTeal),
-                                                      ),
-                                                    ],
+                                                  const SizedBox(height: 4),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+                                                    decoration: BoxDecoration(
+                                                      color: burgundy.withValues(alpha: 0.08),
+                                                      borderRadius: BorderRadius.circular(12),
+                                                      border: Border.all(color: burgundy.withValues(alpha: 0.3)),
+                                                    ),
+                                                    child: Text(
+                                                      'Grade: $gradeEn',
+                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: burgundy),
+                                                    ),
                                                   ),
                                                 ],
                                               ),
@@ -941,11 +1014,11 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                         ],
                                       ),
                                     ),
-                                    // ===== BOTTOM FOOTER: QR (Right) | Executive Director | Scientific Supervisor =====
+                                    // ===== BOTTOM IMPERIAL FOOTER =====
                                     Row(
                                       crossAxisAlignment: CrossAxisAlignment.end,
                                       children: [
-                                        // Right: QR Code + Verify Badge
+                                        // QR Verification Box
                                         Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
@@ -954,26 +1027,27 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                               decoration: BoxDecoration(
                                                 color: Colors.white,
                                                 borderRadius: BorderRadius.circular(6),
-                                                border: Border.all(color: royalTeal, width: 1.5),
+                                                border: Border.all(color: goldDeep, width: 1.6),
                                               ),
                                               child: QrImageView(
                                                 data: gen.publicVerifyUrl(verifyCode),
-                                                size: 62,
+                                                size: 60,
                                                 backgroundColor: Colors.white,
-                                                eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: royalNavy),
-                                                dataModuleStyle: const QrDataModuleStyle(color: royalNavy),
+                                                eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: obsidian),
+                                                dataModuleStyle: const QrDataModuleStyle(color: obsidian),
                                               ),
                                             ),
                                             const SizedBox(height: 3),
                                             Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                                               decoration: BoxDecoration(
-                                                color: royalNavy,
+                                                color: obsidian,
                                                 borderRadius: BorderRadius.circular(4),
+                                                border: Border.all(color: goldBright, width: 0.8),
                                               ),
                                               child: Text(
-                                                'تحقق: $certNo',
-                                                style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800),
+                                                certNo,
+                                                style: const TextStyle(color: goldBright, fontSize: 8.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
                                               ),
                                             ),
                                           ],
@@ -983,32 +1057,32 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                         Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Container(width: 145, height: 1.2, color: royalNavy.withValues(alpha: 0.7)),
+                                            Container(width: 150, height: 1.3, color: goldDeep),
                                             const SizedBox(height: 4),
                                             const Text(
-                                              'المدير التنفيذي',
-                                              style: TextStyle(color: royalNavy, fontSize: 12, fontWeight: FontWeight.w900),
+                                              'المدير التنفيذي • Executive Director',
+                                              style: TextStyle(color: obsidian, fontSize: 10.5, fontWeight: FontWeight.w900),
                                             ),
                                             const Text(
                                               'إدارة أكاديمية لمحة الطبية',
-                                              style: TextStyle(color: royalTeal, fontSize: 9.5, fontWeight: FontWeight.w700),
+                                              style: TextStyle(color: burgundy, fontSize: 9, fontWeight: FontWeight.w700),
                                             ),
                                           ],
                                         ),
-                                        const SizedBox(width: 48),
+                                        const SizedBox(width: 44),
                                         // Scientific Supervisor Signature
                                         Column(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            Container(width: 145, height: 1.2, color: royalNavy.withValues(alpha: 0.7)),
+                                            Container(width: 150, height: 1.3, color: goldDeep),
                                             const SizedBox(height: 4),
                                             const Text(
-                                              'المشرف العلمي',
-                                              style: TextStyle(color: royalNavy, fontSize: 12, fontWeight: FontWeight.w900),
+                                              'المشرف العلمي • Academic Dean',
+                                              style: TextStyle(color: obsidian, fontSize: 10.5, fontWeight: FontWeight.w900),
                                             ),
                                             const Text(
-                                              'LAMHAH ACADEMY',
-                                              style: TextStyle(color: royalTeal, fontSize: 9.5, fontWeight: FontWeight.w700),
+                                              'LAMHAH MEDICAL ACADEMY',
+                                              style: TextStyle(color: burgundy, fontSize: 9, fontWeight: FontWeight.w700),
                                             ),
                                           ],
                                         ),
