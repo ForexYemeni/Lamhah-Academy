@@ -757,6 +757,13 @@ jobs:
           else
             echo "PASS ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
+          recovery_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}reset-password" || echo "000")
+          if [ "$recovery_code" != "200" ]; then
+            echo "::error::FAIL ${TARGET_LABEL} GET /reset-password (SPA rewrite) -> HTTP $recovery_code (expected 200)"
+            FAIL=1
+          else
+            echo "PASS ${TARGET_LABEL} GET /reset-password (SPA rewrite) -> HTTP $recovery_code"
+          fi
           if [ "$FAIL" -ne 0 ]; then
             echo "::error::One or more Firebase ${TARGET_LABEL} verification checks FAILED."
             exit 1
