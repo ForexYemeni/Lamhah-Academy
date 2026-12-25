@@ -26,6 +26,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "العلاج التجريبي (Empiric) مقابل الموجّه (Targeted)",
         "body": "نبدأ بالعلاج التجريبي في الحالات الحادة أو المهددة للحياة قبل ظهور المزرعة بناءً على موقع العدوى وعوامل الخطورة والـ Antibiogram المحلي. وبمجرد ظهور نتيجة المزرعة والحساسية، ننتقل فوراً إلى العلاج الموجّه ذي الطيف الأضيق والأكثر أماناً (De-escalation)."
+      },
+      {
+        "heading": "الشرح العلمي لتصنيف البكتيريا وآليات عمل المضادات الحيوية",
+        "body": "• **المبيدة للبكتيريا (Bactericidal — تقتل البكتيريا):** Beta-lactams، Vancomycin، Aminoglycosides، Fluoroquinolones، Metronidazole — إلزامية في التهاب الشغاف (Endocarditis)، التهاب السحايا، ومرضى نقص المناعة/الإنتان! • **المثبطة للبكتيريا (Bacteriostatic — توقف التكاثر):** Macrolides، Tetracyclines، Clindamycin، Linezolid. • **تغطية الأنماط الأربعة:** موجبة الغرام (MRSA يحتاج Vancomycin/Linezolid/Daptomycin)، سالبة الغرام (Pseudomonas يحتاج Piperacillin-Tazobactam أو Cefepime أو Meropenem)، اللاهوائيات (Metronidazole، Clindamycin، Pip-Tazo، Carbapenems)، واللانمطية (Azithromycin/Doxycycline)."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "مريض إنتان دموي حاد أظهرت مزرعة الدم بكتيريا *Staphylococcus aureus* مقاومة للميثيسيلين (MRSA).\n• التحليل والإجابة النموذجية: جميع البيتالاكتام التقليدية (بما فيها Ceftriaxone وMeropenem) غير فعالة ضد MRSA ← العلاج الذهبي المبيد للبكتيريا هو **Vancomycin IV** (أو Daptomycin في تجرثم الدم غير الرئوي)."
       }
     ],
     "comparison_table": {
@@ -103,6 +111,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "Fluoroquinolones, Glycopeptides, Sulfonamides, Nitroimidazoles, Nitrofurantoin, Polymyxins",
         "body": "10) Fluoroquinolones (Ciprofloxacin للزائفة والمسالك، Levofloxacin/Moxifloxacin للتنفسي): تثبط DNA gyrase؛ تحذير تمزق الأوتار وإطالة QT. 11) Glycopeptides (Vancomycin): تغطي MRSA فقط؛ تتطلب مراقبة AUC/MIC وتعديل كلوي. 12) Sulfonamides (TMP-SMX): تثبط الفولات؛ تغطي CA-MRSA وUTI وPCP؛ خطر فرط البوتاسيوم وSJS. 13) Nitroimidazoles (Metronidazole): لاهوائيات تحت الحجاب الحاجز وC. difficile غير المفضل حالياً؛ تفاعل Disulfiram. 14) Nitrofurantoin: لالتهاب المثانة البسيط فقط (لا يُستخدم في التهاب الكلى أو CrCl < 30). 15) Polymyxins (Colistin): ملاذ أخير لـ CRE/MDR مع سمية كلوية عالية. 16) أخرى: Daptomycin (يغطي MRSA/VRE ولكن يُعطّل بالـ Surfactant الرئوي فلا يُستخدم للالتهاب الرئوي!)."
+      },
+      {
+        "heading": "الشرح العلمي لعائلات المضادات الحيوية الكبرى وتأثيراتها الجانبية الحاسمة",
+        "body": "• **البيتالاكتام (Penicillins, Cephalosporins, Carbapenems):** آمنة نسبياً لكن انتبه للحساسية التأقية والتشنجات مع Imipenem في القصور الكلوي. (الجيل الثالث Ceftazidime والرابع Cefepime يغطيان *Pseudomonas*؛ Ceftriaxone لا يغطي *Pseudomonas*!). • **Vancomycin:** يسبب متلازمة ضخ الفانكومايسين (Red Man Syndrome — تُمنع بالتسريب البطيء ≥ 1–2 ساعة!) وسمية كلوية (تتضاعف مع Piperacillin-Tazobactam!). • **Aminoglycosides (Gentamicin/Amikacin):** سمية كلوية وسمعية لا رجعية (راقب Trough ووظائف الكلى). • **Fluoroquinolones (Ciprofloxacin/Levofloxacin):** تمزق وتر أخيل، تطاول QT، وتسلخ أبهر — تجنّبها كخط أول في الالتهابات البسيطة! • **Metronidazole:** تفاعل Disulfiram-like مع الكحول."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "أثناء تسريب Vancomycin 1 g خلال 25 دقيقة، ظهر احمرار شديد وحكة في الوجه والرقبة والجزء العلوي من الصدر.\n• التحليل والإجابة النموذجية: متلازمة تسريب الفانكومايسين (Red Man Syndrome — إطلاق هيستامين مرتبط بالسرعة وليس حساسية IgE!) ← أوقف التسريب، أعطِ مضاد هيستامين، ثم أعد التسريب ببطء شديد خلال ساعتين على الأقل."
       }
     ],
     "comparison_table": {
@@ -186,6 +202,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "البطن، السحايا، تجرثم الدم (Bacteremia) والتهاب الشغاف (Endocarditis)",
         "body": "التهابات البطن: تغطية Gram-negative + Anaerobes (Ceftriaxone + Metronidazole أو Pip-Tazo). التهاب السحايا البكتيري (البالغين <50 سنة): Ceftriaxone (جرعة السحايا) + Vancomycin + Dexamethasone قبل أو مع الجرعة الأولى؛ وفوق 50 سنة أو نقص المناعة نضيف Ampicillin لتغطية Listeria. تجرثم الدم والتهاب الشغاف يتطلبان مزارع دم متكررة ومضادات Bactericidal وريدية واستشارة الأمراض المعدية."
+      },
+      {
+        "heading": "الشرح العلمي لاختيار المضاد الحيوي التجريبي حسب موقع العدوى (IDSA Guidelines)",
+        "body": "• **التهاب الرئة المكتسب من المجتمع (CAP):** مريض خارجي سليم ← Amoxicillin أو Doxycycline؛ مريض منوّم ← **Ceftriaxone + Azithromycin** (أو Levofloxacin). • **التهاب الرئة في المستشفى/التنفس الصناعي (HAP/VAP):** تغطية مزدوجة لـ MRSA + *Pseudomonas* (**Vancomycin + Cefepime/Pip-Tazo/Meropenem**). • **التهاب المسالك البولية البسيط (Uncomplicated Cystitis):** Nitrofurantoin (5 أيام) أو Fosfomycin (جرعة واحدة) — تجنّب Fluoroquinolones! • **التهاب السحايا الجرثومي:** **Vancomycin + Ceftriaxone (+ Ampicillin إذا > 50 سنة أو حامل لتغطية Listeria)** + Dexamethasone! • **العدوى داخل البطن:** Ceftriaxone + Metronidazole أو Piperacillin-Tazobactam."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "سيدة 28 عاماً غير حامل بحرقة بول بسيطة دون حمى أو ألم خاصرة.\n• التحليل والإجابة النموذجية: التهاب مثانة بسيط ← الخط الأول **Nitrofurantoin 100 mg مرتين يومياً لـ 5 أيام** (وليس Ciprofloxacin لحفظه ومنع المقاومة!)."
       }
     ],
     "comparison_table": {
@@ -269,6 +293,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "التلوث مقابل العدوى الحقيقية (Contamination vs True Infection)",
         "body": "نمو Coagulase-negative Staphylococci (مثل S. epidermidis) في قارورة دم واحدة فقط من أصل أربع قوارير دون وجود قسطرة مركزية أو صمام اصطناعي غالباً ما يكون تلوثاً جلدياً ولا يحتاج Vancomycin. بينما نمو S. aureus أو Candida أو Gram-negative rods في قارورة واحدة يُعد عدوى حقيقية دائماً."
+      },
+      {
+        "heading": "الشرح العلمي للمزارع البكتيرية واختبار الحساسية (MIC & De-escalation)",
+        "body": "• **القاعدة الذهبية:** اسحب **مزارع الدم (مجموعتين من موقعين مختلفين قبل أول جرعة مضاد حيوي!)** بشرط ألا يؤخر ذلك العلاج في الصدمة الإنتانية أكثر من 45 دقيقة! • **التركيز المثبط الأدنى (MIC):** أقل تركيز من المضاد يمنع نمو البكتيريا؛ وتصنف النتيجة إلى **S** (حساس)، **I** (متوسط)، **R** (مقاوم). • **التقليص العلاجي (De-escalation):** بمجرد ظهور نتيجة المزرعة بعد 48–72 ساعة، ننتقل فوراً من المضاد واسع الطيف إلى أضيق مضاد فعّال (مثلاً من Vancomycin إلى Cefazolin/Oxacillin عند ثبوت MSSA!) لتقليل المقاومة والسمية."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "مريض إنتان بـ *Staph aureus* على Vancomycin، أظهرت المزرعة أنها **MSSA** (حساسة للأوكساسيلين والسيفازولين).\n• التحليل والإجابة النموذجية: **De-escalation فوري إلى Cefazolin أو Oxacillin IV** لأن البيتالاكتام أسرع وأقوى في قتل MSSA وتخفض الوفيات مقارنة بـ Vancomycin!"
       }
     ],
     "comparison_table": {
@@ -342,6 +374,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "المراجعة اليومية وتضييق الطيف (Daily Assessment & De-escalation)",
         "body": "تُراجع جميع المضادات يومياً في العناية المركزة. بمجرد ظهور المزرعة، نوقف Vancomycin إذا لم يوجد MRSA، ونضيق الطيف إلى أضيق مضاد فعّال. كما يمكن الاستعانة بالـ Procalcitonin مع التحسن السريري لتحديد وقت إيقاف العلاج الآمن."
+      },
+      {
+        "heading": "الشرح العلمي للمضادات الحيوية في الصدمة الإنتانية والطوارئ (SSC 2021)",
+        "body": "• في **الصدمة الإنتانية (Septic Shock):** كل ساعة تأخير في إعطاء المضاد الحيوي المناسب ترفع الوفيات بـ ~7–8%! لذا توصي SSC 2021 بإعطاء مضاد حيوي وريدي واسع الطيف **خلال ≤ 1 ساعة** من التشخيص (وخلال 3 ساعات في الإنتان دون صدمة). • **القاعدة العملية في الطوارئ:** أعطِ المضاد الأوسع طيفاً أولاً (مثلاً Cefepime/Meropenem قبل Vancomycin إذا كان لديك خط واحد) ولا تؤخره أبداً! • **العدوى النخرية للأنسجة الرخوة (Necrotizing Fasciitis):** Vancomycin + Pip-Tazo/Meropenem + **Clindamycin** (لوقف إنتاج السموم البكتيرية!) مع تنظير/تنظيف جراحي فوري."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "مريض صدمة إنتانية وُصف له Meropenem وVancomycin عبر خط وريدي وحيد؛ أيهما تبدأ أولاً؟\n• التحليل والإجابة النموذجية: نبدأ بـ **Meropenem IV أولاً** (يُعطى خلال 30 دقيقة ويغطي سالبات الغرام القاتلة سريعاً)، أو نركب خطاً وريدياً ثانياً لإعطائهما معاً خلال الساعة الأولى."
       }
     ],
     "comparison_table": {
@@ -415,6 +455,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "الأطفال، كبار السن، الحمل والرضاعة",
         "body": "في الأطفال تُحسب الجرعات بدقة بالوزن (mg/kg/day) مع عدم تجاوز جرعة البالغ القصوى، ويُمنع Doxycycline (<8 سنوات) وFluoroquinolones إلا بضوابط نادرة. في الحمل: Penicillins وCephalosporins وAzithromycin آمنة عموماً؛ وتُتجنب Tetracyclines وFluoroquinolones وAminoglycosides وTMP-SMX (خاصة في الثلث الأول والأخير). الأدوية المفرزة كبدياً/صفراوياً مثل Ceftriaxone وDoxycycline وAzithromycin وLinezolid لا تحتاج تعديلاً كلوياً في العادة."
+      },
+      {
+        "heading": "الشرح العلمي للحرائك الدوائية (PK/PD) وضبط الجرعات الكلوية (AUC/MIC)",
+        "body": "• **المضادات المعتمدة على الزمن (Time-Dependent — Beta-lactams):** تعتمد فعاليتها على بقاء التركيز فوق MIC لأطول وقت (`T > MIC`) ← لذا يُفضّل التسريب الممتد (Extended Infusion 3–4 ساعات لـ Pip-Tazo/Meropenem/Cefepime في ICU!). • **المضادات المعتمدة على التركيز (Concentration-Dependent — Aminoglycosides):** تعتمد على ذروة عالية (`Cmax/MIC`) ← جرعة عالية مرة يومياً! • **مراقبة Vancomycin الحديثة (ASHP/IDSA 2020):** الهدف الذهبي هو **AUC/MIC = 400–600** (أو Trough 15–20 للعدوى الشديدة، يُسحب قبل الجرعة الرابعة بـ 30 دقيقة). • **ضبط الجرعات الكلوية (CrCl):** إلزامي لمعظم المضادات باستثناء ما يُطرح عبر الكبد/الصفراء (Ceftriaxone, Azithromycin, Doxycycline, Linezolid, Metronidazole)."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "مريض فشل كلوي (CrCl = 25 mL/min) يحتاج تغطية مضاد حيوي؛ أيهما لا يحتاج تعديلاً كلوياً: Meropenem أم Ceftriaxone؟\n• التحليل والإجابة النموذجية: **Ceftriaxone** لا يحتاج تعديل جرعة في القصور الكلوي (إطراح مزدوج كبدي/كلوي)، بينما Meropenem وVancomycin وCefepime تتطلب تعديلاً دقيقاً للجرعة الكلوية!"
       }
     ],
     "comparison_table": {
@@ -498,6 +546,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "أدوات ترشيد المضادات (Antimicrobial Stewardship)",
         "body": "1) Antibiotic Time-out: مراجعة إلزامية بعد 48–72 ساعة من بدء المضاد لتقييم المزارع والاستجابة. 2) De-escalation: الانتقال من واسع الطيف إلى أضيق طيف فعّال. 3) IV-to-Oral Switch: التحويل للفموي عند استقرار المريض (بدون حمى 24 ساعة، أمعاء عاملة، تحسن WBC) خاصةً مع الأدوية عالية التوافر الحيوي (Fluoroquinolones, Linezolid, Metronidazole, Doxycycline, TMP-SMX). 4) أقصر مدة فعّالة: أثبتت الدراسات أن الدورات الأقصر (مثلاً 5 أيام لـ CAP المستقر) فعّالة مثل الطويلة وبمضاعفات أقل."
+      },
+      {
+        "heading": "الشرح العلمي لمقاومة المضادات الحيوية وبرامج الترشيد (Antimicrobial Stewardship)",
+        "body": "• أخطر البكتيريا المقاومة (ESKAPE Pathogens): **ESBL** (علاجها Carbapenems مثل Meropenem/Ertapenem)، **CRE** (تحتاج Ceftazidime-Avibactam أو Meropenem-Vaborbactam)، و**VRE** (تحتاج Linezolid أو Daptomycin). • **أركان الترشيد الدوائي (4Ds):** الدواء الصحيح، الجرعة الصحيحة، **أقصر مدة فعالة** (مثلاً 5 أيام لـ CAP و7 أيام لـ VAP بدلاً من 14 يوماً!)، والتقليص والتحويل المبكر من الوريدي للفموي (**IV-to-PO Switch**) فور استقرار المريض وتحسن الحرارة وقدرته على البلع!"
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "مريض التهاب رئوي مستقر منذ 48 ساعة بلا حمى ويأكل جيداً، ولا يزال يتلقى Levofloxacin IV.\n• التحليل والإجابة النموذجية: التوافر الحيوي لـ Levofloxacin الفموي يقارب 99% (يعادل الوريدي تماماً!) ← التحويل الفوري إلى **Levofloxacin PO** يقلل عدوى القساطر ومدة التنويم والتكلفة."
       }
     ],
     "comparison_table": {
@@ -581,6 +637,14 @@ const List<Map<String, dynamic>> kAntibioticsModules = [
       {
         "heading": "عدوى Clostridioides difficile (IDSA/SHEA 2021)",
         "body": "تحدث بسبب اضطراب الفلورا المعوية خاصة مع Clindamycin وFluoroquinolones وCephalosporins الجيل الثالث. العلاج المرجعي للحلقة الأولى (IDSA/SHEA 2021): Fidaxomicin الفموي (المفضل) أو Vancomycin الفموي (125 mg أربع مرات يومياً لمدة 10 أيام). لاحظ: Vancomycin الوريدي لا يعالج C. difficile لأنه لا يُفرز في تجويف القولون! وMetronidazole لم يعد الخيار الأول."
+      },
+      {
+        "heading": "الشرح العلمي للسلامة الدوائية في الحمل والرضاعة وعدوى C. difficile",
+        "body": "• **المضادات الآمنة في الحمل:** Penicillins، Cephalosporins، Azithromycin، وErythromycin base. • **المضادات المحظورة في الحمل:** **Tetracyclines/Doxycycline** (تصبّغ أسنان الجنين وتثبيط نمو العظام)، **Fluoroquinolones** (غضاريف الجنين)، **Aminoglycosides** (صمم جنيني)، و**TMP-SMX** (في الثلث الأول والأخير). • **عدوى C. difficile (المرتبطة بـ Clindamycin، Fluoroquinolones، وCephalosporins):** العلاج الأول المعتمد (IDSA 2021): **Fidaxomicin** أو **Oral Vancomycin** (وليس IV Vancomycin لأنه لا يصل للأمعاء، وتراجع دور Metronidazole!)."
+      },
+      {
+        "heading": "حالة سريرية واقعية مع التحليل والإجابة النموذجية",
+        "body": "مريض أُصيب بإسهال مائي شديد وحمى بعد كورس Clindamycin وثبتت إصابته بـ *C. difficile*؛ وصف طبيب Vancomycin IV.\n• التحليل والإجابة النموذجية: **خطأ دوائي حاسم!** Vancomycin IV لا يُفرز في لمعة الأمعاء ولا يعالج *C. diff* ← يجب إعطاؤه **فموياً (Oral Vancomycin 125 mg Q6H)** أو **Fidaxomicin** مع عزل تلامسي وغسل بالماء والصابون!"
       }
     ],
     "comparison_table": {
@@ -991,6 +1055,46 @@ const List<Map<String, dynamic>> kAntibioticsFlashcards = [
     "back": "Clindamycin يغطي لاهوائيات فوق الحجاب الحاجز (الفم/الرئة)، بينما Metronidazole يغطي لاهوائيات تحت الحجاب الحاجز (B. fragilis في البطن).",
     "explanation": "مقاومة B. fragilis لـ Clindamycin مرتفعة في كثير من المناطق.",
     "pearl": "فوق الحجاب = Clindamycin/Amp-Sulbactam؛ تحت الحجاب = Metronidazole/Pip-Tazo."
+  },
+  {
+    "front": "ما هو المضاد الحيوي الذهبي لعلاج عدوى MRSA الشديدة؟",
+    "back": "Vancomycin IV (أو Linezolid / Daptomycin — علماً أن Daptomycin يُعطّل بسيرفاكتانت الرئة فلا يُستخدم للالتهاب الرئوي!)."
+  },
+  {
+    "front": "ما السبب والعلاج لمتلازمة الرجل الأحمر (Red Man Syndrome) مع Vancomycin؟",
+    "back": "إطلاق هيستامين بسبب سرعة التسريب (وليس حساسية حقيقية) ← أبطئ التسريب لـ ≥ 1–2 ساعة وأعطِ مضاد هيستامين."
+  },
+  {
+    "front": "ما الوقت الذهبي لإعطاء أول جرعة مضاد حيوي في الصدمة الإنتانية (SSC 2021)؟",
+    "back": "خلال ≤ 1 ساعة من التشخيص (بعد سحب مزارع الدم دون تأخير العلاج)."
+  },
+  {
+    "front": "ما هو العلاج المفضل لبكتيريا ESBL المنتجة لإنزيمات بيتالاكتاماز؟",
+    "back": "عائلة Carbapenems (مثل Meropenem أو Ertapenem)."
+  },
+  {
+    "front": "لماذا يُمنع استخدام Vancomycin IV لعلاج إسهال C. difficile؟",
+    "back": "لأنه لا يعبر إلى لمعة الأمعاء ← يجب إعطاؤه فموياً (Oral Vancomycin) أو إعطاء Fidaxomicin!"
+  },
+  {
+    "front": "ما هي المضادات الحيوية التي لا تحتاج تعديل جرعة في القصور الكلوي؟",
+    "back": "Ceftriaxone، Azithromycin، Doxycycline، Linezolid، وMetronidazole."
+  },
+  {
+    "front": "ما هي المضادات الحيوية المحظورة في الحمل؟",
+    "back": "Tetracyclines/Doxycycline، Fluoroquinolones، Aminoglycosides، وTMP-SMX في الثلث الأول والأخير."
+  },
+  {
+    "front": "ما المقصود بالتقليص العلاجي (De-escalation) في المضادات الحيوية؟",
+    "back": "الانتقال فور ظهور نتيجة المزرعة من المضاد واسع الطيف إلى أضيق مضاد فعّال (مثل Cefazolin لـ MSSA)."
+  },
+  {
+    "front": "ما هو العلاج الأول المعتمد لالتهاب المثانة البسيط (Uncomplicated Cystitis)؟",
+    "back": "Nitrofurantoin (5 أيام) أو Fosfomycin (جرعة واحدة) مع تجنّب Fluoroquinolones كخط أول."
+  },
+  {
+    "front": "ما فائدة إضافة Clindamycin في التهاب اللفافة الناخر (Necrotizing Fasciitis)؟",
+    "back": "يثبط إنتاج السموم البكتيرية (Antitoxin Effect) إلى جانب التنظيف الجراحي الفوري والمضادات واسعة الطيف."
   }
 ];
 
