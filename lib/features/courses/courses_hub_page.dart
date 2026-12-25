@@ -156,7 +156,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           'price_usd': 0,
           'categories': {'name': 'التمريض والعلوم السريرية'},
           'modules_json': List.generate(24, (i) => {'id': i}),
-          'cases_json': List.generate(471, (i) => {'id': i}),
+          'cases_json': List.generate(711, (i) => {'id': i}),
           'exam_json': List.generate(240, (i) => {'id': i}),
         });
       }
