@@ -1452,6 +1452,9 @@ class _InteractiveCourseContentEditorPageState
             .toList();
       }
     }
+    if (_modules.isEmpty && _cases.isNotEmpty) {
+      _tabs.index = 1;
+    }
   }
 
   @override
