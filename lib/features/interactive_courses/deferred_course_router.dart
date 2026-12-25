@@ -16,11 +16,15 @@ import 'drug_interactions_mastery_page.dart';
 import 'clinical_toxicology_mastery_page.dart';
 import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
+import 'clinical_cases_encyclopedia_page.dart';
 import 'interactive_courses_admin_page.dart';
 
 /// Central instant router for all interactive courses (0ms navigation delay).
 Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   final builtIn = (ic['built_in_key'] ?? '').toString();
+  if (builtIn == 'clinical_cases_encyclopedia') {
+    return ClinicalCasesEncyclopediaPage(course: ic);
+  }
   if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
   if (builtIn == 'anesthesia_pharmacology_mastery') {
     return AnesthesiaPharmacologyMasteryPage(course: ic);
