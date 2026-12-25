@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../certificates/digital_signature_pad_card.dart';
 
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
@@ -632,6 +633,17 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
                         child: Text(saving ? 'جاري الحفظ...' : 'حفظ التغييرات'),
                       ),
                     ),
+                    if (['admin', 'super_admin', 'instructor']
+                        .contains((widget.initialProfile['role'] ?? '').toString())) ...[
+                      const SizedBox(height: 22),
+                      DigitalSignaturePadCard(
+                        initialSignatureUrl:
+                            widget.initialProfile['signature_url']?.toString(),
+                        roleLabel: (widget.initialProfile['role'] ?? '') == 'instructor'
+                            ? 'المدرب • Course Instructor'
+                            : 'مدير الأكاديمية • Academy Director',
+                      ),
+                    ],
                   ],
                 ),
               ),
