@@ -124,6 +124,17 @@ class _ClinicalCasesEncyclopediaPageState
   }
 
   List<Map<String, dynamic>> _casesFor(String key) {
+    final customRaw = widget.course['cases_json'];
+    if (customRaw is List && customRaw.isNotEmpty) {
+      final filtered = customRaw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .where((c) =>
+              (c['specialty'] ?? '').toString() == key ||
+              (c['id'] ?? '').toString().startsWith('${key}_'))
+          .toList();
+      if (filtered.isNotEmpty) return filtered;
+    }
     return kClinicalCasesEncyclopediaPart1[key] ??
         kClinicalCasesEncyclopediaPart2[key] ??
         kClinicalCasesEncyclopediaPart3[key] ??
@@ -131,6 +142,17 @@ class _ClinicalCasesEncyclopediaPageState
         kClinicalCasesEncyclopediaPart5[key] ??
         kClinicalCasesEncyclopediaPart6[key] ??
         const [];
+  }
+
+  List<Map<String, dynamic>> get _effectiveExam {
+    final customRaw = widget.course['exam_json'];
+    if (customRaw is List && customRaw.isNotEmpty) {
+      return customRaw
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList();
+    }
+    return kClinicalCasesEncyclopediaFinalExam;
   }
 
   int get _totalCasesCount {
@@ -227,7 +249,7 @@ class _ClinicalCasesEncyclopediaPageState
             for (final s in _specialties) _buildSpecialtyTab(s),
             InteractiveExamWidget(
               course: widget.course,
-              exam: kClinicalCasesEncyclopediaFinalExam,
+              exam: _effectiveExam,
               certificateNote:
                   'شهادة إتمام تعليمية — LAMHAH ACADEMY • موسوعة الحالات السريرية الشاملة (1,200 حالة)',
             ),
