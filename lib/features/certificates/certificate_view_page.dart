@@ -625,7 +625,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       children: [
                                         Icon(Icons.verified_user_rounded, color: goldBright, size: 13),
                                         SizedBox(width: 5),
-                                        Text('Trusted  •  Accredited  •  Professional', style: TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700)),
+                                        Text('Trusted  •  Verified  •  Professional', style: TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700)),
                                       ],
                                     ),
                                   ],
@@ -805,8 +805,8 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                   borderRadius: BorderRadius.circular(20),
                                                 ),
                                                 child: Text(
-                                                  revoked ? 'شهادة مُلغاة' : 'شهادة إتمام برنامج تدريبي',
-                                                  style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w900),
+                                                  revoked ? 'شهادة مُلغاة' : 'شهادة التميز والتفوق المهني',
+                                                  style: const TextStyle(color: Colors.white, fontSize: 15.5, fontWeight: FontWeight.w900),
                                                 ),
                                               ),
                                             ),
@@ -816,13 +816,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                               textAlign: TextAlign.center,
                                               style: TextStyle(color: obsidian, fontSize: 12, fontWeight: FontWeight.w700),
                                             ),
-                                            const SizedBox(height: 5),
+                                            const SizedBox(height: 6),
                                             Text(
                                               studentAr,
                                               textAlign: TextAlign.center,
                                               maxLines: 1,
                                               overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(color: burgundy, fontSize: 23, fontWeight: FontWeight.w900),
+                                              style: const TextStyle(color: burgundy, fontSize: 27, fontWeight: FontWeight.w900),
                                             ),
                                             const SizedBox(height: 4),
                                             goldDivider(190),
@@ -945,8 +945,8 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                 ),
                                                 // Scalloped Gold & Burgundy Rosette Seal
                                                 Container(
-                                                  width: 86,
-                                                  height: 86,
+                                                  width: 94,
+                                                  height: 94,
                                                   padding: const EdgeInsets.all(4.5),
                                                   decoration: BoxDecoration(
                                                     shape: BoxShape.circle,
@@ -1035,7 +1035,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                 textAlign: TextAlign.center,
                                                 maxLines: 1,
                                                 overflow: TextOverflow.ellipsis,
-                                                style: const TextStyle(color: burgundy, fontSize: 21.5, fontWeight: FontWeight.w900),
+                                                style: const TextStyle(color: burgundy, fontSize: 25, fontWeight: FontWeight.w900),
                                               ),
                                               const SizedBox(height: 4),
                                               goldDivider(190),
