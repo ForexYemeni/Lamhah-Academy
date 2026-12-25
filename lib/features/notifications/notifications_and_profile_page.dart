@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
+import '../certificates/admin_certificate_settings_page.dart';
 import '../certificates/digital_signature_pad_card.dart';
 
 class NotificationsPage extends StatefulWidget {
@@ -640,8 +642,34 @@ class _ProfileSettingsPageState extends State<ProfileSettingsPage> {
                         initialSignatureUrl:
                             widget.initialProfile['signature_url']?.toString(),
                         roleLabel: (widget.initialProfile['role'] ?? '') == 'instructor'
-                            ? 'المدرب • Course Instructor'
+                            ? 'المسؤول التدريبي • Course Instructor'
                             : 'مدير الأكاديمية • Academy Director',
+                      ),
+                    ],
+                    if (['admin', 'super_admin']
+                        .contains((widget.initialProfile['role'] ?? '').toString())) ...[
+                      const SizedBox(height: 16),
+                      SizedBox(
+                        height: 54,
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF6E0D19),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                          ),
+                          onPressed: () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const AdminCertificateSettingsPage(),
+                            ),
+                          ),
+                          icon: const Icon(Icons.workspace_premium_rounded,
+                              color: Color(0xFFF3D58D)),
+                          label: const Text(
+                            'إدارة الشهادات وتفعيل نظام الترجمة (عربي / EN)',
+                            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
+                          ),
+                        ),
                       ),
                     ],
                   ],
