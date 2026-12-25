@@ -7,7 +7,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "احتشاء عضلة القلب السفلي والبطين الأيمن",
       "patient": "رجل 54 سنة، 76 كغ، ألم صدري مع بطء قلب وهبوط ضغط.",
       "vitals": "BP 86/54 • HR 52 • Temp 37.8°C",
-      "labs": "ECG: ارتفاع ST في II, III, aVF • Lactate 2.5 mmol/L",
+      "labs": "ECG: ارتفاع ST في II, III, aVF • Lactate 2.5 mmol/L • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الدواء المحظور في احتشاء البطين الأيمن؟",
       "options": [
         "Nitroglycerin لأنه يسقط الحمل القبلي والضغط بشدة",
@@ -25,7 +25,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الرجفان الأذيني السريع غير المستقر",
       "patient": "رجل 54 سنة، 76 كغ، خفقان شديد مع ألم صدري وهبوط ضغط.",
       "vitals": "HR 168 غير منتظم • BP 76/46 • Temp 37.8°C",
-      "labs": "ECG: غياب موجات P • Lactate 2.5 mmol/L",
+      "labs": "ECG: غياب موجات P • Lactate 2.5 mmol/L • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدخل الفوري الموصى به؟",
       "options": [
         "Atropine",
@@ -43,7 +43,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تسرع القلب البطيني المستقر (VT)",
       "patient": "رجل 54 سنة، 76 كغ، مريض احتشاء سابق بنظم عريض QRS سريع.",
       "vitals": "HR 174 • BP 106/68 • Temp 37.8°C",
-      "labs": "ECG: QRS > 120 ms منتظم • Lactate 2.5 mmol/L",
+      "labs": "ECG: QRS > 120 ms منتظم • Lactate 2.5 mmol/L • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الدواء الأولي الموصى به؟",
       "options": [
         "Atropine",
@@ -61,7 +61,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "حصار القلب الكامل (3rd Degree AVB)",
       "patient": "رجل 54 سنة، 76 كغ، إغماء متكرر وبطء قلب شديد.",
       "vitals": "HR 32 • BP 78/44 • Temp 37.8°C",
-      "labs": "ECG: انفصال تام بين P وQRS • Lactate 2.5 mmol/L",
+      "labs": "ECG: انفصال تام بين P وQRS • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو التدخل المنقذ للحياة؟",
       "options": [
         "Metoprolol",
@@ -79,7 +79,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الاندحاس القلبي (Cardiac Tamponade)",
       "patient": "رجل 54 سنة، 76 كغ، ثلاثية بيك: هبوط ضغط، انتفاخ أوردة الرقبة، وخفوت أصوات القلب.",
       "vitals": "BP 76/48 • HR 132 • Temp 37.8°C",
-      "labs": "إيكو: انصباب تأموري ضاغط للبطين الأيمن • Lactate 2.5 mmol/L",
+      "labs": "إيكو: انصباب تأموري ضاغط للبطين الأيمن • Lactate 2.5 mmol/L • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الإجراء المنقذ للحياة؟",
       "options": [
         "حاصرات بيتا",
@@ -97,7 +97,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب التأمور الحاد (Pericarditis)",
       "patient": "رجل 54 سنة، 76 كغ، ألم صدري حاد يخف بالانحناء للأمام.",
       "vitals": "احتكاك تأموري بالسماعة • Temp 37.8°C",
-      "labs": "ECG: ارتفاع ST مقعر معمم وهبوط PR • Lactate 2.5 mmol/L",
+      "labs": "ECG: ارتفاع ST مقعر معمم وهبوط PR • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الخط العلاجي الأول؟",
       "options": [
         "هيبارين بجرعة عالية",
@@ -115,7 +115,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الشغاف الإنتاني (Endocarditis)",
       "patient": "رجل 54 سنة، 76 كغ، حمى مستمرة ونفخة قلبية جديدة.",
       "vitals": "Temp 39.1°C • HR 116 • Temp 37.8°C",
-      "labs": "إيكو: تنبتات على الصمام • Lactate 2.5 mmol/L",
+      "labs": "إيكو: تنبتات على الصمام • Lactate 2.5 mmol/L • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هي الخطوة التشخيصية الإلزامية قبل المضادات؟",
       "options": [
         "سحب 3 مجموعات مزارع دم ثم بدء مضادات وريدية واسعة",
@@ -133,7 +133,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فشل القلب الحاد غير المعاوض (ADHF)",
       "patient": "رجل 54 سنة، 76 كغ، ضيق نفس وخراخر رئوية وتورم ساقين.",
       "vitals": "BP 158/94 • SpO2 87% • Temp 37.8°C",
-      "labs": "BNP = 1,840 • احتقان رئوي • Lactate 2.5 mmol/L",
+      "labs": "BNP = 1,840 • احتقان رئوي • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي ركائز التدبير الفوري؟",
       "options": [
         "أكسجين/BiPAP + Furosemide وريدي + Nitroglycerin + جلوس",
@@ -151,7 +151,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الصدمة القلبية (Cardiogenic Shock)",
       "patient": "رجل 54 سنة، 76 كغ، بعد احتشاء واسع: أطراف باردة وشح بول وهبوط ضغط.",
       "vitals": "BP 74/46 • HR 128 • Temp 37.8°C",
-      "labs": "إيكو: EF 20% • Lactate 6.1 • Lactate 2.5 mmol/L",
+      "labs": "إيكو: EF 20% • Lactate 6.1 • Lactate 2.5 mmol/L • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الدعم الدوائي الأولي الأنسب؟",
       "options": [
         "4 لترات سوائل سريعة",
@@ -169,7 +169,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "أزمة ارتفاع الضغط الطارئة",
       "patient": "رجل 54 سنة، 76 كغ، ضغط 224/134 مع صداع شديد وتشوش وأذية عضو مستهدف.",
       "vitals": "BP 224/134 • HR 94 • Temp 37.8°C",
-      "labs": "وذمة حليمة عصب بصري • Lactate 2.5 mmol/L",
+      "labs": "وذمة حليمة عصب بصري • Lactate 2.5 mmol/L • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.9 • BUN 34",
       "question": "ما هو الهدف الآمن لخفض الضغط خلال الساعة الأولى؟",
       "options": [
         "خفض MAP بـ 20–25% بأدوية وريدية معايرة (Nicardipine/Labetalol)",
@@ -187,7 +187,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضيق الصمام التاجي الروماتيزمي مع AFib",
       "patient": "رجل 54 سنة، 76 كغ، ضيق نفس جهدي ونفخة انبساطية.",
       "vitals": "HR 130 غير منتظم • Temp 37.8°C",
-      "labs": "إيكو: تضيق تاجي شديد • Lactate 2.5 mmol/L",
+      "labs": "إيكو: تضيق تاجي شديد • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو مضاد التخثر الإلزامي هنا؟",
       "options": [
         "Aspirin فقط",
@@ -205,7 +205,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة بروغادا (Brugada Syndrome)",
       "patient": "رجل 54 سنة، 76 كغ، إغماء ليلي وتاريخ وفاة مفاجئة بالعائلة.",
       "vitals": "BP 118/74 • HR 74 • Temp 37.8°C",
-      "labs": "ECG: ارتفاع ST مقوس في V1–V2 • Lactate 2.5 mmol/L",
+      "labs": "ECG: ارتفاع ST مقوس في V1–V2 • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدخل الوقائي الجذري؟",
       "options": [
         "Flecainide",
@@ -223,7 +223,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة WPW مع رجفان أذيني",
       "patient": "رجل 54 سنة، 76 كغ، خفقان سريع بنظم غير منتظم عريض QRS.",
       "vitals": "HR 210 • BP 84/50 • Temp 37.8°C",
-      "labs": "موجة دلتا سابقة • Lactate 2.5 mmol/L",
+      "labs": "موجة دلتا سابقة • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هي الأدوية المحظورة تماماً هنا؟",
       "options": [
         "حاصرات العقدة AV (Adenosine/Verapamil/Diltiazem/Digoxin/BB) — نستخدم صدمة أو Procainamide",
@@ -241,7 +241,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الاحتشاء دون ارتفاع ST (NSTEMI)",
       "patient": "رجل 54 سنة، 76 كغ، ألم صدري بالراحة وهبوط ST.",
       "vitals": "BP 132/80 • HR 92 • Temp 37.8°C",
-      "labs": "Troponin مرتفع • هبوط ST • Lactate 2.5 mmol/L",
+      "labs": "Troponin مرتفع • هبوط ST • Lactate 2.5 mmol/L • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.0 • BUN 17",
       "question": "ما الفرق الجوهري عن STEMI؟",
       "options": [
         "منع الأسبرين",
@@ -259,7 +259,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الوقاية الثانوية بعد الدعامة التاجية",
       "patient": "رجل 54 سنة، 76 كغ، خروج بعد دعامة تاجية لـ STEMI.",
       "vitals": "مستقر • EF 45% • Temp 37.8°C",
-      "labs": "LDL 148 • Lactate 2.5 mmol/L",
+      "labs": "LDL 148 • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي الحزمة الدوائية الأساسية؟",
       "options": [
         "Aspirin لأسبوع فقط",
@@ -277,7 +277,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تسرع القلب الجيبي الثانوي",
       "patient": "رجل 54 سنة، 76 كغ، نبض 134 مع حمى وجفاف.",
       "vitals": "HR 134 • Temp 39°C • Temp 37.8°C",
-      "labs": "ECG: نظم جيبي سريع • Lactate 2.5 mmol/L",
+      "labs": "ECG: نظم جيبي سريع • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو المبدأ العلاجي الصحيح؟",
       "options": [
         "Adenosine",
@@ -295,7 +295,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "ارتفاع ضغط الشريان الرئوي وفشل البطين الأيمن",
       "patient": "رجل 54 سنة، 76 كغ، ضيق نفس وأوزمة وانتفاخ أوردة الرقبة.",
       "vitals": "SpO2 90% • BP 104/68 • Temp 37.8°C",
-      "labs": "إيكو: توسع البطين الأيمن • Lactate 2.5 mmol/L",
+      "labs": "إيكو: توسع البطين الأيمن • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الحذر الهيموديناميكي الأهم؟",
       "options": [
         "إيقاف الأكسجين",
@@ -313,7 +313,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب عضلة القلب الفيروسي (Myocarditis)",
       "patient": "رجل 54 سنة، 76 كغ، شاب بألم صدري وضعف عضلة بعد عدوى فيروسية.",
       "vitals": "HR 118 • EF 35% • Temp 37.8°C",
-      "labs": "Troponin مرتفع وشرايين طبيعية • Lactate 2.5 mmol/L",
+      "labs": "Troponin مرتفع وشرايين طبيعية • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي التوصية المهمة بجانب علاج فشل القلب؟",
       "options": [
         "حالّ خثرة",
@@ -331,7 +331,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "النبضات البطينية الهاجرة مع نقص الشوارد",
       "patient": "رجل 54 سنة، 76 كغ، خفقان لدى مريض يتلقى مدرات بول.",
       "vitals": "HR 86 مع PVCs • Temp 37.8°C",
-      "labs": "K+ 2.8 • Mg2+ 1.3 • Lactate 2.5 mmol/L",
+      "labs": "K+ 2.8 • Mg2+ 1.3 • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي الخطوة العلاجية الأولى؟",
       "options": [
         "Lidocaine مدى الحياة",
@@ -349,7 +349,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الجلطة الشريانية الحادة بالساق (ALI)",
       "patient": "رجل 54 سنة، 76 كغ، ألم، شحوب، برودة، غياب نبض، وخدر.",
       "vitals": "نبض القدم غائب • Temp 37.8°C",
-      "labs": "نقص تروية حاد مهدد للطرف • Lactate 2.5 mmol/L",
+      "labs": "نقص تروية حاد مهدد للطرف • Lactate 2.5 mmol/L • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو التدخل الفوري؟",
       "options": [
         "Heparin وريدي فوري واستشارة جراحة الأوعية لإعادة التروية (< 6 ساعات)",
@@ -367,7 +367,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تسلخ الأبهر الحاد من النوع A (Acute Type A Aortic Dissection)",
       "patient": "رجل عمره 64 سنة مصاب بارتفاع ضغط غير مضبوط، حضر بألم صدري تمزقي مفاجئ ينتشر بين لوحي الكتف مع فرق ضغط 28 mmHg بين الذراعين.",
       "vitals": "BP يمين 186/104 • BP يسار 158/90 • HR 104 • SpO2 97%",
-      "labs": "CTA Chest: تمزق بطانة الأبهر الصاعد (Stanford Type A) • D-dimer مرتفع بشدة",
+      "labs": "CTA Chest: تمزق بطانة الأبهر الصاعد (Stanford Type A) • D-dimer مرتفع بشدة • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو التدخل الدوائي الفوري الأول قبل الجراحة الطارئة في تسلخ الأبهر؟",
       "options": [
         "إعطاء أسبرين وهيبارين بجرعة كاملة",
@@ -385,7 +385,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "احتشاء عضلة القلب الأمامي الواسع (Anterior STEMI)",
       "patient": "مريض عمره 56 سنة حضر بألم صدري ضاغط منذ 45 دقيقة مع تعرق غزير وغثيان.",
       "vitals": "BP 118/74 • HR 96 • SpO2 98%",
-      "labs": "ECG: ارتفاع ST بمقدار 4 مم في V1–V4 • Troponin I مرتفع",
+      "labs": "ECG: ارتفاع ST بمقدار 4 مم في V1–V4 • Troponin I مرتفع • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الهدف الزمني الذهبي لفتح الشريان التاجي (Door-to-Balloon) في مركز به قسطرة؟",
       "options": [
         "الاكتفاء بالراحة في الجناح",
@@ -403,7 +403,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "اعتلال عضلة القلب الضخامي الانسدادي (HOCM) في رياضي شاب",
       "patient": "شاب عمره 22 سنة أغمي عليه أثناء مباراة كرة قدم، وسُمع لديه نفخة انقباضية خشنة تزداد شدتها عند مناورة فالسالفا والوقوف.",
       "vitals": "BP 116/72 • HR 68 • تاريخ عائلي لموت قلبي مفاجئ",
-      "labs": "Echo: ضخامة غير متناظرة للحاجز البطيني (22 مم) مع حركة أمامية انقباضية للصمام التاجي (SAM)",
+      "labs": "Echo: ضخامة غير متناظرة للحاجز البطيني (22 مم) مع حركة أمامية انقباضية للصمام التاجي (SAM) • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.9 • BUN 34",
       "question": "ما هو الخط العلاجي الدوائي الأول لتقليل الانسداد والأعراض في HOCM، وما الذي يجب تجنبه؟",
       "options": [
         "إعطاء Digoxin وNitroglycerin بجرعة عالية",
@@ -421,7 +421,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "اعتلال عضلة القلب الإجهادي (Takotsubo Cardiomyopathy)",
       "patient": "سيدة عمرها 63 سنة حضرت بألم صدري وضيق نفس بعد ساعات من خبر وفاة زوجها، مع ارتفاع ST في الاتجاهات الأمامية وتروبونين مرتفع قليلاً.",
       "vitals": "BP 108/68 • HR 102 • SpO2 95%",
-      "labs": "قسطرة الشرايين التاجية: شرايين سليمة تماماً! • Echo: تضخم بالوني لقمة البطين الأيسر (Apical Ballooning) وEF 35%",
+      "labs": "قسطرة الشرايين التاجية: شرايين سليمة تماماً! • Echo: تضخم بالوني لقمة البطين الأيسر (Apical Ballooning) وEF 35% • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدبير والتوقعات طويلة الأمد لمتلازمة القلب المنكسر (Takotsubo)؟",
       "options": [
         "علاج داعم لفشل القلب (ACE-I وحاصرات بيتا ومدرات عند الحاجة)، وغالباً تعود وظيفة القلب للطبيعي تماماً خلال أسابيع",
@@ -439,7 +439,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تسرع القلب فوق البطيني الانتيابي (PSVT - AVNRT)",
       "patient": "شابة عمرها 28 سنة حضرت بخفقان مفاجئ سريع ومنتظم مع دوار خفيف وضغط دم مستقر.",
       "vitals": "HR 192 منتظم • BP 114/72 • SpO2 99%",
-      "labs": "ECG: تسرع منتظم بمركب QRS ضيق دون موجات P واضحة",
+      "labs": "ECG: تسرع منتظم بمركب QRS ضيق دون موجات P واضحة • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التسلسل العلاجي الصحيح لـ PSVT لدى مريض مستقر هيموديناميكياً؟",
       "options": [
         "إعطاء Adenosine بتسريب بطيء خلال 30 دقيقة",
@@ -457,7 +457,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الرفرفة الأذينية (Atrial Flutter) بنمط أسنان المنشار",
       "patient": "مريض COPD عمره 66 سنة حضر بخفقان وتسرع نبض منتظم تماماً عند 150 نبضة/دقيقة.",
       "vitals": "HR 150 منتظم • BP 122/76 • SpO2 94%",
-      "labs": "ECG: موجات رفرفة بشكل أسنان المنشار (Sawtooth) في II, III, aVF بمعدل أذيني 300 وتوصيل 2:1",
+      "labs": "ECG: موجات رفرفة بشكل أسنان المنشار (Sawtooth) في II, III, aVF بمعدل أذيني 300 وتوصيل 2:1 • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي القاعدة المهمة بخصوص منع التخثر في الرفرفة الأذينية مقارنة بالرجفان الأذيني؟",
       "options": [
         "يُعطى أسبرين فقط مهما كان CHA2DS2-VASc",
@@ -475,7 +475,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "حصار الأذيني البطيني من الدرجة الثانية - موبيتز II (Mobitz Type II)",
       "patient": "مسن عمره 74 سنة حضر بنوبة إغماء مفاجئة، وأظهر تخطيط القلب فترات PR ثابتة تماماً مع سقوط مفاجئ ومتكرر لمركبات QRS.",
       "vitals": "HR 42 • BP 98/58 • دوار متكرر",
-      "labs": "ECG: Mobitz Type II (2nd Degree AV Block) مع QRS عريض",
+      "labs": "ECG: Mobitz Type II (2nd Degree AV Block) مع QRS عريض • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 0.9 • BUN 15",
       "question": "لماذا يُعد حصار موبيتز II أكثر خطورة بكثير من موبيتز I (Wenckebach)؟",
       "options": [
         "لأنه يُعالج بحاصرات بيتا",
@@ -493,7 +493,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "انفجار الحاجز البطيني (VSD) أو تمزق العضلة الحليمية بعد الاحتشاء",
       "patient": "مريض بعد 4 أيام من احتشاء عضلة قلب أمامي، تدهور فجأة بصدمة قلبية ووذمة رئوية حادة مع ظهور نفخة شاملة للانقباض خشنة وجديدة.",
       "vitals": "BP 76/44 • HR 132 • SpO2 84% • خراخر رئوية شديدة",
-      "labs": "Echo: تمزق حاد في الحاجز البطيني (Post-MI VSD) مع تحويلة من اليسار لليمين",
+      "labs": "Echo: تمزق حاد في الحاجز البطيني (Post-MI VSD) مع تحويلة من اليسار لليمين • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو التدبير العاجل لهذه المضاعفة الميكانيكية بعد الاحتشاء؟",
       "options": [
         "إرسال المريض للمنزل بمدر بول",
@@ -511,7 +511,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة دريسلر (Dressler Syndrome) بعد الاحتشاء",
       "patient": "مريض بعد 4 أسابيع من احتشاء قلبي واسع، حضر بألم صدري جنبي يزداد بالاستلقاء ويخف بالانحناء للأمام، مع حمى خفيفة واحتكاك تأموري.",
       "vitals": "Temp 37.9°C • HR 92 • BP 124/76",
-      "labs": "ECG: ارتفاع ST مقعّر منتشر • ESR وCRP مرتفعان",
+      "labs": "ECG: ارتفاع ST مقعّر منتشر • ESR وCRP مرتفعان • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج الأولي المفضل لمتلازمة دريسلر (التهاب التأمور المناعي المتأخر)؟",
       "options": [
         "إعطاء Prednisone بجرعة ضخمة كخط أول دائماً",
@@ -529,7 +529,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب التأمور العاصر (Constrictive Pericarditis)",
       "patient": "مريض لديه تاريخ قديم للسل، حضر بتورم شديد في الساقين، استسقاء بطني، وتمدد أوردة الرقبة الذي يزداد مع الشهيق (علامة Kussmaul).",
       "vitals": "BP 108/70 • HR 92 • صوت طرقة تأمورية (Pericardial Knock)",
-      "labs": "CXR/CT: تكلس واضح في غشاء التأمور حول القلب",
+      "labs": "CXR/CT: تكلس واضح في غشاء التأمور حول القلب • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو العلاج الشافي النهائي لالتهاب التأمور العاصر المزمن المتكلس؟",
       "options": [
         "استئصال التأمور الجراحي (Pericardiectomy) مع مدرات بول مؤقتة لتخفيف الاحتقان",
@@ -547,7 +547,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "قصور الصمام الأبهري الحاد (Acute Aortic Regurgitation)",
       "patient": "مريض التهاب شغاف إنتاني أصيب فجأة بوذمة رئوية حادة وصدمة مع نفخة انبساطية مبكرة جديدة وضغط نبض عريض.",
       "vitals": "BP 110/40 • HR 128 • SpO2 86%",
-      "labs": "Echo: تمزق شرفة الصمام الأبهري وقصور أبهري حاد شديد",
+      "labs": "Echo: تمزق شرفة الصمام الأبهري وقصور أبهري حاد شديد • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 2.3 • BUN 42",
       "question": "ما هو الإجراء الممنوع تماماً في قصور الصمام الأبهري الشديد؟",
       "options": [
         "إعطاء موسّع وعائي مثل Nitroprusside إذا سمح الضغط",
@@ -565,7 +565,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضيق الشريان الكلوي وارتفاع الضغط المقاوم",
       "patient": "سيدة عمرها 68 سنة مدخنة لديها ارتفاع ضغط مقاوم لـ 4 أدوية، وتدهورت وظائف كليتيها فجأة بعد بدء Lisinopril مع سماع لغط (Bruit) في البطن.",
       "vitals": "BP 178/98 • HR 76",
-      "labs": "Cr ارتفع من 1.1 إلى 2.4 خلال أسبوع من بدء Lisinopril • Renal Doppler: تضيق ثنائي الجانب في الشريانين الكلويين",
+      "labs": "Cr ارتفع من 1.1 إلى 2.4 خلال أسبوع من بدء Lisinopril • Renal Doppler: تضيق ثنائي الجانب في الشريانين الكلويين • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "لماذا ارتفع الكرياتينين بشكل حاد بعد بدء Lisinopril في تضيق الشريان الكلوي؟",
       "options": [
         "بسبب حصوة بولية",
@@ -601,7 +601,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة الجيب السباتي المريض (Sick Sinus Syndrome)",
       "patient": "مسنة عمرها 79 سنة تشكو من نوبات دوار متكررة مع تناوب بين بطء قلب شديد (34 bpm) ونوبات رجفان أذيني سريع (Tachy-Brady Syndrome).",
       "vitals": "HR يتراوح بين 34 و145 • BP 112/68",
-      "labs": "Holter 24h: توقفات جيبية (Sinus Pauses) لمدة 4.2 ثانية",
+      "labs": "Holter 24h: توقفات جيبية (Sinus Pauses) لمدة 4.2 ثانية • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج الأساسي لمتلازمة التسرع-التباطؤ العرضية؟",
       "options": [
         "إعطاء Atropine يومياً فموياً",
@@ -619,7 +619,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "انخفاض ضغط الدم الانتصابي العصبي (Orthostatic Hypotension)",
       "patient": "مسن مصاب بداء باركنسون يشعر بدوار شديد وكاد يغمى عليه كلما وقف من السرير صباحاً.",
       "vitals": "BP مستلقياً 136/82 • BP واقفاً بعد 3 دقائق 98/60 (هبوط > 20 انقباضي)",
-      "labs": "لا يوجد جفاف حاد أو نزف • Hgb 13.4",
+      "labs": "لا يوجد جفاف حاد أو نزف • Hgb 13.4 • KFT: Cr 0.9 • BUN 15 • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي التدابير غير الدوائية والدوائية الأولى للوقاية من السقوط في انخفاض الضغط الانتصابي؟",
       "options": [
         "منع شرب الماء",
@@ -637,7 +637,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "إصابة الشريان التاجي الرئيسي الأيسر (Left Main Equivalent - aVR Elevation)",
       "patient": "مريض عمره 65 سنة حضر بألم صدري شديد وتعرق، وأظهر تخطيط القلب انخفاضاً منتشراً في ST في 8 اتجاهات مع ارتفاع ST في الاتجاه aVR.",
       "vitals": "BP 92/56 • HR 112 • SpO2 94%",
-      "labs": "ECG: انخفاض ST منتشر (I, II, V2–V6) + ارتفاع ST في aVR > 1 مم",
+      "labs": "ECG: انخفاض ST منتشر (I, II, V2–V6) + ارتفاع ST في aVR > 1 مم • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.9 • BUN 34",
       "question": "على ماذا يدل ارتفاع ST في aVR مع انخفاض ST المنتشر وما هي الأولوية؟",
       "options": [
         "يُرسل للمنزل للمتابعة بعد شهر",
@@ -655,7 +655,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التسمم بالديجوكسين مع نظم بطيني ثنائي الاتجاه (Bidirectional VT)",
       "patient": "مريضة مسنة تتناول Digoxin وFurosemide، حضرت برؤية هالات صفراء-خضراء وغثيان وتسرع بطيني ثنائي الاتجاه.",
       "vitals": "HR 130 • BP 94/58 • تشوش ذهني",
-      "labs": "Serum Digoxin 4.2 ng/mL • K+ 5.8 mEq/L",
+      "labs": "Serum Digoxin 4.2 ng/mL • K+ 5.8 mEq/L • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الترياق النوعي المنقذ للحياة في التسمم بالديجوكسين؟",
       "options": [
         "Digoxin Immune Fab (DigiFab) وريدياً مع مراقبة البوتاسيوم وتجنب الكالسيوم الوريدي",
@@ -673,7 +673,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الذبحة الوعائية التشنجية (Prinzmetal / Vasospastic Angina)",
       "patient": "سيدة مدخنة عمرها 44 سنة تستيقظ فجراً بألم صدري ضاغط يزول خلال 10 دقائق، وأظهر التخطيط أثناء الألم ارتفاعاً عابراً في ST يعود للطبيعي تماماً بعد زوال الألم.",
       "vitals": "BP 118/72 • HR 78 • شرايين تاجية سليمة في القسطرة",
-      "labs": "ارتفاع ST عابر أثناء النوبة مع Troponin سلبي",
+      "labs": "ارتفاع ST عابر أثناء النوبة مع Troponin سلبي • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو العلاج الوقائي المفضل للذبحة التشنجية وما الدواء الذي يُتجنب؟",
       "options": [
         "إعطاء إبينفرين",
@@ -691,7 +691,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضيق الصمام التاجي الشديد لدى حامل (Mitral Stenosis in Pregnancy)",
       "patient": "حامل في الأسبوع 28 لديها تضيق صمام تاجي روماتيزمي، حضرت بضيق نفس شديد وخراخر رئوية ونفث دموي خفيف بسبب زيادة حجم الدم في الحمل.",
       "vitals": "HR 126 • RR 28 • SpO2 90% • BP 110/68",
-      "labs": "Echo: مساحة الصمام التاجي 0.9 cm² • ضغط الشريان الرئوي 58 mmHg",
+      "labs": "Echo: مساحة الصمام التاجي 0.9 cm² • ضغط الشريان الرئوي 58 mmHg • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الهدف الأساسي في العلاج الطبي الأولي لتضيق الصمام التاجي في الحمل؟",
       "options": [
         "إعطاء موسّعات شريانية قوية تسرع النبض",
@@ -709,7 +709,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التحكم في الدهون عالي الشدة (High-Intensity Statin) بعد متلازمة الشريان التاجي",
       "patient": "مريض عمره 54 سنة يتعافى بعد NSTEMI ودعامة تاجية، ومستوى LDL لديه 145 mg/dL.",
       "vitals": "BP 124/76 • HR 68",
-      "labs": "LDL 145 mg/dL • إنزيمات الكبد طبيعية",
+      "labs": "LDL 145 mg/dL • إنزيمات الكبد طبيعية • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو نظام الستاتين الموصى به وهدف LDL للوقاية الثانوية بعد ACS؟",
       "options": [
         "البدء بـ High-Intensity Statin (مثل Atorvastatin 40–80 mg أو Rosuvastatin 20–40 mg) لخفض LDL بأكثر من 50% (والهدف < 55–70 mg/dL)",
@@ -727,7 +727,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نوبة فرط الضغط الكاذبة / متلازمة المعطف الأبيض مقابل الحقيقية",
       "patient": "مريض عمره 48 سنة سُجل ضغطه في العيادة 152/94 مرتين دون أي أعراض أو تلف أعضاء، بينما قياساته في المنزل 122/76.",
       "vitals": "في العيادة 152/94 • في المنزل 122/76 • ECG ووظائف الكلى طبيعية",
-      "labs": "لا يوجد تضخم بطين أيسر ولا زلال بول",
+      "labs": "لا يوجد تضخم بطين أيسر ولا زلال بول • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الفحص الذهبي لتأكيد تشخيص ارتفاع ضغط المعطف الأبيض قبل بدء الأدوية؟",
       "options": [
         "إدخاله العناية المركزة",
@@ -745,7 +745,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الورم المخاطي الأذيني الأيسر (Left Atrial Myxoma)",
       "patient": "سيدة عمرها 46 سنة تعاني من نوبات إغماء وضيق نفس عند الجلوس أو الوقوف تتحسن بالاستلقاء، مع حمى خفيفة ونقص وزن وسماع صوت Plop انبساطي.",
       "vitals": "HR 88 • BP 114/70 • صوت Tumor Plop متغير بالوضعية",
-      "labs": "Echo: كتلة متحركة متدلية من الحاجز الأذيني تسد الصمام التاجي بشكل متقطع",
+      "labs": "Echo: كتلة متحركة متدلية من الحاجز الأذيني تسد الصمام التاجي بشكل متقطع • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 2.3 • BUN 42",
       "question": "ما هو العلاج الحاسم للورم المخاطي الأذيني لمنع الصمات الدماغية والموت المفاجئ؟",
       "options": [
         "العلاج الكيميائي فقط",
@@ -763,7 +763,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تطاول فترة QT الخلقي (Long QT Syndrome) في مراهقة",
       "patient": "فتاة عمرها 17 سنة أغمي عليها فجأة عند سماع صوت جرس المنبه الصباحي، وأظهر التخطيط QTc = 520 ms.",
       "vitals": "HR 64 • BP 110/68 • فحص عصبي طبيعي",
-      "labs": "ECG: QTc 520 ms • الشوارد طبيعية تماماً",
+      "labs": "ECG: QTc 520 ms • الشوارد طبيعية تماماً • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الدواء الوقائي الأساسي لخفض خطر الموت القلبي المفاجئ (Torsades) في متلازمة QT الطويلة؟",
       "options": [
         "حاصرات بيتا (خاصة Nadolol أو Propranolol) مع تجنب جميع الأدوية المطيلة لـ QT وتصحيح الشوارد دائماً",
@@ -781,7 +781,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فشل القلب مع الحفاظ على الكسر القذفي (HFpEF)",
       "patient": "سيدة عمرها 72 سنة مصابة بالضغط والسكري والسمنة، تشكو من ضيق نفس بالجهد وتورم قدمين، وأظهر الإيكو EF = 60% مع خلل انبساطي.",
       "vitals": "BP 146/86 • HR 76 • وذمة في الكاحلين",
-      "labs": "BNP 480 pg/mL • Echo: EF 60% • تضخم بطين أيسر",
+      "labs": "BNP 480 pg/mL • Echo: EF 60% • تضخم بطين أيسر • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هي الفئة الدوائية الحديثة التي أثبتت خفض التنويم والوفيات في مرضى HFpEF؟",
       "options": [
         "مثبطات SGLT2 (مثل Empagliflozin أو Dapagliflozin)",
@@ -799,7 +799,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "القلب الرئوي الحاد والانصمام الرئوي الكتلي (Massive PE)",
       "patient": "مريض بعد 10 أيام من جراحة ركبة أصيب فجأة بضيق نفس شديد وهبوط ضغط 76/44 وزرقة وتمدد أوردة الرقبة.",
       "vitals": "BP 76/44 • HR 134 • SpO2 82% • RR 34",
-      "labs": "CTA Chest: جلطة سرجية ضخمة (Saddle PE) • Echo: توسع شديد بالبطين الأيمن (McConnell Sign)",
+      "labs": "CTA Chest: جلطة سرجية ضخمة (Saddle PE) • Echo: توسع شديد بالبطين الأيمن (McConnell Sign) • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو العلاج المنقذ للحياة للانصمام الرئوي الكتلي المصحوب بصدمة؟",
       "options": [
         "إعطاء حال للجلطة جهازي (Systemic Thrombolysis مثل Alteplase/Tenecteplase) فوراً مع دعم الأكسجة والهيبارين",
@@ -817,7 +817,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "مضاعفات القسطرة القلبية: أم الدم الكاذبة الفخذية (Femoral Pseudoaneurysm)",
       "patient": "مريض بعد يومين من قسطرة تاجية عبر الفخذ، ظهر لديه تورم مؤلم نابض في المغبن مع سماع لغط انقباضي فوقه.",
       "vitals": "BP 126/78 • HR 80 • نبض القدم سليم",
-      "labs": "Doppler US: علامة Yin-Yang وتدفق ذهاب وإياب (To-and-Fro) في عنق الكيس بحجم 3.5 سم",
+      "labs": "Doppler US: علامة Yin-Yang وتدفق ذهاب وإياب (To-and-Fro) في عنق الكيس بحجم 3.5 سم • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج غير الجراحي الأكثر فعالية لأم الدم الكاذبة الفخذية > 2 سم؟",
       "options": [
         "إعطاء حال للجلطة",
@@ -835,7 +835,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "العلاج الرباعي القياسي لفشل القلب منخفض الكسر القذفي (HFrEF GDMT)",
       "patient": "مريض عمره 59 سنة لديه فشل قلب مزمن مستقر بـ EF 30%، يُراجع عيادة القلب لضبط أدويته طويلة الأمد.",
       "vitals": "BP 118/74 • HR 72 • لا يوجد احتقان حاد",
-      "labs": "K+ 4.3 • Cr 1.1 • Echo: EF 30%",
+      "labs": "K+ 4.3 • Cr 1.1 • Echo: EF 30% • CBC: WBC 9.2k • Hb 12.8 • Plt 230k",
       "question": "ما هي الركائز الدوائية الأربع المثبتة لإطالة العمر في HFrEF؟",
       "options": [
         "NSAIDs + Verapamil + Diltiazem",
@@ -853,7 +853,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "اختبار الجهد القلبي وموانع إجرائه المطلقة",
       "patient": "مريض يشكو من ألم صدري في الراحة منذ ساعتين مع تروبونين مرتفع، اقترح أحد المتدربين إدخاله لاختبار الجهد على السير المتحرك (Treadmill).",
       "vitals": "BP 134/82 • HR 96 • ألم صدري مستمر",
-      "labs": "Troponin I مرتفع • تغيرات ST حادة",
+      "labs": "Troponin I مرتفع • تغيرات ST حادة • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "لماذا يُمنع اختبار الجهد منعاً مطلقاً في مريض الاحتشاء الحاد؟",
       "options": [
         "لأن السير الكهربائي لا يعمل مع التروبونين",
@@ -871,7 +871,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "انخفاض معدل ضربات القلب بسبب حصار العقدة الجيبية بعد الأدوية (AV Nodal Blockers)",
       "patient": "مسن عمره 76 سنة يتناول Metoprolol وDiltiazem معاً، حضر ببطء قلب 38 bpm وهبوط ضغط 82/48 ودوار شديد.",
       "vitals": "HR 38 • BP 82/48 • SpO2 97%",
-      "labs": "ECG: بطء قلب وصلي (Junctional Bradycardia) • K+ 4.4",
+      "labs": "ECG: بطء قلب وصلي (Junctional Bradycardia) • K+ 4.4 • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدخل الإسعافي الأولي وفق بروتوكول ACLS لبطء القلب العرضي؟",
       "options": [
         "الانتظار 6 ساعات",
@@ -909,7 +909,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "حالة فرط الأسمولية اللاكيتوني (HHS)",
       "patient": "رجل 54 سنة، 76 كغ، مسن سكري بتشوش وجفاف هائل وسكر 780.",
       "vitals": "BP 88/54 • HR 122 • Temp 37.8°C",
-      "labs": "Glucose 780 • Osm 348 • pH 7.34 • Lactate 2.5 mmol/L",
+      "labs": "Glucose 780 • Osm 348 • pH 7.34 • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو حجر الأساس الأول في علاج HHS؟",
       "options": [
         "الإنعاش الغزير بـ Normal Saline + تعويض البوتاسيوم + أنسولين وريدي مخفض",
@@ -927,7 +927,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "العاصفة الدرقية (Thyroid Storm)",
       "patient": "رجل 54 سنة، 76 كغ، حمى 40°C وتسرع قلب 164 وهياج.",
       "vitals": "Temp 40.1°C • HR 164 • Temp 37.8°C",
-      "labs": "TSH < 0.01 • Free T4 مرتفع بشدة • Lactate 2.5 mmol/L",
+      "labs": "TSH < 0.01 • Free T4 مرتفع بشدة • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التسلسل الدوائي الصحيح؟",
       "options": [
         "Propranolol + PTU أولاً، ثم اليود بعد ساعة + Hydrocortisone",
@@ -945,7 +945,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "غيبوبة الوذمة المخاطية (Myxedema Coma)",
       "patient": "رجل 54 سنة، 76 كغ، مسنة بانخفاض حرارة وبطء قلب وغيبوبة.",
       "vitals": "Temp 34.2°C • HR 46 • Temp 37.8°C",
-      "labs": "TSH 92 • Na+ 122 • Lactate 2.5 mmol/L",
+      "labs": "TSH 92 • Na+ 122 • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هما الدواءان الوريديان الإلزاميان فوراً؟",
       "options": [
         "Levothyroxine وحده دون كورتيزون",
@@ -963,7 +963,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فرط كالسيوم الدم الشديد",
       "patient": "رجل 54 سنة، 76 كغ، إمساك وبوال وتشوش مع ورم.",
       "vitals": "BP 102/64 • جفاف • Temp 37.8°C",
-      "labs": "Ca2+ 14.8 mg/dL • Lactate 2.5 mmol/L",
+      "labs": "Ca2+ 14.8 mg/dL • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدخل الأولي الفوري؟",
       "options": [
         "Thiazide",
@@ -981,7 +981,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "اعتلال الدماغ الكبدي",
       "patient": "رجل 54 سنة، 76 كغ، مريض تليف كبدي بتشوش وAsterixis.",
       "vitals": "BP 108/66 • Asterixis + • Temp 37.8°C",
-      "labs": "أمونيا مرتفعة • Lactate 2.5 mmol/L",
+      "labs": "أمونيا مرتفعة • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الخط العلاجي الأول لاعتلال الدماغ الكبدي؟",
       "options": [
         "مدرات بكثافة",
@@ -999,7 +999,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب البريتوان الجرثومي العفوي (SBP)",
       "patient": "رجل 54 سنة، 76 كغ، مريض تليف وحبن بحمى وألم بطني.",
       "vitals": "Temp 38.5°C • Temp 37.8°C",
-      "labs": "بزل الحبن: PMN = 480 (≥ 250) • Lactate 2.5 mmol/L",
+      "labs": "بزل الحبن: PMN = 480 (≥ 250) • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 1.9 • BUN 34",
       "question": "ما هو العلاج القياسي لـ SBP؟",
       "options": [
         "Ceftriaxone وريدياً + Albumin وريدي (اليوم 1 و3)",
@@ -1017,7 +1017,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة الصدر الحادة في فقر الدم المنجلي",
       "patient": "رجل 54 سنة، 76 كغ، شاب منجلي بحمى وألم صدري وهبوط SpO2.",
       "vitals": "SpO2 89% • Temp 38.6°C • Temp 37.8°C",
-      "labs": "ارتشاح رئوي جديد • Hb 7.1 • Lactate 2.5 mmol/L",
+      "labs": "ارتشاح رئوي جديد • Hb 7.1 • KFT: Cr 1.0 • BUN 17 • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي ركائز التدبير الفوري؟",
       "options": [
         "منع المسكنات",
@@ -1035,7 +1035,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نوبة النقرس الحادة",
       "patient": "رجل 54 سنة، 76 كغ، ألم واحمرار مبرح بإبهام القدم.",
       "vitals": "مفصل حار جداً • Temp 37.8°C",
-      "labs": "بلورات MSU سالبة الانكسار • Lactate 2.5 mmol/L",
+      "labs": "بلورات MSU سالبة الانكسار • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو القرار الدوائي الصحيح أثناء النوبة؟",
       "options": [
         "إيقاف Allopurinol المزمن فجأة",
@@ -1053,7 +1053,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فقر الدم بعوز فيتامين B12",
       "patient": "رجل 54 سنة، 76 كغ، شحوب وتنميل قدمين وفقدان حس الاهتزاز.",
       "vitals": "Hb 8.2 • MCV 118 • Temp 37.8°C",
-      "labs": "عدلات مفرطة التفصص • Lactate 2.5 mmol/L",
+      "labs": "عدلات مفرطة التفصص • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الخطأ الدوائي الخطير الذي يجب تجنبه؟",
       "options": [
         "إعطاء B12 حقناً",
@@ -1071,7 +1071,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الشريان الصدغي (GCA)",
       "patient": "رجل 54 سنة، 76 كغ، مسن بصداع صدغي وألم مضغ وزغللة بصرية.",
       "vitals": "مضض شريان صدغي • Temp 37.8°C",
-      "labs": "ESR = 105 • Lactate 2.5 mmol/L",
+      "labs": "ESR = 105 • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الإجراء الفوري لمنع العمى؟",
       "options": [
         "أشعة جمجمة",
@@ -1089,7 +1089,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "انحلال الدم المناعي الدافئ (AIHA)",
       "patient": "رجل 54 سنة، 76 كغ، شحوب سريع ويرقان وبول داكن.",
       "vitals": "HR 118 • Hb 6.5 • Temp 37.8°C",
-      "labs": "Direct Coombs إيجابي • Retic 14% • Lactate 2.5 mmol/L",
+      "labs": "Direct Coombs إيجابي • Retic 14% • Lactate 2.5 mmol/L • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الخط العلاجي الأول لانحلال الدم المناعي الدافئ (AIHA)؟",
       "options": [
         "الكورتيكوستيرويد + حمض الفوليك ونقل دم عند الحاجة",
@@ -1107,7 +1107,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نقص المغنيسيوم المقاوم لتصحيح البوتاسيوم",
       "patient": "رجل 54 سنة، 76 كغ، نقص بوتاسيوم لا يستجيب لـ KCl.",
       "vitals": "تشنجات عضلية • Temp 37.8°C",
-      "labs": "K+ 2.8 • Mg2+ 1.1 • Lactate 2.5 mmol/L",
+      "labs": "K+ 2.8 • Mg2+ 1.1 • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما السبب الفسيولوجي؟",
       "options": [
         "نقص المغنيسيوم يسبب ضياع البوتاسيوم كلوياً — نصحح المغنيسيوم أولاً/معاً",
@@ -1125,7 +1125,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "القرحة الهضمية النازفة بـ H. pylori",
       "patient": "رجل 54 سنة، 76 كغ، براز أسود قطراني وقرحة اثني عشرية.",
       "vitals": "BP 104/66 • Hb 8.9 • Temp 37.8°C",
-      "labs": "H. pylori إيجابي • Lactate 2.5 mmol/L",
+      "labs": "H. pylori إيجابي • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو العلاج الجذري لمنع النكس؟",
       "options": [
         "مضاد حموضة عند اللزوم",
@@ -1143,7 +1143,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "مرض أديسون (القصور الكظري الأولي)",
       "patient": "رجل 54 سنة، 76 كغ، تصبغ داكن وهبوط ضغط وفقدان وزن.",
       "vitals": "BP 88/54 • Temp 37.8°C",
-      "labs": "Na+ 128 • K+ 5.7 • Cortisol منخفض • Lactate 2.5 mmol/L",
+      "labs": "Na+ 128 • K+ 5.7 • Cortisol منخفض • Lactate 2.5 mmol/L • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 2.3 • BUN 42",
       "question": "ما هو العلاج التعويضي المزمن؟",
       "options": [
         "بوتاسيوم إضافي",
@@ -1161,7 +1161,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الذئبة الحمراء والتهاب الكلية الذئبي",
       "patient": "رجل 54 سنة، 76 كغ، شابة بطفح فراشي وآلام مفاصل وبول رغوي.",
       "vitals": "BP 148/92 • Temp 37.8°C",
-      "labs": "ANA/dsDNA + • بروتين بول +3 • Lactate 2.5 mmol/L",
+      "labs": "ANA/dsDNA + • بروتين بول +3 • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي الخطوة الأساسية لتحديد خطة العلاج؟",
       "options": [
         "تجاهل البروتين",
@@ -1179,7 +1179,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة SIADH ونقص الصوديوم سوي الحجم",
       "patient": "رجل 54 سنة، 76 كغ، مريض ورم رئة بنقص صوديوم دون أوزمة أو جفاف.",
       "vitals": "BP 122/76 • Temp 37.8°C",
-      "labs": "Na+ 124 • Urine Osm 480 • Urine Na+ 65 • Lactate 2.5 mmol/L",
+      "labs": "Na+ 124 • Urine Osm 480 • Urine Na+ 65 • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الخط العلاجي الأول في الحالات المزمنة؟",
       "options": [
         "4 لترات Normal Saline",
@@ -1197,7 +1197,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الفشل الكبدي الحاد الخاطف",
       "patient": "رجل 54 سنة، 76 كغ، يرقان شديد واعتلال دماغي خلال أسبوعين.",
       "vitals": "نعاس وارتباك • Temp 37.8°C",
-      "labs": "AST/ALT > 3000 • INR 2.8 • Lactate 2.5 mmol/L",
+      "labs": "AST/ALT > 3000 • INR 2.8 • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو المبدأ الأهم؟",
       "options": [
         "متابعة بعد شهر",
@@ -1215,7 +1215,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نقص الفوسفات الشديد (< 1.0)",
       "patient": "رجل 54 سنة، 76 كغ، مريض كحولي بضعف عضلي وتنفس سطحي.",
       "vitals": "RR 28 سطحي • Temp 37.8°C",
-      "labs": "Phosphate 0.8 mg/dL • Lactate 2.5 mmol/L",
+      "labs": "Phosphate 0.8 mg/dL",
       "question": "ما هي الخطورة المباشرة؟",
       "options": [
         "شرب ماء",
@@ -1233,7 +1233,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب المفاصل الإنتاني الحاد",
       "patient": "رجل 54 سنة، 76 كغ، ركبة واحدة متورمة حارة ومؤلمة بشدة مع حمى.",
       "vitals": "Temp 39.0°C • Temp 37.8°C",
-      "labs": "بزل المفصل: WBC 82,000 • Lactate 2.5 mmol/L",
+      "labs": "بزل المفصل: WBC 82,000 • Lactate 2.5 mmol/L • KFT: Cr 1.0 • BUN 17 • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو التدبير العاجل؟",
       "options": [
         "راحة منزلية",
@@ -1251,7 +1251,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فقر الدم بعوز الحديد لدى مسن",
       "patient": "رجل 54 سنة، 76 كغ، رجل 68 سنة بـ Hb 9.1 وMCV 71 وفيريتين 9.",
       "vitals": "شحوب وتعب • Temp 37.8°C",
-      "labs": "فقر دم صغير الكريات • Lactate 2.5 mmol/L",
+      "labs": "فقر دم صغير الكريات • Lactate 2.5 mmol/L • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الإجراء التشخيصي الإلزامي؟",
       "options": [
         "حديد فقط دون بحث",
@@ -1269,7 +1269,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة كوشينغ (Cushing Syndrome) واختبار الكبح بالديكساميثازون",
       "patient": "سيدة عمرها 38 سنة تعاني من سمنة مركزية، وجه بدري، خطوط أرجوانية عريضة على البطن، ارتفاع ضغط، وسكري حديث.",
       "vitals": "BP 158/96 • HR 82 • ضعف عضلات الفخذين القريبة",
-      "labs": "FBS 182 mg/dL • K+ 3.3 mEq/L",
+      "labs": "FBS 182 mg/dL • K+ 3.3 mEq/L • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي الفحوصات الغربلية الأولية المعتمدة لتشخيص متلازمة كوشينغ؟",
       "options": [
         "اختبار الكبح بجرعة منخفضة من Dexamethasone ليلاً (1 mg)، أو كورتيزول البول الحر لـ 24 ساعة، أو كورتيزول اللعاب منتصف الليل",
@@ -1287,7 +1287,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فرط الألدوستيرونية الأولي (Conn Syndrome)",
       "patient": "رجل عمره 45 سنة لديه ارتفاع ضغط مقاوم لـ 3 أدوية مع نقص بوتاسيوم متكرر دون استخدام مدرات بول.",
       "vitals": "BP 168/102 • HR 76 • تشنجات عضلية",
-      "labs": "K+ 2.9 mEq/L • pH 7.48 • نسبة Aldosterone/Renin Ratio (ARR) مرتفعة جداً",
+      "labs": "K+ 2.9 mEq/L • pH 7.48 • نسبة Aldosterone/Renin Ratio (ARR) مرتفعة جداً • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج الدوائي الموجه لحالة فرط الألدوستيرونية ثنائي الجانب؟",
       "options": [
         "إعطاء كورتيزون",
@@ -1305,7 +1305,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "السكري الكاذب المركزي (Central Diabetes Insipidus)",
       "patient": "مريض بعد جراحة استئصال ورم نخامي، بدأ يتبول أكثر من 6 لترات يومياً من بول مائي شفاف مع عطش شديد وارتفاع صوديوم الدم.",
       "vitals": "BP 108/68 • HR 102 • UOP 350 mL/hr",
-      "labs": "Serum Na+ 154 mEq/L • Urine Osmolality 90 mOsm/kg • Urine Specific Gravity 1.002",
+      "labs": "Serum Na+ 154 mEq/L • Urine Osmolality 90 mOsm/kg • Urine Specific Gravity 1.002 • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 1.9 • BUN 34",
       "question": "ما هو العلاج الهرموني النوعي للسكري الكاذب المركزي؟",
       "options": [
         "Desmopressin (DDAVP) مع تعويض السوائل الحرة ومراقبة الصوديوم بدقة",
@@ -1323,7 +1323,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "ورم البرولاكتين النخامي (Prolactinoma)",
       "patient": "سيدة عمرها 27 سنة تشكو من انقطاع الطمث منذ 6 أشهر، إفراز حليب من الثديين (Galactorrhea)، وصداع خفيف.",
       "vitals": "علامات حيوية طبيعية • فحص الحمل سلبي",
-      "labs": "Serum Prolactin 240 ng/mL • MRI Pituitary: ورم غدي 8 مم",
+      "labs": "Serum Prolactin 240 ng/mL • MRI Pituitary: ورم غدي 8 مم • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الخط العلاجي الأول لمعظم أورام البرولاكتين؟",
       "options": [
         "إعطاء Haloperidol",
@@ -1341,7 +1341,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "ضخامة النهايات (Acromegaly)",
       "patient": "رجل عمره 48 سنة لاحظ أن مقاس حذائه وخاتمه ازداد خلال السنوات الماضية، مع خشونة ملامح الوجه وبروز الفك وتعرق غزير.",
       "vitals": "BP 148/92 • تضخم اليدين واللسان",
-      "labs": "Serum IGF-1 مرتفع جداً • فشل كبح هرمون النمو (GH) باختبار الجلوكوز الفموي",
+      "labs": "Serum IGF-1 مرتفع جداً • فشل كبح هرمون النمو (GH) باختبار الجلوكوز الفموي • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو العلاج الأولي الأساسي لورم النخامية المفرز لهرمون النمو؟",
       "options": [
         "الاكتفاء بالفيتامينات",
@@ -1359,7 +1359,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب البنكرياس الحاد بسبب فرط ثلاثي الغليسريد الشديد",
       "patient": "مريض سكري غير مضبوط حضر بألم شرسوفي شديد ينتشر للظهر وقيء، وظهر مصله بلون أبيض حليبي (Lipemic Serum).",
       "vitals": "BP 114/70 • HR 114 • Temp 37.8°C",
-      "labs": "Lipase 1,800 • Triglycerides 2,400 mg/dL • Glucose 340",
+      "labs": "Lipase 1,800 • Triglycerides 2,400 mg/dL • Glucose 340 • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج النوعي لخفض ثلاثي الغليسريد بسرعة في التهاب البنكرياس الحاد؟",
       "options": [
         "منع السوائل الوريدية",
@@ -1377,7 +1377,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الداء الزلاقي (Celiac Disease) وفقر الدم المقاوم للحديد",
       "patient": "سيدة عمرها 30 سنة تعاني من إسهال مزمن، انتفاخ، نقص وزن، وفقر دم بعوز الحديد لا يتحسن بأقراص الحديد، مع طفح حويصلي حاكٍ على المرفقين.",
       "vitals": "علامات حيوية طبيعية • شحوب",
-      "labs": "Anti-tTG IgA إيجابي بشدة • خزعة الاثني عشر: ضمور الزغابات المعوية",
+      "labs": "Anti-tTG IgA إيجابي بشدة • خزعة الاثني عشر: ضمور الزغابات المعوية • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج الأساسي والوحيد الشافي للداء الزلاقي؟",
       "options": [
         "الاستمرار على القمح مع مسكنات",
@@ -1413,7 +1413,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "داء ترسب الأصبغة الدموية (Hereditary Hemochromatosis)",
       "patient": "رجل عمره 52 سنة حضر بتعب مزمن، آلام مفاصل اليدين، اسمرار برونزي في الجلد، وتشخيص حديث للسكري وتضخم كبد.",
       "vitals": "علامات حيوية مستقرة",
-      "labs": "Ferritin 1,650 ng/mL • Transferrin Saturation 78% • طفرة HFE C282Y إيجابية",
+      "labs": "Ferritin 1,650 ng/mL • Transferrin Saturation 78% • طفرة HFE C282Y إيجابية • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو العلاج الأولي الأكثر فعالية لخفض مخزون الحديد الزائد في Hemochromatosis؟",
       "options": [
         "الفصد الدموي العلاجي المنتظم (Therapeutic Phlebotomy) حتى ينخفض الفيريتين للمستوى الآمن",
@@ -1431,7 +1431,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "النزف من دوالي المريء الحاد في مريض تليف كبد",
       "patient": "مريض تليف كبدي حضر بقيء دموي غزير (Hematemesis) وهبوط ضغط.",
       "vitals": "BP 84/50 • HR 128 • شحوب",
-      "labs": "Hgb 6.9 g/dL • Platelets 58,000 • INR 1.9",
+      "labs": "Hgb 6.9 g/dL • Platelets 58,000 • INR 1.9 • KFT: Cr 0.9 • BUN 15 • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي الحزمة العلاجية الفورية لنزف دوالي المريء قبل وأثناء المنظار العاجل؟",
       "options": [
         "إعطاء أسبرين وهيبارين",
@@ -1449,7 +1449,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب القولون التقرحي الشديد الحاد (Acute Severe Ulcerative Colitis)",
       "patient": "شاب عمره 26 سنة مصاب بالتهاب القولون التقرحي، حضر بـ 10 مرات إسهال دموي يومياً وحمى وتسرع نبض.",
       "vitals": "Temp 38.4°C • HR 116 • BP 108/66 • إيلام بطني",
-      "labs": "Hgb 9.4 • ESR 62 • CRP 95 • أشعة البطن: لا يوجد توسع قولون سمي",
+      "labs": "Hgb 9.4 • ESR 62 • CRP 95 • أشعة البطن: لا يوجد توسع قولون سمي • KFT: Cr 0.9 • BUN 15 • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو الخط العلاجي الدوائي الأول في الهجمة الشديدة لالتهاب القولون التقرحي بعد استبعاد العدوى؟",
       "options": [
         "إعطاء NSAIDs للألم",
@@ -1467,7 +1467,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فرفرية نقص الصفيحات الخثارية (TTP)",
       "patient": "شابة عمرها 32 سنة حضرت بحمى، تشوش ذهني، بقع نزفية، فقر دم انحلالي شديد مع خلايا مجزأة (Schistocytes)، وقصور كلوي.",
       "vitals": "Temp 38.5°C • BP 124/76 • HR 112 • تشوش ذهني",
-      "labs": "Hgb 7.2 • Platelets 14,000 • LDH 1,600 • Cr 2.1 • PT/PTT طبيعيان!",
+      "labs": "Hgb 7.2 • Platelets 14,000 • LDH 1,600 • Cr 2.1 • PT/PTT طبيعيان! • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو العلاج الطارئ المنقذ للحياة في TTP والذي يُبدأ فوراً قبل انتظار نتيجة ADAMTS13؟",
       "options": [
         "إعطاء هيبارين فقط",
@@ -1485,7 +1485,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تخثر الدم المنتشر داخل الأوعية (DIC)",
       "patient": "مريض إنتان شديد بدأ ينزف من أماكن القساطر واللثة مع ظهور كدمات واسعة وهبوط سريع في الصفيحات والفيبرينوجين.",
       "vitals": "BP 86/50 • HR 128 • نزف مستمر من مواضع الوخز",
-      "labs": "Platelets 32,000 • PT/INR وaPTT متطاولان • Fibrinogen 75 • D-dimer مرتفع جداً",
+      "labs": "Platelets 32,000 • PT/INR وaPTT متطاولان • Fibrinogen 75 • D-dimer مرتفع جداً • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو حجر الزاوية في علاج DIC؟",
       "options": [
         "إعطاء فيتامين K وحده",
@@ -1503,7 +1503,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نقص السكر الحاد في مريض سكري فاقد للوعي (Severe Hypoglycemia)",
       "patient": "مريض سكري النوع الأول وُجد فاقداً للوعي ومتعرقاً في غرفته، ولا يوجد خط وريدي مركب لديه حالياً.",
       "vitals": "BP 132/78 • HR 118 • GCS 7 • تعرق بارد",
-      "labs": "Fingerstick Glucose 28 mg/dL",
+      "labs": "Fingerstick Glucose 28 mg/dL • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدخل الإسعافي الصحيح لرفع السكر فوراً لدى مريض فاقد للوعي دون خط وريدي؟",
       "options": [
         "إعطاء جرعة أنسولين",
@@ -1539,7 +1539,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب المفاصل الروماتويدي المبكر (Rheumatoid Arthritis)",
       "patient": "سيدة عمرها 42 سنة تشكو منذ 4 أشهر من ألم وتورم متناظر في مفاصل اليدين والمعصمين مع تيبس صباحي يستمر لأكثر من ساعة ونصف.",
       "vitals": "علامات حيوية طبيعية • تورم دافئ في مفاصل MCP وPIP",
-      "labs": "RF إيجابي • Anti-CCP إيجابي بشدة • CRP مرتفع",
+      "labs": "RF إيجابي • Anti-CCP إيجابي بشدة • CRP مرتفع • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو الدواء المعدّل لمسار المرض (DMARD) الأول في التهاب المفاصل الروماتويدي؟",
       "options": [
         "إعطاء Allopurinol",
@@ -1575,7 +1575,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة فرط اللزوجة في داء والدنستروم (Waldenström Macroglobulinemia)",
       "patient": "مسن عمره 70 سنة حضر بنزف أنفي ولثوي متكرر، تشوش رؤية (أوردة شبكية تشبه النقانق)، وصداع ودوار.",
       "vitals": "BP 134/78 • HR 88 • تشوش ذهني خفيف",
-      "labs": "IgM مرتفع جداً (6,200 mg/dL) • لزوجة المصل مرتفعة بشدة",
+      "labs": "IgM مرتفع جداً (6,200 mg/dL) • لزوجة المصل مرتفعة بشدة • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 0.9 • BUN 15",
       "question": "ما هو التدخل الفوري لإزالة IgM الزائد في متلازمة فرط اللزوجة؟",
       "options": [
         "إعطاء مدرات بول قوية",
@@ -1611,7 +1611,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الورم الكارسينويدي ومتلازمة الكارسينويد (Carcinoid Syndrome)",
       "patient": "رجل عمره 58 سنة يعاني من نوبات احمرار مفاجئ في الوجه والرقبة (Flushing)، إسهال مائي مزمن، وصفير صدري، ونفخة قصور صمام ثلاثي الشرف.",
       "vitals": "HR 94 • BP 118/72 • احمرار واضح بالوجه",
-      "labs": "بول 24 ساعة لـ 5-HIAA مرتفع جداً • CT: نقائل كبدية من ورم عصبي صماوي معوي",
+      "labs": "بول 24 ساعة لـ 5-HIAA مرتفع جداً • CT: نقائل كبدية من ورم عصبي صماوي معوي • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 1.9 • BUN 34",
       "question": "ما هو الدواء الأساسي للسيطرة على أعراض متلازمة الكارسينويد؟",
       "options": [
         "إعطاء ملينات",
@@ -1629,7 +1629,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فرط نشاط جارات الدرق الأولي (Primary Hyperparathyroidism)",
       "patient": "سيدة عمرها 56 سنة اكتُشف لديها بالصدفة كالسيوم 11.4 mg/dL مع تاريخ حصوات كلوية وهشاشة عظام.",
       "vitals": "علامات حيوية طبيعية",
-      "labs": "Ca 11.4 • PTH 145 (مرتفع رغم ارتفاع الكالسيوم) • Phosphate 2.1 (منخفض)",
+      "labs": "Ca 11.4 • PTH 145 (مرتفع رغم ارتفاع الكالسيوم) • Phosphate 2.1 (منخفض) • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • KFT: Cr 2.3 • BUN 42",
       "question": "ما هو العلاج الشافي الموصى به لفرط نشاط جارات الدرق الأولي العرضي؟",
       "options": [
         "إعطاء جرعات عالية من الكالسيوم",
@@ -1647,7 +1647,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الورم الجزيري المفرز للأنسولين (Insulinoma)",
       "patient": "سيدة عمرها 44 سنة (غير مصابة بالسكري) تعاني من نوبات دوار وتشوش ذهني صباحاً قبل الإفطار تتحسن فوراً بتناول السكر (ثلاثية Whipple).",
       "vitals": "أثناء النوبة: تعرق ورجفان • HR 110",
-      "labs": "وقت الهبوط (Glucose 38): Insulin مرتفع • C-peptide مرتفع • Sulfonylurea سلبي",
+      "labs": "وقت الهبوط (Glucose 38): Insulin مرتفع • C-peptide مرتفع • Sulfonylurea سلبي • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • KFT: Cr 1.0 • BUN 17",
       "question": "كيف نميز الورم الجزيري (Insulinoma) عن حقن الأنسولين الخارجي الخفي؟",
       "options": [
         "لا يمكن التمييز بينهما أبداً",
@@ -1665,7 +1665,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تليف الكبد وتقييم الاستسقاء بتدرج الألبومين (SAAG)",
       "patient": "مريض استسقاء بطني خضع لبزل تشخيصي (Paracentesis) لمعرفة سبب الاستسقاء.",
       "vitals": "علامات حيوية مستقرة",
-      "labs": "Serum Albumin 3.4 • Ascitic Fluid Albumin 1.8 (SAAG = 1.6 g/dL)",
+      "labs": "Serum Albumin 3.4 • Ascitic Fluid Albumin 1.8 (SAAG = 1.6 g/dL) • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 0.9 • BUN 15",
       "question": "على ماذا يدل SAAG ≥ 1.1 g/dL في تحليل سائل الاستسقاء؟",
       "options": [
         "يدل على أن الاستسقاء طبيعي",
@@ -1683,7 +1683,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فقر الدم اللامصنّع الشديد (Severe Aplastic Anemia)",
       "patient": "شاب عمره 24 سنة حضر بنزف لثوي، شحوب شديد، وحمى، مع هبوط حاد في جميع خلايا الدم الثلاث.",
       "vitals": "Temp 38.6°C • HR 118 • بقع نزفية",
-      "labs": "Hgb 6.8 • ANC 300 • Platelets 12,000 • Reticulocytes 0.2% • خزعة النخاع: نخاع فارغ دهني (Hypocellular < 25%)",
+      "labs": "Hgb 6.8 • ANC 300 • Platelets 12,000 • Reticulocytes 0.2% • خزعة النخاع: نخاع فارغ دهني (Hypocellular < 25%) • KFT: Cr 0.9 • BUN 15 • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو العلاج الشافي الأول لفقر الدم اللامصنّع الشديد في شاب لديه متبرع شقيق متطابق؟",
       "options": [
         "إعطاء حديد وفيتامين B12 فقط",
@@ -1701,7 +1701,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب القولون الإقفاري (Ischemic Colitis) في مسن",
       "patient": "مسن عمره 74 سنة مصاب بتصلب الشرايين حضر بمغص خفيف في الجانب الأيسر من البطن تبعه إسهال دموي أحمر قاتم دون هبوط ضغط.",
       "vitals": "BP 126/74 • HR 88 • Temp 37.2°C • البطن لين",
-      "labs": "CT Abdomen: سماكة جدار القولون عند الثنية الطحالية (Watershed Area) دون هواء حر",
+      "labs": "CT Abdomen: سماكة جدار القولون عند الثنية الطحالية (Watershed Area) دون هواء حر • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو التدبير الأولي لالتهاب القولون الإقفاري غير الغنغريني المستقر؟",
       "options": [
         "علاج تحفظي: إراحة الأمعاء (NPO)، سوائل وريدية، تحسين التروية القلبية، ومضادات حيوية في الحالات المتوسطة والشديدة",
@@ -1719,7 +1719,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الكبد الفيروسي المزمن C والعلاج الحديث",
       "patient": "مريض عمره 50 سنة أظهر فحصه إيجابية Anti-HCV وارتفاع HCV RNA PCR دون تليف كبدي متقدم.",
       "vitals": "علامات حيوية طبيعية",
-      "labs": "HCV RNA: 1.2 million IU/mL • FibroScan: F1",
+      "labs": "HCV RNA: 1.2 million IU/mL • FibroScan: F1 • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هي فعالية العلاجات الفموية الحديثة المباشرة (DAAs) لالتهاب الكبد C؟",
       "options": [
         "يتطلب حقن إنترفيرون مؤلمة لمدة سنتين دائماً",
@@ -1737,7 +1737,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "السكري الحملي (GDM) والتحكم بالسكر لحماية الجنين",
       "patient": "سيدة حامل في الأسبوع 26 شُخصت بسكري حملي باختبار تحمل الجلوكوز (OGTT)، ولم ينضبط سكرها بالحمية والرياضة لمدة أسبوعين.",
       "vitals": "FBS 112 mg/dL • بعد الأكل بساعة 168 mg/dL",
-      "labs": "الأهداف في الحمل: صائم < 95 • بعد ساعة < 140",
+      "labs": "الأهداف في الحمل: صائم < 95 • بعد ساعة < 140 • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو الخط الدوائي الأول المفضل لضبط السكري الحملي عند فشل الحمية؟",
       "options": [
         "ترك السكر مرتفعاً حتى الولادة",
@@ -1755,7 +1755,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الأوعية بالـ ANCA (Granulomatosis with Polyangiitis)",
       "patient": "رجل عمره 50 سنة يعاني من التهاب جيوب أنفية مزمن نازف، نفث دموي، وعقيدات رئوية متكهفة، مع تدهور سريع بوظائف الكلى.",
       "vitals": "BP 148/90 • HR 92 • بيلة دموية",
-      "labs": "c-ANCA (PR3) إيجابي بشدة • Cr 3.2 • RBC Casts في البول",
+      "labs": "c-ANCA (PR3) إيجابي بشدة • Cr 3.2 • RBC Casts في البول • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو العلاج التحريضي القياسي لالتهاب الأوعية بالـ c-ANCA؟",
       "options": [
         "الستيرويدات بجرعات عالية مع Rituximab أو Cyclophosphamide (وفصادة البلازما في الحالات الشديدة جداً)",
@@ -1773,7 +1773,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نقص فيتامين D الشديد وتلين العظام (Osteomalacia)",
       "patient": "سيدة عمرها 40 سنة لا تتعرض للشمس، تشكو من آلام عظمية معممة وضعف عضلي قريب (صعوبة النهوض من الكرسي).",
       "vitals": "علامات حيوية طبيعية • مشية متمايلة (Waddling Gait)",
-      "labs": "25-OH Vitamin D: 6 ng/mL • Ca 8.2 • Phosphate 2.2 • ALP مرتفع 240 • PTH مرتفع ثانوياً",
+      "labs": "25-OH Vitamin D: 6 ng/mL • Ca 8.2 • Phosphate 2.2 • ALP مرتفع 240 • PTH مرتفع ثانوياً • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • KFT: Cr 1.0 • BUN 17",
       "question": "ما هو العلاج الصحيح لتصحيح نقص فيتامين D الشديد وتلين العظام؟",
       "options": [
         "إعطاء بيسفوسفونات قبل تصحيح فيتامين D",
@@ -1811,7 +1811,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التشنج الحراري البسيط",
       "patient": "رجل 54 سنة، 76 كغ، طفل سنتين باختلاج دقيقتين مع حرارة 39.5°C وعاد طبيعياً.",
       "vitals": "Temp 39.4°C • واعٍ • Temp 37.8°C",
-      "labs": "فحص عصبي سليم • Lactate 2.5 mmol/L",
+      "labs": "فحص عصبي سليم • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو التدبير الصحيح؟",
       "options": [
         "علاج مصدر الحمى وخافض حرارة وتثقيف الأهل (لا مضاد صرع مزمن)",
@@ -1829,7 +1829,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الخانوق الحاد (Croup)",
       "patient": "رجل 54 سنة، 76 كغ، طفل 3 سنوات بسعال نباحي وصرير بالراحة.",
       "vitals": "SpO2 93% • Stridor • Temp 37.8°C",
-      "labs": "علامة البرج (Steeple Sign) • Lactate 2.5 mmol/L",
+      "labs": "علامة البرج (Steeple Sign) • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو العلاج القياسي في حالة الخانوق الحاد (Croup)؟",
       "options": [
         "بنزوديازيبين",
@@ -1847,7 +1847,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب لسان المزمار (Epiglottitis)",
       "patient": "رجل 54 سنة، 76 كغ، طفل غير مطعم بوضعية الحامل الثلاثي وسيلان لعاب.",
       "vitals": "Temp 39.8°C • صرير • Temp 37.8°C",
-      "labs": "علامة الإبهام • Lactate 2.5 mmol/L",
+      "labs": "علامة الإبهام • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الإجراء المحظور والأولوية؟",
       "options": [
         "إخراجه للمنزل",
@@ -1865,7 +1865,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب القصيبات الفيروسي (RSV)",
       "patient": "رجل 54 سنة، 76 كغ، رضيع 5 أشهر بأزيز وسحب ضلعي.",
       "vitals": "RR 62 • SpO2 89% • Temp 37.8°C",
-      "labs": "فيروس RSV • Lactate 2.5 mmol/L",
+      "labs": "فيروس RSV • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو حجر الأساس في العلاج؟",
       "options": [
         "رعاية داعمة: شفط أنف لطيف، أكسجين مرطب، وترطيب",
@@ -1883,7 +1883,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الجفاف الشديد والصدمة لدى طفل",
       "patient": "رجل 54 سنة، 76 كغ، طفل 18 شهراً بخمول وCRT 5 ثوانٍ.",
       "vitals": "HR 176 • BP 68/40 • Temp 37.8°C",
-      "labs": "حماض استقلابي • Lactate 2.5 mmol/L",
+      "labs": "حماض استقلابي • Lactate 2.5 mmol/L • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي الجرعة الإسعافية الأولى للسوائل؟",
       "options": [
         "D5W صافي",
@@ -1901,7 +1901,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب السحايا البكتيري بالأطفال",
       "patient": "رجل 54 سنة، 76 كغ، طفل 4 سنوات بحمى وتيبس رقبة ونمش جلدي.",
       "vitals": "Temp 39.6°C • خمول • Temp 37.8°C",
-      "labs": "Brudzinski إيجابية • Lactate 2.5 mmol/L",
+      "labs": "Brudzinski إيجابية • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي الأولوية الفورية؟",
       "options": [
         "مضاد فيروسي",
@@ -1919,7 +1919,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "انغلاف الأمعاء (Intussusception)",
       "patient": "رجل 54 سنة، 76 كغ، رضيع 9 أشهر ببكاء متقطع وبراز كجيلي الكشمش.",
       "vitals": "كتلة في RUQ • Temp 37.8°C",
-      "labs": "سونار: Target Sign • Lactate 2.5 mmol/L",
+      "labs": "سونار: Target Sign • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو العلاج الأول للمستقر؟",
       "options": [
         "مراقبة منزلية",
@@ -1937,7 +1937,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضيق البواب الضخامي",
       "patient": "رجل 54 سنة، 76 كغ، رضيع 5 أسابيع بقيء قاذف غير صفراوي وجائع.",
       "vitals": "كتلة كالزيتونة • Temp 37.8°C",
-      "labs": "قلاء استقلابي ناقص الكلور والبوتاسيوم • Lactate 2.5 mmol/L",
+      "labs": "قلاء استقلابي ناقص الكلور والبوتاسيوم • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي الخطوة الأولى قبل الجراحة؟",
       "options": [
         "تصحيح الجفاف والشوارد أولاً قبل العملية",
@@ -1955,7 +1955,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "مرض كاواساكي (Kawasaki)",
       "patient": "رجل 54 سنة، 76 كغ، طفل 3 سنوات بحمى 6 أيام ولسان فراولي والتهاب ملتحمة.",
       "vitals": "Temp 39.2°C • Temp 37.8°C",
-      "labs": "خطر أم دم تاجية • Lactate 2.5 mmol/L",
+      "labs": "خطر أم دم تاجية • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو العلاج القياسي في حالة مرض كاواساكي (Kawasaki)؟",
       "options": [
         "لا علاج",
@@ -1973,7 +1973,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نوبة الربو الحادة لدى الأطفال",
       "patient": "رجل 54 سنة، 76 كغ، طفل 7 سنوات بأزيز شديد وسحب ضلعي.",
       "vitals": "SpO2 90% • RR 36 • Temp 37.8°C",
-      "labs": "PEF < 50% • Lactate 2.5 mmol/L",
+      "labs": "PEF < 50% • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي حزمة العلاج الأولي؟",
       "options": [
         "بخاخ وقائي فقط",
@@ -1991,7 +1991,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "ابتلاع بطارية زر (Button Battery)",
       "patient": "رجل 54 سنة، 76 كغ، طفل ابتلع بطارية ساعة مع سيلان لعاب.",
       "vitals": "أشعة: Double Halo بالمريء • Temp 37.8°C",
-      "labs": "خطر ثقب مريئي خلال ساعتين • Lactate 2.5 mmol/L",
+      "labs": "خطر ثقب مريئي خلال ساعتين • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو التدخل الطارئ الفوري؟",
       "options": [
         "ملين",
@@ -2009,7 +2009,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب اللوزتين العقدي (GAS)",
       "patient": "رجل 54 سنة، 76 كغ، طفل 6 سنوات بحمى وقيح لوزي وطفح رملي.",
       "vitals": "Strep السريع إيجابي • Temp 37.8°C",
-      "labs": "الوقاية من المضاعفات • Lactate 2.5 mmol/L",
+      "labs": "الوقاية من المضاعفات • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "لماذا نُكمل Amoxicillin لـ 10 أيام؟",
       "options": [
         "لخفض الحرارة ليوم واحد",
@@ -2027,7 +2027,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "DKA في الأطفال وحماية الدماغ",
       "patient": "رجل 54 سنة، 76 كغ، طفل 9 سنوات بـ Glucose 480 وpH 7.14.",
       "vitals": "RR 32 • HR 132 • Temp 37.8°C",
-      "labs": "حماض كيتوني شديد • Lactate 2.5 mmol/L",
+      "labs": "حماض كيتوني شديد • Lactate 2.5 mmol/L • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي أخطر مضاعفة قاتلة يجب تجنبها؟",
       "options": [
         "الإمساك",
@@ -2045,7 +2045,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الكبيبات التالي للعقديات (PSGN)",
       "patient": "رجل 54 سنة، 76 كغ، طفل ببول كولا وتورم وجه وارتفاع ضغط.",
       "vitals": "BP 138/88 • Temp 37.8°C",
-      "labs": "C3 منخفض • أسطوانات حمراء • Lactate 2.5 mmol/L",
+      "labs": "C3 منخفض • أسطوانات حمراء • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو التدبير الأساسي؟",
       "options": [
         "منع الأدوية",
@@ -2063,7 +2063,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "المتلازمة الكلوية في الأطفال",
       "patient": "رجل 54 سنة، 76 كغ، طفل 4 سنوات بأوزمة معممة وبول رغوي.",
       "vitals": "أوزمة +3 • Temp 37.8°C",
-      "labs": "Albumin 1.6 • بروتين بول شديد • Lactate 2.5 mmol/L",
+      "labs": "Albumin 1.6 • بروتين بول شديد • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو العلاج الأولي للنمط الأشيع؟",
       "options": [
         "NSAIDs",
@@ -2081,7 +2081,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "السعال الديكي (Pertussis) بالرضع",
       "patient": "رجل 54 سنة، 76 كغ، رضيع شهرين بنوبات سعال وانقطاع نفس.",
       "vitals": "Apnea وهبوط SpO2 • Temp 37.8°C",
-      "labs": "ارتفاع لمفاويات شديد • Lactate 2.5 mmol/L",
+      "labs": "ارتفاع لمفاويات شديد • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو المضاد الحيوي والعزل؟",
       "options": [
         "Azithromycin + عزل رذاذي وتنويم لمراقبة التنفس",
@@ -2099,7 +2099,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فقر الدم بعوز الحديد وحليب البقر",
       "patient": "رجل 54 سنة، 76 كغ، طفل 14 شهراً يشرب 1.5 لتر حليب بقر يومياً.",
       "vitals": "شحوب • HR 132 • Temp 37.8°C",
-      "labs": "Hb 7.8 • MCV 62 • Ferritin 5 • Lactate 2.5 mmol/L",
+      "labs": "Hb 7.8 • MCV 62 • Ferritin 5 • Lactate 2.5 mmol/L • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24 • Coag: PT 16.8s • aPTT 41s • INR 1.5",
       "question": "ما هو العلاج والتعديل الغذائي؟",
       "options": [
         "منع الحديد",
@@ -2117,7 +2117,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الأذن الوسطى الحاد (AOM)",
       "patient": "رجل 54 سنة، 76 كغ، طفل 15 شهراً بحمى 39°C وغشاء طبل منتفخ محمر.",
       "vitals": "ألم أذن شديد • Temp 37.8°C",
-      "labs": "AOM شديد < سنتين • Lactate 2.5 mmol/L",
+      "labs": "AOM شديد < سنتين • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو الخط العلاجي الأول؟",
       "options": [
         "Amoxicillin بجرعة عالية (80–90 mg/kg/day) + مسكن ألم",
@@ -2135,7 +2135,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الزائدة الدودية بالأطفال",
       "patient": "رجل 54 سنة، 76 كغ، طفل 6 سنوات بألم RLQ وحمى يرفض القفز.",
       "vitals": "Temp 38.4°C • Temp 37.8°C",
-      "labs": "سونار يؤكد التهاب الزائدة • Lactate 2.5 mmol/L",
+      "labs": "سونار يؤكد التهاب الزائدة • Lactate 2.5 mmol/L • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي الأولوية لتجنب الانثقاب؟",
       "options": [
         "انتظار 4 أيام",
@@ -2153,7 +2153,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "بطء القلب الشديد في PALS",
       "patient": "رجل 54 سنة، 76 كغ، طفل 3 سنوات بنبض 48 وضعف تروية رغم الأكسجة والتهوية.",
       "vitals": "HR 48 • SpO2 74% • Temp 37.8°C",
-      "labs": "بروتوكول PALS • Lactate 2.5 mmol/L",
+      "labs": "بروتوكول PALS • Lactate 2.5 mmol/L • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الإجراء الفوري عند بقاء HR < 60؟",
       "options": [
         "Verapamil",
@@ -2171,7 +2171,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التسمم بالرصاص لدى الأطفال (Lead Poisoning)",
       "patient": "طفل عمره 3 سنوات يسكن في منزل قديم بطلاء متقشر، لديه شحوب، إمساك، ألم بطني متكرر، وتأخر في النطق.",
       "vitals": "علامات حيوية طبيعية • شحوب",
-      "labs": "Hgb 8.9 (Microcytic) • Basophilic Stippling • Blood Lead Level 52 mcg/dL",
+      "labs": "Hgb 8.9 (Microcytic) • Basophilic Stippling • Blood Lead Level 52 mcg/dL • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23 • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هو العلاج الخالب للرصاص المطلوب عند مستوى ≥ 45 mcg/dL دون اعتلال دماغي؟",
       "options": [
         "الانتظار حتى سن المدرسة",
@@ -2189,7 +2189,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الحمى الروماتيزمية الحادة (Acute Rheumatic Fever - Jones Criteria)",
       "patient": "طفل عمره 9 سنوات حضر بعد 3 أسابيع من التهاب حلق غير معالج بألم وتورم متنقل في الركبة والكاحل، وحمى، ونفخة قلبية جديدة.",
       "vitals": "Temp 38.6°C • HR 118 • نفخة قصور تاجي",
-      "labs": "ASO Titer مرتفع جداً • ESR 78 • PR Interval متطاول",
+      "labs": "ASO Titer مرتفع جداً • ESR 78 • PR Interval متطاول • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو العلاج الحاد والوقاية الثانوية الأساسية لمنع تلف صمامات القلب في الحمى الروماتيزمية؟",
       "options": [
         "الاكتفاء بالباراسيتامول لأيام",
@@ -2207,7 +2207,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "فرفرية هينوخ شونلاين (IgA Vasculitis / HSP)",
       "patient": "طفل عمره 6 سنوات حضر بطفح فرفري مجسوس (Palpable Purpura) على الأرداف والساقين، ألم مفاصل، ومغص بطني بعد أسبوع من نزلة برد.",
       "vitals": "BP 102/64 • Temp 37.3°C • تورم الكاحلين",
-      "labs": "Platelets 310,000 (طبيعية!) • تحليل البول: بيلة دموية مجهرية",
+      "labs": "Platelets 310,000 (طبيعية!) • تحليل البول: بيلة دموية مجهرية • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو التدبير والمتابعة الأهم لطفل مصاب بفرفرية هينوخ شونلاين؟",
       "options": [
         "عدم فحص البول مطلقاً",
@@ -2225,7 +2225,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة انحلال الدم اليوريمي (HUS) بعد إسهال دموي",
       "patient": "طفل عمره 4 سنوات أصيب بإسهال دموي قبل 5 أيام، وحضر الآن بشحوب شديد، كدمات، قلة بول، ووذمة.",
       "vitals": "BP 122/78 • HR 128 • UOP منخفض جداً",
-      "labs": "Hgb 6.8 (Schistocytes) • Platelets 38,000 • Cr 2.6 • مزرعة البراز: E. coli O157:H7",
+      "labs": "Hgb 6.8 (Schistocytes) • Platelets 38,000 • Cr 2.6 • مزرعة البراز: E. coli O157:H7 • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24 • Coag: PT 12.4s • aPTT 31s • INR 1.0",
       "question": "ما هو التدبير الصحيح وما الذي يجب تجنبه في HUS الناتج عن E. coli المنتجة لذيفان شيغا؟",
       "options": [
         "إعطاء Ciprofloxacin وLoperamide فوراً",
@@ -2261,7 +2261,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الحصبة (Measles) ونقص فيتامين A",
       "patient": "طفل عمره 3 سنوات غير مطعّم حضر بحمى عالية، سعال، سيلان أنف، التهاب ملتحمة (3 Cs)، وبقع كوبليك البيضاء داخل الخد ثم طفح يبدأ من الوجه وينزل للجسم.",
       "vitals": "Temp 39.6°C • HR 138 • RR 30",
-      "labs": "عزل هوائي (Airborne Precautions) فوري",
+      "labs": "عزل هوائي (Airborne Precautions) فوري • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الفيتامين الذي توصي به منظمة الصحة العالمية بجرعتين لجميع الأطفال المصابين بالحصبة؟",
       "options": [
         "Vitamin K",
@@ -2279,7 +2279,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة راي (Reye Syndrome) وخطر الأسبرين عند الأطفال",
       "patient": "طفل عمره 7 سنوات أُعطي أسبرين لعلاج حمى جدري الماء، فحضر بعد أيام بقيء عنيف مستمر، تهيج، ثم خمول وتدهور وعي دون يرقان واضح.",
       "vitals": "BP 108/68 • GCS 10 • تضخم كبد",
-      "labs": "AST/ALT > 1,000 • Ammonia مرتفع جداً • Bilirubin طبيعي • Glucose 48",
+      "labs": "AST/ALT > 1,000 • Ammonia مرتفع جداً • Bilirubin طبيعي • Glucose 48 • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي القاعدة الوقائية الصارمة لمنع متلازمة راي في طب الأطفال؟",
       "options": [
         "إعطاء الأسبرين لكل طفل مصاب بالإنفلونزا",
@@ -2297,7 +2297,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "رباعية فالو ونوبة الزرقة الحادة (Tet Spell)",
       "patient": "رضيع عمره 6 أشهر مصاب برباعية فالو (TOF)، بدأ يبكي بشدة فأصبح شديد الزرقة والتنفس السريع وضعفت نفخته القلبية.",
       "vitals": "SpO2 هبط إلى 64% • HR 168 • RR 58",
-      "labs": "تشنج قمع البطين الأيمن يزيد التحويلة من اليمين لليسار",
+      "labs": "تشنج قمع البطين الأيمن يزيد التحويلة من اليمين لليسار • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي الوضعية الفورية الأولى والخطوات المنقذة في نوبة Tet Spell؟",
       "options": [
         "إيقاف الأكسجين",
@@ -2315,7 +2315,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضيق برزخ الأبهر لدى طفل (Coarctation of the Aorta)",
       "patient": "طفل عمره 5 سنوات لوحظ في الفحص الروتيني ارتفاع ضغط الدم في ذراعيه مع ضعف وتأخر واضح في النبض الفخذي (Brachial-Femoral Delay).",
       "vitals": "BP ذراع يمنى 138/86 • BP ساق 88/54 • HR 96",
-      "labs": "CXR: تآكل حواف الأضلاع (Rib Notching) وعلامة الرقم 3",
+      "labs": "CXR: تآكل حواف الأضلاع (Rib Notching) وعلامة الرقم 3 • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو التدخل العلاجي الأساسي لتضيق برزخ الأبهر؟",
       "options": [
         "إعطاء سوائل وريدية",
@@ -2333,7 +2333,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الشلل الرخو الحاد ومتلازمة غيلان باريه (GBS) لدى الأطفال",
       "patient": "طفل عمره 8 سنوات بعد أسبوعين من إسهال بـ Campylobacter، بدأ يشكو من ضعف متصاعد في الساقين وصعوبة في المشي مع غياب المنعكسات الوترية.",
       "vitals": "RR 24 • SpO2 97% • ضعف متناظر في الساقين",
-      "labs": "CSF: ارتفاع البروتين مع عدد خلايا طبيعي (Albuminocytologic Dissociation)",
+      "labs": "CSF: ارتفاع البروتين مع عدد خلايا طبيعي (Albuminocytologic Dissociation) • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي الأولوية التمريضية الحرجة والعلاج النوعي لـ GBS في الأطفال؟",
       "options": [
         "إعطاء مضاد حيوي فقط",
@@ -2351,7 +2351,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب العظم والنقي والتهاب المفصل الإنتاني في الورك (Kocher Criteria)",
       "patient": "طفل عمره 5 سنوات يرفض المشي أو تحريك وركه الأيمن تماماً مع حمى عالية منذ يومين.",
       "vitals": "Temp 39.1°C • HR 128 • الورك بوضعية الثني والتبعيد والدوران الخارجي",
-      "labs": "WBC 18,500 • ESR 68 • CRP 110 • US Hip: انصباب مفصلي واضح",
+      "labs": "WBC 18,500 • ESR 68 • CRP 110 • US Hip: انصباب مفصلي واضح • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23 • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هو الإجراء العاجل الضروري لمنع تدمير غضروف مفصل الورك خلال ساعات؟",
       "options": [
         "إعطاء إيبوبروفين فقط على أنه التهاب غشاء زليلي عابر",
@@ -2387,7 +2387,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضخم الغدة الكظرية الخلقي (CAH - 21-Hydroxylase Deficiency)",
       "patient": "رضيع عمره 12 يوماً أُحضر للطوارئ بقيء شديد، جفاف، هبوط ضغط، خمول، وفرط تصبغ طفيف.",
       "vitals": "BP 50/28 • HR 174 • جفاف شديد",
-      "labs": "Na+ 119 • K+ 7.4 • Glucose 42 • 17-Hydroxyprogesterone مرتفع جداً",
+      "labs": "Na+ 119 • K+ 7.4 • Glucose 42 • 17-Hydroxyprogesterone مرتفع جداً • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هو العلاج الإسعافي المنقذ للحياة في أزمة فقدان الملح (Salt-Wasting Crisis)؟",
       "options": [
         "إنعاش سريع بالمحلول الملحي الطبيعي (Normal Saline) مع دكستروز وإعطاء Hydrocortisone وريدي بجرعة الشدة وتصحيح فرط البوتاسيوم",
@@ -2405,7 +2405,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الكساح بعوز فيتامين D في رضيع (Rickets)",
       "patient": "رضيع عمره 14 شهراً يرضع رضاعة طبيعية حصرية دون مكملات فيتامين D، لديه تقوس واضح في الساقين، تضخم في المعصمين، وتأخر في انغلاق اليافوخ.",
       "vitals": "علامات حيوية طبيعية",
-      "labs": "25-OH Vit D منخفض جداً • ALP مرتفع جداً • Phosphate منخفض • أشعة المعصم: تقعر وتهدب الكردوس (Cupping & Fraying)",
+      "labs": "25-OH Vit D منخفض جداً • ALP مرتفع جداً • Phosphate منخفض • أشعة المعصم: تقعر وتهدب الكردوس (Cupping & Fraying) • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هي الجرعة الوقائية اليومية الموصى بها من فيتامين D لجميع الرضع على الرضاعة الطبيعية؟",
       "options": [
         "إيقاف الرضاعة الطبيعية فوراً",
@@ -2423,7 +2423,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التليف الكيسي (Cystic Fibrosis) وفشل النمو",
       "patient": "طفل عمره 3 سنوات يعاني من التهابات رئوية متكررة (بـ Pseudomonas وS. aureus)، براز دهني كريه الرائحة (Steatorrhea)، وطعم عرق مالح عند تقبيله.",
       "vitals": "الوزن تحت المئوي الثالث • تعجر أصابع خفيف",
-      "labs": "Sweat Chloride Test: 82 mEq/L (إيجابي ≥ 60)",
+      "labs": "Sweat Chloride Test: 82 mEq/L (إيجابي ≥ 60) • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي الركائز الأساسية في علاج الطفل المصاب بالتليف الكيسي؟",
       "options": [
         "منع العلاج الطبيعي الصدري",
@@ -2441,7 +2441,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التعامل مع الصدمة التأقية بعد اللقاح في العيادة",
       "patient": "طفل عمره 5 سنوات بعد 10 دقائق من تلقي لقاح في العيادة، أصيب فجأة بشرى معمم، صفير صدري، بحة صوت، وهبوط ضغط.",
       "vitals": "BP 72/44 • HR 148 • SpO2 88% • صرير شهيقي",
-      "labs": "تفاعل تأقي حاد (Anaphylaxis)",
+      "labs": "تفاعل تأقي حاد (Anaphylaxis) • CBC: Hb 9.8 • Plt 165k • WBC 9.4k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو الدواء الأول والفوري وموضع الحقن الصحيح لإنقاذ الطفل في الصدمة التأقية؟",
       "options": [
         "إعطاء كورتيزون أولاً وتأجيل الإبينفرين",
@@ -2459,7 +2459,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التسمم بالهيدروكربونات (الكيروسين / البنزين) لدى طفل",
       "patient": "طفل عمره سنتان شرب رشفة من الكيروسين المعبأ في زجاجة عصير، فحضر بسعال مستمر وتسرع تنفس وحمى خفيفة.",
       "vitals": "RR 44 • SpO2 92% • HR 132 • رائحة كيروسين من الفم",
-      "labs": "CXR بعد 6 ساعات: التهاب رئوي كيميائي استنشاقي",
+      "labs": "CXR بعد 6 ساعات: التهاب رئوي كيميائي استنشاقي • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الإجراء الممنوع تماماً عند ابتلاع الهيدروكربونات السائلة؟",
       "options": [
         "إعطاء فحم منشط بجرعة كبيرة",
@@ -2477,7 +2477,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الورم الأرومي الكلوي (Wilms Tumor) في طفل",
       "patient": "طفل عمره 3 سنوات لاحظت والدته أثناء الاستحمام وجود كتلة بطنية ملساء غير مؤلمة في الجانب الأيمن لا تعبر خط الوسط، مع ارتفاع ضغط خفيف.",
       "vitals": "BP 118/76 • HR 102 • الطفل بصحة عامة جيدة",
-      "labs": "US Abdomen: كتلة صلبة تنشأ من الكلية اليمنى • بيلة دموية مجهرية",
+      "labs": "US Abdomen: كتلة صلبة تنشأ من الكلية اليمنى • بيلة دموية مجهرية • CBC: Hb 10.4 • Plt 180k • WBC 8.8k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الاحتياط التمريضي الحاسم جداً عند العناية بطفل يُشتبه بإصابته بورم ويلمز؟",
       "options": [
         "إجراء خزعة بالإبرة فوراً قبل الاستشارة",
@@ -2495,7 +2495,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "نوبة حبس النفس لدى الأطفال (Breath-Holding Spells)",
       "patient": "طفل عمره 18 شهراً عند الغضب الشديد أو البكاء يزرقّ وجهه ويفقد وعيه لـ 15 ثانية مع ارتخاء ثم يستيقظ طبيعياً تماماً.",
       "vitals": "الفحص القلبي والعصبي طبيعي 100%",
-      "labs": "Hgb 9.2 g/dL • Ferritin 8 ng/mL (نقص حديد)",
+      "labs": "Hgb 9.2 g/dL • Ferritin 8 ng/mL (نقص حديد) • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو التدبير الصحيح وطمأنة الوالدين في نوبات حبس النفس الحميدة؟",
       "options": [
         "طمأنة الأهل أنها حميدة وتزول تلقائياً قبل سن 5–6 سنوات، وتصحيح فقر الدم بعوز الحديد لأنه يقلل تكرار النوبات بشكل ملحوظ",
@@ -2513,7 +2513,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الحمى القرمزية (Scarlet Fever)",
       "patient": "طفل عمره 6 سنوات حضر بالتهاب حلق، حمى، لسان يشبه الفراولة، وطفح جلدي أحمر ناعم خشن الملمس كورق الصنفرة (Sandpaper Rash) مع خطوط Pastia في الثنيات.",
       "vitals": "Temp 38.8°C • HR 118 • شحوب حول الفم",
-      "labs": "Rapid Strep Test إيجابي لـ Group A Streptococcus",
+      "labs": "Rapid Strep Test إيجابي لـ Group A Streptococcus • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو العلاج المضاد الحيوي القياسي للحمى القرمزية للوقاية من الحمى الروماتيزمية؟",
       "options": [
         "إعطاء الأسبرين",
@@ -2549,7 +2549,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "مرض اليد والقدم والفم (Hand-Foot-Mouth Disease)",
       "patient": "طفل عمره 3 سنوات حضر بحمى خفيفة، تقرحات مؤلمة في الفم تمنعه من الشرب، وحويصلات صغيرة على راحتي اليدين وباطن القدمين.",
       "vitals": "Temp 38.0°C • علامات جفاف خفيف",
-      "labs": "المسبب: Coxsackievirus A16",
+      "labs": "المسبب: Coxsackievirus A16 • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو التدبير الأساسي والأولوية التمريضية لطفل مصاب بمرض اليد والقدم والفم؟",
       "options": [
         "العلاج الداعم: تسكين الألم (Paracetamol/Ibuprofen) وتشجيع السوائل الباردة لمنع الجفاف مع غسل اليدين لمنع العدوى",
@@ -2567,7 +2567,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الخلع الجزئي لرأس الكعبرة (Nursemaid's Elbow)",
       "patient": "طفلة عمرها سنتان شدّها والدها فجأة من يدها لمنعها من السقوط، فبدأت تبكي وتمتنع تماماً عن تحريك ذراعها مبقية إياها ممتدة ومكبوبة (Pronated) بجانب جسمها.",
       "vitals": "علامات حيوية طبيعية • لا يوجد تورم أو تشوه أو كدمة",
-      "labs": "تشخيص سريري واضح دون حاجة لأشعة عند القصة النموذجية",
+      "labs": "تشخيص سريري واضح دون حاجة لأشعة عند القصة النموذجية • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الإجراء العلاجي السريع والفعال لـ Nursemaid's Elbow؟",
       "options": [
         "الرد المغلق البسيط بمناورة فرط الكب (Hyperpronation) أو الاستلقاء مع ثني المرفق (Supination-Flexion)، فتعود الطفلة لاستخدام يدها خلال دقائق",
@@ -2585,7 +2585,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الشرى الحاد المعزول لدى الأطفال (Isolated Urticaria)",
       "patient": "طفل عمره 7 سنوات تناول أموكسيسيلين فظهر لديه طفح أحمر مرتفع حاكٍ يتغير مكانه خلال ساعات دون حمى أو تقرحات فموية أو صعوبة تنفس.",
       "vitals": "BP 100/62 • HR 96 • SpO2 99% • الرئتان صافيتان",
-      "labs": "شرى حاد غير مصحوب بتأق (Isolated Urticaria)",
+      "labs": "شرى حاد غير مصحوب بتأق (Isolated Urticaria) • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو التدبير الصحيح للشرى الحاد المعزول دون علامات تأق؟",
       "options": [
         "إيقاف الدواء المسبب وتوثيقه، وإعطاء مضاد هيستامين فموي (مثل Cetirizine أو Diphenhydramine) مع تثقيف الأهل بعلامات التأق التحذيرية",
@@ -2603,7 +2603,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "أعلام الخطر لورم الدماغ في الأطفال (Brain Tumor Red Flags)",
       "patient": "طفل عمره 9 سنوات يشكو منذ شهر من صداع يوقظه من النوم فجراً ويصاحبه قيء صباحي متكرر وازدواج رؤية وترنح جديد في المشي.",
       "vitals": "BP 118/78 • HR 66 • وذمة حليمة العصب البصري",
-      "labs": "علامات إنذار لارتفاع الضغط داخل القحف (Red Flags)",
+      "labs": "علامات إنذار لارتفاع الضغط داخل القحف (Red Flags) • CBC: WBC 9.2k • Hb 12.8 • Plt 230k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو الفحص العاجل الإلزامي لطفل لديه أعلام خطر لارتفاع الضغط داخل القحف؟",
       "options": [
         "إجراء بزل قطني فوراً قبل التصوير",
@@ -2621,7 +2621,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة تكوّن العظم الناقص (Osteogenesis Imperfecta)",
       "patient": "طفل عمره 3 سنوات لديه تاريخ كسور متكررة من إصابات طفيفة، بياض عينين مائل للزرقة (Blue Sclerae)، وتاريخ عائلي مماثل.",
       "vitals": "علامات حيوية طبيعية • مرونة مفاصل زائدة",
-      "labs": "خلل جيني في الكولاجين النوع الأول (COL1A1/COL1A2)",
+      "labs": "خلل جيني في الكولاجين النوع الأول (COL1A1/COL1A2) • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو الدواء الذي يساعد على تقوية العظام وتقليل الكسور في Osteogenesis Imperfecta؟",
       "options": [
         "اتهام الوالدين بسوء المعاملة دون فحص",
@@ -2639,7 +2639,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "هبوط السكر الكيتوني الحميد في الأطفال الصغار (Ketotic Hypoglycemia)",
       "patient": "طفل نحيف عمره 3 سنوات نام دون عشاء بعد يوم لعب طويل، واستيقظ صباحاً بخمول وقيء وسكر 44 mg/dL مع كيتونات بولية عالية.",
       "vitals": "HR 124 • Temp 36.8°C • يستجيب للسكر الفموي سريعاً",
-      "labs": "Glucose 44 • Urine Ketones +3 • Insulin منخفض طبيعياً",
+      "labs": "Glucose 44 • Urine Ketones +3 • Insulin منخفض طبيعياً • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هي النصيحة الوقائية الأهم للوالدين لمنع تكرار نوبات هبوط السكر الكيتوني؟",
       "options": [
         "تجنب فترات الصيام الطويلة وتقديم وجبة خفيفة غنية بالكربوهيدرات والبروتين قبل النوم (مثل الحليب أو نشا الذرة عند اللزوم)",
@@ -2657,7 +2657,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "عيب الحاجز الأذيني (ASD) والانقسام الثابت لـ S2",
       "patient": "طفلة عمرها 6 سنوات لا تشكو من أعراض، وسُمع في فحص المدرسة انقسام ثابت وعريض للصوت القلبي الثاني (Wide Fixed Split S2) ونفخة انقباضية في البؤرة الرئوية.",
       "vitals": "علامات حيوية طبيعية • SpO2 99%",
-      "labs": "Echo: عيب الحاجز الأذيني (Secundum ASD) بقطر 12 مم مع توسع الأذين والبطين الأيمن",
+      "labs": "Echo: عيب الحاجز الأذيني (Secundum ASD) بقطر 12 مم مع توسع الأذين والبطين الأيمن • CBC: WBC 8.6k • Hb 13.2 • Plt 245k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو التدخل العلاجي المفضل لإغلاق عيب الحاجز الأذيني الثانوي الكبير؟",
       "options": [
         "تركه دون إغلاق رغم توسع البطين الأيمن",
@@ -2675,7 +2675,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "السل في الأطفال والوقاية بعد المخالطة (Window Prophylaxis)",
       "patient": "طفل عمره سنتان خالط والده المصاب بسل رئوي نشط إيجابي القشع، الطفل بدون أعراض وأشعة صدره طبيعية واختبار PPD سلبي مبدئياً.",
       "vitals": "علامات حيوية طبيعية • لا يوجد سعال أو حمى",
-      "labs": "CXR طبيعية • طفل عمره < 5 سنوات مخالط لحالة نشطة",
+      "labs": "CXR طبيعية • طفل عمره < 5 سنوات مخالط لحالة نشطة • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 140 • K 3.9 • Cl 104 • HCO3 24",
       "question": "ما هو الإجراء الوقائي الإلزامي (Window Prophylaxis) للطفل المخالط للسل تحت 5 سنوات؟",
       "options": [
         "عدم إعطائه أي دواء لأن الاختبار الأول سلبي",
@@ -2693,7 +2693,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التعامل مع اللقاحات الحية في نقص المناعة لدى الأطفال",
       "patient": "طفل عمره 4 سنوات يتلقى علاجاً كيميائياً للوكيميا (نقص مناعة شديد)، وجاء موعد جرعته المنشطة من لقاح الحصبة والنكاف والحصبة الألمانية (MMR) والجدري (Varicella).",
       "vitals": "علامات حيوية طبيعية • ANC 600",
-      "labs": "مناعة خلوية مثبطة بشدة بالعلاج الكيميائي",
+      "labs": "مناعة خلوية مثبطة بشدة بالعلاج الكيميائي • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • S.E: Na 138 • K 4.1 • Cl 102 • HCO3 23",
       "question": "ما هو القرار الصحيح بخصوص اللقاحات الحية المضعّفة (MMR, Varicella) لطفل مثبط المناعة؟",
       "options": [
         "تُمنع اللقاحات الحية المضعّفة منعاً باتاً أثناء التثبيط المناعي الشديد وتُؤجل حتى يتعافى الجهاز المناعي، مع تطعيم أفراد الأسرة المحيطين لحمايته",
@@ -2713,7 +2713,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الالتهاب الرئوي المكتسب من المجتمع (CAP المنوم)",
       "patient": "رجل 54 سنة، 76 كغ، منوم بالتهاب رئوي فصي وحمى.",
       "vitals": "Temp 38.9°C • SpO2 91% • Temp 37.8°C",
-      "labs": "CURB-65 = 2 • Lactate 2.5 mmol/L",
+      "labs": "CURB-65 = 2 • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هي التوليفة التجريبية القياسية؟",
       "options": [
         "Vancomycin وحده",
@@ -2731,7 +2731,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الالتهاب الرئوي المكتسب من المستشفى (HAP/VAP)",
       "patient": "رجل 54 سنة، 76 كغ، التهاب رئوي في اليوم السادس بالتنويم.",
       "vitals": "Temp 39.0°C • SpO2 89% • Temp 37.8°C",
-      "labs": "خطر MRSA وPseudomonas • Lactate 2.5 mmol/L",
+      "labs": "خطر MRSA وPseudomonas • CBC: WBC 14.6k • Hb 12.4 • Plt 240k",
       "question": "ما هي التغطية التجريبية المناسبة؟",
       "options": [
         "Amoxicillin فموي",
@@ -2749,7 +2749,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "عدوى المطثية العسيرة (C. diff)",
       "patient": "رجل 54 سنة، 76 كغ، إسهال مائي كريه بعد Clindamycin.",
       "vitals": "Temp 38.2°C • WBC 18k • Temp 37.8°C",
-      "labs": "سموم C. diff إيجابية • Lactate 2.5 mmol/L",
+      "labs": "سموم C. diff إيجابية • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو الخط العلاجي الأول في حالة عدوى المطثية العسيرة (C. diff)؟",
       "options": [
         "Fidaxomicin أو Vancomycin فموياً + غسل اليدين بالماء والصابون",
@@ -2767,7 +2767,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الحويضة والكلية الحاد",
       "patient": "رجل 54 سنة، 76 كغ، حمى وألم خاصرة وحرقة بول.",
       "vitals": "Temp 39.2°C • HR 114 • Temp 37.8°C",
-      "labs": "بول: نيتريت وكريات بيض • Lactate 2.5 mmol/L",
+      "labs": "بول: نيتريت وكريات بيض • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هو المضاد المناسب للتنويم؟",
       "options": [
         "Nitrofurantoin فموياً",
@@ -2785,7 +2785,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "القدم السكري المصابة بعدوى عميقة",
       "patient": "رجل 54 سنة، 76 كغ، قرحة عميقة كريهة الرائحة مع التهاب خلوي.",
       "vitals": "Temp 38.4°C • Temp 37.8°C",
-      "labs": "عدوى متعددة الجراثيم • Lactate 2.5 mmol/L",
+      "labs": "عدوى متعددة الجراثيم • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • Coag: PT 12.4s • aPTT 31s • INR 1.0",
       "question": "ما هي التغطية التجريبية الأنسب؟",
       "options": [
         "Cephalexin وحده",
@@ -2803,7 +2803,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الحمى المالطية (Brucellosis)",
       "patient": "رجل 54 سنة، 76 كغ، حمى متموجة وتعرق ليلي وآلام مفاصل بعد حليب غير مبستر.",
       "vitals": "Temp 38.8°C • Temp 37.8°C",
-      "labs": "Wright إيجابي • Lactate 2.5 mmol/L",
+      "labs": "Wright إيجابي • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هو العلاج القياسي لمنع النكس؟",
       "options": [
         "Doxycycline + Rifampin لمدة 6 أسابيع",
@@ -2821,7 +2821,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "خراج MRSA الجلدي المتماوج",
       "patient": "رجل 54 سنة، 76 كغ، خراج جلدي متموج مؤلم.",
       "vitals": "Temp 37.8°C • Temp 37.8°C",
-      "labs": "اشتباه MRSA • Lactate 2.5 mmol/L",
+      "labs": "اشتباه MRSA • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو الإجراء الأساسي الأول؟",
       "options": [
         "الشق والتصريف (I&D) + مضاد يغطي MRSA عند الحاجة (TMP-SMX/Doxycycline)",
@@ -2839,7 +2839,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب النسيج الخلوي غير القيحي (Cellulitis)",
       "patient": "رجل 54 سنة، 76 كغ، احمرار حار مؤلم بالساق دون خراج.",
       "vitals": "Temp 38.0°C • Temp 37.8°C",
-      "labs": "Streptococcus pyogenes • Lactate 2.5 mmol/L",
+      "labs": "Streptococcus pyogenes • CBC: WBC 14.6k • Hb 12.4 • Plt 240k",
       "question": "ما هو المضاد الفموي الأنسب؟",
       "options": [
         "Metronidazole وحده",
@@ -2857,7 +2857,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "السل الرئوي النشط",
       "patient": "رجل 54 سنة، 76 كغ، سعال مدمى وAFB إيجابي.",
       "vitals": "Temp 38.1°C • Temp 37.8°C",
-      "labs": "سل رئوي حساس • Lactate 2.5 mmol/L",
+      "labs": "سل رئوي حساس • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هي الأدوية الأربعة والفيتامين المرافق؟",
       "options": [
         "Amoxicillin + Azithromycin",
@@ -2875,7 +2875,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "المبيضات الدموية (Candidemia)",
       "patient": "رجل 54 سنة، 76 كغ، حمى مستمرة مع قسطرة مركزية وTPN.",
       "vitals": "Temp 38.8°C • Temp 37.8°C",
-      "labs": "مزرعة الدم: Candida • Lactate 2.5 mmol/L",
+      "labs": "مزرعة الدم: Candida • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هو الخط العلاجي الأول في حالة المبيضات الدموية (Candidemia)؟",
       "options": [
         "Nystatin فموي",
@@ -2893,7 +2893,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الملاريا الوخيمة (P. falciparum)",
       "patient": "رجل 54 سنة، 76 كغ، حمى شديدة وتشوش وفقر دم بعد سفر.",
       "vitals": "Temp 40°C • BP 92/58 • Temp 37.8°C",
-      "labs": "تطفل > 10% • Lactate 2.5 mmol/L",
+      "labs": "تطفل > 10% • CBC: WBC 14.6k • Hb 12.4 • Plt 240k",
       "question": "ما هو العلاج الوريدي المنقذ للحياة؟",
       "options": [
         "خافض حرارة فقط",
@@ -2911,7 +2911,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الإنفلونزا الشديدة المنومة",
       "patient": "رجل 54 سنة، 76 كغ، التهاب رئوي فيروسي مع Influenza A إيجابي.",
       "vitals": "SpO2 90% • Temp 39.1°C • Temp 37.8°C",
-      "labs": "منوم بالمستشفى • Lactate 2.5 mmol/L",
+      "labs": "منوم بالمستشفى • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو المضاد الفيروسي الموصى به؟",
       "options": [
         "Acyclovir",
@@ -2929,7 +2929,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الدماغ بفيروس الهربس (HSV)",
       "patient": "رجل 54 سنة، 76 كغ، حمى وتغير سلوك واختلاج وآفة بالفص الصدغي.",
       "vitals": "Temp 38.9°C • Temp 37.8°C",
-      "labs": "MRI: الفص الصدغي • Lactate 2.5 mmol/L",
+      "labs": "MRI: الفص الصدغي • CBC: WBC 14.6k • Hb 12.4 • Plt 240k",
       "question": "ما هو العلاج الفوري المنقذ للدماغ؟",
       "options": [
         "الانتظار أسبوعاً",
@@ -2947,7 +2947,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "إنتان جرثومة ESBL",
       "patient": "رجل 54 سنة، 76 كغ، مزرعة E. coli منتجة لـ ESBL مع إنتان.",
       "vitals": "Temp 39.0°C • BP 94/58 • Temp 37.8°C",
-      "labs": "مقاومة لـ Ceftriaxone • Lactate 2.5 mmol/L",
+      "labs": "مقاومة لـ Ceftriaxone • Lactate 2.5 mmol/L • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هي الفئة المختارة للعلاج الشديد؟",
       "options": [
         "رفع Ceftriaxone",
@@ -2965,7 +2965,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "تضييق طيف المضادات (De-escalation)",
       "patient": "رجل 54 سنة، 76 كغ، المزرعة أظهرت E. coli حساسة لـ Ceftriaxone وتحسن المريض.",
       "vitals": "اختفت الحمى • Temp 37.8°C",
-      "labs": "لا MRSA ولا Pseudomonas • Lactate 2.5 mmol/L",
+      "labs": "لا MRSA ولا Pseudomonas • Lactate 2.5 mmol/L • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هو القرار العلمي الصحيح؟",
       "options": [
         "إيقاف Vancomycin والتحويل إلى Ceftriaxone",
@@ -2983,7 +2983,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب البريتوان الثانوي داخل البطن",
       "patient": "رجل 54 سنة، 76 كغ، انثقاب قولون مع إنتان بطني.",
       "vitals": "BP 92/56 • Temp 39.1°C • Temp 37.8°C",
-      "labs": "سلبيات الغرام + لاهوائيات • Lactate 2.5 mmol/L",
+      "labs": "سلبيات الغرام + لاهوائيات • Lactate 2.5 mmol/L • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هي التغطية المضادة للبكتيريا؟",
       "options": [
         "Nitrofurantoin",
@@ -3001,7 +3001,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الوقاية من الكزاز في الجروح الملوثة",
       "patient": "رجل 54 سنة، 76 كغ، جرح عميق ملوث بالتراب وآخر لقاح قبل 15 سنة.",
       "vitals": "جرح ملوث • Temp 37.8°C",
-      "labs": "تطعيم منتهٍ • Lactate 2.5 mmol/L",
+      "labs": "تطعيم منتهٍ • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هي الوقاية الصحيحة؟",
       "options": [
         "لا حاجة للقاح",
@@ -3019,7 +3019,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "حمى التيفوئيد (Enteric Fever)",
       "patient": "رجل 54 سنة، 76 كغ، حمى متصاعدة وبطء قلب نسبي وبقع وردية.",
       "vitals": "Temp 39.4°C • HR 76 • Temp 37.8°C",
-      "labs": "Salmonella Typhi • Lactate 2.5 mmol/L",
+      "labs": "Salmonella Typhi • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هو العلاج الفعال الموصى به؟",
       "options": [
         "Metronidazole",
@@ -3037,7 +3037,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب البلعوم الفيروسي",
       "patient": "رجل 54 سنة، 76 كغ، سعال وسيلان أنف وبحة دون قيح لوزي.",
       "vitals": "Centor Score = 0 • Temp 37.8°C",
-      "labs": "عدوى فيروسية • Lactate 2.5 mmol/L",
+      "labs": "عدوى فيروسية • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هو القرار الطبي الرشيد؟",
       "options": [
         "علاج عرضي داعم فقط دون مضاد حيوي",
@@ -3055,7 +3055,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب العظم والنقي الحاد",
       "patient": "رجل 54 سنة، 76 كغ، ألم عظمي عميق وحمى ووذمة نخاع بـ MRI.",
       "vitals": "Temp 38.6°C • Temp 37.8°C",
-      "labs": "Osteomyelitis مؤكد • Lactate 2.5 mmol/L",
+      "labs": "Osteomyelitis مؤكد • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هي المدة القياسية للمضاد الحيوي؟",
       "options": [
         "4–6 أسابيع من المضاد الموجه حسب المزرعة",
@@ -3073,7 +3073,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب الشغاف الإنتاني على صمام اصطناعي (Prosthetic Valve Endocarditis)",
       "patient": "مريض عمره 64 سنة أجرى استبدال صمام أبهري اصطناعي قبل 4 أشهر، حضر بحمى مستمرة ونفخة جديدة ومزارع دم إيجابية.",
       "vitals": "Temp 38.9°C • HR 108 • BP 112/68",
-      "labs": "مزارع الدم: Staphylococcus epidermidis (MRSE) • TEE: تنبت على الصمام الاصطناعي",
+      "labs": "مزارع الدم: Staphylococcus epidermidis (MRSE) • TEE: تنبت على الصمام الاصطناعي • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هو النظام المضاد الحيوي القياسي لالتهاب الشغاف على صمام اصطناعي بالمكورات العنقودية؟",
       "options": [
         "Vancomycin + Gentamicin + Rifampin (لأن Rifampin يخترق الغشاء الحيوي Biofilm على الصمام الاصطناعي)",
@@ -3091,7 +3091,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "إنتان الزائفة الزنجارية (Pseudomonas aeruginosa) والاختيار الدوائي",
       "patient": "مريض تليف كيسي أو حروق شديدة أُدخل العناية المركزة بإنتان حاد، وأظهرت مزرعة الدم عصيات سلبية الغرام غير مخمرة للاكتوز إيجابية الأوكسيداز.",
       "vitals": "BP 88/52 • HR 126 • Temp 39.2°C",
-      "labs": "مزرعة الدم: Pseudomonas aeruginosa",
+      "labs": "مزرعة الدم: Pseudomonas aeruginosa • CBC: WBC 14.6k • Hb 12.4 • Plt 240k",
       "question": "أي من المضادات التالية يمتلك فعالية قوية ضد Pseudomonas aeruginosa؟",
       "options": [
         "Ceftriaxone وحده",
@@ -3109,7 +3109,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "عدوى الكاربابينيميز المقاومة (CRE - Carbapenem-Resistant Enterobacterales)",
       "patient": "مريض منوم في العناية منذ شهر أصيب بإنتان بولي بجرثومة Klebsiella pneumoniae مقاومة لـ Meropenem وImipenem (KPC-producing).",
       "vitals": "Temp 38.8°C • BP 94/58 • HR 116",
-      "labs": "مزرعة البول والدم: CRE (KPC+)",
+      "labs": "مزرعة البول والدم: CRE (KPC+) • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هو الخيار العلاجي الحديث المفضل ضد جراثيم CRE المنتجة لإنزيم KPC؟",
       "options": [
         "زيادة جرعة Ceftriaxone",
@@ -3127,7 +3127,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "حمى الضنك الوخيمة والتسرب البلازمي (Severe Dengue)",
       "patient": "شاب عمره 24 سنة من منطقة موبوءة بحمى الضنك، بعد 4 أيام من الحمى الشديدة هبطت حرارته فجأة وبدأ يعاني من ألم بطني شديد، قيء مستمر، نزف لثوي، وارتفاع هيماتوكريت.",
       "vitals": "BP 88/64 (ضغط نبض ضيق 24) • HR 128 • برودة أطراف",
-      "labs": "Platelets 22,000 • Hct قفز من 40% إلى 52% (تسرب بلازمي حاد)",
+      "labs": "Platelets 22,000 • Hct قفز من 40% إلى 52% (تسرب بلازمي حاد) • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • Coag: PT 16.8s • aPTT 41s • INR 1.5",
       "question": "ما هو العلاج المنقذ للحياة في الطور الحرج لحمى الضنك، وما الذي يجب تجنبه؟",
       "options": [
         "تعويض السوائل الوريدية المتوازن بدقة (Isotonic Crystalloids) مع مراقبة Hct وUOP كل ساعة، وتجنب NSAIDs والأسبرين تماماً",
@@ -3145,7 +3145,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "داء الليشمانيات الحشوي (Visceral Leishmaniasis / Kala-Azar)",
       "patient": "طفل من منطقة ريفية حضر بحمى مزمنة منذ شهرين، تضخم هائل في الطحال والكبد، نقص وزن شديد، وقلة كريات شاملة.",
       "vitals": "Temp 38.6°C • طحال يصل للحفرة الحرقفية • شحوب",
-      "labs": "Pancytopenia • خزعة نخاع العظم: أجسام ليشمان دونوفان (Amastigotes)",
+      "labs": "Pancytopenia • خزعة نخاع العظم: أجسام ليشمان دونوفان (Amastigotes) • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • LFT: AST 68 • ALT 84 • Bilirubin 1.4",
       "question": "ما هو العلاج الدوائي الأول الأكثر فعالية وأماناً لداء الليشمانيات الحشوي؟",
       "options": [
         "Acyclovir",
@@ -3181,7 +3181,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الالتهاب الرئوي بالمتكيسة الرئوية (PJP) في مريض HIV",
       "patient": "مريض HIV غير منتظم على العلاج (CD4 = 65)، حضر بضيق نفس تدريجي، سعال جاف، وحمى، مع هبوط واضح في الأكسجة عند المشي.",
       "vitals": "SpO2 88% (PaO2 58 mmHg) • RR 28 • Temp 38.2°C",
-      "labs": "LDH مرتفع جداً • CXR: ارتشاحات خلالية ثنائية • مسحة البلغم: Pneumocystis jirovecii",
+      "labs": "LDH مرتفع جداً • CXR: ارتشاحات خلالية ثنائية • مسحة البلغم: Pneumocystis jirovecii • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو العلاج القياسي لـ PJP ومتى تُضاف الستيرويدات؟",
       "options": [
         "Azithromycin وحده لـ 5 أيام",
@@ -3199,7 +3199,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "داء المقوسات الدماغي (Cerebral Toxoplasmosis)",
       "patient": "مريض HIV لديه CD4 = 40 حضر بصداع، حمى، ضعف شقي، ونوبة صرع.",
       "vitals": "Temp 38.3°C • ضعف في الذراع والساق اليسرى",
-      "labs": "MRI Brain: آفات متعددة معززة للصبغة بشكل حلقي (Ring-Enhancing Lesions) في النوى القاعدية • Toxoplasma IgG إيجابي",
+      "labs": "MRI Brain: آفات متعددة معززة للصبغة بشكل حلقي (Ring-Enhancing Lesions) في النوى القاعدية • Toxoplasma IgG إيجابي • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو العلاج التجريبي القياسي لداء المقوسات الدماغي؟",
       "options": [
         "إجراء استئصال دماغي فوري قبل التجربة الدوائية",
@@ -3217,7 +3217,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب السحايا بالمستخفيات (Cryptococcal Meningitis)",
       "patient": "مريض مثبط مناعياً (CD4 = 35) حضر بصداع شديد متزايد منذ أسبوعين، حمى، وتيبس رقبة، مع ضغط فتح CSF مرتفع جداً (34 cmH2O).",
       "vitals": "Temp 38.1°C • HR 96 • وذمة حليمة العصب البصري",
-      "labs": "CSF CrAg (Cryptococcal Antigen) إيجابي • India Ink إيجابي",
+      "labs": "CSF CrAg (Cryptococcal Antigen) إيجابي • India Ink إيجابي • CBC: WBC 13.8k • Hb 12.9 • Plt 265k",
       "question": "ما هو العلاج التحريضي القياسي لالتهاب السحايا بالمستخفيات مع التدبير الأساسي لضغط CSF؟",
       "options": [
         "Fluconazole بجرعة منخفضة وحده من اليوم الأول",
@@ -3253,7 +3253,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الداء الالتهابي الحوضي (PID)",
       "patient": "شابة عمرها 25 سنة حضرت بألم أسفل البطن، حمى، إفرازات مهبلية قيحية، وإيلام شديد عند تحريك عنق الرحم (Cervical Motion Tenderness).",
       "vitals": "Temp 38.4°C • HR 104 • فحص الحمل سلبي",
-      "labs": "WBC 16,200 • تغطية مطلوبة لـ N. gonorrhoeae وC. trachomatis واللاهوائيات",
+      "labs": "WBC 16,200 • تغطية مطلوبة لـ N. gonorrhoeae وC. trachomatis واللاهوائيات • LFT: AST 92 • ALT 108 • Bilirubin 1.8 • Coag: PT 12.4s • aPTT 31s • INR 1.0",
       "question": "ما هو نظام المضادات الحيوية القياسي الموصى به (CDC) لمرض PID في العيادة الخارجية؟",
       "options": [
         "Amoxicillin لـ 3 أيام فقط",
@@ -3271,7 +3271,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "عدوى الكوليرا (Cholera) والجفاف الصاعق",
       "patient": "مريض في منطقة تفشٍّ للكوليرا حضر بإسهال مائي غزير جداً يشبه ماء الأرز (Rice-Water Stool) دون دم أو حمى، مع جفاف شديد وهبوط ضغط.",
       "vitals": "BP 76/44 • HR 136 • عينان غائرتان • انقطاع بول",
-      "labs": "Vibrio cholerae • حماض استقلابي ونقص بوتاسيوم",
+      "labs": "Vibrio cholerae • حماض استقلابي ونقص بوتاسيوم • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو التدخل الأهم والمنقذ للحياة في الكوليرا الشديدة؟",
       "options": [
         "منع شرب الماء",
@@ -3289,7 +3289,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "البريميات (Leptospirosis / Weil Disease)",
       "patient": "مزارع تعرض لمياه فيضانات ملوثة، حضر بحمى عالية، آلام عضلية شديدة خاصة في بطتي الساق، احمرار ملتحمة دون قيح، ثم يرقان وفشل كلوي.",
       "vitals": "Temp 39.2°C • HR 114 • يرقان واضح",
-      "labs": "Bilirubin 9.4 • Cr 3.2 • CK مرتفع • Thrombocytopenia",
+      "labs": "Bilirubin 9.4 • Cr 3.2 • CK مرتفع • Thrombocytopenia • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • Coag: PT 18.2s • aPTT 44s • INR 1.7",
       "question": "ما هو المضاد الحيوي القياسي لعلاج داء البريميات الشديد (مرض فايل)؟",
       "options": [
         "Fluconazole",
@@ -3307,7 +3307,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "حمى الجبال الصخرية المبقعة (RMSF) وعدم تأجيل Doxycycline",
       "patient": "طفل عمره 6 سنوات بعد رحلة تخييم وتعرض للدغة قرادة، حضر بحمى عالية، صداع شديد، وطفح نقطي بدأ على المعصمين والكاحلين (الراحتين والأخمصين) ثم انتشر للجذع.",
       "vitals": "Temp 39.4°C • HR 128 • طفح في الراحتين والأخمصين",
-      "labs": "Platelets 85,000 • Na+ 129 • AST/ALT مرتفعة",
+      "labs": "Platelets 85,000 • Na+ 129 • AST/ALT مرتفعة • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هو الدواء الأول والوحيد المفضل لجميع الأعمار عند الاشتباه بـ RMSF؟",
       "options": [
         "البدء الفوري بـ Doxycycline دون انتظار التحاليل المصلية (فالجرعة القصيرة لا تسبب تصبغ الأسنان وتنقذ حياة الطفل)",
@@ -3325,7 +3325,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "مرض لايم (Lyme Disease) والحمامى الهاجرة (Erythema Migrans)",
       "patient": "شخص بعد أسبوع من نزهة في غابة، ظهر على فخذه طفح أحمر متوسع يشبه لوحة الرماية (Bull's-eye Rash) مع تعب وحمى خفيفة.",
       "vitals": "Temp 37.8°C • علامات حيوية مستقرة",
-      "labs": "تشخيص سريري في المرحلة المبكرة (لا داعي لانتظار الأجسام المضادة السلبية مبكراً)",
+      "labs": "تشخيص سريري في المرحلة المبكرة (لا داعي لانتظار الأجسام المضادة السلبية مبكراً) • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • Coag: PT 12.4s • aPTT 31s • INR 1.0",
       "question": "ما هو العلاج الفموي القياسي للمرحلة المبكرة من مرض لايم؟",
       "options": [
         "المراقبة دون مضاد حيوي",
@@ -3343,7 +3343,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الفطار العفني الأنفي الدماغي (Rhino-Orbital-Cerebral Mucormycosis)",
       "patient": "مريض سكري في حالة DKA حضر بحمى، ألم وجهي شديد، تورم وجحوظ بالعين، وظهور بقع نخرية سوداء (Black Eschar) في سقف الحلق والأنف.",
       "vitals": "Temp 38.8°C • شلل أعصاب عينية • Glucose 480",
-      "labs": "خزعة النسيج: خيوط فطرية عريضة غير مقسمة متفرعة بزاوية قائمة (Broad Non-Septate Hyphae)",
+      "labs": "خزعة النسيج: خيوط فطرية عريضة غير مقسمة متفرعة بزاوية قائمة (Broad Non-Septate Hyphae) • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هو التدبير العاجل المنقذ للحياة في الفطار العفني؟",
       "options": [
         "Caspofungin وحده",
@@ -3361,7 +3361,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "داء الرشاشيات الغازي (Invasive Aspergillosis)",
       "patient": "مريض لوكيميا لديه قلة عدلات مطوّلة (ANC < 100) وحمى لا تستجيب للمضادات الحيوية، ظهر في أشعة الصدر المقطعية عقيدة محاطة بهالة (Halo Sign).",
       "vitals": "Temp 38.9°C • سعال ونفث دموي خفيف • SpO2 93%",
-      "labs": "Serum Galactomannan إيجابي • CT Chest: Halo Sign",
+      "labs": "Serum Galactomannan إيجابي • CT Chest: Halo Sign • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هو الدواء الفطري الأول المفضل لعلاج داء الرشاشيات الغازي؟",
       "options": [
         "Metronidazole",
@@ -3379,7 +3379,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التهاب البلعوم الخناقي (Diphtheria)",
       "patient": "طفل غير مطعّم حضر بالتهاب حلق، حمى متوسطة، تورم شديد في الرقبة (Bull Neck)، وغشاء رمادي سميك ملتصق باللوزتين ينزف عند محاولة كشطه.",
       "vitals": "Temp 38.2°C • HR 122 • صرير شهيقي خفيف",
-      "labs": "Corynebacterium diphtheriae (إنتاج ذيفان يهدد القلب والأعصاب)",
+      "labs": "Corynebacterium diphtheriae (إنتاج ذيفان يهدد القلب والأعصاب) • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • Coag: PT 18.2s • aPTT 44s • INR 1.7",
       "question": "ما هو التدخل العلاجي الأهم والأكثر إلحاحاً في الخناق بجانب المضاد الحيوي؟",
       "options": [
         "كشط الغشاء بالقوة في العيادة",
@@ -3397,7 +3397,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "عدوى المكورات المعوية المقاومة للفانكومايسين (VRE)",
       "patient": "مريض منوم بالعناية أصيب بتجرثم دم بجرثومة Enterococcus faecium مقاومة للفانكومايسين (VRE).",
       "vitals": "Temp 38.6°C • BP 104/64 • HR 112",
-      "labs": "مزرعة الدم: VRE (Enterococcus faecium)",
+      "labs": "مزرعة الدم: VRE (Enterococcus faecium) • CBC: WBC 14.6k • Hb 12.4 • Plt 240k • LFT: AST 68 • ALT 84 • Bilirubin 1.4",
       "question": "ما هما الدواءان الأساسيان الفعالان ضد تجرثم الدم بـ VRE؟",
       "options": [
         "Daptomycin (بجرعة عالية وريدياً) أو Linezolid",
@@ -3415,7 +3415,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "متلازمة الصدمة السمية بالمكورات العنقودية (TSS)",
       "patient": "شابة حضرت بحمى عالية مفاجئة، هبوط ضغط شديد، طفح جلدي أحمر منتشر كحروق الشمس، وإسهال وقيء مع تاريخ استخدام سدادة قطنية (Tampon) لفترة طويلة.",
       "vitals": "BP 74/42 • HR 136 • Temp 39.8°C • احمرار منتشر",
-      "labs": "Cr 2.4 • AST/ALT مرتفعة • Platelets 72,000",
+      "labs": "Cr 2.4 • AST/ALT مرتفعة • Platelets 72,000 • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • Coag: PT 12.4s • aPTT 31s • INR 1.0",
       "question": "ما هو المزيج المضاد الحيوي الصحيح في متلازمة الصدمة السمية بجانب إزالة المصدر؟",
       "options": [
         "إعطاء إيبوبروفين فقط",
@@ -3451,7 +3451,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الزهري الأولي والثانوي (Syphilis)",
       "patient": "شاب حضر بقرحة تناسلية واحدة غير مؤلمة صلبة الحواف (Chancre)، أو طفح غير حاكٍ يشمل راحتي اليدين وباطن القدمين.",
       "vitals": "علامات حيوية طبيعية • تضخم عقد لمفاوية غير مؤلم",
-      "labs": "RPR إيجابي • FTA-ABS / TPPA إيجابي",
+      "labs": "RPR إيجابي • FTA-ABS / TPPA إيجابي • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • LFT: AST 68 • ALT 84 • Bilirubin 1.4",
       "question": "ما هو العلاج القياسي الشافي للزهري المبكر (الأولي والثانوي)؟",
       "options": [
         "Acyclovir فموياً",
@@ -3505,7 +3505,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الهربس النطاقي العيني (Herpes Zoster Ophthalmicus)",
       "patient": "مسن عمره 67 سنة حضر بطفح حويصلي مؤلم في الجبهة اليمنى مع حويصلة على طرف الأنف (علامة Hutchinson) واحمرار في العين اليمنى.",
       "vitals": "Temp 37.5°C • ألم حارق في مسار العصب الخامس V1",
-      "labs": "علامة Hutchinson تدل على إصابة العصب الأنفي الهدبي وتهدد القرنية",
+      "labs": "علامة Hutchinson تدل على إصابة العصب الأنفي الهدبي وتهدد القرنية • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هو التدبير العاجل لحماية البصر في الهربس النطاقي العيني؟",
       "options": [
         "البدء الفوري بـ Valacyclovir أو Acyclovir (وريدياً عند الشدة) وتحويل عاجل لطبيب العيون لفحص القرنية",
@@ -3541,7 +3541,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "البيلة الجرثومية اللاعرضية لدى مرضى القسطرة البولية",
       "patient": "مريضة مسنة لديها قسطرة بولية مزمنة، أظهر تحليل بولها الروتيني وجود بكتيريا وصديد لكنها بدون أي حمى أو ألم أو تغير وعي أو أعراض إنتان.",
       "vitals": "Temp 36.7°C • BP 124/76 • HR 74 • واعية تماماً",
-      "labs": "مزرعة بول روتينية: E. coli (دون أعراض سريرية)",
+      "labs": "مزرعة بول روتينية: E. coli (دون أعراض سريرية) • CBC: WBC 16.2k • Hb 11.8 • Plt 195k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هو القرار الصحيح تجاه البيلة الجرثومية اللاعرضية وفق الإشراف على المضادات؟",
       "options": [
         "إعطاء Meropenem لمدة 14 يوماً",
@@ -3559,7 +3559,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "عدوى عضة القطط والكلاب (Pasteurella multocida)",
       "patient": "سيدة تعرضت لعضة قطة عميقة في يدها، وبعد 18 ساعة فقط ظهر احمرار سريع الانتشار وتورم وألم شديد وإفرازات.",
       "vitals": "Temp 38.0°C • تورم دافئ في ظهر اليد",
-      "labs": "العدوى السريعة (< 24 ساعة) بعد عضة قطة/كلب نموذجية لـ Pasteurella multocida",
+      "labs": "العدوى السريعة (< 24 ساعة) بعد عضة قطة/كلب نموذجية لـ Pasteurella multocida • CBC: WBC 13.8k • Hb 12.9 • Plt 265k • Coag: PT 12.1s • aPTT 30s • INR 1.0",
       "question": "ما هو المضاد الحيوي الفموي الأول المختار لعضات الحيوانات؟",
       "options": [
         "Clindamycin وحده",
@@ -3577,7 +3577,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "الالتهاب الرئوي بالليجيونيلا (Legionella pneumophila)",
       "patient": "رجل عمره 58 سنة مدخن أقام في فندق به مكيفات مركزية قديمة، حضر بحمى عالية، إسهال مائي، تشوش ذهني، وبطء قلب نسبي (Relative Bradycardia).",
       "vitals": "Temp 39.6°C • HR 84 (بطء نسبي) • SpO2 90%",
-      "labs": "Na+ 126 mEq/L (نقص صوديوم) • Urine Legionella Antigen إيجابي",
+      "labs": "Na+ 126 mEq/L (نقص صوديوم) • Urine Legionella Antigen إيجابي • CBC: WBC 16.2k • Hb 11.8 • Plt 195k",
       "question": "ما هما الفئتان المضادتان الحيويتان الفعالتان داخل الخلايا لعلاج Legionella؟",
       "options": [
         "الفلوروكينولونات التنفسية (Levofloxacin) أو الماكروليدات (Azithromycin)؛ بينما بيتا-لاكتام (مثل Ceftriaxone) غير فعالة ضدها",
@@ -3595,7 +3595,7 @@ const Map<String, List<Map<String, dynamic>>> kClinicalCasesEncyclopediaPart3 = 
       "title": "التحويل الآمن من المضاد الوريدي إلى الفموي (IV-to-PO Switch)",
       "patient": "مريض التهاب رئوي منوم يتلقى Levofloxacin وريدياً منذ 48 ساعة، استقرت حرارته وعلاماته الحيوية، تحسّن تنفسه، ويأكل ويشرب بشكل طبيعي.",
       "vitals": "Temp 36.8°C • BP 122/74 • HR 76 • SpO2 96%",
-      "labs": "WBC في تحسن • الأمعاء تعمل طبيعياً • Levofloxacin له توافر حيوي فموي ~99%",
+      "labs": "WBC في تحسن • الأمعاء تعمل طبيعياً • Levofloxacin له توافر حيوي فموي ~99% • LFT: AST 92 • ALT 108 • Bilirubin 1.8",
       "question": "ما هي الخطوة المثلى للتحويل من الوريدي للفموي وفق برنامج الإشراف على المضادات؟",
       "options": [
         "إضافة Vancomycin احتياطاً",
