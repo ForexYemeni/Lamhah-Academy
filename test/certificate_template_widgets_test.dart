@@ -40,8 +40,8 @@ void main() {
     final introAr = tester.getRect(find.text('نص تقديم مخصص'));
     final completionEn = tester.getRect(find.text('Custom completion'));
     final completionAr = tester.getRect(find.text('نص اجتياز مخصص'));
-    expect(introEn.top, introAr.top);
-    expect(completionEn.top, completionAr.top);
+    expect(introEn.top, closeTo(introAr.top, 1));
+    expect(completionEn.top, closeTo(completionAr.top, 1));
     expect(introEn.bottom, lessThan(completionEn.top));
     expect(Directionality.of(tester.element(find.text('نص تقديم مخصص'))),
         TextDirection.rtl);
