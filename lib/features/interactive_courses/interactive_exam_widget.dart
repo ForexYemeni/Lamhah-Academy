@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
+import '../certificates/certificate_view_page.dart';
 
 class InteractiveExamWidget extends StatefulWidget {
   final Map<String, dynamic> course;
@@ -888,6 +889,52 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                 ),
               ],
             ),
+            if ((_certCode ?? '').trim().isNotEmpty) ...[
+              const SizedBox(height: 18),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => CertificateViewPage(code: _certCode!.trim()),
+                      ),
+                    );
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: _goldLight,
+                    foregroundColor: const Color(0xFF0B1F3A),
+                    padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    elevation: 0,
+                  ),
+                  icon: const Icon(Icons.workspace_premium_rounded, size: 20),
+                  label: const Text(
+                    'عرض وتحميل الشهادة الملكية (PDF + QR)',
+                    style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: _certCode!.trim()));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('تم نسخ رقم الشهادة: ${_certCode!.trim()} ✅'),
+                      backgroundColor: const Color(0xFF0F766E),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.copy_rounded, size: 16, color: Colors.white70),
+                label: const Text(
+                  'نسخ رقم التحقق من الشهادة',
+                  style: TextStyle(color: Colors.white70, fontSize: 12),
+                ),
+              ),
+            ],
           ],
         ),
       ),
