@@ -8,6 +8,7 @@ import 'clinical_cases_encyclopedia_data_4.dart';
 import 'clinical_cases_encyclopedia_data_5.dart';
 import 'clinical_cases_encyclopedia_data_6.dart';
 import 'clinical_cases_encyclopedia_exam_data.dart';
+import 'interactive_exam_widget.dart';
 
 class ClinicalCasesEncyclopediaPage extends StatefulWidget {
   final Map<String, dynamic> course;
@@ -214,7 +215,12 @@ class _ClinicalCasesEncyclopediaPageState
           controller: _tabCtrl,
           children: [
             for (final s in _specialties) _buildSpecialtyTab(s),
-            _buildFinalExamTab(),
+            InteractiveExamWidget(
+              course: widget.course,
+              exam: kClinicalCasesEncyclopediaFinalExam,
+              certificateNote:
+                  'شهادة إتمام تعليمية — LAMHAH ACADEMY • موسوعة الحالات السريرية الشاملة (1,200 حالة)',
+            ),
           ],
         ),
       ),
