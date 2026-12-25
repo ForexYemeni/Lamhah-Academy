@@ -259,7 +259,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       if (ctx == null) return null;
       final ro = ctx.findRenderObject();
       if (ro is! RenderRepaintBoundary) return null;
-      final image = await ro.toImage(pixelRatio: 3.0);
+      final image = await ro.toImage(pixelRatio: 4.0);
       final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       if (byteData == null) return null;
       final pngBytes = byteData.buffer.asUint8List();
@@ -272,11 +272,11 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
           build: (_) => pw.Container(
             width: double.infinity,
             height: double.infinity,
-            color: PdfColor.fromInt(0xFFFDF6E3),
+            color: PdfColor.fromInt(0xFF11131C),
             alignment: pw.Alignment.center,
             child: pw.Image(
               pw.MemoryImage(pngBytes),
-              fit: pw.BoxFit.contain,
+              fit: pw.BoxFit.cover,
             ),
           ),
         ),
@@ -785,14 +785,14 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                   overflow: TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                     color: burgundy,
-                                                    fontSize: 20,
+                                                    fontSize: 22,
                                                     fontWeight: FontWeight.w900,
                                                   ),
                                                 ),
                                                 Container(
                                                   margin: const EdgeInsets.symmetric(vertical: 5),
-                                                  height: 1.4,
-                                                  width: 190,
+                                                  height: 1.5,
+                                                  width: 200,
                                                   decoration: const BoxDecoration(
                                                     gradient: LinearGradient(colors: [Colors.transparent, goldDeep, Colors.transparent]),
                                                   ),
@@ -800,7 +800,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                 const Text(
                                                   'قد أتمّ بنجاح جميع متطلبات واجتاز الاختبار الرسمي لبرنامج:',
                                                   textAlign: TextAlign.center,
-                                                  style: TextStyle(color: Color(0xFF334155), fontSize: 10.8, fontWeight: FontWeight.w600),
+                                                  style: TextStyle(color: Color(0xFF1E293B), fontSize: 11.5, fontWeight: FontWeight.w700),
                                                 ),
                                                 const SizedBox(height: 5),
                                                 Text(
@@ -810,7 +810,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                   overflow: TextOverflow.ellipsis,
                                                   style: const TextStyle(
                                                     color: obsidian,
-                                                    fontSize: 14,
+                                                    fontSize: 15,
                                                     fontWeight: FontWeight.w900,
                                                   ),
                                                 ),
@@ -818,25 +818,25 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                 Row(
                                                   mainAxisAlignment: MainAxisAlignment.center,
                                                   children: [
-                                                    const Icon(Icons.calendar_month_rounded, size: 13, color: goldDeep),
+                                                    const Icon(Icons.calendar_month_rounded, size: 14, color: goldDeep),
                                                     const SizedBox(width: 4),
                                                     Text(
                                                       'تاريخ الإصدار: $issuedStr',
-                                                      style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: obsidian),
+                                                      style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: obsidian),
                                                     ),
                                                   ],
                                                 ),
                                                 const SizedBox(height: 4),
                                                 Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+                                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
                                                   decoration: BoxDecoration(
-                                                    color: burgundy.withValues(alpha: 0.08),
+                                                    color: burgundy.withValues(alpha: 0.09),
                                                     borderRadius: BorderRadius.circular(12),
-                                                    border: Border.all(color: burgundy.withValues(alpha: 0.3)),
+                                                    border: Border.all(color: burgundy.withValues(alpha: 0.35)),
                                                   ),
                                                   child: Text(
                                                     'التقدير العام: $gradeAr',
-                                                    style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: burgundy),
+                                                    style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w900, color: burgundy),
                                                   ),
                                                 ),
                                               ],
@@ -952,15 +952,15 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
                                                       color: burgundy,
-                                                      fontSize: 18.5,
+                                                      fontSize: 20.5,
                                                       fontWeight: FontWeight.w900,
                                                       letterSpacing: 0.3,
                                                     ),
                                                   ),
                                                   Container(
                                                     margin: const EdgeInsets.symmetric(vertical: 5),
-                                                    height: 1.4,
-                                                    width: 190,
+                                                    height: 1.5,
+                                                    width: 200,
                                                     decoration: const BoxDecoration(
                                                       gradient: LinearGradient(colors: [Colors.transparent, goldDeep, Colors.transparent]),
                                                     ),
@@ -968,7 +968,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                   const Text(
                                                     'Has successfully completed and passed the official exam of:',
                                                     textAlign: TextAlign.center,
-                                                    style: TextStyle(color: Color(0xFF334155), fontSize: 10.2, fontWeight: FontWeight.w600),
+                                                    style: TextStyle(color: Color(0xFF1E293B), fontSize: 11, fontWeight: FontWeight.w700),
                                                   ),
                                                   const SizedBox(height: 5),
                                                   Text(
@@ -978,7 +978,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                     overflow: TextOverflow.ellipsis,
                                                     style: const TextStyle(
                                                       color: obsidian,
-                                                      fontSize: 13.5,
+                                                      fontSize: 14.5,
                                                       fontWeight: FontWeight.w900,
                                                     ),
                                                   ),
@@ -986,25 +986,25 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                                   Row(
                                                     mainAxisAlignment: MainAxisAlignment.center,
                                                     children: [
-                                                      const Icon(Icons.calendar_month_rounded, size: 13, color: goldDeep),
+                                                      const Icon(Icons.calendar_month_rounded, size: 14, color: goldDeep),
                                                       const SizedBox(width: 4),
                                                       Text(
                                                         'Issue Date: $issuedStr',
-                                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: obsidian),
+                                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: obsidian),
                                                       ),
                                                     ],
                                                   ),
                                                   const SizedBox(height: 4),
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 2.5),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
                                                     decoration: BoxDecoration(
-                                                      color: burgundy.withValues(alpha: 0.08),
+                                                      color: burgundy.withValues(alpha: 0.09),
                                                       borderRadius: BorderRadius.circular(12),
-                                                      border: Border.all(color: burgundy.withValues(alpha: 0.3)),
+                                                      border: Border.all(color: burgundy.withValues(alpha: 0.35)),
                                                     ),
                                                     child: Text(
                                                       'Grade: $gradeEn',
-                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: burgundy),
+                                                      style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: burgundy),
                                                     ),
                                                   ),
                                                 ],
