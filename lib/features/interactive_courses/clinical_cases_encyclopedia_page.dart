@@ -119,11 +119,11 @@ class _ClinicalCasesEncyclopediaPageState
           elevation: 0,
           title: Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
+                    const Text(
                       'موسوعة الحالات السريرية',
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                     ),
