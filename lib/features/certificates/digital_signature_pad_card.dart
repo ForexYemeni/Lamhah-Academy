@@ -42,6 +42,27 @@ class _DigitalSignaturePadCardState extends State<DigitalSignaturePadCard> {
     super.initState();
     _savedUrl = widget.initialSignatureUrl;
     _editing = (_savedUrl == null || _savedUrl!.trim().isEmpty);
+    _loadLiveSignature();
+  }
+
+  Future<void> _loadLiveSignature() async {
+    final uid = supabase.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final row = await supabase
+          .from('profiles')
+          .select('signature_url')
+          .eq('id', uid)
+          .maybeSingle();
+      final url = (row?['signature_url'] ?? '').toString().trim();
+      if (!mounted) return;
+      if (url.isNotEmpty) {
+        setState(() {
+          _savedUrl = url;
+          _editing = false;
+        });
+      }
+    } catch (_) {}
   }
 
   void _clear() {

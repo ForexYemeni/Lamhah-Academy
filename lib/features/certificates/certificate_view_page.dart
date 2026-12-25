@@ -139,38 +139,19 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
     if (!mounted) return;
     setState(() => data = loaded);
-    // Load Academy Director's real name & signature from Supabase
+    // Load Academy Director & Course Instructor real names & signatures via SECURITY DEFINER RPC
+    // (works for all students, guests, and admins without RLS blocks)
     try {
-      final adminRows = await supabase
-          .from('profiles')
-          .select('full_name, signature_url, role')
-          .inFilter('role', ['super_admin', 'admin'])
-          .limit(5);
-      final list = List<Map<String, dynamic>>.from(adminRows as List);
-      final withSig = list.where((r) => (r['signature_url'] ?? '').toString().trim().isNotEmpty).toList();
-      final chosen = withSig.isNotEmpty ? withSig.first : (list.isNotEmpty ? list.first : null);
-      if (chosen != null) {
-        final fn = (chosen['full_name'] ?? '').toString().trim();
-        if (fn.isNotEmpty) _directorName = fn;
-        final sig = (chosen['signature_url'] ?? '').toString().trim();
-        if (sig.isNotEmpty) _directorSigUrl = sig;
-      }
-    } catch (_) {}
-
-    // Load Course Instructor's real name & signature if available
-    try {
-      final instRows = await supabase
-          .from('profiles')
-          .select('full_name, signature_url')
-          .eq('role', 'instructor')
-          .not('signature_url', 'is', null)
-          .limit(1);
-      final iList = List<Map<String, dynamic>>.from(instRows as List);
-      if (iList.isNotEmpty) {
-        final fn = (iList.first['full_name'] ?? '').toString().trim();
-        if (fn.isNotEmpty) _instructorName = fn;
-        final sig = (iList.first['signature_url'] ?? '').toString().trim();
-        if (sig.isNotEmpty) _instructorSigUrl = sig;
+      final sigRes = await supabase.rpc('get_certificate_signatories');
+      if (sigRes is Map) {
+        final dName = (sigRes['director_name'] ?? '').toString().trim();
+        final dSig = (sigRes['director_signature_url'] ?? '').toString().trim();
+        final iName = (sigRes['instructor_name'] ?? '').toString().trim();
+        final iSig = (sigRes['instructor_signature_url'] ?? '').toString().trim();
+        if (dName.isNotEmpty) _directorName = dName;
+        if (dSig.isNotEmpty) _directorSigUrl = dSig;
+        if (iName.isNotEmpty) _instructorName = iName;
+        if (iSig.isNotEmpty) _instructorSigUrl = iSig;
       }
     } catch (_) {}
 
