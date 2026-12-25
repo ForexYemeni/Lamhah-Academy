@@ -636,7 +636,7 @@ class _ClinicalCasesEncyclopediaPageState
                   border: Border.all(
                     color: selected == correct
                         ? const Color(0xFF10B981)
-                        : const Color(0xFFF59E0B),
+                        : const Color(0xFFEF4444),
                   ),
                 ),
                 child: Column(
@@ -645,17 +645,17 @@ class _ClinicalCasesEncyclopediaPageState
                     Text(
                       selected == correct
                           ? '✅ قرار سريري صحيح — التعليل العلمي:'
-                          : '⚠️ خيار غير مناسب سريرياً — حاول مرة أخرى أو راجع المعطيات!',
+                          : '❌ ماذا يحدث سريرياً لو اخترت هذا الخيار؟',
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
                         fontSize: 13,
                         color: selected == correct
                             ? const Color(0xFF065F46)
-                            : const Color(0xFF92400E),
+                            : const Color(0xFF991B1B),
                       ),
                     ),
-                    if (selected == correct) ...[
-                      const SizedBox(height: 6),
+                    const SizedBox(height: 6),
+                    if (selected == correct)
                       Text(
                         c['explanation'].toString(),
                         style: const TextStyle(
@@ -663,8 +663,23 @@ class _ClinicalCasesEncyclopediaPageState
                           color: Color(0xFF064E3B),
                           height: 1.5,
                         ),
+                      )
+                    else
+                      Text(
+                        (() {
+                          final wr = c['wrong_reasons'];
+                          if (wr is List && selected >= 0 && selected < wr.length) {
+                            final msg = wr[selected].toString().trim();
+                            if (msg.isNotEmpty) return msg;
+                          }
+                          return 'هذا الخيار غير مناسب سريرياً وقد يؤدي إلى تدهور حالة المريض وتأخر التدبير الصحيح. راجع المعطيات وحاول مجدداً!';
+                        })(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF7F1D1D),
+                          height: 1.5,
+                        ),
                       ),
-                    ],
                   ],
                 ),
               ),
