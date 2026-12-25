@@ -3,52 +3,12 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
-import 'core/perf_cache.dart';
-import 'core/typography_service.dart';
 import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
+import 'core/translation_and_settings_service.dart';
 import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
 import 'features/certificates/verify_certificate_page.dart';
-import 'features/courses/course_deep_link_page.dart';
-import 'features/drugs/drug_guide_page.dart';
-import 'features/portfolio/public_portfolio_page.dart';
-
-/// Extracts <slug> from a `/p/<slug>` public portfolio deep link (path or hash form).
-String? _extractPortfolioSlug(String name) {
-  try {
-    final cleaned = name.replaceFirst('/#', '');
-    final match = RegExp(r'(?:^|/)p/([^/?#]+)').firstMatch(cleaned);
-    if (match != null) {
-      return Uri.decodeComponent(match.group(1)!).trim();
-    }
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
-
-/// Extracts <slug> from a `/course/<slug>` deep link (path or hash form).
-String? _extractCourseSlug(String name) {
-  try {
-    var clean = name.trim();
-    final hashIdx = clean.indexOf('#');
-    if (hashIdx >= 0) {
-      clean = clean.substring(hashIdx + 1);
-    }
-    final qIdx = clean.indexOf('?');
-    if (qIdx >= 0) {
-      clean = clean.substring(0, qIdx);
-    }
-    if (clean.startsWith('/course/')) {
-      final slug = clean.substring('/course/'.length).replaceAll(RegExp(r'^/+|/+$'), '');
-      if (slug.isNotEmpty) return slug;
-    }
-    return null;
-  } catch (_) {
-    return null;
-  }
-}
 
 /// Extracts ?code= from a /verify deep link (path or hash form).
 String? _extractVerifyCode(String name) {
@@ -81,17 +41,12 @@ Future<void> main() async {
   }
 
   try {
-    await Future.wait([
-      Supabase.initialize(
-        url: supabaseUrl,
-        anonKey: supabaseKey,
-        debug: false,
-      ),
-      LamhahPerfCache.instance.initPersistent(),
-      LamhahTypographyService.instance
-          .init()
-          .timeout(const Duration(milliseconds: 800), onTimeout: () {}),
-    ]);
+    await Supabase.initialize(
+      url: supabaseUrl,
+      anonKey: supabaseKey,
+      debug: false,
+    );
+    await AcademyTranslationService.instance.init();
     runApp(const LamhahApp());
   } catch (e) {
     print('Supabase init error: $e');
@@ -110,44 +65,28 @@ class LamhahApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<String>(
-      valueListenable: LamhahTypographyService.instance.fontFamilyNotifier,
-      builder: (context, activeFont, _) => MaterialApp(
-        debugShowCheckedModeBanner: false,
-        title: 'أكاديمية لمحة',
-        locale: const Locale('ar'),
-        supportedLocales: const [Locale('ar'), Locale('en')],
-        localizationsDelegates: const [
-          GlobalMaterialLocalizations.delegate,
-          GlobalWidgetsLocalizations.delegate,
-          GlobalCupertinoLocalizations.delegate,
-        ],
-        theme: buildLamhahTheme(fontFamily: activeFont).copyWith(
-          actionIconTheme: ActionIconThemeData(
-            backButtonIconBuilder: (context) => const Icon(
-              Icons.arrow_back_rounded,
-              size: 22,
-            ),
-          ),
-          pageTransitionsTheme: const PageTransitionsTheme(
-            builders: {
-              TargetPlatform.android: _InstantPageTransitionsBuilder(),
-              TargetPlatform.iOS: _InstantPageTransitionsBuilder(),
-              TargetPlatform.linux: _InstantPageTransitionsBuilder(),
-              TargetPlatform.macOS: _InstantPageTransitionsBuilder(),
-              TargetPlatform.windows: _InstantPageTransitionsBuilder(),
-            },
-          ),
-        ),
-      builder: (context, child) {
-        return Directionality(
-          textDirection: TextDirection.rtl,
-          child: DefaultTextStyle.merge(
-            style: TextStyle(fontFamily: activeFont),
-            child: child ?? const SizedBox.shrink(),
-          ),
-        );
-      },
+    final trSvc = AcademyTranslationService.instance;
+    return ValueListenableBuilder<Locale>(
+      valueListenable: trSvc.locale,
+      builder: (context, activeLocale, _) {
+        final isEn = activeLocale.languageCode == 'en';
+        return MaterialApp(
+          debugShowCheckedModeBanner: false,
+          title: isEn ? 'Lamhah Medical Academy' : 'أكاديمية لمحة',
+          locale: activeLocale,
+          supportedLocales: const [Locale('ar'), Locale('en')],
+          localizationsDelegates: const [
+            GlobalMaterialLocalizations.delegate,
+            GlobalWidgetsLocalizations.delegate,
+            GlobalCupertinoLocalizations.delegate,
+          ],
+          theme: buildLamhahTheme(),
+          builder: (context, child) {
+            return Directionality(
+              textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
       onGenerateRoute: (settings) {
         final name = settings.name ?? '';
         if (name == '/download' || name.endsWith('/download')) {
@@ -167,40 +106,15 @@ class LamhahApp extends StatelessWidget {
             settings: settings,
           );
         }
-        // Public Clinical Drug Guide (Arabic Supabase DB + OpenFDA +10,000 drugs) —
-        // https://lamhaacademy.web.app/drugs
-        if (name == '/drugs' || name.endsWith('/drugs') || name.contains('#/drugs')) {
-          return MaterialPageRoute(
-            builder: (_) => const DrugGuidePage(),
-            settings: settings,
-          );
-        }
-        // Public Medical Portfolio / CV deep link —
-        // https://lamhaacademy.web.app/#/p/<slug> or /p/<slug> (no login needed).
-        final portfolioSlug = _extractPortfolioSlug(name);
-        if (portfolioSlug != null && portfolioSlug.isNotEmpty) {
-          return MaterialPageRoute(
-            builder: (_) => PublicMedicalPortfolioPage(slug: portfolioSlug),
-            settings: settings,
-          );
-        }
-        // Public course deep link for Google Search & sharing —
-        // https://lamhaacademy.web.app/course/<slug>
-        final courseSlug = _extractCourseSlug(name);
-        if (courseSlug != null && courseSlug.isNotEmpty) {
-          return MaterialPageRoute(
-            builder: (_) => CourseDeepLinkPage(slugOrId: courseSlug),
-            settings: settings,
-          );
-        }
         return null;
       },
       // Explicit initial route for web deep links — deterministic even if
       // the engine's defaultRouteName was captured before the path URL
       // strategy became active (null on mobile → normal behavior).
-      initialRoute: configError ? null : webInitialRoute(),
-      home: configError ? const ErrorPage() : const _SplashGate(),
-      ),
+          initialRoute: configError ? null : webInitialRoute(),
+          home: configError ? const ErrorPage() : const _SplashGate(),
+        );
+      },
     );
   }
 }
@@ -259,21 +173,3 @@ class ErrorPage extends StatelessWidget {
     );
   }
 }
-
-/// Zero-latency page transition builder so navigating between screens feels
-/// instantaneous (~0.01s) on both Web and Mobile.
-class _InstantPageTransitionsBuilder extends PageTransitionsBuilder {
-  const _InstantPageTransitionsBuilder();
-
-  @override
-  Widget buildTransitions<T>(
-    PageRoute<T> route,
-    BuildContext context,
-    Animation<double> animation,
-    Animation<double> secondaryAnimation,
-    Widget child,
-  ) {
-    return child;
-  }
-}
-

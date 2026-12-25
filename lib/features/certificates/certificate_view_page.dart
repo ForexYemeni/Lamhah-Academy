@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
 import 'certificate_pdf.dart' as gen;
 import 'verify_certificate_page.dart';
 import '../../core/web_download.dart';
@@ -43,6 +44,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   String? _directorSigUrl;
   String _instructorName = 'أكاديمية لمحة الطبية';
   String? _instructorSigUrl;
+  String? _translatedCourseEn;
 
   @override
   void initState() {
@@ -139,6 +141,14 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
     if (!mounted) return;
     setState(() => data = loaded);
+    // Refresh Admin certificate customization & auto-translate course title 100%
+    await AcademyTranslationService.instance.refreshSettings();
+    final rawCourse = (loaded?['course_title'] ?? '').toString().trim();
+    if (rawCourse.isNotEmpty) {
+      _translatedCourseEn = await AcademyTranslationService.instance
+          .translateCourseToEnglish(rawCourse);
+    }
+
     // Load Academy Director & Course Instructor real names & signatures via SECURITY DEFINER RPC
     // (works for all students, guests, and admins without RLS blocks)
     try {
@@ -571,7 +581,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
 
                   final rawCourse = (d['course_title'] ?? 'دورة طبية متقدمة').toString();
                   final courseAr = _extractArabicTitle(rawCourse);
-                  final courseEn = _extractEnglishTitle(rawCourse);
+                  final courseEn = (_translatedCourseEn != null && _translatedCourseEn!.isNotEmpty)
+                      ? _translatedCourseEn!
+                      : _extractEnglishTitle(rawCourse);
+                  final certCfg = AcademyTranslationService.instance.certificateConfig.value;
 
                   final certNo = (d['certificate_number'] ?? verifyCode).toString();
                   final issuedStr = formatDateAr(d['issued_at']);
@@ -881,18 +894,18 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       fontWeight: FontWeight.w900,
                                     ),
                                   ),
-                                  const Text(
-                                    'مدير الأكاديمية',
-                                    style: TextStyle(
+                                  Text(
+                                    certCfg['director_title_ar'] ?? 'مدير الأكاديمية',
+                                    style: const TextStyle(
                                       color: burgundy,
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
                                       height: 1.15,
                                     ),
                                   ),
-                                  const Text(
-                                    'Academy Director',
-                                    style: TextStyle(
+                                  Text(
+                                    certCfg['director_title_en'] ?? 'Academy Director',
+                                    style: const TextStyle(
                                       color: obsidian,
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w700,
@@ -935,18 +948,18 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       fontWeight: FontWeight.w900,
                                     ),
                                   ),
-                                  const Text(
-                                    'المسؤول التدريبي',
-                                    style: TextStyle(
+                                  Text(
+                                    certCfg['instructor_title_ar'] ?? 'المسؤول التدريبي',
+                                    style: const TextStyle(
                                       color: burgundy,
                                       fontSize: 10.5,
                                       fontWeight: FontWeight.w800,
                                       height: 1.15,
                                     ),
                                   ),
-                                  const Text(
-                                    'Course Instructor',
-                                    style: TextStyle(
+                                  Text(
+                                    certCfg['instructor_title_en'] ?? 'Course Instructor',
+                                    style: const TextStyle(
                                       color: obsidian,
                                       fontSize: 9.5,
                                       fontWeight: FontWeight.w700,
