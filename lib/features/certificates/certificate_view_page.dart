@@ -11,6 +11,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../core/app_core.dart';
 import '../../core/translation_and_settings_service.dart';
 import 'certificate_pdf.dart' as gen;
+import 'certificate_template_widgets.dart';
 import 'verify_certificate_page.dart';
 import '../../core/web_download.dart';
 
@@ -629,11 +630,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                         textDirection: TextDirection.ltr,
                         child: Stack(
                           children: [
-                            // 100% Master Luxury Royal Burgundy & 24K Gold Template (4K Artwork)
+                            // Decorative artwork only; editable and generated text is
+                            // rendered below, once, from the current certificate data.
                             Positioned.fill(
                               child: Image.asset(
-                                'assets/images/certificate_royal_template.png',
+                                certificateRoyalTemplateAsset,
                                 fit: BoxFit.fill,
+                                filterQuality: FilterQuality.high,
                               ),
                             ),
                             // ---- TRANSPARENT LIVE HEADER (ARABIC RIGHT + AUTO-EN LEFT) ----
@@ -647,16 +650,19 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(
-                                      certCfg['country_ar'] ?? 'الجمهورية اليمنية',
+                                    CertificateTemplateText(
+                                      text: certCfg['country_ar'] ?? 'الجمهورية اليمنية',
+                                      textDirection: TextDirection.rtl,
                                       style: const TextStyle(color: burgundy, fontSize: 15, fontWeight: FontWeight.w900),
                                     ),
-                                    Text(
-                                      certCfg['academy_name_ar'] ?? 'أكاديمية لمحة الطبية',
+                                    CertificateTemplateText(
+                                      text: certCfg['academy_name_ar'] ?? 'أكاديمية لمحة الطبية',
+                                      textDirection: TextDirection.rtl,
                                       style: const TextStyle(color: obsidian, fontSize: 21, fontWeight: FontWeight.w900, height: 1.15),
                                     ),
-                                    Text(
-                                      certCfg['academy_subtitle_ar'] ?? 'للتدريب الطبي والاستشارات المتقدمة',
+                                    CertificateTemplateText(
+                                      text: certCfg['academy_subtitle_ar'] ?? 'للتدريب الطبي والاستشارات المتقدمة',
+                                      textDirection: TextDirection.rtl,
                                       style: const TextStyle(color: goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800),
                                     ),
                                   ],
@@ -671,19 +677,17 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    (certCfg['country_en'] ?? 'REPUBLIC OF YEMEN').toUpperCase(),
+                                  CertificateTemplateText(
+                                    text: (certCfg['country_en'] ?? 'REPUBLIC OF YEMEN').toUpperCase(),
                                     style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8),
                                   ),
-                                  Text(
-                                    certCfg['academy_name_en'] ?? 'Lamhah Medical Academy',
+                                  CertificateTemplateText(
+                                    text: certCfg['academy_name_en'] ?? 'Lamhah Medical Academy',
                                     style: const TextStyle(color: obsidian, fontSize: 18, fontWeight: FontWeight.w900, height: 1.15),
-                                    textAlign: TextAlign.center,
                                   ),
-                                  Text(
-                                    certCfg['academy_subtitle_en'] ?? 'Advanced Medical Training & Consultation',
+                                  CertificateTemplateText(
+                                    text: certCfg['academy_subtitle_en'] ?? 'Advanced Medical Training & Consultation',
                                     style: const TextStyle(color: goldDeep, fontSize: 10.5, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
-                                    textAlign: TextAlign.center,
                                   ),
                                 ],
                               ),
@@ -731,14 +735,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Text(
-                                    certCfg['slogan_ar'] ?? '— معاً .. نحو تعليم طبي متميز —',
-                                    textAlign: TextAlign.center,
+                                  CertificateTemplateText(
+                                    text: certCfg['slogan_ar'] ?? '— معاً .. نحو تعليم طبي متميز —',
+                                    textDirection: TextDirection.rtl,
                                     style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900),
                                   ),
-                                  Text(
-                                    certCfg['slogan_en'] ?? 'Together .. for Excellence in Medical Education',
-                                    textAlign: TextAlign.center,
+                                  CertificateTemplateText(
+                                    text: certCfg['slogan_en'] ?? 'Together .. for Excellence in Medical Education',
                                     style: const TextStyle(color: obsidian, fontSize: 10, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
                                   ),
                                 ],
@@ -753,40 +756,54 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.language_rounded, color: goldBright, size: 13),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          certCfg['footer_website'] ?? 'www.lamhaacademy.web.app',
-                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                        ),
-                                      ],
+                                    Expanded(
+                                      child: Row(
+                                        children: [
+                                          const Icon(Icons.language_rounded, color: goldBright, size: 13),
+                                          const SizedBox(width: 5),
+                                          Expanded(
+                                            child: CertificateTemplateText(
+                                              text: certCfg['footer_website'] ?? 'www.lamhaacademy.web.app',
+                                              textAlign: TextAlign.left,
+                                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.email_outlined, color: goldBright, size: 13),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          certCfg['footer_email'] ?? 'info@lamhah-academy.com',
-                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                        ),
-                                      ],
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.center,
+                                        children: [
+                                          const Icon(Icons.email_outlined, color: goldBright, size: 13),
+                                          const SizedBox(width: 5),
+                                          Expanded(
+                                            child: CertificateTemplateText(
+                                              text: certCfg['footer_email'] ?? 'info@lamhah-academy.com',
+                                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
-                                    Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        const Icon(Icons.verified_user_rounded, color: goldBright, size: 13),
-                                        const SizedBox(width: 5),
-                                        Text(
-                                          certCfg['footer_trust'] ?? 'Trusted • Verified • Professional',
-                                          style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700),
-                                        ),
-                                      ],
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Row(
+                                        mainAxisAlignment: MainAxisAlignment.end,
+                                        children: [
+                                          const Icon(Icons.verified_user_rounded, color: goldBright, size: 13),
+                                          const SizedBox(width: 5),
+                                          Expanded(
+                                            child: CertificateTemplateText(
+                                              text: certCfg['footer_trust'] ?? 'Trusted • Verified • Professional',
+                                              textAlign: TextAlign.right,
+                                              style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -813,6 +830,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                   ),
                                 ),
                               ),
+                            ),
+                            // ---- LIVE INTRO AND COMPLETION COPY (no baked-in text) ----
+                            Positioned.fill(
+                              child: CertificateTemplatePhrases(config: certCfg),
                             ),
                             // ---- ENGLISH STUDENT NAME (Left) ----
                             Positioned(
@@ -906,78 +927,47 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                               ),
                             ),
-                            // ---- ENGLISH HOURS VALUE (Inside Training Hours Pill) ----
+                            // ---- LIVE LABELS AND VALUES (the artwork only holds icons/borders) ----
                             Positioned(
-                              left: 68,
-                              top: 344,
-                              width: 96,
-                              height: 18,
-                              child: Center(
-                                child: Text(
-                                  hoursEn,
-                                  style: const TextStyle(
-                                    color: obsidian,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
+                              left: 70,
+                              top: 328,
+                              width: 90,
+                              height: 34,
+                              child: CertificateMetaPill(
+                                label: 'Training Hours',
+                                value: hoursEn,
                               ),
                             ),
-                            // ---- ENGLISH DATE VALUE (Inside Program Period Pill) ----
                             Positioned(
-                              left: 204,
-                              top: 344,
-                              width: 152,
-                              height: 18,
-                              child: Center(
-                                child: Text(
-                                  issuedStr,
-                                  style: const TextStyle(
-                                    color: obsidian,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
+                              left: 218,
+                              top: 328,
+                              width: 130,
+                              height: 34,
+                              child: CertificateMetaPill(
+                                label: 'Program Period',
+                                value: issuedStr,
                               ),
                             ),
-                            // ---- ARABIC HOURS VALUE (Inside عدد الساعات التدريبية Pill) ----
                             Positioned(
-                              right: 222,
-                              top: 344,
-                              width: 124,
-                              height: 18,
-                              child: Directionality(
+                              right: 236,
+                              top: 328,
+                              width: 108,
+                              height: 34,
+                              child: CertificateMetaPill(
+                                label: 'عدد الساعات التدريبية',
+                                value: hoursAr,
                                 textDirection: TextDirection.rtl,
-                                child: Center(
-                                  child: Text(
-                                    hoursAr,
-                                    style: const TextStyle(
-                                      color: obsidian,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
                               ),
                             ),
-                            // ---- ARABIC DATE VALUE (Inside تاريخ البرنامج Pill) ----
                             Positioned(
-                              right: 64,
-                              top: 344,
-                              width: 136,
-                              height: 18,
-                              child: Directionality(
+                              right: 62,
+                              top: 328,
+                              width: 132,
+                              height: 34,
+                              child: CertificateMetaPill(
+                                label: 'تاريخ البرنامج',
+                                value: issuedStr,
                                 textDirection: TextDirection.rtl,
-                                child: Center(
-                                  child: Text(
-                                    issuedStr,
-                                    style: const TextStyle(
-                                      color: obsidian,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                ),
                               ),
                             ),
                             // ---- ENGLISH GRADE (Inside Left Gold Grade Pill) ----
