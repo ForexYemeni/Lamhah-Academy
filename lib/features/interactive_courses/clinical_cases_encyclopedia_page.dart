@@ -73,11 +73,15 @@ class _ClinicalCasesEncyclopediaPageState
   static const int _examPerPage = 10;
   static const String _prefsKey = 'lamhah_clinical_encyclopedia_progress_v1';
 
+  bool get _isAdminPreview => widget.course['is_admin_preview'] == true;
+
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: _specialties.length + 1, vsync: this);
-    _loadProgress();
+    if (!_isAdminPreview) {
+      _loadProgress();
+    }
   }
 
   Future<void> _loadProgress() async {
@@ -167,8 +171,10 @@ class _ClinicalCasesEncyclopediaPageState
                       style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                     ),
                     Text(
-                      'دورة مجانية شاملة • +3,840 حالة سريرية في 24 تخصصاً',
-                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                      _isAdminPreview
+                          ? 'وضع معاينة الإدارة • $_totalCasesCount حالة سريرية (الفحوصات والإجابات مكشوفة)'
+                          : 'دورة مجانية شاملة • $_totalCasesCount حالة سريرية في 24 تخصصاً',
+                      style: const TextStyle(fontSize: 11, color: Colors.white70),
                     ),
                   ],
                 ),
@@ -176,13 +182,17 @@ class _ClinicalCasesEncyclopediaPageState
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFF0D9488), Color(0xFF0284C7)],
+                  gradient: LinearGradient(
+                    colors: _isAdminPreview
+                        ? const [Color(0xFFD97706), Color(0xFFB45309)]
+                        : const [Color(0xFF0D9488), Color(0xFF0284C7)],
                   ),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  '🏆 ${_solvedCases.length} / $_totalCasesCount',
+                  _isAdminPreview
+                      ? '🛡️ معاينة الإدارة'
+                      : '🏆 ${_solvedCases.length} / $_totalCasesCount',
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w900,
@@ -506,10 +516,10 @@ class _ClinicalCasesEncyclopediaPageState
     final id = c['id'].toString();
     final numIdx = c['num'];
     final level = (c['level'] ?? 'متوسط').toString();
-    final labsRevealed = _revealedLabs.contains(id);
-    final selected = _selectedCaseOption[id];
+    final labsRevealed = _isAdminPreview || _revealedLabs.contains(id);
     final correct = c['correct'] as int;
-    final isSolved = _solvedCases.contains(id);
+    final selected = _isAdminPreview ? correct : _selectedCaseOption[id];
+    final isSolved = !_isAdminPreview && _solvedCases.contains(id);
     final options = List<String>.from(c['options'] as List);
 
     Color levelColor = const Color(0xFF0284C7);

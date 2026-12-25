@@ -1092,7 +1092,10 @@ class _AdminInteractiveCoursesManagerPageState
                               OutlinedButton(
                                 onPressed: () => Navigator.of(context).push(
                                   MaterialPageRoute(
-                                    builder: (_) => buildDeferredInteractiveCoursePage(c),
+                                    builder: (_) => buildDeferredInteractiveCoursePage({
+                                      ...c,
+                                      'is_admin_preview': true,
+                                    }),
                                   ),
                                 ),
                                 style: OutlinedButton.styleFrom(
