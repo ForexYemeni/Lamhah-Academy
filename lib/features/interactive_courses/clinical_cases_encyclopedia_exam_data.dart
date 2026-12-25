@@ -1,4 +1,4 @@
-// Final Exam for Clinical Cases Encyclopedia: 240 real questions (120 True/False + 120 MCQ across all 24 specialties)
+// Final Exam for Clinical Cases Encyclopedia: 240 real questions (120 True/False + 120 MCQ, shuffled options)
 const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
   {
     "id": "exam_tf_001",
@@ -657,12 +657,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض العناية",
     "question": "ما هو النطاق المستهدف لسكر الدم لمرضى العناية المركزة وفق دراسة NICE-SUGAR؟",
     "options": [
-      "140–180 mg/dL",
-      "60–80 mg/dL",
       "250–320 mg/dL",
-      "لا يوجد هدف محدد"
+      "لا يوجد هدف محدد",
+      "140–180 mg/dL",
+      "60–80 mg/dL"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "النطاق 140–180 mg/dL يوازن بين تجنب فرط السكر ومنع هبوط السكر القاتل."
   },
   {
@@ -672,12 +672,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض العناية",
     "question": "مريض على جهاز التنفس الصناعي: Peak Pressure = 48 cmH2O وPlateau = 21 cmH2O. ما السبب الأرجح؟",
     "options": [
-      "ارتفاع مقاومة المسلك الهوائي (مفرزات/انثناء/تشنج قصبي)",
+      "انخفاض حجم الهواء المعطى",
       "تصلب الرئة فقط",
-      "انفصال الدائرة التنفسية",
-      "انخفاض حجم الهواء المعطى"
+      "ارتفاع مقاومة المسلك الهوائي (مفرزات/انثناء/تشنج قصبي)",
+      "انفصال الدائرة التنفسية"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "الفارق الكبير بين Peak وPlateau يدل على مشكلة في مقاومة المسلك الهوائي."
   },
   {
@@ -687,12 +687,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض العناية",
     "question": "ما هو الاضطراب الشاردي الأخطر والمميز في متلازمة إعادة التغذية (Refeeding Syndrome)؟",
     "options": [
+      "ارتفاع الهيموغلوبين",
       "نقص الفوسفات والبوتاسيوم والمغنيسيوم الشديد",
-      "ارتفاع الصوديوم فقط",
       "ارتفاع الكالسيوم الشديد",
-      "ارتفاع الهيموغلوبين"
+      "ارتفاع الصوديوم فقط"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "تحفيز الأنسولين يدخل الفوسفات والبوتاسيوم والمغنيسيوم للخلايا مهدداً بفشل قلبي وتنفسي."
   },
   {
@@ -717,12 +717,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض العناية",
     "question": "ما هو الترياق الموضعي المستخدم عند تسرب Norepinephrine من وريد محيطي (Extravasation)؟",
     "options": [
-      "Phentolamine موضعياً",
-      "Atropine",
       "Calcium Gluconate",
+      "Atropine",
+      "Phentolamine موضعياً",
       "Vitamin K"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "Phentolamine حاصر ألفا يعاكس التقبض الوعائي الموضعي ويمنع تنخر الأنسجة."
   },
   {
@@ -732,12 +732,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض العناية",
     "question": "في اختبار الفطام التلقائي (SBT)، أي من التالي يشير لفشل الفطام وضرورة إعادة الدعم التهوي؟",
     "options": [
-      "RR 38 وSpO2 87% وRSBI > 105 مع تعرق",
-      "RR 18 وSpO2 98%",
       "مريض هادئ ومستقر",
-      "HR 78 وBP 120/76"
+      "HR 78 وBP 120/76",
+      "RR 18 وSpO2 98%",
+      "RR 38 وSpO2 87% وRSBI > 105 مع تعرق"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "تسرع التنفس الشديد وهبوط الأكسجة وRSBI > 105 علامات إجهاد وفشل الفطام."
   },
   {
@@ -747,12 +747,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الرقود",
     "question": "ما تصنيف قرحة فراش تظهر كاحمرار غير قابل للابيضاض على جلد سليم فوق المنطقة العجزية؟",
     "options": [
-      "المرحلة الأولى (Stage 1)",
       "المرحلة الثانية (Stage 2)",
+      "المرحلة الرابعة (Stage 4)",
       "المرحلة الثالثة (Stage 3)",
-      "المرحلة الرابعة (Stage 4)"
+      "المرحلة الأولى (Stage 1)"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "الاحمرار غير القابل للابيضاض على جلد سليم هو تعريف المرحلة الأولى."
   },
   {
@@ -762,12 +762,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الرقود",
     "question": "مريض جلطة دماغية يسعل ويظهر صوت رطب عند شرب الماء. ما الإجراء الفوري؟",
     "options": [
-      "إبقاؤه NPO حتى يجري أخصائي البلع تقييماً كاملاً",
-      "إعطاؤه الماء بشفاطة",
       "إطعامه مستلقياً",
+      "إعطاؤه الماء بشفاطة",
+      "إبقاؤه NPO حتى يجري أخصائي البلع تقييماً كاملاً",
       "إعطاؤه سوائل كثيرة بسرعة"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "الصوت الرطب والسعال علامتا رشف؛ وضعه NPO يمنع ذات الرئة الاستنشاقية."
   },
   {
@@ -778,9 +778,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ما هي الوضعية التمريضية الفورية الأنسب لمريض وذمة رئوية حادة وضيق نفس شديد؟",
     "options": [
       "High-Fowler مع تدلي الساقين",
+      "الاستلقاء على البطن",
       "الاستلقاء المسطح على الظهر",
-      "وضعية ترندلنبرغ (الرأس لأسفل)",
-      "الاستلقاء على البطن"
+      "وضعية ترندلنبرغ (الرأس لأسفل)"
     ],
     "correct": 0,
     "explanation": "الجلوس المستقيم وتدلي الساقين يقللان العود الوريدي ويحسنان التنفس فوراً."
@@ -792,12 +792,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الرقود",
     "question": "ما هي النصيحة الغذائية الأدق لمريض يخرج على Warfarin يومياً؟",
     "options": [
-      "الحفاظ على ثبات كمية الأطعمة الغنية بفيتامين K ومراقبة INR",
       "منع جميع الخضروات مدى الحياة",
-      "مضاعفة الجرعة عند نسيان حبة",
-      "تناول الإيبوبروفين بحرية"
+      "تناول الإيبوبروفين بحرية",
+      "الحفاظ على ثبات كمية الأطعمة الغنية بفيتامين K ومراقبة INR",
+      "مضاعفة الجرعة عند نسيان حبة"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "ثبات مدخول فيتامين K يحافظ على استقرار INR دون تقلبات خطيرة."
   },
   {
@@ -807,12 +807,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الرقود",
     "question": "ما هو الإجراء الصحيح عند رؤية وصفة طبية بجرعة Digoxin 2.5 mg (10 أضعاف الجرعة المعتادة)؟",
     "options": [
-      "إيقاف الإعطاء والتواصل مع الطبيب الواصف لتصحيح الجرعة قبل الإعطاء",
-      "إعطاؤها كما هي",
       "إعطاء نصفها دون إبلاغ أحد",
-      "تجاهلها دون توثيق"
+      "إعطاؤها كما هي",
+      "تجاهلها دون توثيق",
+      "إيقاف الإعطاء والتواصل مع الطبيب الواصف لتصحيح الجرعة قبل الإعطاء"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "الممرض مسؤول مهنياً عن سلامة الدواء وملزم بالتحقق من الجرعات غير المنطقية قبل الإعطاء."
   },
   {
@@ -822,12 +822,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الرقود",
     "question": "كم يجب أن يكون حجم البول المتجمع في المثانة مع عدم القدرة على التبول لاستدعاء القسطرة المتقطعة غالباً؟",
     "options": [
-      "أكثر من 400–500 mL مع ألم/انزعاج",
       "50 mL فقط",
+      "أكثر من 400–500 mL مع ألم/انزعاج",
       "100 mL فقط",
       "لا تُجرى القسطرة أبداً"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "تجمع > 400–500 mL مع احتباس بولي يستوجب تفريغاً معقماً لحماية المثانة والكلى."
   },
   {
@@ -837,12 +837,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الطوارئ",
     "question": "ما هو أول فحص تصويري يُطلب لمريض السكتة الدماغية الحادة خلال < 25 دقيقة؟",
     "options": [
+      "سونار بطن",
       "CT دماغ بدون صبغة (Non-contrast Head CT)",
       "أشعة صدرية فقط",
-      "سونار بطن",
       "رنين مغناطيسي بعد 24 ساعة"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "CT بدون صبغة يستبعد النزف الدماغي بسرعة قبل إعطاء حالّ الخثرة."
   },
   {
@@ -853,9 +853,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ما هي نسبة نقل مكونات الدم في بروتوكول النقل الكتلي للصدمة النزفية الشديدة؟",
     "options": [
       "1:1:1 (كريات حمراء : بلازما طازجة : صفائح)",
-      "10:0:0 كريات حمراء فقط",
       "محلول ملحي فقط 6 لترات",
-      "صفائح فقط"
+      "صفائح فقط",
+      "10:0:0 كريات حمراء فقط"
     ],
     "correct": 0,
     "explanation": "النقل المتوازن 1:1:1 يمنع اعتلال التخثر التخفيفي ويحسن البقاء على قيد الحياة."
@@ -867,12 +867,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الطوارئ",
     "question": "وفق معادلة باركلاند للحروق، كيف تُعطى سوائل أول 24 ساعة؟",
     "options": [
-      "نصف الكمية في أول 8 ساعات من وقت الحرق والنصف الثاني في الـ 16 ساعة التالية",
-      "كامل الكمية في أول ساعة",
       "بالتساوي على 3 أيام",
-      "بدون سوائل وريدية"
+      "نصف الكمية في أول 8 ساعات من وقت الحرق والنصف الثاني في الـ 16 ساعة التالية",
+      "بدون سوائل وريدية",
+      "كامل الكمية في أول ساعة"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "يُحسب الوقت من لحظة وقوع الحرق مع معايرة السوائل على إدرار البول."
   },
   {
@@ -882,12 +882,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الطوارئ",
     "question": "ما هو الدواء الأولي لوقف الحالة الصرعية المستمرة (Status Epilepticus)؟",
     "options": [
-      "Benzodiazepine (Lorazepam IV أو Midazolam IM)",
       "Aspirin",
       "Atropine",
-      "Furosemide"
+      "Furosemide",
+      "Benzodiazepine (Lorazepam IV أو Midazolam IM)"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "البنزوديازيبينات هي خط العلاج الأول لإيقاف النوبة خلال أول 5 دقائق."
   },
   {
@@ -899,8 +899,8 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "options": [
       "خفض النبض (< 60) ثم الضغط (< 120) بحاصر بيتا وريدي (Esmolol/Labetalol)",
       "إعطاء حالّ خثرة tPA",
-      "رفع الضغط بسوائل سريعة",
-      "إعطاء هيبارين"
+      "إعطاء هيبارين",
+      "رفع الضغط بسوائل سريعة"
     ],
     "correct": 0,
     "explanation": "تقليل قوة الانقباض والنبض أولاً يقلل إجهاد القص على جدار الأبهر."
@@ -912,12 +912,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الطوارئ",
     "question": "ما هو العلاج الفوري لبطء القلب العرضي الشديد (HR 34 مع هبوط ضغط)؟",
     "options": [
+      "Verapamil",
       "Atropine 1 mg IV سريعاً مع تجهيز الناظم الجلدي",
-      "Adenosine 6 mg",
       "Amiodarone",
-      "Verapamil"
+      "Adenosine 6 mg"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "الأتروبين 1 mg IV هو الخط الأول وفق ACLS، يتبعه الناظم الجلدي عند عدم الاستجابة."
   },
   {
@@ -927,12 +927,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تمريض الطوارئ",
     "question": "في التواء الخصية الحاد، ما هي النافذة الزمنية الذهبية لإنقاذ الخصية جراحياً؟",
     "options": [
-      "أقل من 6 ساعات",
-      "أسبوع واحد",
       "72 ساعة",
-      "شهر واحد"
+      "أسبوع واحد",
+      "شهر واحد",
+      "أقل من 6 ساعات"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "نسب إنقاذ الخصية تفوق 90% خلال أول 6 ساعات وتنخفض بشدة بعدها."
   },
   {
@@ -942,12 +942,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "قبالة",
     "question": "ما هو الدواء الأولي للوقاية من نوبات الإرجاج في تسمم الحمل الشديد؟",
     "options": [
-      "Magnesium Sulfate (كبريتات المغنيسيوم) وريدياً",
-      "Aspirin فقط",
+      "Oxytocin",
       "Diazepam كخيار أول",
-      "Oxytocin"
+      "Aspirin فقط",
+      "Magnesium Sulfate (كبريتات المغنيسيوم) وريدياً"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "كبريتات المغنيسيوم هي الدواء المثبت عالمياً للوقاية من وعلاج الإرجاج."
   },
   {
@@ -957,12 +957,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "قبالة",
     "question": "ما هو الإجراء التمريضي الفوري عند اكتشاف تدلي الحبل السري النابض؟",
     "options": [
+      "إيقاف المريضة للمشي",
       "رفع الجزء المتقدم باليد المعقمة عن الحبل السري باستمرار حتى القيصرية الطارئة",
       "دفع الحبل بقوة لداخل الرحم",
-      "إيقاف المريضة للمشي",
       "الانتظار للولادة الطبيعية"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "رفع الضغط عن الحبل السري يمنع اختناق الجنين ريثما تُجرى القيصرية العاجلة."
   },
   {
@@ -973,9 +973,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ما هو الفيتامين الضروري إعطاؤه قبل سوائل الجلوكوز في القيء الحملي الشديد (Hyperemesis)؟",
     "options": [
       "Thiamine (فيتامين B1) لمنع اعتلال فيرنيكي الدماغي",
-      "فيتامين A",
+      "فيتامين E",
       "فيتامين D",
-      "فيتامين E"
+      "فيتامين A"
     ],
     "correct": 0,
     "explanation": "الجلوكوز دون ثيامين قد يحرض اعتلال فيرنيكي الخطير لدى المريضة المستنفدة للثيامين."
@@ -987,12 +987,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "قبالة",
     "question": "ما هو الهدف الرئيسي من إعطاء Betamethasone لحامل في الأسبوع 30 بمخاض مبكر؟",
     "options": [
-      "تسريع نضج رئتي الجنين وتقليل متلازمة الضائقة التنفسية (RDS)",
+      "رفع ضغط الأم",
       "إيقاف التقلصات مباشرة",
       "علاج فقر الدم",
-      "رفع ضغط الأم"
+      "تسريع نضج رئتي الجنين وتقليل متلازمة الضائقة التنفسية (RDS)"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "الكورتيكوستيرويدات السابقة للولادة تحفز السورفاكتانت وتخفض وفيات الخدج."
   },
   {
@@ -1002,12 +1002,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "قبالة",
     "question": "ما هو العلاج الجذري والوحيد لمتلازمة HELLP؟",
     "options": [
-      "تثبيت الأم ثم إنهاء الحمل/الولادة",
       "الانتظار حتى الأسبوع 41",
-      "مضاد حيوي فموي فقط",
-      "الراحة المنزلية فقط"
+      "الراحة المنزلية فقط",
+      "تثبيت الأم ثم إنهاء الحمل/الولادة",
+      "مضاد حيوي فموي فقط"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "إنهاء الحمل بعد تثبيت الأم هو العلاج الشافي الوحيد لمتلازمة HELLP."
   },
   {
@@ -1017,12 +1017,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "قبالة",
     "question": "ما هي النصيحة الأصح للأم المرضع المصابة بالتهاب الثدي النفاسي (Mastitis)؟",
     "options": [
+      "عدم تناول أي علاج",
       "الاستمرار في الرضاعة وتفريغ الثدي مع المضاد الحيوي الآمن للرضاعة",
       "إيقاف الرضاعة نهائياً وفطام الطفل",
-      "عدم تناول أي علاج",
       "عصر الثدي بعنف"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "استمرار تفريغ الثدي يسرع الشفاء ويمنع تكون الخراج."
   },
   {
@@ -1032,12 +1032,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "حضانة",
     "question": "أي من المضادات الحيوية التالية يُعد الخط الأول الفوري في الإنتان الوليدي الباكر؟",
     "options": [
+      "Tetracycline",
       "Ampicillin + Gentamicin وريدياً",
       "Ceftriaxone منفرداً",
-      "Ciprofloxacin",
-      "Tetracycline"
+      "Ciprofloxacin"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "Ampicillin + Gentamicin يغطيان GBS وE. coli وListeria، بينما يُتجنب Ceftriaxone لحديثي الولادة."
   },
   {
@@ -1047,12 +1047,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "حضانة",
     "question": "ما هو الدواء المنقذ للحياة لإعادة فتح القناة الشريانية في عيوب القلب الخلقية المعتمدة على القناة؟",
     "options": [
-      "Prostaglandin E1 (Alprostadil) بالتسريب الوريدي",
       "Ibuprofen",
+      "Prostaglandin E1 (Alprostadil) بالتسريب الوريدي",
       "Indomethacin",
       "Furosemide"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "PGE1 يفتح القناة الشريانية ويعيد التروية الرئوية أو الجهازية ريثما يُجرى التدخل القلبي."
   },
   {
@@ -1063,9 +1063,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ظهور هواء في جدار الأمعاء (Pneumatosis Intestinalis) بأشعة بطن خديج يشخص ماذا؟",
     "options": [
       "الالتهاب المعوي القولوني الناخر (NEC)",
-      "تسارع التنفس العابر (TTN)",
       "يرقان فسيولوجي",
-      "ارتجاع بسيط"
+      "ارتجاع بسيط",
+      "تسارع التنفس العابر (TTN)"
     ],
     "correct": 0,
     "explanation": "Pneumatosis Intestinalis علامة مشخصة لـ NEC وتتطلب NPO ومضادات واستشارة جراحية فوراً."
@@ -1077,12 +1077,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "حضانة",
     "question": "ما هو الخط الدوائي الأول لعلاج الاختلاجات الوليدية بعد استبعاد نقص السكر والكالسيوم؟",
     "options": [
-      "Phenobarbital وريدياً",
-      "Caffeine Citrate",
       "Atropine",
-      "Naloxone"
+      "Naloxone",
+      "Caffeine Citrate",
+      "Phenobarbital وريدياً"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "Phenobarbital هو الدواء الأولي القياسي للاختلاجات الوليدية."
   },
   {
@@ -1092,12 +1092,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "حضانة",
     "question": "ما هو الفارق في SpO2 بين اليد اليمنى والقدم الذي يُعد غير طبيعي في فحص القلب لحديثي الولادة (CCHD)؟",
     "options": [
-      "فارق أكبر من 3% (أو SpO2 < 90%)",
-      "فارق 1%",
+      "لا يُقاس في القدم",
       "فارق 0%",
-      "لا يُقاس في القدم"
+      "فارق 1%",
+      "فارق أكبر من 3% (أو SpO2 < 90%)"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "فارق > 3% بين Pre-ductal وPost-ductal يشير لاحتمال عيب قلبي حرج."
   },
   {
@@ -1107,12 +1107,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "حضانة",
     "question": "ما هي أفضل طريقة لمنع فقدان الحرارة لخديج 28 أسبوعاً فور الولادة؟",
     "options": [
-      "لفه فوراً في كيس بلاستيكي حراري تحت المدفأة المشعة مع قبعة دافئة",
       "تحميمه بالماء الفاتر فوراً",
+      "لفه فوراً في كيس بلاستيكي حراري تحت المدفأة المشعة مع قبعة دافئة",
       "وضعه قرب المكيف",
       "تركه مكشوفاً"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "الكيس الحراري يمنع التبخر وفقدان الحرارة القاتل للخدج."
   },
   {
@@ -1122,12 +1122,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تخدير",
     "question": "أي عامل تحريض وريدي يُفضل للحفاظ على الاستقرار الهيموديناميكي في مريض صدمة؟",
     "options": [
-      "Etomidate أو Ketamine بجرعة معايرة",
-      "Propofol بجرعة كاملة 2.5 mg/kg سريعاً",
       "Thiopental بجرعة عالية",
-      "Halothane"
+      "Etomidate أو Ketamine بجرعة معايرة",
+      "Halothane",
+      "Propofol بجرعة كاملة 2.5 mg/kg سريعاً"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "Etomidate وKetamine يحافظان على الضغط مقارنة بـ Propofol."
   },
   {
@@ -1138,8 +1138,8 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ما هو رافع الضغط الأولي لعلاج هبوط الضغط بعد التخدير النصفي للقيصرية؟",
     "options": [
       "Phenylephrine (مع إمالة الرحم لليسار وسوائل)",
-      "Nitroglycerin",
       "Propranolol",
+      "Nitroglycerin",
       "Furosemide"
     ],
     "correct": 0,
@@ -1152,12 +1152,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تخدير",
     "question": "في حالة CICO (لا يمكن التنبيب ولا يمكن الأكسجة) وهبوط SpO2 الحاد، ما الإجراء المنقذ للحياة؟",
     "options": [
-      "بضع الغشاء الحلقي الدرقي الطارئ (Emergency Front-of-Neck Access)",
-      "إعادة محاولة التنبيب 5 مرات",
       "إعطاء مرخي إضافي والانتظار",
-      "إيقاف الأكسجين"
+      "إيقاف الأكسجين",
+      "بضع الغشاء الحلقي الدرقي الطارئ (Emergency Front-of-Neck Access)",
+      "إعادة محاولة التنبيب 5 مرات"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "eFONA هو الإجراء المنقذ للحياة الوحيد في CICO لمنع تلف الدماغ والموت."
   },
   {
@@ -1168,9 +1168,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "كم يجب الانتظار بعد الجرعة العلاجية من Enoxaparin (LMWH) قبل إجراء تخدير نصفي/فوق الجافية وفق ASRA؟",
     "options": [
       "24 ساعة",
-      "ساعة واحدة",
+      "لا حاجة للانتظار",
       "4 ساعات",
-      "لا حاجة للانتظار"
+      "ساعة واحدة"
     ],
     "correct": 0,
     "explanation": "الانتظار 24 ساعة بعد الجرعة العلاجية من LMWH يمنع الورم الدموي الشوكي والشلل."
@@ -1182,12 +1182,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تخدير",
     "question": "ما هي القاعدة الهيموديناميكية الذهبية لتخدير مريض تضيق الصمام الأبهري الشديد (Severe AS)؟",
     "options": [
-      "الحفاظ على النظم الجيبي، تجنب تسرع القلب، والحفاظ على SVR والحمل القبلي",
-      "خفض الضغط بشدة بـ Propofol",
       "إحداث تسرع قلب > 130",
-      "إعطاء موسع أوعية قوي"
+      "إعطاء موسع أوعية قوي",
+      "الحفاظ على النظم الجيبي، تجنب تسرع القلب، والحفاظ على SVR والحمل القبلي",
+      "خفض الضغط بشدة بـ Propofol"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "هبوط SVR أو فقدان النظم الجيبي في Severe AS يسبب انهياراً قلبياً كارثياً."
   },
   {
@@ -1197,12 +1197,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "تخدير",
     "question": "كيف يُعطى Naloxone بأمان لعكس تثبيط التنفس بالأفيونات في غرفة الإفاقة (PACU)؟",
     "options": [
-      "جرعات صغيرة معايرة (40 mcg IV كل 2–3 دقائق) حتى عودة التنفس",
-      "2 mg دفعة واحدة سريعة دائماً",
       "فموياً فقط",
-      "لا يُستخدم Naloxone في الإفاقة"
+      "جرعات صغيرة معايرة (40 mcg IV كل 2–3 دقائق) حتى عودة التنفس",
+      "لا يُستخدم Naloxone في الإفاقة",
+      "2 mg دفعة واحدة سريعة دائماً"
     ],
-    "correct": 0,
+    "correct": 1,
     "explanation": "المعايرة البطيئة تعيد التنفس دون إثارة ألم حاد وعاصفة ودية ووذمة رئوية."
   },
   {
@@ -1212,12 +1212,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأدوية",
     "question": "ما هو أسرع علاج لعكس مفعول Warfarin في مريض بنزف هضمي مهدد للحياة وINR = 9.5؟",
     "options": [
-      "4-Factor PCC + Vitamin K 10 mg وريدياً ببطء",
-      "فيتامين K فموياً فقط",
+      "إيقاف الوارفارين والانتظار أسبوعاً",
       "Protamine Sulfate",
-      "إيقاف الوارفارين والانتظار أسبوعاً"
+      "فيتامين K فموياً فقط",
+      "4-Factor PCC + Vitamin K 10 mg وريدياً ببطء"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "4F-PCC يعكس INR خلال دقائق، وفيتامين K يحافظ على العكس."
   },
   {
@@ -1243,9 +1243,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ما هو السبب الرئيسي لارتفاع خطر السمية العضلية (Rhabdomyolysis) عند دمج Simvastatin مع Clarithromycin؟",
     "options": [
       "Clarithromycin يثبط إنزيم CYP3A4 بشدة فيضاعف تركيز Simvastatin",
-      "لأنه يخفض امتصاص Simvastatin",
       "لأنه يرفع البوتاسيوم فقط",
-      "لا يوجد تداخل"
+      "لا يوجد تداخل",
+      "لأنه يخفض امتصاص Simvastatin"
     ],
     "correct": 0,
     "explanation": "تثبيط CYP3A4 يرفع تركيز Simvastatin بشكل هائل مسبباً انحلال الربيدات."
@@ -1257,12 +1257,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأدوية",
     "question": "ما هو العلاج الفوري للأزمة الكظرية الحادة الناتجة عن الإيقاف المفاجئ للكورتيزون المزمن؟",
     "options": [
-      "Hydrocortisone 100 mg IV فوراً + محلول ملحي ودكستروز",
+      "خافض ضغط",
       "إبقاء الكورتيزون موقوفاً",
-      "مدرات بول قوية",
-      "خافض ضغط"
+      "Hydrocortisone 100 mg IV فوراً + محلول ملحي ودكستروز",
+      "مدرات بول قوية"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "Hydrocortisone الوريدي والسوائل ينقذان المريض من الصدمة الكظرية القاتلة."
   },
   {
@@ -1274,8 +1274,8 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "options": [
       "ACE-I/ARB + Diuretic + NSAID",
       "Paracetamol + Vitamin C + Zinc",
-      "Amoxicillin + Omeprazole + B12",
-      "Insulin + Metformin + Aspirin"
+      "Insulin + Metformin + Aspirin",
+      "Amoxicillin + Omeprazole + B12"
     ],
     "correct": 0,
     "explanation": "اجتماع مثبط ACE ومدر بول ومضاد التهاب غير ستيرويدي يسقط معدل الترشيح الكلوي فجأة."
@@ -1287,12 +1287,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأدوية",
     "question": "ما هو الترياق النوعي لتسمم حاصرات بيتا (Beta-Blocker Overdose) المقاوم للأتروبين؟",
     "options": [
-      "Glucagon وريدياً بجرعة عالية",
+      "Vitamin K",
       "Flumazenil",
-      "Naloxone",
-      "Vitamin K"
+      "Glucagon وريدياً بجرعة عالية",
+      "Naloxone"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "Glucagon ينشط cAMP عبر مسار مستقل عن مستقبلات بيتا فيرفع النبض والانقباض."
   },
   {
@@ -1302,12 +1302,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأدوية",
     "question": "ما هي السمتان الرئيسيتان لسمية الأمينوغليكوزيدات (مثل Gentamicin)؟",
     "options": [
-      "السمية الكلوية والسمية السمعية/الدهليزية",
-      "ارتفاع السكر فقط",
       "الإمساك فقط",
+      "ارتفاع السكر فقط",
+      "السمية الكلوية والسمية السمعية/الدهليزية",
       "توسع الحدقات فقط"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "يجب مراقبة وظائف الكلى ومستويات الدواء والسمع لتجنب السمية الدائمة."
   },
   {
@@ -1317,12 +1317,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الجراحة",
     "question": "ما هو السبب الأشيع للحمى خلال أول 24–48 ساعة بعد جراحة البطن العلوي؟",
     "options": [
-      "انخماص الرئة (Atelectasis)",
       "عدوى الجرح العميقة",
-      "التسرب المفاغري",
-      "خراج الحوض"
+      "خراج الحوض",
+      "انخماص الرئة (Atelectasis)",
+      "التسرب المفاغري"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "انخماص الرئة هو السبب الأشيع للحمى المبكرة ويُعالج بالتنفس العميق والتحريك المبكر."
   },
   {
@@ -1332,12 +1332,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الجراحة",
     "question": "علامة Chvostek وTrousseau الإيجابيتان بعد استئصال الدرقية تشيران إلى ماذا؟",
     "options": [
-      "نقص الكالسيوم الحاد (Hypocalcemia) بسبب قصور جارات الدرق",
-      "ارتفاع الصوديوم",
+      "نزف معدي",
       "ارتفاع البوتاسيوم",
-      "نزف معدي"
+      "ارتفاع الصوديوم",
+      "نقص الكالسيوم الحاد (Hypocalcemia) بسبب قصور جارات الدرق"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "أذية أو قصور جارات الدرق يسبب هبوط كالسيوم يتطلب Calcium Gluconate وريدياً عند الأعراض."
   },
   {
@@ -1347,12 +1347,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الجراحة",
     "question": "ألم بطني مبرح لا يتناسب مع فحص البطن اللين لدى مسن برجفان أذيني وLactate مرتفع يشير إلى:",
     "options": [
-      "الإقفار المساريقي الحاد (Acute Mesenteric Ischemia)",
+      "حصوة كلوية بسيطة",
       "إمساك بسيط",
-      "التهاب معدة خفيف",
-      "حصوة كلوية بسيطة"
+      "الإقفار المساريقي الحاد (Acute Mesenteric Ischemia)",
+      "التهاب معدة خفيف"
     ],
-    "correct": 0,
+    "correct": 2,
     "explanation": "الألم غير المتناسب مع الفحص في مريض رجفان أذيني علامة كلاسيكية للإقفار المساريقي الحاد."
   },
   {
@@ -1363,8 +1363,8 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "في التهاب اللفافة الناخر (Necrotizing Fasciitis) مع فرقعة تحت الجلد وصدمة، ما هو التدخل الأهم؟",
     "options": [
       "التنضير الجراحي الطارئ والفوري + مضادات حيوية وريدية واسعة (مع Clindamycin)",
-      "مضاد فموي والانتظار 5 أيام",
       "مرهم موضعي فقط",
+      "مضاد فموي والانتظار 5 أيام",
       "كمادات باردة فقط"
     ],
     "correct": 0,
@@ -1377,12 +1377,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الجراحة",
     "question": "ما هو المبدأ القياسي لتدبير انسداد الأمعاء الدقيق البسيط غير المختنق؟",
     "options": [
-      "NPO + أنبوب NG للشفط + سوائل وريدية وتصحيح الشوارد (Drip and Suck)",
-      "ملينات فموية قوية",
       "وجبة غنية بالألياف",
-      "إخراجه للمنزل"
+      "إخراجه للمنزل",
+      "ملينات فموية قوية",
+      "NPO + أنبوب NG للشفط + سوائل وريدية وتصحيح الشوارد (Drip and Suck)"
     ],
-    "correct": 0,
+    "correct": 3,
     "explanation": "إراحة الأمعاء وتفريغ المعدة وتعويض السوائل والشوارد تحل معظم حالات الانسداد الالتصاقي البسيط."
   },
   {
@@ -1393,9 +1393,9 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "ما هو الغرض من وقفة \"Time-Out\" في قائمة التحقق للسلامة الجراحية لـ WHO؟",
     "options": [
       "التأكد الجماعي من المريض الصحيح والإجراء الصحيح والجهة الصحيحة قبل شق الجلد",
-      "توفير وقت التخدير",
       "حساب تكلفة العملية",
-      "إعطاء استراحة للفريق"
+      "إعطاء استراحة للفريق",
+      "توفير وقت التخدير"
     ],
     "correct": 0,
     "explanation": "وقفة Time-Out تمنع أخطاء الموقع الخاطئ والمريض الخاطئ بالكامل."
@@ -1411,7 +1411,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "احتشاء البطين الأيمن يعتمد على الحمل القبلي والنترات تسبب انهياراً فورياً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "احتشاء البطين الأيمن يعتمد على الحمل القبلي والنترات تسبب انهياراً فورياً."
   },
   {
     "id": "exam_tf_102",
@@ -1424,7 +1424,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "عدم الاستقرار الهيموديناميكي يستدعي صدمة متزامنة فورية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "عدم الاستقرار الهيموديناميكي يستدعي صدمة متزامنة فورية."
   },
   {
     "id": "exam_tf_103",
@@ -1437,7 +1437,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "Amiodarone آمن في VT المستقر، ويُمنع Verapamil في النظم عريض QRS. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Amiodarone آمن في VT المستقر، ويُمنع Verapamil في النظم عريض QRS."
   },
   {
     "id": "exam_tf_104",
@@ -1450,7 +1450,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الحصار الكامل يحتاج تنظيماً كهربائياً فورياً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الحصار الكامل يحتاج تنظيماً كهربائياً فورياً."
   },
   {
     "id": "exam_tf_105",
@@ -1463,7 +1463,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "بزل التأمور يحرر القلب ويعيد النتاج القلبي فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "بزل التأمور يحرر القلب ويعيد النتاج القلبي فوراً."
   },
   {
     "id": "exam_tf_106",
@@ -1476,7 +1476,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "السوائل الوريدية هي الخطوة الأولى والأهم في HHS. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "السوائل الوريدية هي الخطوة الأولى والأهم في HHS."
   },
   {
     "id": "exam_tf_107",
@@ -1489,7 +1489,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "إعطاء PTU قبل اليود يمنع Jod-Basedow. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "إعطاء PTU قبل اليود يمنع Jod-Basedow."
   },
   {
     "id": "exam_tf_108",
@@ -1502,7 +1502,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "الكورتيزون يمنع أزمة كظرية قاتلة مرافقة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الكورتيزون يمنع أزمة كظرية قاتلة مرافقة."
   },
   {
     "id": "exam_tf_109",
@@ -1515,7 +1515,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "المحلول الملحي يصحح الجفاف ويزيد إطراح الكالسيوم فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "المحلول الملحي يصحح الجفاف ويزيد إطراح الكالسيوم فوراً."
   },
   {
     "id": "exam_tf_110",
@@ -1528,7 +1528,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "Lactulose يطرد الأمونيا من القولون. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Lactulose يطرد الأمونيا من القولون."
   },
   {
     "id": "exam_tf_111",
@@ -1541,7 +1541,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "التشنج الحراري البسيط حميد، ويُمنع الأسبرين في الأطفال. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "التشنج الحراري البسيط حميد، ويُمنع الأسبرين في الأطفال."
   },
   {
     "id": "exam_tf_112",
@@ -1554,7 +1554,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الستيرويد وتبخير الإبينفرين يفتحان الوذمة بسرعة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الستيرويد وتبخير الإبينفرين يفتحان الوذمة بسرعة."
   },
   {
     "id": "exam_tf_113",
@@ -1567,7 +1567,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "إثارة الطفل قد تغلق المسلك الهوائي تماماً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "إثارة الطفل قد تغلق المسلك الهوائي تماماً."
   },
   {
     "id": "exam_tf_114",
@@ -1580,7 +1580,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الدعم التنفسي والترطيب هما العلاج المثبت. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الدعم التنفسي والترطيب هما العلاج المثبت."
   },
   {
     "id": "exam_tf_115",
@@ -1593,7 +1593,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "قاعدة PALS: بولص 20 mL/kg من البلوريات. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "قاعدة PALS: بولص 20 mL/kg من البلوريات."
   },
   {
     "id": "exam_tf_116",
@@ -1606,7 +1606,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "تغطية الرئويات واللانمطيات إلزامية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تغطية الرئويات واللانمطيات إلزامية."
   },
   {
     "id": "exam_tf_117",
@@ -1619,7 +1619,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "تغطية MRSA والزوائف مطلوبة حتى المزارع. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تغطية MRSA والزوائف مطلوبة حتى المزارع."
   },
   {
     "id": "exam_tf_118",
@@ -1632,7 +1632,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "Vancomycin الفموي يعمل موضعياً بالقولون، والصابون يزيل الأبواغ. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Vancomycin الفموي يعمل موضعياً بالقولون، والصابون يزيل الأبواغ."
   },
   {
     "id": "exam_tf_119",
@@ -1645,7 +1645,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "Nitrofurantoin لالتهاب المثانة البسيط فقط. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Nitrofurantoin لالتهاب المثانة البسيط فقط."
   },
   {
     "id": "exam_tf_120",
@@ -1658,7 +1658,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "العدوى العميقة تحتاج تغطية واسعة وتنضيراً جراحياً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "العدوى العميقة تحتاج تغطية واسعة وتنضيراً جراحياً."
   },
   {
     "id": "exam_tf_121",
@@ -1671,7 +1671,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "AG > 12 توجه فوراً للأحماض العضوية والسموم. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "AG > 12 توجه فوراً للأحماض العضوية والسموم."
   },
   {
     "id": "exam_tf_122",
@@ -1684,7 +1684,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الإسهال يسبب حماضاً استقلابياً فرط كلور طبيعي الفجوة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الإسهال يسبب حماضاً استقلابياً فرط كلور طبيعي الفجوة."
   },
   {
     "id": "exam_tf_123",
@@ -1697,7 +1697,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "تعويض Cl- وK+ يسمح للكلية بطرح البيكربونات. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تعويض Cl- وK+ يسمح للكلية بطرح البيكربونات."
   },
   {
     "id": "exam_tf_124",
@@ -1710,7 +1710,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "ارتفاع HCO3 أبقَى pH طبيعياً في COPD المزمن. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "ارتفاع HCO3 أبقَى pH طبيعياً في COPD المزمن."
   },
   {
     "id": "exam_tf_125",
@@ -1723,7 +1723,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "استبعد الأسباب القاتلة لفرط التهوية أولاً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "استبعد الأسباب القاتلة لفرط التهوية أولاً."
   },
   {
     "id": "exam_tf_126",
@@ -1736,7 +1736,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "رؤية خط الجنب وغياب الأوعية يؤكدان الاسترواح. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "رؤية خط الجنب وغياب الأوعية يؤكدان الاسترواح."
   },
   {
     "id": "exam_tf_127",
@@ -1749,7 +1749,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "Kerley B علامة كلاسيكية لارتفاع ضغط الأذين الأيسر. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Kerley B علامة كلاسيكية لارتفاع ضغط الأذين الأيسر."
   },
   {
     "id": "exam_tf_128",
@@ -1762,7 +1762,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "تنمحي الزاوية عند تجمع ≥ 200–250 mL. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تنمحي الزاوية عند تجمع ≥ 200–250 mL."
   },
   {
     "id": "exam_tf_129",
@@ -1775,7 +1775,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "3–5 سم فوق الكارينا يمنع التنبيب الأحادي والخروج. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "3–5 سم فوق الكارينا يمنع التنبيب الأحادي والخروج."
   },
   {
     "id": "exam_tf_130",
@@ -1788,7 +1788,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "التقاطع الأجوفي الأذيني هو الموقع الآمن والمثالي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "التقاطع الأجوفي الأذيني هو الموقع الآمن والمثالي."
   },
   {
     "id": "exam_tf_131",
@@ -1801,7 +1801,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "العلاج الوريدي خلال 4.5 ساعات ينقذ الدماغ. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "العلاج الوريدي خلال 4.5 ساعات ينقذ الدماغ."
   },
   {
     "id": "exam_tf_132",
@@ -1814,7 +1814,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الضغط المرتفع يحفظ تروية منطقة شبه الظل. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الضغط المرتفع يحفظ تروية منطقة شبه الظل."
   },
   {
     "id": "exam_tf_133",
@@ -1827,7 +1827,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "فشل عضلات التنفس هو الخطر القاتل الأول في GBS. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "فشل عضلات التنفس هو الخطر القاتل الأول في GBS."
   },
   {
     "id": "exam_tf_134",
@@ -1840,7 +1840,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "التنبيب المبكر وIVIG ينقذان مريض الأزمة الوهنية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "التنبيب المبكر وIVIG ينقذان مريض الأزمة الوهنية."
   },
   {
     "id": "exam_tf_135",
@@ -1853,7 +1853,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "الهدف 88–92% يمنع تفاقم احتباس CO2. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الهدف 88–92% يمنع تفاقم احتباس CO2."
   },
   {
     "id": "exam_tf_136",
@@ -1866,7 +1866,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "النوع الأول نقص أكسجة؛ الثاني احتباس CO2. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "النوع الأول نقص أكسجة؛ الثاني احتباس CO2."
   },
   {
     "id": "exam_tf_137",
@@ -1879,7 +1879,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "pH < 7.20 يستوجب تصريفاً صدرياً فورياً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "pH < 7.20 يستوجب تصريفاً صدرياً فورياً."
   },
   {
     "id": "exam_tf_138",
@@ -1892,7 +1892,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "حماية الرئة السليمة تمنع الاختناق. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "حماية الرئة السليمة تمنع الاختناق."
   },
   {
     "id": "exam_tf_139",
@@ -1905,7 +1905,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "إيقاف UF وبولص NS يعيدان الضغط فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "إيقاف UF وبولص NS يعيدان الضغط فوراً."
   },
   {
     "id": "exam_tf_140",
@@ -1918,7 +1918,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "أي ضغط أو وخز قد يسبب تخثر الناسور للأبد. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "أي ضغط أو وخز قد يسبب تخثر الناسور للأبد."
   },
   {
     "id": "exam_tf_141",
@@ -1931,7 +1931,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "قاعدة AEIOU تحدد استطباب الغسيل الفوري. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "قاعدة AEIOU تحدد استطباب الغسيل الفوري."
   },
   {
     "id": "exam_tf_142",
@@ -1944,7 +1944,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "البدء التدريجي يمنع الوذمة الدماغية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "البدء التدريجي يمنع الوذمة الدماغية."
   },
   {
     "id": "exam_tf_143",
@@ -1957,7 +1957,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "التثبيت المبكر يقلل الانصمام الدهني. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "التثبيت المبكر يقلل الانصمام الدهني."
   },
   {
     "id": "exam_tf_144",
@@ -1970,7 +1970,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "المضاد المبكر والتنضير يمنعان التهاب العظم والبتر. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "المضاد المبكر والتنضير يمنعان التهاب العظم والبتر."
   },
   {
     "id": "exam_tf_145",
@@ -1983,7 +1983,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "شق الجبيرة يمنع متلازمة الحجرات. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "شق الجبيرة يمنع متلازمة الحجرات."
   },
   {
     "id": "exam_tf_146",
@@ -1996,7 +1996,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "توثيق العصب الإبطي إلزامي قبل وبعد الرد. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "توثيق العصب الإبطي إلزامي قبل وبعد الرد."
   },
   {
     "id": "exam_tf_147",
@@ -2009,7 +2009,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "تحدد سوائل الإنعاش بدقة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تحدد سوائل الإنعاش بدقة."
   },
   {
     "id": "exam_tf_148",
@@ -2022,7 +2022,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "Escharotomy يحرر تمدد الصدر فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Escharotomy يحرر تمدد الصدر فوراً."
   },
   {
     "id": "exam_tf_149",
@@ -2035,7 +2035,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "الحرق الكهربائي يدمر الأنسجة العميقة كجبل الجليد. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الحرق الكهربائي يدمر الأنسجة العميقة كجبل الجليد."
   },
   {
     "id": "exam_tf_150",
@@ -2048,7 +2048,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الغسل الغزير يوقف التلف الكيميائي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الغسل الغزير يوقف التلف الكيميائي."
   },
   {
     "id": "exam_tf_151",
@@ -2061,7 +2061,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "قلونة البول تحبس الساليسيلات وتطردها بسرعة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "قلونة البول تحبس الساليسيلات وتطردها بسرعة."
   },
   {
     "id": "exam_tf_152",
@@ -2074,7 +2074,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "البيكربونات يعاكس إحصار قنوات الصوديوم القلبي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "البيكربونات يعاكس إحصار قنوات الصوديوم القلبي."
   },
   {
     "id": "exam_tf_153",
@@ -2087,7 +2087,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "HIET والكالسيوم والرافعات تنقذ القلب. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "HIET والكالسيوم والرافعات تنقذ القلب."
   },
   {
     "id": "exam_tf_154",
@@ -2100,7 +2100,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "Fomepizole يمنع تكون حمض الفورميك المدمر للبصر. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Fomepizole يمنع تكون حمض الفورميك المدمر للبصر."
   },
   {
     "id": "exam_tf_155",
@@ -2113,7 +2113,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "المضاد الوريدي خلال ساعة ينقذ الحياة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "المضاد الوريدي خلال ساعة ينقذ الحياة."
   },
   {
     "id": "exam_tf_156",
@@ -2126,7 +2126,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الديكساميثازون وMRI وتخفيف الضغط يمنعون الشلل. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الديكساميثازون وMRI وتخفيف الضغط يمنعون الشلل."
   },
   {
     "id": "exam_tf_157",
@@ -2139,7 +2139,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "الترطيب وRasburicase يحميان الكلية والقلب. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الترطيب وRasburicase يحميان الكلية والقلب."
   },
   {
     "id": "exam_tf_158",
@@ -2152,7 +2152,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "يمنع التنخر النسيجي العميق. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "يمنع التنخر النسيجي العميق."
   },
   {
     "id": "exam_tf_159",
@@ -2165,7 +2165,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "المراقبة المباشرة وتأمين البيئة أولوية مطلقة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "المراقبة المباشرة وتأمين البيئة أولوية مطلقة."
   },
   {
     "id": "exam_tf_160",
@@ -2178,7 +2178,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الإيقاف والدعم وDantrolene/Bromocriptine تنقذ الحياة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الإيقاف والدعم وDantrolene/Bromocriptine تنقذ الحياة."
   },
   {
     "id": "exam_tf_161",
@@ -2191,7 +2191,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "يعيد التوازن الدوباميني/الكوليني خلال دقائق. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "يعيد التوازن الدوباميني/الكوليني خلال دقائق."
   },
   {
     "id": "exam_tf_162",
@@ -2204,7 +2204,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "التدرج يحفظ السلامة والكرامة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "التدرج يحفظ السلامة والكرامة."
   },
   {
     "id": "exam_tf_163",
@@ -2217,7 +2217,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "يسبب عمى دائماً خلال ساعات دون علاج فوري. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "يسبب عمى دائماً خلال ساعات دون علاج فوري."
   },
   {
     "id": "exam_tf_164",
@@ -2230,7 +2230,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "الغسل الفوري هو العامل الأهم لإنقاذ القرنية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الغسل الفوري هو العامل الأهم لإنقاذ القرنية."
   },
   {
     "id": "exam_tf_165",
@@ -2243,7 +2243,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "CRAO طارئة وعائية تستدعي تقييم السكتة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "CRAO طارئة وعائية تستدعي تقييم السكتة."
   },
   {
     "id": "exam_tf_166",
@@ -2256,7 +2256,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "حماية البقعة تحفظ الرؤية المركزية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "حماية البقعة تحفظ الرؤية المركزية."
   },
   {
     "id": "exam_tf_167",
@@ -2269,7 +2269,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "الكلية المسدودة المصابة كخراج مغلق يجب تصريفه فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "الكلية المسدودة المصابة كخراج مغلق يجب تصريفه فوراً."
   },
   {
     "id": "exam_tf_168",
@@ -2282,7 +2282,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "NSAIDs وTamsulosin يسهلان نزول الحصوة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "NSAIDs وTamsulosin يسهلان نزول الحصوة."
   },
   {
     "id": "exam_tf_169",
@@ -2295,7 +2295,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 0,
-    "explanation": "التأخير > 4–6 ساعات يسبب تليفاً دائماً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "التأخير > 4–6 ساعات يسبب تليفاً دائماً."
   },
   {
     "id": "exam_tf_170",
@@ -2308,7 +2308,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "خطأ ✗"
     ],
     "correct": 1,
-    "explanation": "قاتلة خلال ساعات دون تنضير فوري. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "قاتلة خلال ساعات دون تنضير فوري."
   },
   {
     "id": "exam_mcq_171",
@@ -2317,13 +2317,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "القلب والـ ECG",
     "question": "(تضيق الصمام التاجي الروماتيزمي مع AFib): ما هو مضاد التخثر الإلزامي هنا في هذه المرحلة المبكرة؟",
     "options": [
-      "Warfarin (INR 2.0–3.0) لأن DOACs غير معتمدة هنا",
+      "Clopidogrel منفرداً",
       "Aspirin فقط",
       "لا مضاد تخثر",
-      "Clopidogrel منفرداً"
+      "Warfarin (INR 2.0–3.0) لأن DOACs غير معتمدة هنا"
     ],
-    "correct": 0,
-    "explanation": "التضيق التاجي الروماتيزمي يتطلب Warfarin حصراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "التضيق التاجي الروماتيزمي يتطلب Warfarin حصراً."
   },
   {
     "id": "exam_mcq_172",
@@ -2332,13 +2332,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "القلب والـ ECG",
     "question": "(متلازمة بروغادا (Brugada Syndrome)): ما هو التدخل الوقائي الجذري في هذه المرحلة المبكرة؟",
     "options": [
-      "زرع مزيل الرجفان (ICD) وعلاج الحمى فوراً",
-      "Flecainide",
       "تجاهل التخطيط",
-      "رياضة عنيفة"
+      "زرع مزيل الرجفان (ICD) وعلاج الحمى فوراً",
+      "رياضة عنيفة",
+      "Flecainide"
     ],
-    "correct": 0,
-    "explanation": "ICD ينقذ من الموت القلبي المفاجئ في بروغادا. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "ICD ينقذ من الموت القلبي المفاجئ في بروغادا."
   },
   {
     "id": "exam_mcq_173",
@@ -2347,13 +2347,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "القلب والـ ECG",
     "question": "(متلازمة WPW مع رجفان أذيني): ما هي الأدوية المحظورة تماماً هنا في هذه المرحلة المبكرة؟",
     "options": [
-      "حاصرات العقدة AV (Adenosine/Verapamil/Diltiazem/Digoxin/BB) — نستخدم صدمة أو Procainamide",
+      "تخطيط القلب",
       "الصدمة المتزامنة",
       "Procainamide",
-      "تخطيط القلب"
+      "حاصرات العقدة AV (Adenosine/Verapamil/Diltiazem/Digoxin/BB) — نستخدم صدمة أو Procainamide"
     ],
-    "correct": 0,
-    "explanation": "حصر العقدة AV يحرض رجفاناً بطينياً قاتلاً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "حصر العقدة AV يحرض رجفاناً بطينياً قاتلاً."
   },
   {
     "id": "exam_mcq_174",
@@ -2362,13 +2362,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "القلب والـ ECG",
     "question": "(الاحتشاء دون ارتفاع ST (NSTEMI)): ما الفرق الجوهري عن STEMI في هذه المرحلة المبكرة؟",
     "options": [
-      "يُمنع حالّ الخثرة (tPA) — نعطي مضادات صفيحات وتخثر وقسطرة مبكرة",
       "إعطاء tPA فوراً",
+      "يُمنع حالّ الخثرة (tPA) — نعطي مضادات صفيحات وتخثر وقسطرة مبكرة",
       "منع الأسبرين",
       "إخراجه فوراً"
     ],
-    "correct": 0,
-    "explanation": "حالّات الخثرة تضر مرضى NSTEMI. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "حالّات الخثرة تضر مرضى NSTEMI."
   },
   {
     "id": "exam_mcq_175",
@@ -2377,13 +2377,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "القلب والـ ECG",
     "question": "(الوقاية الثانوية بعد الدعامة التاجية): ما هي الحزمة الدوائية الأساسية في هذه المرحلة المبكرة؟",
     "options": [
-      "DAPT + Statin عالي الشدة + Beta-blocker + ACE-I/ARB",
+      "NSAIDs يومياً",
       "Aspirin لأسبوع فقط",
       "إيقاف الأدوية بعد شهر",
-      "NSAIDs يومياً"
+      "DAPT + Statin عالي الشدة + Beta-blocker + ACE-I/ARB"
     ],
-    "correct": 0,
-    "explanation": "الحزمة الرباعية تخفض الوفيات وتمنع تخثر الدعامة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "الحزمة الرباعية تخفض الوفيات وتمنع تخثر الدعامة."
   },
   {
     "id": "exam_mcq_176",
@@ -2392,13 +2392,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الباطنية والغدد",
     "question": "(انحلال الدم المناعي الدافئ (AIHA)): ما هو الخط العلاجي الأول في هذه المرحلة المبكرة؟",
     "options": [
-      "الكورتيكوستيرويد + حمض الفوليك ونقل دم عند الحاجة",
+      "لا علاج",
       "حديد وريدي فقط",
-      "أسبرين",
-      "لا علاج"
+      "الكورتيكوستيرويد + حمض الفوليك ونقل دم عند الحاجة",
+      "أسبرين"
     ],
-    "correct": 0,
-    "explanation": "الستيرويدات تثبط الأجسام المضادة المدمرة للكريات. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "الستيرويدات تثبط الأجسام المضادة المدمرة للكريات."
   },
   {
     "id": "exam_mcq_177",
@@ -2407,13 +2407,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الباطنية والغدد",
     "question": "(نقص المغنيسيوم المقاوم لتصحيح البوتاسيوم): ما السبب الفسيولوجي في هذه المرحلة المبكرة؟",
     "options": [
+      "خطأ مختبري",
       "نقص المغنيسيوم يسبب ضياع البوتاسيوم كلوياً — نصحح المغنيسيوم أولاً/معاً",
-      "الكلية لا تطرح بوتاسيوم",
       "ارتفاع الصوديوم",
-      "خطأ مختبري"
+      "الكلية لا تطرح بوتاسيوم"
     ],
-    "correct": 0,
-    "explanation": "لا يُصحح البوتاسيوم بفعالية مع نقص المغنيسيوم. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "لا يُصحح البوتاسيوم بفعالية مع نقص المغنيسيوم."
   },
   {
     "id": "exam_mcq_178",
@@ -2422,13 +2422,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الباطنية والغدد",
     "question": "(القرحة الهضمية النازفة بـ H. pylori): ما هو العلاج الجذري لمنع النكس في هذه المرحلة المبكرة؟",
     "options": [
-      "استئصال H. pylori (العلاج الرباعي مع PPI) وإيقاف NSAIDs",
       "مضاد حموضة عند اللزوم",
-      "استمرار NSAIDs",
-      "لا حاجة لعلاج الجرثومة"
+      "لا حاجة لعلاج الجرثومة",
+      "استئصال H. pylori (العلاج الرباعي مع PPI) وإيقاف NSAIDs",
+      "استمرار NSAIDs"
     ],
-    "correct": 0,
-    "explanation": "استئصال H. pylori يمنع تكرار القرحة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "استئصال H. pylori يمنع تكرار القرحة."
   },
   {
     "id": "exam_mcq_179",
@@ -2437,13 +2437,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الباطنية والغدد",
     "question": "(مرض أديسون (القصور الكظري الأولي)): ما هو العلاج التعويضي المزمن في هذه المرحلة المبكرة؟",
     "options": [
-      "Hydrocortisone + Fludrocortisone مع مضاعفة الجرعة وقت المرض",
-      "بوتاسيوم إضافي",
       "تقييد الملح",
-      "إيقاف الدواء عند الحمى"
+      "Hydrocortisone + Fludrocortisone مع مضاعفة الجرعة وقت المرض",
+      "إيقاف الدواء عند الحمى",
+      "بوتاسيوم إضافي"
     ],
-    "correct": 0,
-    "explanation": "يحتاج تعويضاً مزدوجاً ومضاعفة الجرعة عند الإجهاد. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "يحتاج تعويضاً مزدوجاً ومضاعفة الجرعة عند الإجهاد."
   },
   {
     "id": "exam_mcq_180",
@@ -2452,13 +2452,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الباطنية والغدد",
     "question": "(الذئبة الحمراء والتهاب الكلية الذئبي): ما هي الخطوة الأساسية لتحديد خطة العلاج في هذه المرحلة المبكرة؟",
     "options": [
-      "خزعة الكلية لتحديد الصنف وبدء مثبطات المناعة + Hydroxychloroquine",
-      "NSAIDs فقط",
       "مضاد حيوي فقط",
-      "تجاهل البروتين"
+      "تجاهل البروتين",
+      "NSAIDs فقط",
+      "خزعة الكلية لتحديد الصنف وبدء مثبطات المناعة + Hydroxychloroquine"
     ],
-    "correct": 0,
-    "explanation": "خزعة الكلية تحدد الصنف والعلاج المناعي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "خزعة الكلية تحدد الصنف والعلاج المناعي."
   },
   {
     "id": "exam_mcq_181",
@@ -2467,13 +2467,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "طب الأطفال",
     "question": "(ابتلاع بطارية زر (Button Battery)): ما هو التدخل الطارئ الفوري في هذه المرحلة المبكرة؟",
     "options": [
-      "استخراج منظاري طارئ فوري (< ساعتين) مع NPO",
-      "الانتظار أسبوعاً",
+      "ملين",
       "تحريض القيء",
-      "ملين"
+      "استخراج منظاري طارئ فوري (< ساعتين) مع NPO",
+      "الانتظار أسبوعاً"
     ],
-    "correct": 0,
-    "explanation": "بطارية الزر تحرق المريء والأبهر خلال ساعات. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "بطارية الزر تحرق المريء والأبهر خلال ساعات."
   },
   {
     "id": "exam_mcq_182",
@@ -2482,13 +2482,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "طب الأطفال",
     "question": "(التهاب اللوزتين العقدي (GAS)): لماذا نُكمل Amoxicillin لـ 10 أيام في هذه المرحلة المبكرة؟",
     "options": [
-      "للوقاية من الحمى الروماتيزمية الحادة وتلف صمامات القلب",
       "لخفض الحرارة ليوم واحد",
-      "لعلاج الفيروسات",
-      "لا حاجة للمضاد"
+      "للوقاية من الحمى الروماتيزمية الحادة وتلف صمامات القلب",
+      "لا حاجة للمضاد",
+      "لعلاج الفيروسات"
     ],
-    "correct": 0,
-    "explanation": "علاج GAS يمنع الحمى الروماتيزمية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "علاج GAS يمنع الحمى الروماتيزمية."
   },
   {
     "id": "exam_mcq_183",
@@ -2497,13 +2497,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "طب الأطفال",
     "question": "(DKA في الأطفال وحماية الدماغ): ما هي أخطر مضاعفة قاتلة يجب تجنبها في هذه المرحلة المبكرة؟",
     "options": [
-      "الوذمة الدماغية — نعوض السوائل تدريجياً ونتجنب البيكربونات",
       "ارتفاع الكالسيوم",
+      "الإمساك",
       "تضخم الكبد",
-      "الإمساك"
+      "الوذمة الدماغية — نعوض السوائل تدريجياً ونتجنب البيكربونات"
     ],
-    "correct": 0,
-    "explanation": "الوذمة الدماغية هي السبب الأول للوفاة في DKA الأطفال. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "الوذمة الدماغية هي السبب الأول للوفاة في DKA الأطفال."
   },
   {
     "id": "exam_mcq_184",
@@ -2512,13 +2512,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "طب الأطفال",
     "question": "(التهاب الكبيبات التالي للعقديات (PSGN)): ما هو التدبير الأساسي في هذه المرحلة المبكرة؟",
     "options": [
-      "رعاية داعمة: ضبط الضغط والملح والسوائل ومدرات العروة",
       "زراعة كلية فورية",
-      "كورتيزون ضخم دائماً",
-      "منع الأدوية"
+      "رعاية داعمة: ضبط الضغط والملح والسوائل ومدرات العروة",
+      "منع الأدوية",
+      "كورتيزون ضخم دائماً"
     ],
-    "correct": 0,
-    "explanation": "PSGN في الأطفال يتحسن غالباً بالرعاية الداعمة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "PSGN في الأطفال يتحسن غالباً بالرعاية الداعمة."
   },
   {
     "id": "exam_mcq_185",
@@ -2527,13 +2527,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "طب الأطفال",
     "question": "(المتلازمة الكلوية في الأطفال): ما هو العلاج الأولي للنمط الأشيع في هذه المرحلة المبكرة؟",
     "options": [
-      "الكورتيكوستيرويد (Prednisolone) ومراقبة العدوى",
+      "NSAIDs",
       "غسيل كلوي فوري",
       "خزعة لكل طفل",
-      "NSAIDs"
+      "الكورتيكوستيرويد (Prednisolone) ومراقبة العدوى"
     ],
-    "correct": 0,
-    "explanation": "> 90% يستجيبون للستيرويدات في Minimal Change Disease. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "> 90% يستجيبون للستيرويدات في Minimal Change Disease."
   },
   {
     "id": "exam_mcq_186",
@@ -2542,13 +2542,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المضادات والعدوى",
     "question": "(الملاريا الوخيمة (P. falciparum)): ما هو العلاج الوريدي المنقذ للحياة في هذه المرحلة المبكرة؟",
     "options": [
+      "Amoxicillin",
       "Artesunate وريدياً فوراً مع مراقبة السكر",
       "Chloroquine فموي",
-      "Amoxicillin",
       "خافض حرارة فقط"
     ],
-    "correct": 0,
-    "explanation": "Artesunate الوريدي يخفض وفيات الملاريا الوخيمة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "Artesunate الوريدي يخفض وفيات الملاريا الوخيمة."
   },
   {
     "id": "exam_mcq_187",
@@ -2557,13 +2557,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المضادات والعدوى",
     "question": "(الإنفلونزا الشديدة المنومة): ما هو المضاد الفيروسي الموصى به في هذه المرحلة المبكرة؟",
     "options": [
+      "مضاد فطري",
       "Oseltamivir بأسرع وقت + عزل رذاذي",
-      "Acyclovir",
       "Metronidazole",
-      "مضاد فطري"
+      "Acyclovir"
     ],
-    "correct": 0,
-    "explanation": "Oseltamivir يخفض المضاعفات والوفيات للمنومين. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "Oseltamivir يخفض المضاعفات والوفيات للمنومين."
   },
   {
     "id": "exam_mcq_188",
@@ -2573,12 +2573,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "(التهاب الدماغ بفيروس الهربس (HSV)): ما هو العلاج الفوري المنقذ للدماغ في هذه المرحلة المبكرة؟",
     "options": [
       "Acyclovir وريدياً فوراً مع ترطيب جيد",
+      "الانتظار أسبوعاً",
       "Ceftriaxone وحده",
-      "Oseltamivir",
-      "الانتظار أسبوعاً"
+      "Oseltamivir"
     ],
     "correct": 0,
-    "explanation": "Acyclovir الفوري يخفض الوفيات من 70% إلى < 20%. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Acyclovir الفوري يخفض الوفيات من 70% إلى < 20%."
   },
   {
     "id": "exam_mcq_189",
@@ -2587,13 +2587,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المضادات والعدوى",
     "question": "(إنتان جرثومة ESBL): ما هي الفئة المختارة للعلاج الشديد في هذه المرحلة المبكرة؟",
     "options": [
+      "Cephalexin",
       "Carbapenem وريدياً (Meropenem/Ertapenem)",
-      "رفع Ceftriaxone",
       "Amoxicillin",
-      "Cephalexin"
+      "رفع Ceftriaxone"
     ],
-    "correct": 0,
-    "explanation": "الكاربابينيمات هي المعيار الذهبي لـ ESBL الشديد. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "الكاربابينيمات هي المعيار الذهبي لـ ESBL الشديد."
   },
   {
     "id": "exam_mcq_190",
@@ -2602,13 +2602,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المضادات والعدوى",
     "question": "(تضييق طيف المضادات (De-escalation)): ما هو القرار العلمي الصحيح في هذه المرحلة المبكرة؟",
     "options": [
-      "إيقاف Vancomycin والتحويل إلى Ceftriaxone",
-      "استمرار Vancomycin + Meropenem 21 يوماً",
+      "إيقاف المضاد في اليوم الثاني",
       "إضافة مضاد ثالث",
-      "إيقاف المضاد في اليوم الثاني"
+      "استمرار Vancomycin + Meropenem 21 يوماً",
+      "إيقاف Vancomycin والتحويل إلى Ceftriaxone"
     ],
-    "correct": 0,
-    "explanation": "تضييق الطيف يقلل المقاومة والسمية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "تضييق الطيف يقلل المقاومة والسمية."
   },
   {
     "id": "exam_mcq_191",
@@ -2617,13 +2617,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المختبرات والغازات",
     "question": "(D-dimer السالب في منخفض الخطورة): ما قيمته السريرية في هذه المرحلة المبكرة؟",
     "options": [
-      "يستبعد PE بموثوقية ~99% دون حاجة لـ CT",
-      "يؤكد PE",
       "لا فائدة منه",
+      "يؤكد PE",
+      "يستبعد PE بموثوقية ~99% دون حاجة لـ CT",
       "tPA فوراً"
     ],
-    "correct": 0,
-    "explanation": "سلبيته في منخفض الخطورة تستبعد PE بأمان. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "سلبيته في منخفض الخطورة تستبعد PE بأمان."
   },
   {
     "id": "exam_mcq_192",
@@ -2632,13 +2632,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المختبرات والغازات",
     "question": "(اعتلال التخثر المنتشر (DIC)): ما التشخيص والمبدأ الأهم في هذه المرحلة المبكرة؟",
     "options": [
-      "DIC — علاج السبب الكامن + دعم منتجات الدم عند النزف",
-      "فيتامين K وحده",
       "أسبرين",
-      "منع نقل الدم"
+      "منع نقل الدم",
+      "فيتامين K وحده",
+      "DIC — علاج السبب الكامن + دعم منتجات الدم عند النزف"
     ],
-    "correct": 0,
-    "explanation": "انخفاض الصفائح والفيبرينوجين وارتفاع D-dimer تشخص DIC. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "انخفاض الصفائح والفيبرينوجين وارتفاع D-dimer تشخص DIC."
   },
   {
     "id": "exam_mcq_193",
@@ -2647,13 +2647,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المختبرات والغازات",
     "question": "(ارتفاع الشبكيات وانحلال الدم): ماذا يعني ذلك في هذه المرحلة المبكرة؟",
     "options": [
-      "نخاع نشيط يستجيب لفقر دم انحلالي",
-      "فشل نخاع عظم",
+      "نقص B12",
       "نقص حديد مزمن",
-      "نقص B12"
+      "فشل نخاع عظم",
+      "نخاع نشيط يستجيب لفقر دم انحلالي"
     ],
-    "correct": 0,
-    "explanation": "الشبكيات العالية والهابتوغلوبين المنخفض يؤكدان الانحلال. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "الشبكيات العالية والهابتوغلوبين المنخفض يؤكدان الانحلال."
   },
   {
     "id": "exam_mcq_194",
@@ -2662,13 +2662,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المختبرات والغازات",
     "question": "(انخفاض الألبومين والأدوية المرتبطة بالبروتين): ما الأثر الدوائي المهم في هذه المرحلة المبكرة؟",
     "options": [
-      "زيادة الجزء الحر الفعال من Phenytoin/Warfarin ورفع خطر السمية",
-      "انخفاض مفعول كل الأدوية",
+      "يمنع قياس الصوديوم",
       "لا تأثير",
-      "يمنع قياس الصوديوم"
+      "زيادة الجزء الحر الفعال من Phenytoin/Warfarin ورفع خطر السمية",
+      "انخفاض مفعول كل الأدوية"
     ],
-    "correct": 0,
-    "explanation": "يجب تصحيح Phenytoin للألبومين أو قياس المستوى الحر. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "يجب تصحيح Phenytoin للألبومين أو قياس المستوى الحر."
   },
   {
     "id": "exam_mcq_195",
@@ -2677,13 +2677,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المختبرات والغازات",
     "question": "(تحليل CSF في السحايا البكتيرية): ما النمط المشخص في هذه المرحلة المبكرة؟",
     "options": [
-      "التهاب سحايا بكتيري حاد",
-      "سحايا فيروسية بسيطة",
       "طبيعي",
-      "نزف تحت العنكبوتية"
+      "نزف تحت العنكبوتية",
+      "سحايا فيروسية بسيطة",
+      "التهاب سحايا بكتيري حاد"
     ],
-    "correct": 0,
-    "explanation": "العدلات الغالبة وهبوط الجلوكوز تميز السحايا البكتيرية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "العدلات الغالبة وهبوط الجلوكوز تميز السحايا البكتيرية."
   },
   {
     "id": "exam_mcq_196",
@@ -2692,13 +2692,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأشعة والتصوير",
     "question": "(CXR): ما الفحص التأكيدي الذهبي في هذه المرحلة المبكرة؟",
     "options": [
+      "ECG فقط",
       "CT Angiography (CTA) للصدر فوراً",
       "أشعة بطن",
-      "سونار ركبة",
-      "ECG فقط"
+      "سونار ركبة"
     ],
-    "correct": 0,
-    "explanation": "CTA يؤكد تسلخ الأبهر بدقة عالية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "CTA يؤكد تسلخ الأبهر بدقة عالية."
   },
   {
     "id": "exam_mcq_197",
@@ -2707,13 +2707,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأشعة والتصوير",
     "question": "(سونار FAST في الحوادث): ما القرار الفوري في هذه المرحلة المبكرة؟",
     "options": [
-      "نقل مباشر لغرفة العمليات (وليس للـ CT!)",
       "إرساله للـ CT ساعة",
-      "طبيعي",
-      "إخراجه للمنزل"
+      "إخراجه للمنزل",
+      "نقل مباشر لغرفة العمليات (وليس للـ CT!)",
+      "طبيعي"
     ],
-    "correct": 0,
-    "explanation": "غير المستقر مع FAST إيجابي يذهب للعمليات فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "غير المستقر مع FAST إيجابي يذهب للعمليات فوراً."
   },
   {
     "id": "exam_mcq_198",
@@ -2722,13 +2722,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأشعة والتصوير",
     "question": "(أشعة البطن): ما التشخيص والعلاج للمستقر في هذه المرحلة المبكرة؟",
     "options": [
-      "انفتال القولون السيني — فك الالتواء بالتنظير السيني المرن",
       "التهاب زائدة",
       "حصوة مرارة",
-      "ملين قوي"
+      "ملين قوي",
+      "انفتال القولون السيني — فك الالتواء بالتنظير السيني المرن"
     ],
-    "correct": 0,
-    "explanation": "حبة القهوة كلاسيكية لانفتال السيني. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "حبة القهوة كلاسيكية لانفتال السيني."
   },
   {
     "id": "exam_mcq_199",
@@ -2739,11 +2739,11 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "options": [
       "سل دخني — عزل هوائي وبدء RIPE",
       "ربو بسيط",
-      "استرواح صدر",
-      "لا عزل"
+      "لا عزل",
+      "استرواح صدر"
     ],
     "correct": 0,
-    "explanation": "السل الدخني انتشار دموي يستوجب عزلاً وعلاجاً فورياً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "السل الدخني انتشار دموي يستوجب عزلاً وعلاجاً فورياً."
   },
   {
     "id": "exam_mcq_200",
@@ -2753,12 +2753,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "(دوبلر الساق): ما العلامة الذهبية بالسونار لـ DVT في هذه المرحلة المبكرة؟",
     "options": [
       "عدم انضغاط الوريد بالمسبار — بدء مضاد التخثر",
-      "زيادة الانضغاط",
+      "تورم الجلد فقط",
       "تكلس الشريان",
-      "تورم الجلد فقط"
+      "زيادة الانضغاط"
     ],
     "correct": 0,
-    "explanation": "عدم الانضغاط هو المعيار الذهبي لـ DVT. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "عدم الانضغاط هو المعيار الذهبي لـ DVT."
   },
   {
     "id": "exam_mcq_201",
@@ -2767,13 +2767,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "العصبية والسكتة",
     "question": "(انتكاسة التصلب اللويحي الحادة): ما العلاج القياسي للانتكاسة في هذه المرحلة المبكرة؟",
     "options": [
-      "Methylprednisolone وريدي عالي الجرعة 3–5 أيام",
       "مضاد حيوي",
+      "Methylprednisolone وريدي عالي الجرعة 3–5 أيام",
       "تأجيل سنة",
       "جراحة عين"
     ],
-    "correct": 0,
-    "explanation": "الستيرويد الوريدي يسرع التعافي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "الستيرويد الوريدي يسرع التعافي."
   },
   {
     "id": "exam_mcq_202",
@@ -2782,13 +2782,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "العصبية والسكتة",
     "question": "(اعتلال فيرنيكي الدماغي): ما العلاج الفوري في هذه المرحلة المبكرة؟",
     "options": [
-      "Thiamine وريدياً بجرعة عالية قبل أي جلوكوز",
-      "جلوكوز 50% أولاً دون ثيامين",
       "مهدئات فقط",
+      "جلوكوز 50% أولاً دون ثيامين",
+      "Thiamine وريدياً بجرعة عالية قبل أي جلوكوز",
       "لا فيتامينات"
     ],
-    "correct": 0,
-    "explanation": "الثيامين قبل الجلوكوز يمنع متلازمة كورساكوف. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "الثيامين قبل الجلوكوز يمنع متلازمة كورساكوف."
   },
   {
     "id": "exam_mcq_203",
@@ -2798,12 +2798,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "(النزف الدماغي داخل المتن (ICH)): ما هدف الضغط الانقباضي في هذه المرحلة المبكرة؟",
     "options": [
       "خفضه بأمان إلى ~140 mmHg بأدوية وريدية معايرة",
+      "هيبارين",
       "إبقاؤه فوق 210",
-      "tPA",
-      "هيبارين"
+      "tPA"
     ],
     "correct": 0,
-    "explanation": "خفضه لـ ~140 يقلل توسع النزف. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "خفضه لـ ~140 يقلل توسع النزف."
   },
   {
     "id": "exam_mcq_204",
@@ -2813,12 +2813,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "(الصداع النصفي الحاد بالطوارئ): ما العلاج الإجهاضي المناسب في هذه المرحلة المبكرة؟",
     "options": [
       "غرفة هادئة + سوائل + Metoclopramide + Ketorolac/Triptan وتجنب الأفيونات",
-      "مورفين روتيني",
+      "مضاد حيوي",
       "بزل قطني لكل شقيقة",
-      "مضاد حيوي"
+      "مورفين روتيني"
     ],
     "correct": 0,
-    "explanation": "تجنب الأفيونات يمنع الصداع الارتدادي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تجنب الأفيونات يمنع الصداع الارتدادي."
   },
   {
     "id": "exam_mcq_205",
@@ -2827,13 +2827,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الصدرية والتنفس",
     "question": "(الاختناق بجسم غريب لدى بالغ واعٍ): ما التدخل الفوري في هذه المرحلة المبكرة؟",
     "options": [
-      "مناورة هايمليك (ضغطات بطنية) حتى خروج الجسم أو CPR عند فقدان الوعي",
-      "شرب ماء",
       "إدخال الأصابع عشوائياً",
-      "الانتظار"
+      "مناورة هايمليك (ضغطات بطنية) حتى خروج الجسم أو CPR عند فقدان الوعي",
+      "الانتظار",
+      "شرب ماء"
     ],
-    "correct": 0,
-    "explanation": "الضغطات البطنية تطرد الجسم الغريب. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "الضغطات البطنية تطرد الجسم الغريب."
   },
   {
     "id": "exam_mcq_206",
@@ -2843,12 +2843,12 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "(متلازمة الوريد الأجوف العلوي (SVC)): ما الوضعية والتدخل العاجل في هذه المرحلة المبكرة؟",
     "options": [
       "رفع الرأس وأكسجين وتقييم دعامة وعائية/إشعاع/كيماوي",
-      "استلقاء مسطح",
+      "تجاهل التورم",
       "سوائل غزيرة بالذراعين",
-      "تجاهل التورم"
+      "استلقاء مسطح"
     ],
     "correct": 0,
-    "explanation": "تخفيف الضغط ينقذ المريض. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تخفيف الضغط ينقذ المريض."
   },
   {
     "id": "exam_mcq_207",
@@ -2857,13 +2857,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الصدرية والتنفس",
     "question": "(Spirometry): ما التشخيص المؤكد في هذه المرحلة المبكرة؟",
     "options": [
-      "COPD (مرض رئوي انسدادي مزمن)",
-      "مرض حصري",
       "طبيعي",
-      "ربو عكوس 100%"
+      "ربو عكوس 100%",
+      "مرض حصري",
+      "COPD (مرض رئوي انسدادي مزمن)"
     ],
-    "correct": 0,
-    "explanation": "FEV1/FVC < 0.70 بعد الموسع يشخص COPD. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "FEV1/FVC < 0.70 بعد الموسع يشخص COPD."
   },
   {
     "id": "exam_mcq_208",
@@ -2872,13 +2872,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الصدرية والتنفس",
     "question": "(استنشاق الدخان وحروق المسلك الهوائي): ما القرار الحرج للمسلك الهوائي في هذه المرحلة المبكرة؟",
     "options": [
-      "التنبيب الرغامي المبكر الوقائي + 100% O2",
-      "الانتظار حتى يتوقف التنفس",
+      "إخراجه للمنزل",
       "ماء بارد",
-      "إخراجه للمنزل"
+      "التنبيب الرغامي المبكر الوقائي + 100% O2",
+      "الانتظار حتى يتوقف التنفس"
     ],
-    "correct": 0,
-    "explanation": "الوذمة تتسارع وتجعل التنبيب المتأخر مستحيلاً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "الوذمة تتسارع وتجعل التنبيب المتأخر مستحيلاً."
   },
   {
     "id": "exam_mcq_209",
@@ -2893,7 +2893,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "حصوة"
     ],
     "correct": 0,
-    "explanation": "Muddy Brown Casts مميزة لـ ATN. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "Muddy Brown Casts مميزة لـ ATN."
   },
   {
     "id": "exam_mcq_210",
@@ -2902,13 +2902,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الكلى والغسيل",
     "question": "(التهاب الكلية الخلالي التحسسي (AIN)): ما الإجراء العلاجي الأول في هذه المرحلة المبكرة؟",
     "options": [
+      "غسيل فوري روتيني",
       "إيقاف الدواء المسبب فوراً (والستيرويدات إذا لم يتحسن)",
       "استمرار الدواء",
-      "إضافة NSAID",
-      "غسيل فوري روتيني"
+      "إضافة NSAID"
     ],
-    "correct": 0,
-    "explanation": "إيقاف المسبب هو أساس شفاء AIN. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "إيقاف المسبب هو أساس شفاء AIN."
   },
   {
     "id": "exam_mcq_211",
@@ -2917,13 +2917,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الكلى والغسيل",
     "question": "(المتلازمة الكبدية الكلوية (HRS)): ما العلاج الدوائي الجسري في هذه المرحلة المبكرة؟",
     "options": [
-      "Terlipressin/Norepinephrine + Albumin الوريدي لحين الزراعة",
-      "NSAIDs",
+      "لا علاج",
       "مدرات بكثافة",
-      "لا علاج"
+      "NSAIDs",
+      "Terlipressin/Norepinephrine + Albumin الوريدي لحين الزراعة"
     ],
-    "correct": 0,
-    "explanation": "المقبضات الوعائية والألبومين تعيد تروية الكلية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "المقبضات الوعائية والألبومين تعيد تروية الكلية."
   },
   {
     "id": "exam_mcq_212",
@@ -2932,13 +2932,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الكلى والغسيل",
     "question": "(المتلازمة الكلوية وتخثر الوريد الكلوي): لماذا يزداد خطر الجلطات هنا في هذه المرحلة المبكرة؟",
     "options": [
-      "فقدان البروتينات المضادة للتخثر بالبول — نعالج بمضادات التخثر",
-      "اختفاء الصفائح",
       "نقص الكوليسترول",
-      "لا خطر جلطات"
+      "لا خطر جلطات",
+      "فقدان البروتينات المضادة للتخثر بالبول — نعالج بمضادات التخثر",
+      "اختفاء الصفائح"
     ],
-    "correct": 0,
-    "explanation": "تخثر الوريد الكلوي وPE مضاعفات شهيرة للمتلازمة الكلوية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "تخثر الوريد الكلوي وPE مضاعفات شهيرة للمتلازمة الكلوية."
   },
   {
     "id": "exam_mcq_213",
@@ -2947,13 +2947,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "العظام والكسور",
     "question": "(التهاب الغمد الوتري القيحي (Kanavel)): ما التدبير العاجل في هذه المرحلة المبكرة؟",
     "options": [
-      "مضادات وريدية وغسل جراحي عاجل لغمد الوتر",
+      "جبيرة فقط",
       "مرهم فقط",
       "انتظار أسبوع",
-      "جبيرة فقط"
+      "مضادات وريدية وغسل جراحي عاجل لغمد الوتر"
     ],
-    "correct": 0,
-    "explanation": "يمنع تنخر الوتر والتيبس الدائم. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "يمنع تنخر الوتر والتيبس الدائم."
   },
   {
     "id": "exam_mcq_214",
@@ -2962,13 +2962,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "العظام والكسور",
     "question": "(خلع الركبة وإصابة الشريان المأبضي): ما الفحص الإلزامي فوراً في هذه المرحلة المبكرة؟",
     "options": [
-      "ABI وCT Angiography للشريان المأبضي فوراً",
-      "إخراجه بجبيرة",
+      "ثلج فقط",
       "أشعة سينية فقط",
-      "ثلج فقط"
+      "ABI وCT Angiography للشريان المأبضي فوراً",
+      "إخراجه بجبيرة"
     ],
-    "correct": 0,
-    "explanation": "إصابة الشريان المأبضي غير المكتشفة تؤدي للبتر. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "إصابة الشريان المأبضي غير المكتشفة تؤدي للبتر."
   },
   {
     "id": "exam_mcq_215",
@@ -2977,13 +2977,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "العظام والكسور",
     "question": "(كسر كوليس (Distal Radius)): ما التدبير الأولي في هذه المرحلة المبكرة؟",
     "options": [
-      "فحص العصب المتوسط، تسكين، رد مغلق، جبيرة Sugar-Tong، وأشعة تأكيدية",
       "تجاهل التشوه",
       "لا أشعة بعد الرد",
-      "بتر"
+      "بتر",
+      "فحص العصب المتوسط، تسكين، رد مغلق، جبيرة Sugar-Tong، وأشعة تأكيدية"
     ],
-    "correct": 0,
-    "explanation": "الرد الدقيق والتقييم العصبي يمنعان التيبس. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "الرد الدقيق والتقييم العصبي يمنعان التيبس."
   },
   {
     "id": "exam_mcq_216",
@@ -2992,13 +2992,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "العظام والكسور",
     "question": "(الكسور المرضية (Pathologic Fracture)): ما المبدأ العلاجي في هذه المرحلة المبكرة؟",
     "options": [
+      "دون تثبيت",
       "تثبيت جراحي مستقر + تقييم الأورام والإشعاع",
       "كسر عادي دون تقييم أورام",
-      "دون تثبيت",
       "مسكن فقط"
     ],
-    "correct": 0,
-    "explanation": "يحتاج تثبيتاً وخطة أورام متكاملة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "يحتاج تثبيتاً وخطة أورام متكاملة."
   },
   {
     "id": "exam_mcq_217",
@@ -3009,11 +3009,11 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "options": [
       "حروق > 10% TBSA أو الوجه/اليدين/المفاصل أو كهربائية/كيميائية/استنشاق",
       "فقط > 80%",
-      "لا يُحول الأطفال",
-      "الدرجة الأولى فقط"
+      "الدرجة الأولى فقط",
+      "لا يُحول الأطفال"
     ],
     "correct": 0,
-    "explanation": "تستوجب مركز حروق متخصصاً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "تستوجب مركز حروق متخصصاً."
   },
   {
     "id": "exam_mcq_218",
@@ -3022,13 +3022,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الحروق والجروح",
     "question": "(معايرة سوائل الحروق بإدرار البول): كيف نعدل سرعة السوائل في هذه المرحلة المبكرة؟",
     "options": [
-      "زيادة Lactated Ringer بـ 20–25% حتى يصل الإدرار لـ 0.5 mL/kg/hr",
-      "إعطاء Furosemide",
       "إيقاف السوائل",
-      "تجاهل الإدرار"
+      "تجاهل الإدرار",
+      "إعطاء Furosemide",
+      "زيادة Lactated Ringer بـ 20–25% حتى يصل الإدرار لـ 0.5 mL/kg/hr"
     ],
-    "correct": 0,
-    "explanation": "إدرار البول هو البوصلة الحقيقية لإنعاش الحروق. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "إدرار البول هو البوصلة الحقيقية لإنعاش الحروق."
   },
   {
     "id": "exam_mcq_219",
@@ -3037,13 +3037,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الحروق والجروح",
     "question": "(تسكين ألم تغيير ضمادات الحروق): ما استراتيجية التسكين المثلى في هذه المرحلة المبكرة؟",
     "options": [
-      "تسكين استباقي متعدد الوسائط قبل بدء التغيير",
-      "تغيير دون مسكن",
+      "NSAIDs فقط",
       "مسكن بعد التغيير بساعة",
-      "NSAIDs فقط"
+      "تغيير دون مسكن",
+      "تسكين استباقي متعدد الوسائط قبل بدء التغيير"
     ],
-    "correct": 0,
-    "explanation": "التسكين الاستباقي يحمي المريض جسدياً ونفسياً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "التسكين الاستباقي يحمي المريض جسدياً ونفسياً."
   },
   {
     "id": "exam_mcq_220",
@@ -3052,13 +3052,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الحروق والجروح",
     "question": "(عدوى الحروق بـ Pseudomonas): ما التدبير الفوري في هذه المرحلة المبكرة؟",
     "options": [
-      "مضاد وريدي مضاد للزوائف + تنضير وعناية معقمة صارمة",
-      "مضاد فموي بسيط",
       "عدم تغيير الضمادة",
-      "عسل غير معقم"
+      "مضاد فموي بسيط",
+      "عسل غير معقم",
+      "مضاد وريدي مضاد للزوائف + تنضير وعناية معقمة صارمة"
     ],
-    "correct": 0,
-    "explanation": "Pseudomonas أخطر قاتل إنتاني بالحروق. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "Pseudomonas أخطر قاتل إنتاني بالحروق."
   },
   {
     "id": "exam_mcq_221",
@@ -3067,13 +3067,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "السموم والترياق",
     "question": "(لدغة العقرب الشديدة بالأطفال): ما التدبير الفوري في هذه المرحلة المبكرة؟",
     "options": [
-      "دعم التنفس + Antivenom + Prazosin وتهدئة لطيفة",
       "Atropine عالي الجرعة",
-      "إخراجه للمنزل",
-      "شق اللدغة"
+      "دعم التنفس + Antivenom + Prazosin وتهدئة لطيفة",
+      "شق اللدغة",
+      "إخراجه للمنزل"
     ],
-    "correct": 0,
-    "explanation": "الدعم التنفسي والمصل وPrazosin تخفض الوفيات بشدة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "الدعم التنفسي والمصل وPrazosin تخفض الوفيات بشدة."
   },
   {
     "id": "exam_mcq_222",
@@ -3082,13 +3082,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "السموم والترياق",
     "question": "(تسمم الأيزونيازيد (INH) والاختلاج العنيد): ما الترياق الذي يوقف الاختلاجات فوراً في هذه المرحلة المبكرة؟",
     "options": [
-      "Pyridoxine (فيتامين B6) وريدياً غرام مقابل غرام (أو 5g تجريبياً)",
-      "Phenytoin فقط",
       "Naloxone",
+      "Phenytoin فقط",
+      "Pyridoxine (فيتامين B6) وريدياً غرام مقابل غرام (أو 5g تجريبياً)",
       "Flumazenil"
     ],
-    "correct": 0,
-    "explanation": "فيتامين B6 يوقف اختلاجات INH فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "فيتامين B6 يوقف اختلاجات INH فوراً."
   },
   {
     "id": "exam_mcq_223",
@@ -3097,13 +3097,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "السموم والترياق",
     "question": "(موانع الفحم النشط (Activated Charcoal)): متى يُمنع الفحم النشط في هذه المرحلة المبكرة؟",
     "options": [
-      "نقص الوعي دون تنبيب، الكاويات/الهيدروكربونات، أو المعادن/الكحول",
       "الوعي الكامل",
-      "خلال أول ساعة لأدوية",
-      "لا موانع"
+      "نقص الوعي دون تنبيب، الكاويات/الهيدروكربونات، أو المعادن/الكحول",
+      "لا موانع",
+      "خلال أول ساعة لأدوية"
     ],
-    "correct": 0,
-    "explanation": "رشف الفحم النشط للرئة قاتل. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "رشف الفحم النشط للرئة قاتل."
   },
   {
     "id": "exam_mcq_224",
@@ -3112,13 +3112,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "السموم والترياق",
     "question": "(تسمم سم الفئران (Superwarfarin)): ما خصوصية علاجه في هذه المرحلة المبكرة؟",
     "options": [
-      "PCC للنزف المهدد + Vitamin K لعدة أسابيع بمتابعة INR",
-      "جرعة واحدة فيتامين K",
+      "Naloxone",
       "Protamine",
-      "Naloxone"
+      "جرعة واحدة فيتامين K",
+      "PCC للنزف المهدد + Vitamin K لعدة أسابيع بمتابعة INR"
     ],
-    "correct": 0,
-    "explanation": "عمره النصف الطويل يستوجب فيتامين K مطولاً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "عمره النصف الطويل يستوجب فيتامين K مطولاً."
   },
   {
     "id": "exam_mcq_225",
@@ -3127,13 +3127,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأورام والتلطيفية",
     "question": "(العناية بقسطرة Port-a-Cath): ما نوع الإبرة الإلزامي في هذه المرحلة المبكرة؟",
     "options": [
+      "كانيولا محيطية",
       "إبرة Huber غير قاطعة (Non-coring)",
       "إبرة عادية 18G",
-      "كانيولا محيطية",
       "لا تعقيم"
     ],
-    "correct": 0,
-    "explanation": "الإبرة العادية تتلف غشاء السيليكون. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "الإبرة العادية تتلف غشاء السيليكون."
   },
   {
     "id": "exam_mcq_226",
@@ -3142,13 +3142,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأورام والتلطيفية",
     "question": "(فرط كالسيوم الأورام المقاوم): ما الدواءان المثبطان لارتشاف العظم في هذه المرحلة المبكرة؟",
     "options": [
-      "Zoledronic Acid أو Denosumab (مفضل في CKD الشديد)",
+      "ثيازيد",
       "فيتامين D عالي",
-      "كالسيوم وريدي",
-      "ثيازيد"
+      "Zoledronic Acid أو Denosumab (مفضل في CKD الشديد)",
+      "كالسيوم وريدي"
     ],
-    "correct": 0,
-    "explanation": "يثبطان Osteoclasts بفعالية مستدامة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "يثبطان Osteoclasts بفعالية مستدامة."
   },
   {
     "id": "exam_mcq_227",
@@ -3157,13 +3157,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأورام والتلطيفية",
     "question": "(حفظ الخصوبة قبل الكيماوي): ما النصيحة القياسية قبل الجرعة الأولى في هذه المرحلة المبكرة؟",
     "options": [
-      "مناقشة حفظ الخصوبة (تجميد النطاف/البويضات) قبل بدء الكيماوي",
       "تأجيله لما بعد الكيماوي",
       "الكيماوي لا يؤثر",
+      "مناقشة حفظ الخصوبة (تجميد النطاف/البويضات) قبل بدء الكيماوي",
       "منع الزواج"
     ],
-    "correct": 0,
-    "explanation": "حفظ الخصوبة يتم قبل التعرض الأول. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "حفظ الخصوبة يتم قبل التعرض الأول."
   },
   {
     "id": "exam_mcq_228",
@@ -3174,11 +3174,11 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "options": [
       "إيكو قلب دوري لمراقبة LVEF وتعديل/إيقاف الدواء عند الهبوط",
       "عدم عمل إيكو",
-      "مضاعفة الجرعة",
-      "تجاهل ضيق النفس"
+      "تجاهل ضيق النفس",
+      "مضاعفة الجرعة"
     ],
     "correct": 0,
-    "explanation": "يكشف السمية القلبية مبكراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "يكشف السمية القلبية مبكراً."
   },
   {
     "id": "exam_mcq_229",
@@ -3187,13 +3187,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الصحة النفسية",
     "question": "(اضطراب ما بعد الصدمة (PTSD)): ما العلاج الأولي المثبت في هذه المرحلة المبكرة؟",
     "options": [
-      "CBT/EMDR + SSRI (+ Prazosin للكوابيس)",
-      "بنزوديازيبين وحده طويل الأمد",
       "تجاهله",
-      "مضاد ذهان للجميع"
+      "مضاد ذهان للجميع",
+      "CBT/EMDR + SSRI (+ Prazosin للكوابيس)",
+      "بنزوديازيبين وحده طويل الأمد"
     ],
-    "correct": 0,
-    "explanation": "CBT وSSRI وPrazosin هي الركائز المثبتة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "CBT وSSRI وPrazosin هي الركائز المثبتة."
   },
   {
     "id": "exam_mcq_230",
@@ -3202,13 +3202,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الصحة النفسية",
     "question": "(فقدان الشهية العصبي الشديد (BMI 13.8)): ما الأولوية الطبية الفورية في هذه المرحلة المبكرة؟",
     "options": [
-      "التنويم الطبي العاجل لمراقبة القلب وتغذية تدريجية بطيئة لمنع Refeeding",
-      "4000 سعرة باليوم الأول",
       "عيادة فقط",
+      "4000 سعرة باليوم الأول",
+      "التنويم الطبي العاجل لمراقبة القلب وتغذية تدريجية بطيئة لمنع Refeeding",
       "مدرات بول"
     ],
-    "correct": 0,
-    "explanation": "أعلى وفيات بين الاضطرابات النفسية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 2,
+    "explanation": "أعلى وفيات بين الاضطرابات النفسية."
   },
   {
     "id": "exam_mcq_231",
@@ -3219,11 +3219,11 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "options": [
       "العلاج بالتعرض ومنع الاستجابة (ERP-CBT) + SSRI",
       "مضاد حيوي",
-      "بنزوديازيبين فقط",
-      "تشجيعه على الغسل"
+      "تشجيعه على الغسل",
+      "بنزوديازيبين فقط"
     ],
     "correct": 0,
-    "explanation": "ERP + SSRI هما المعيار الذهبي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "ERP + SSRI هما المعيار الذهبي."
   },
   {
     "id": "exam_mcq_232",
@@ -3232,13 +3232,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الصحة النفسية",
     "question": "(التعذر الحركي (Akathisia)): ما العلاج الصحيح في هذه المرحلة المبكرة؟",
     "options": [
-      "خفض/تغيير مضاد الذهان + Propranolol أو Benzodiazepine",
       "رفع مضاد الذهان",
-      "تقييده",
-      "لا علاج"
+      "خفض/تغيير مضاد الذهان + Propranolol أو Benzodiazepine",
+      "لا علاج",
+      "تقييده"
     ],
-    "correct": 0,
-    "explanation": "رفع مضاد الذهان يفاقم Akathisia بشدة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "رفع مضاد الذهان يفاقم Akathisia بشدة."
   },
   {
     "id": "exam_mcq_233",
@@ -3247,13 +3247,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأنف والأذن والعيون",
     "question": "(الورم الدموي بصيوان الأذن): ما الإجراء الوقائي في هذه المرحلة المبكرة؟",
     "options": [
-      "البزل المعقم + ضمادة ضاغطة محكمة (Bolster)",
       "تركه دون تصريف",
+      "البزل المعقم + ضمادة ضاغطة محكمة (Bolster)",
       "كمادات ساخنة",
       "بتر الصيوان"
     ],
-    "correct": 0,
-    "explanation": "يمنع تشوه الأذن القرنبيطية. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "يمنع تشوه الأذن القرنبيطية."
   },
   {
     "id": "exam_mcq_234",
@@ -3262,13 +3262,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأنف والأذن والعيون",
     "question": "(التهاب الأذن الخارجية الخبيث): ما العلاج الفوري في هذه المرحلة المبكرة؟",
     "options": [
+      "ماء عادي",
       "مضاد وريدي مضاد للزوائف (Ciprofloxacin/Cefepime) + ضبط السكر وتصوير",
       "قطرة بسيطة بالمنزل",
-      "ماء عادي",
       "مسكن فقط"
     ],
-    "correct": 0,
-    "explanation": "عدوى عظمية قاتلة في قاعدة الجمجمة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "عدوى عظمية قاتلة في قاعدة الجمجمة."
   },
   {
     "id": "exam_mcq_235",
@@ -3277,13 +3277,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأنف والأذن والعيون",
     "question": "(الدوار الوضعي الحميد (BPPV)): ما العلاج الشافي الفوري في هذه المرحلة المبكرة؟",
     "options": [
+      "استلقاء دائم",
       "مناورة إيبلي (Epley Maneuver)",
-      "مضاد حيوي",
       "جراحة دماغ",
-      "استلقاء دائم"
+      "مضاد حيوي"
     ],
-    "correct": 0,
-    "explanation": "مناورة Epley تشفي > 80% فوراً. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "مناورة Epley تشفي > 80% فوراً."
   },
   {
     "id": "exam_mcq_236",
@@ -3292,13 +3292,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "الأنف والأذن والعيون",
     "question": "(التهاب الخشاء الحاد (Mastoiditis)): ما التدبير العاجل في هذه المرحلة المبكرة؟",
     "options": [
+      "انتظار أسبوع",
       "تنويم + مضادات وريدية واسعة + CT واستشارة ENT",
       "قطرة بالمنزل",
-      "انتظار أسبوع",
       "خافض فقط"
     ],
-    "correct": 0,
-    "explanation": "يمنع امتداد العدوى للدماغ. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 1,
+    "explanation": "يمنع امتداد العدوى للدماغ."
   },
   {
     "id": "exam_mcq_237",
@@ -3307,13 +3307,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المسالك البولية",
     "question": "(سلس البول الإجهادي لدى النساء): ما الخط العلاجي الأول في هذه المرحلة المبكرة؟",
     "options": [
-      "تمارين قاع الحوض (Kegel) وإنقاص الوزن",
+      "منع السوائل",
       "مضادات الكولين أولاً",
       "فولي دائمة",
-      "منع السوائل"
+      "تمارين قاع الحوض (Kegel) وإنقاص الوزن"
     ],
-    "correct": 0,
-    "explanation": "تمارين كيجل هي الخط الأول للسلس الإجهادي. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "تمارين كيجل هي الخط الأول للسلس الإجهادي."
   },
   {
     "id": "exam_mcq_238",
@@ -3322,13 +3322,13 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "specialty": "المسالك البولية",
     "question": "(الارتجاع المثاني الحالبي (VUR)): ما الفحص التشخيصي الذهبي في هذه المرحلة المبكرة؟",
     "options": [
-      "تصوير المثانة والإحليل أثناء التبول (VCUG)",
+      "تحليل براز",
       "أشعة صدر",
       "ECG",
-      "تحليل براز"
+      "تصوير المثانة والإحليل أثناء التبول (VCUG)"
     ],
-    "correct": 0,
-    "explanation": "VCUG يحدد درجة الارتجاع بدقة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "correct": 3,
+    "explanation": "VCUG يحدد درجة الارتجاع بدقة."
   },
   {
     "id": "exam_mcq_239",
@@ -3343,7 +3343,7 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
       "إغلاق القسطرة"
     ],
     "correct": 0,
-    "explanation": "يمنع الصدمة واضطرابات الشوارد القاتلة. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "يمنع الصدمة واضطرابات الشوارد القاتلة."
   },
   {
     "id": "exam_mcq_240",
@@ -3353,11 +3353,11 @@ const List<Map<String, dynamic>> kClinicalCasesEncyclopediaFinalExam = [
     "question": "(الوقاية من حصيات أوكزالات الكالسيوم): ما أهم نصيحة غذائية في هذه المرحلة المبكرة؟",
     "options": [
       "سوائل كافية (> 2.5 لتر بول/يوم)، تقليل الملح، وتناول كمية طبيعية من الكالسيوم الغذائي",
-      "منع الكالسيوم تماماً",
       "تقليل الماء",
+      "منع الكالسيوم تماماً",
       "زيادة الملح"
     ],
     "correct": 0,
-    "explanation": "منع الكالسيوم يزيد امتصاص الأوكزالات والحصيات. (المرحلة المبكرة الحادة): التدخل المبكر يوقف التدهور ويمنع المضاعفات الدائمة."
+    "explanation": "منع الكالسيوم يزيد امتصاص الأوكزالات والحصيات."
   }
 ];
