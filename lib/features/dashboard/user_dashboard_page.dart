@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
 import '../../core/app_updater.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -772,6 +773,7 @@ class _UserDashboardState extends State<UserDashboard> {
           ],
         ),
         actions: [
+          const AcademyLanguageToggleButton(),
           const CurrencySelectorAction(darkBackground: true),
           IconButton(
             tooltip: 'مركز الإشعارات',
