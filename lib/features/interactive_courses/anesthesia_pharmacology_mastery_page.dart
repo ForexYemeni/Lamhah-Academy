@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../core/app_core.dart';
 import 'interactive_exam_widget.dart';
+import 'anesthesia_100_scenarios_data.dart';
 
 class AnesthesiaPharmacologyMasteryPage extends StatefulWidget {
   final Map<String, dynamic> course;
@@ -241,26 +242,82 @@ class _AnesthesiaPharmacologyMasteryPageState
     super.dispose();
   }
 
+  String _selectedScenarioCat = 'الكل';
+  final Set<int> _solvedScenarioIds = {};
+
+  List<Map<String, dynamic>> get _filteredScenarios =>
+      _selectedScenarioCat == 'الكل'
+          ? kAnesthesia100Scenarios
+          : kAnesthesia100Scenarios
+              .where((s) => s['category'] == _selectedScenarioCat)
+              .toList();
+
+  String _wrongDrugClinicalEffect(String drugName) {
+    switch (drugName) {
+      case 'Propofol':
+        return 'إعطاء Propofol هنا يسبب توسعاً وعائياً شريانياً ووريدياً حاداً وتثبيطاً مباشراً لانقباض عضلة القلب والتنفس، مما يعمّق هبوط الضغط ونقص تروية الدماغ والتاجيات!';
+      case 'Etomidate':
+        return 'إعطاء Etomidate لا يعالج الخلل الفسيولوجي الحاد القائم هنا (ولا يرفع الضغط أو يعكس التسمم/التشنج) كما قد يثبط قشرة الكظر دون حل المشكلة الأساسية.';
+      case 'Ketamine':
+        return 'إعطاء Ketamine يطلق الكاتيكولامينات ويرفع معدل النبض واستهلاك الأكسجين القلبي والضغط داخل القحف، مما قد يفاقم نقص التروية القلبية أو الضغط الدماغي هنا!';
+      case 'Sevoflurane':
+        return 'إعطاء Sevoflurane يوسّع الأوعية الدموية ويخفض الضغط، كما أنه محفّز قاتل لفرط الحرارة الخبيث (MH) ويرخي عضلة الرحم بجرعات عالية!';
+      case 'Rocuronium':
+        return 'إعطاء Rocuronium يُشلّ عضلات التنفس دون معالجة السبب الفسيولوجي، مما يعرض المريض لتوقف التنفس ونقص الأكسجة الحاد!';
+      case 'Succinylcholine':
+        return 'إعطاء Succinylcholine قد يسبب ارتفاعاً قاتلاً في البوتاسيوم (في الحروق/الشلل/الفشل الكلوي) أو يحفّز فرط الحرارة الخبيث (MH) وبطء القلب الشديد!';
+      case 'Sugammadex':
+        return 'Sugammadex يغلّف فقط المرخيات الستيرويدية (Rocuronium/Vecuronium) ولا يملك أي تأثير على الأفيونات أو الضغط أو التشنج أو السمية!';
+      case 'Fentanyl':
+        return 'إعطاء Fentanyl هنا يعمّق التثبيط التنفسي ويرفع EtCO2 ويبطئ النبض أو يخفض الضغط دون معالجة السبب الرئيسي للحالة!';
+      case 'Naloxone':
+        return 'Naloxone يعكس مستقبلات الأفيونات فقط؛ إعطاؤه لغير التسمم الأفيوني لا يحل المشكلة وقد يسبب ألماً ساحقاً وقفزة ضغط وتسرع قلب ووذمة رئوية!';
+      case 'Bupivacaine':
+        return 'إعطاء Bupivacaine هنا يغلق قنوات الصوديوم القلبية بقوة («Fast-in, Slow-out») مما يفاقم هبوط الضغط واضطرابات النظم البطينية القاتلة!';
+      case 'Phenylephrine':
+        return 'Phenylephrine ناهض Alpha-1 نقي يسبب تبطؤ قلب انعكاسياً شديداً (Reflex Bradycardia) عبر العصب المبهم ويخفض النتاج القلبي في حالات بطء القلب أو الصدمة القلبية!';
+      case 'Ephedrine':
+        return 'إعطاء Ephedrine يرفع معدل النبض واستهلاك الأكسجين القلبي (Beta-1) وقد يفاقم تسرع القلب أو نقص التروية التاجية أو الحماض الجنيني!';
+      case 'Norepinephrine':
+        return 'Norepinephrine يسبب تضيقاً وعائياً شديداً وارتفاعاً حاداً في العبء البعدي (Afterload) دون معالجة السبب الحقيقي للحالة الحالية!';
+      case 'Epinephrine':
+        return 'إعطاء Epinephrine دون استطباب طارئ يطلق عاصفة أدرينرجية (تسرع قلب عنيف، ارتفاع ضغط حاد، واضطرابات نظم بطينية)!';
+      case 'Atropine':
+        return 'إعطاء Atropine يرفع النبض بشدة ويزيد استهلاك الأكسجين القلبي ويجفف الإفرازات دون معالجة الخلل الأساسي في هذا السيناريو!';
+      case 'Dantrolene':
+        return 'Dantrolene يعمل حصراً على قنوات الكالسيوم العضلية RyR1 لفرط الحرارة الخبيث (MH) ويسبب ضعفاً عضلياً دون أن يعالج هذه الحالة!';
+      case 'Lipid Emulsion 20%':
+        return 'Lipid Emulsion 20% ترياق نوعي للسمية الجهازية للمخدرات الموضعية (LAST) ولا يعالج هذا الاضطراب الفسيولوجي!';
+      default:
+        return 'هذا الدواء غير مناسب للخلل الفسيولوجي الحالي وقد يفاقم تدهور العلامات الحيوية للمريض!';
+    }
+  }
+
   void _applyScenario(int idx) {
-    final s = _scenarios[idx];
+    final list = _filteredScenarios;
+    final safeIdx = idx.clamp(0, list.length - 1);
+    final s = list[safeIdx];
     setState(() {
-      _selectedScenario = idx;
-      _hr = s.hr;
-      _sbp = s.sbp;
-      _dbp = s.dbp;
-      _spo2 = s.spo2;
-      _rr = s.rr;
-      _etco2 = s.etco2;
-      _temp = s.temp;
-      _simFeedback = 'السيناريو النشط: ${s.desc} — اختر الدواء الأنسب من اللوحة.';
+      _selectedScenario = safeIdx;
+      _hr = s['hr'] as int;
+      _sbp = s['sbp'] as int;
+      _dbp = s['dbp'] as int;
+      _spo2 = s['spo2'] as int;
+      _rr = s['rr'] as int;
+      _etco2 = s['etco2'] as int;
+      _temp = (s['temp'] as num).toDouble();
+      _simFeedback = '📋 الحالة #${s['id']} (${s['category']}): ${s['desc']} — راقب شاشة المونيتور واختر الدواء الأنسب من عربة التخدير.';
       _simFeedbackColor = _gold;
     });
   }
 
   void _administerDrug(dynamic d) {
-    final s = _scenarios[_selectedScenario];
-    final isBest = s.bestDrugs.contains(d.name);
-    final isAvoid = s.avoidDrugs.contains(d.name);
+    final list = _filteredScenarios;
+    final s = list[_selectedScenario.clamp(0, list.length - 1)];
+    final bestDrugs = (s['bestDrugs'] as List).cast<String>();
+    final avoidDrugs = (s['avoidDrugs'] as List).cast<String>();
+    final isBest = bestDrugs.contains(d.name);
+    final isAvoid = avoidDrugs.contains(d.name);
 
     setState(() {
       _hr = (_hr + (d.dHr as int)).clamp(30, 180);
@@ -271,16 +328,22 @@ class _AnesthesiaPharmacologyMasteryPageState
       _temp = (_temp + (d.dTemp as double)).clamp(35.0, 41.5);
 
       if (isBest) {
+        _solvedScenarioIds.add(s['id'] as int);
         _simFeedback =
-            '✓ اختيار دوائي مثالي (${d.name} — ${d.mech}): تحسنت العلامات الحيوية وفق النموذج الفسيولوجي التعليمي لهذا السيناريو.';
+            '✅ قرار تخديري مثالي (${d.name} — ${d.mech})!\n'
+            '🧬 التفسير العلمي المعتمد 100%:\n${s['correctReason']}';
         _simFeedbackColor = const Color(0xFF10B981);
       } else if (isAvoid) {
         _simFeedback =
-            '✕ تحذير: ${d.name} غير مناسب أو ممنوع في هذا السيناريو (${d.mech}) وقد يفاقم حالة المريض! الخيار الأفضل: ${s.bestDrugs.join(" أو ")}.';
+            '⛔ تحذير خطير — ماذا حدث للمريض عند إعطاء ${d.name}؟\n'
+            '${_wrongDrugClinicalEffect(d.name as String)}\n'
+            '🔄 راقب تدهور شاشة المونيتور وأعد التفكير لاختيار الدواء الصحيح (يمكنك إعادة ضبط العلامات والمحاولة مجدداً).';
         _simFeedbackColor = const Color(0xFFEF4444);
       } else {
         _simFeedback =
-            '⚠ ${d.name} (${d.mech}) ليس الخيار الأول لهذا السيناريو. راجع العلامات الحيوية — الأنسب: ${s.bestDrugs.join(" أو ")}.';
+            '⚠️ دواء غير مناسب للحالة (${d.name}) — التأثير السريري على المريض:\n'
+            '${_wrongDrugClinicalEffect(d.name as String)}\n'
+            '🔄 لم تتحسن المشكلة الأساسية؛ راجع العلامات الحيوية والسيناريو وحاول اختيار الدواء الأنسب!';
         _simFeedbackColor = const Color(0xFFF59E0B);
       }
     });
@@ -616,42 +679,166 @@ class _AnesthesiaPharmacologyMasteryPageState
           ),
         ),
         const SizedBox(height: 12),
-        // Scenario Picker
-        const Text(
-          'اختر سيناريو غرفة العمليات (10 حالات حرجة):',
-          style: TextStyle(fontWeight: FontWeight.w900, color: _navyDark, fontSize: 13.5),
-        ),
-        const SizedBox(height: 8),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
-            children: List.generate(_scenarios.length, (i) {
-              final sel = _selectedScenario == i;
-              return Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(16),
-                  onTap: () => _applyScenario(i),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: sel ? _navyDark : Colors.white,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: sel ? _gold : Colors.black12),
-                    ),
-                    child: Text(
-                      _scenarios[i].title,
-                      style: TextStyle(
-                        color: sel ? _goldLight : _navyDark,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 11.5,
+        // Scenario Picker (100 Real OR Cases + Specialty Filters + Prev/Next Navigator)
+        Builder(
+          builder: (context) {
+            const scCats = [
+              'الكل',
+              'تحريض وريدي',
+              'ضغط ونبض',
+              'مجرى هواء ورئة',
+              'مرخيات وعكسها',
+              'طوارئ قاتلة',
+              'تخدير توليد',
+              'تخدير قلب وأعصاب',
+              'تخدير أطفال ومسنين',
+              'تخدير موضعي وألم',
+              'إفاقة ومضاعفات',
+            ];
+            final list = _filteredScenarios;
+            final safeIdx = _selectedScenario.clamp(0, list.length - 1);
+            final current = list[safeIdx];
+            final isSolved = _solvedScenarioIds.contains(current['id'] as int);
+            return Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: _gold.withValues(alpha: 0.7), width: 1.4),
+                boxShadow: [
+                  BoxShadow(
+                    color: _navyDark.withValues(alpha: 0.06),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          '🏥 سيناريوهات غرفة العمليات الحقيقية (100 حالة)',
+                          style: TextStyle(fontWeight: FontWeight.w900, color: _navyDark, fontSize: 13.5),
+                        ),
                       ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: _navyDark,
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: _gold),
+                        ),
+                        child: Text(
+                          '🏆 ${_solvedScenarioIds.length} / ${kAnesthesia100Scenarios.length}',
+                          style: const TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 11.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: scCats.map((cat) {
+                        final active = _selectedScenarioCat == cat;
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 6),
+                          child: ChoiceChip(
+                            label: Text(
+                              cat,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: active ? _goldLight : _navyDark,
+                              ),
+                            ),
+                            selected: active,
+                            selectedColor: _navyDark,
+                            backgroundColor: const Color(0xFFF1F5F9),
+                            onSelected: (_) {
+                              setState(() {
+                                _selectedScenarioCat = cat;
+                                _selectedScenario = 0;
+                              });
+                              _applyScenario(0);
+                            },
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ),
-                ),
-              );
-            }),
-          ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isSolved ? const Color(0xFF10B981) : const Color(0xFFCBD5E1),
+                      ),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                '#${current['id']} • ${current['title']}',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13,
+                                  color: _navyDark,
+                                ),
+                              ),
+                            ),
+                            if (isSolved)
+                              const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 18),
+                          ],
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          current['desc'] as String,
+                          style: const TextStyle(fontSize: 12, color: Colors.black87, height: 1.45),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: safeIdx > 0 ? () => _applyScenario(safeIdx - 1) : null,
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 13),
+                        label: const Text('السابقة'),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: TextButton.icon(
+                          onPressed: () => _applyScenario(safeIdx),
+                          icon: const Icon(Icons.refresh_rounded, size: 16, color: _navyDark),
+                          label: Text(
+                            'الحالة ${safeIdx + 1} / ${list.length} (إعادة ضبط)',
+                            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 11.5, color: _navyDark),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(backgroundColor: _navyDark),
+                        onPressed: safeIdx < list.length - 1 ? () => _applyScenario(safeIdx + 1) : null,
+                        icon: const Icon(Icons.arrow_forward_ios_rounded, size: 13),
+                        label: const Text('التالية'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          },
         ),
         const SizedBox(height: 12),
         // Drug class filter
