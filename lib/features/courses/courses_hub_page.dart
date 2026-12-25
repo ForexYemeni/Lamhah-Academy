@@ -140,6 +140,27 @@ class _CoursesHubPageState extends State<CoursesHubPage>
       final ic = List<Map<String, dynamic>>.from(results[2] as List);
       final enr = results[3] as List;
 
+      // Ensure the free built-in Clinical Cases Encyclopedia course is always available
+      final hasEncyclopedia = ic.any(
+        (c) => (c['built_in_key'] ?? '').toString() == 'clinical_cases_encyclopedia',
+      );
+      if (!hasEncyclopedia) {
+        ic.insert(0, {
+          'id': 'built_in_clinical_cases_encyclopedia',
+          'built_in_key': 'clinical_cases_encyclopedia',
+          'title': 'موسوعة الحالات السريرية | Clinical Cases Encyclopedia',
+          'subtitle':
+              'دورة تفاعلية مجانية شاملة: 8 تخصصات طبية (+1,280 حالة سريرية حقيقية دون تكرار) + اختبار نهائي من 100 سؤال (صح/خطأ ومتعدد)',
+          'is_published': true,
+          'is_paid': false,
+          'price_usd': 0,
+          'categories': {'name': 'التمريض والعلوم السريرية'},
+          'modules_json': List.generate(8, (i) => {'id': i}),
+          'cases_json': List.generate(1280, (i) => {'id': i}),
+          'exam_json': List.generate(100, (i) => {'id': i}),
+        });
+      }
+
       final enrollMap = <String, String>{};
       for (final e in enr) {
         enrollMap[e['course_id'].toString()] = (e['status'] ?? '').toString();

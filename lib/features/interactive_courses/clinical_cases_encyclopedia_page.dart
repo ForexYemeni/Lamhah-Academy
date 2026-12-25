@@ -1,0 +1,1011 @@
+import 'package:flutter/material.dart';
+import 'clinical_cases_encyclopedia_data_1.dart';
+import 'clinical_cases_encyclopedia_data_2.dart';
+import 'clinical_cases_encyclopedia_exam_data.dart';
+
+class ClinicalCasesEncyclopediaPage extends StatefulWidget {
+  final Map<String, dynamic> course;
+  const ClinicalCasesEncyclopediaPage({super.key, required this.course});
+
+  @override
+  State<ClinicalCasesEncyclopediaPage> createState() =>
+      _ClinicalCasesEncyclopediaPageState();
+}
+
+class _ClinicalCasesEncyclopediaPageState
+    extends State<ClinicalCasesEncyclopediaPage>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabCtrl;
+
+  static const _navy = Color(0xFF0A1628);
+  static const _teal = Color(0xFF0D9488);
+  static const _gold = Color(0xFFD97706);
+
+  static const List<Map<String, dynamic>> _specialties = [
+    {'key': 'icu_nursing', 'label': 'تمريض العناية', 'icon': Icons.monitor_heart_rounded, 'color': Color(0xFF0D9488)},
+    {'key': 'ward_nursing', 'label': 'تمريض الرقود', 'icon': Icons.local_hospital_rounded, 'color': Color(0xFF0284C7)},
+    {'key': 'er_nursing', 'label': 'تمريض الطوارئ', 'icon': Icons.emergency_rounded, 'color': Color(0xFFDC2626)},
+    {'key': 'midwifery', 'label': 'قبالة', 'icon': Icons.pregnant_woman_rounded, 'color': Color(0xFFDB2777)},
+    {'key': 'nicu_nursery', 'label': 'حضانة', 'icon': Icons.child_care_rounded, 'color': Color(0xFF7C3AED)},
+    {'key': 'anesthesia', 'label': 'تخدير', 'icon': Icons.air_rounded, 'color': Color(0xFF0891B2)},
+    {'key': 'medications', 'label': 'الأدوية', 'icon': Icons.medication_rounded, 'color': Color(0xFFD97706)},
+    {'key': 'surgery', 'label': 'الجراحة', 'icon': Icons.medical_services_rounded, 'color': Color(0xFF059669)},
+  ];
+
+  // Case interaction states
+  final Set<String> _revealedLabs = {};
+  final Map<String, int> _selectedCaseOption = {};
+  final Set<String> _solvedCases = {};
+  final Map<String, int> _pageBySpec = {};
+  final Map<String, String> _filterBySpec = {}; // all | unsolved | solved
+  final Map<String, String> _searchBySpec = {};
+
+  // Final exam states
+  final Map<String, int> _examAnswers = {};
+  int _examPage = 0;
+  bool _examSubmitted = false;
+
+  static const int _casesPerPage = 12;
+  static const int _examPerPage = 10;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: _specialties.length + 1, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    super.dispose();
+  }
+
+  List<Map<String, dynamic>> _casesFor(String key) {
+    return kClinicalCasesEncyclopediaPart1[key] ??
+        kClinicalCasesEncyclopediaPart2[key] ??
+        const [];
+  }
+
+  int get _totalCasesCount {
+    int sum = 0;
+    for (final s in _specialties) {
+      sum += _casesFor(s['key'] as String).length;
+    }
+    return sum;
+  }
+
+  int get _examCorrectCount {
+    int c = 0;
+    for (final q in kClinicalCasesEncyclopediaFinalExam) {
+      final id = q['id'].toString();
+      if (_examAnswers[id] == q['correct']) c++;
+    }
+    return c;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF3F6FA),
+        appBar: AppBar(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          title: Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'موسوعة الحالات السريرية',
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                    ),
+                    Text(
+                      'دورة مجانية شاملة • +1,280 حالة سريرية حقيقية',
+                      style: TextStyle(fontSize: 11, color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0D9488), Color(0xFF0284C7)],
+                  ),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '🏆 ${_solvedCases.length} / $_totalCasesCount',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          bottom: TabBar(
+            controller: _tabCtrl,
+            isScrollable: true,
+            indicatorColor: const Color(0xFF2DD4BF),
+            indicatorWeight: 3,
+            labelColor: const Color(0xFF2DD4BF),
+            unselectedLabelColor: Colors.white70,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13),
+            tabs: [
+              for (final s in _specialties)
+                Tab(
+                  text: '${s['label']} (${_casesFor(s['key'] as String).length})',
+                ),
+              Tab(
+                text: 'الاختبار النهائي (${kClinicalCasesEncyclopediaFinalExam.length})',
+              ),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          controller: _tabCtrl,
+          children: [
+            for (final s in _specialties) _buildSpecialtyTab(s),
+            _buildFinalExamTab(),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSpecialtyTab(Map<String, dynamic> spec) {
+    final key = spec['key'] as String;
+    final label = spec['label'] as String;
+    final color = spec['color'] as Color;
+    final icon = spec['icon'] as IconData;
+    final allCases = _casesFor(key);
+
+    final filter = _filterBySpec[key] ?? 'all';
+    final query = (_searchBySpec[key] ?? '').trim().toLowerCase();
+
+    final filtered = allCases.where((c) {
+      final id = c['id'].toString();
+      if (filter == 'solved' && !_solvedCases.contains(id)) return false;
+      if (filter == 'unsolved' && _solvedCases.contains(id)) return false;
+      if (query.isNotEmpty) {
+        final hay =
+            '${c['title']} ${c['patient']} ${c['vitals']} ${c['question']}'
+                .toLowerCase();
+        if (!hay.contains(query)) return false;
+      }
+      return true;
+    }).toList();
+
+    final solvedInSpec =
+        allCases.where((c) => _solvedCases.contains(c['id'].toString())).length;
+    final totalPages =
+        filtered.isEmpty ? 1 : ((filtered.length - 1) ~/ _casesPerPage) + 1;
+    final curPage = (_pageBySpec[key] ?? 0).clamp(0, totalPages - 1);
+    final start = curPage * _casesPerPage;
+    final end = (start + _casesPerPage).clamp(0, filtered.length);
+    final pageItems =
+        filtered.isEmpty ? <Map<String, dynamic>>[] : filtered.sublist(start, end);
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 28),
+      children: [
+        // Luxury Specialty Header Banner
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [_navy, color.withValues(alpha: 0.88)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: [
+              BoxShadow(
+                color: color.withValues(alpha: 0.22),
+                blurRadius: 14,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, color: Colors.white, size: 24),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'قسم $label',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w900,
+                            fontSize: 17,
+                          ),
+                        ),
+                        Text(
+                          '${allCases.length} حالة سريرية حقيقية مضمونة دون تكرار',
+                          style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Text(
+                      '$solvedInSpec / ${allCases.length}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(8),
+                child: LinearProgressIndicator(
+                  value: allCases.isEmpty ? 0 : solvedInSpec / allCases.length,
+                  minHeight: 7,
+                  backgroundColor: Colors.white24,
+                  valueColor: const AlwaysStoppedAnimation(Color(0xFF2DD4BF)),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        // Search + Filter Bar
+        Row(
+          children: [
+            Expanded(
+              child: TextField(
+                onChanged: (v) => setState(() {
+                  _searchBySpec[key] = v;
+                  _pageBySpec[key] = 0;
+                }),
+                decoration: InputDecoration(
+                  hintText: 'ابحث في حالات $label...',
+                  hintStyle: const TextStyle(fontSize: 13),
+                  prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                  filled: true,
+                  fillColor: Colors.white,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade300),
+                  ),
+                  enabledBorder: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                    borderSide: BorderSide(color: Colors.grey.shade200),
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            PopupMenuButton<String>(
+              initialValue: filter,
+              onSelected: (v) => setState(() {
+                _filterBySpec[key] = v;
+                _pageBySpec[key] = 0;
+              }),
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'all', child: Text('جميع الحالات')),
+                PopupMenuItem(value: 'unsolved', child: Text('لم تُحل بعد')),
+                PopupMenuItem(value: 'solved', child: Text('المحلولة فقط')),
+              ],
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.grey.shade200),
+                ),
+                child: Row(
+                  children: [
+                    Icon(Icons.filter_list_rounded, size: 18, color: color),
+                    const SizedBox(width: 4),
+                    Text(
+                      filter == 'all'
+                          ? 'الكل'
+                          : filter == 'solved'
+                              ? 'المحلولة'
+                              : 'لم تُحل',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+
+        // Pagination Top Bar
+        _buildPaginationBar(
+          curPage: curPage,
+          totalPages: totalPages,
+          totalItems: filtered.length,
+          onPrev: curPage > 0
+              ? () => setState(() => _pageBySpec[key] = curPage - 1)
+              : null,
+          onNext: curPage < totalPages - 1
+              ? () => setState(() => _pageBySpec[key] = curPage + 1)
+              : null,
+        ),
+        const SizedBox(height: 12),
+
+        if (pageItems.isEmpty)
+          const Padding(
+            padding: EdgeInsets.all(32),
+            child: Center(
+              child: Text(
+                'لا توجد حالات مطابقة للبحث أو الفلتر الحالي.',
+                style: TextStyle(color: Colors.black54, fontWeight: FontWeight.w700),
+              ),
+            ),
+          )
+        else
+          for (final c in pageItems) _buildCaseCard(c, color),
+
+        const SizedBox(height: 8),
+        _buildPaginationBar(
+          curPage: curPage,
+          totalPages: totalPages,
+          totalItems: filtered.length,
+          onPrev: curPage > 0
+              ? () => setState(() => _pageBySpec[key] = curPage - 1)
+              : null,
+          onNext: curPage < totalPages - 1
+              ? () => setState(() => _pageBySpec[key] = curPage + 1)
+              : null,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCaseCard(Map<String, dynamic> c, Color accent) {
+    final id = c['id'].toString();
+    final numIdx = c['num'];
+    final level = (c['level'] ?? 'متوسط').toString();
+    final labsRevealed = _revealedLabs.contains(id);
+    final selected = _selectedCaseOption[id];
+    final correct = c['correct'] as int;
+    final isSolved = _solvedCases.contains(id);
+    final options = List<String>.from(c['options'] as List);
+
+    Color levelColor = const Color(0xFF0284C7);
+    if (level == 'حرج') levelColor = const Color(0xFFDC2626);
+    if (level == 'متقدم') levelColor = const Color(0xFFD97706);
+    if (level == 'مبتدئ') levelColor = const Color(0xFF059669);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isSolved
+              ? const Color(0xFF10B981).withValues(alpha: 0.55)
+              : accent.withValues(alpha: 0.28),
+          width: isSolved ? 1.6 : 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.04),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Header Row
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Text(
+                  'الحالة $numIdx: ${c['title']}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                    color: _navy,
+                    height: 1.35,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: levelColor.withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  level,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: levelColor,
+                  ),
+                ),
+              ),
+              if (isSolved) ...[
+                const SizedBox(width: 6),
+                const Icon(Icons.verified_rounded, color: Color(0xFF10B981), size: 20),
+              ],
+            ],
+          ),
+          const SizedBox(height: 8),
+
+          // Patient
+          Text(
+            'المريض: ${c['patient']}',
+            style: const TextStyle(fontSize: 13.5, color: Color(0xFF334155), height: 1.45),
+          ),
+          const SizedBox(height: 6),
+
+          // Vitals
+          Text(
+            'العلامات الحيوية: ${c['vitals']}',
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF991B1B),
+              height: 1.4,
+            ),
+          ),
+          const SizedBox(height: 10),
+
+          // Reveal Labs Button or Box
+          if (!labsRevealed)
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                onPressed: () => setState(() => _revealedLabs.add(id)),
+                icon: Icon(Icons.biotech_rounded, size: 18, color: accent),
+                label: const Text(
+                  'عرض الفحوصات السريرية',
+                  style: TextStyle(fontWeight: FontWeight.w800, color: _navy),
+                ),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 11),
+                  side: BorderSide(color: Colors.grey.shade300),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            )
+          else ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFCBD5E1)),
+              ),
+              child: Text(
+                'الفحوصات: ${c['labs']}',
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+            ),
+            const SizedBox(height: 12),
+
+            // Clinical Question
+            Text(
+              c['question'].toString(),
+              style: const TextStyle(
+                fontWeight: FontWeight.w900,
+                fontSize: 14,
+                color: _navy,
+                height: 1.4,
+              ),
+            ),
+            const SizedBox(height: 10),
+
+            // 4 Options
+            for (int i = 0; i < options.length; i++) ...[
+              InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () {
+                  setState(() {
+                    _selectedCaseOption[id] = i;
+                    if (i == correct) _solvedCases.add(id);
+                  });
+                },
+                child: Container(
+                  width: double.infinity,
+                  margin: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+                  decoration: BoxDecoration(
+                    color: selected == i
+                        ? (i == correct
+                            ? const Color(0xFFECFDF5)
+                            : const Color(0xFFFEF2F2))
+                        : Colors.white,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: selected == i
+                          ? (i == correct
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFEF4444))
+                          : Colors.grey.shade300,
+                      width: selected == i ? 1.6 : 1,
+                    ),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          options[i],
+                          style: TextStyle(
+                            fontSize: 13.5,
+                            fontWeight: selected == i ? FontWeight.w800 : FontWeight.w600,
+                            color: selected == i
+                                ? (i == correct
+                                    ? const Color(0xFF065F46)
+                                    : const Color(0xFF991B1B))
+                                : const Color(0xFF1E293B),
+                          ),
+                        ),
+                      ),
+                      if (selected == i)
+                        Icon(
+                          i == correct ? Icons.check_circle_rounded : Icons.cancel_rounded,
+                          color: i == correct
+                              ? const Color(0xFF10B981)
+                              : const Color(0xFFEF4444),
+                          size: 20,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+
+            // Feedback Box
+            if (selected != null)
+              Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(top: 4),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: selected == correct
+                      ? const Color(0xFFECFDF5)
+                      : const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: selected == correct
+                        ? const Color(0xFF10B981)
+                        : const Color(0xFFF59E0B),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      selected == correct
+                          ? '✅ قرار سريري صحيح — التعليل العلمي:'
+                          : '⚠️ خيار غير مناسب سريرياً — حاول مرة أخرى أو راجع المعطيات!',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 13,
+                        color: selected == correct
+                            ? const Color(0xFF065F46)
+                            : const Color(0xFF92400E),
+                      ),
+                    ),
+                    if (selected == correct) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        c['explanation'].toString(),
+                        style: const TextStyle(
+                          fontSize: 13,
+                          color: Color(0xFF064E3B),
+                          height: 1.5,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFinalExamTab() {
+    final questions = kClinicalCasesEncyclopediaFinalExam;
+    final totalPages = ((questions.length - 1) ~/ _examPerPage) + 1;
+    final curPage = _examPage.clamp(0, totalPages - 1);
+    final start = curPage * _examPerPage;
+    final end = (start + _examPerPage).clamp(0, questions.length);
+    final pageQs = questions.sublist(start, end);
+    final answered = _examAnswers.length;
+    final score = _examCorrectCount;
+    final passed = _examSubmitted && score >= 70;
+
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 30),
+      children: [
+        // Luxury Exam Banner
+        Container(
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [_navy, Color(0xFF1E3A8A)],
+              begin: Alignment.topRight,
+              end: Alignment.bottomLeft,
+            ),
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '🎓 الاختبار النهائي الشامل — 100 سؤال',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 17,
+                ),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'يغطي جميع التبويبات الثمانية (50 سؤال صح/خطأ + 50 اختيار من متعدد). درجة النجاح والشهادة: 70 / 100.',
+                style: TextStyle(color: Colors.white70, fontSize: 12.5, height: 1.45),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  _examPill('المُجاب: $answered / 100', Colors.white24),
+                  const SizedBox(width: 8),
+                  if (_examSubmitted)
+                    _examPill(
+                      'النتيجة: $score / 100 (${passed ? 'ناجح 🎉' : 'حاول مجدداً'})',
+                      passed ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+
+        if (passed)
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFFFBEB), Color(0xFFFEF3C7)],
+              ),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _gold, width: 1.8),
+            ),
+            child: Column(
+              children: [
+                const Icon(Icons.workspace_premium_rounded, color: _gold, size: 44),
+                const SizedBox(height: 8),
+                const Text(
+                  'مبارك! اجتزت الاختبار النهائي لموسوعة الحالات السريرية',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15,
+                    color: _navy,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'الدرجة النهائية: $score / 100 ($score%) — إتقان سريري شامل لجميع التخصصات الثمانية',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    color: Color(0xFF92400E),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+        _buildPaginationBar(
+          curPage: curPage,
+          totalPages: totalPages,
+          totalItems: questions.length,
+          onPrev: curPage > 0 ? () => setState(() => _examPage = curPage - 1) : null,
+          onNext: curPage < totalPages - 1
+              ? () => setState(() => _examPage = curPage + 1)
+              : null,
+        ),
+        const SizedBox(height: 12),
+
+        for (final q in pageQs) _buildExamQuestionCard(q),
+
+        const SizedBox(height: 10),
+        _buildPaginationBar(
+          curPage: curPage,
+          totalPages: totalPages,
+          totalItems: questions.length,
+          onPrev: curPage > 0 ? () => setState(() => _examPage = curPage - 1) : null,
+          onNext: curPage < totalPages - 1
+              ? () => setState(() => _examPage = curPage + 1)
+              : null,
+        ),
+        const SizedBox(height: 14),
+
+        Row(
+          children: [
+            Expanded(
+              child: ElevatedButton.icon(
+                onPressed: () => setState(() => _examSubmitted = true),
+                icon: const Icon(Icons.fact_check_rounded),
+                label: const Text(
+                  'تصحيح الاختبار وعرض النتيجة',
+                  style: TextStyle(fontWeight: FontWeight.w900),
+                ),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _teal,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+              ),
+            ),
+            if (_examSubmitted) ...[
+              const SizedBox(width: 10),
+              OutlinedButton(
+                onPressed: () => setState(() {
+                  _examAnswers.clear();
+                  _examSubmitted = false;
+                  _examPage = 0;
+                }),
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                ),
+                child: const Text('إعادة'),
+              ),
+            ],
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildExamQuestionCard(Map<String, dynamic> q) {
+    final id = q['id'].toString();
+    final numIdx = q['num'];
+    final isTf = q['type'] == 'tf';
+    final spec = q['specialty'].toString();
+    final selected = _examAnswers[id];
+    final correct = q['correct'] as int;
+    final options = List<String>.from(q['options'] as List);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: (isTf ? const Color(0xFF7C3AED) : const Color(0xFF0284C7))
+                      .withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  isTf ? 'صح / خطأ' : 'اختيار من متعدد',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: isTf ? const Color(0xFF7C3AED) : const Color(0xFF0284C7),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: _teal.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  spec,
+                  style: const TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: _teal,
+                  ),
+                ),
+              ),
+              const Spacer(),
+              Text(
+                'سؤال $numIdx / 100',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.black54,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            q['question'].toString(),
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+              color: _navy,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 10),
+          for (int i = 0; i < options.length; i++)
+            InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => setState(() => _examAnswers[id] = i),
+              child: Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: _examSubmitted
+                      ? (i == correct
+                          ? const Color(0xFFECFDF5)
+                          : (selected == i
+                              ? const Color(0xFFFEF2F2)
+                              : Colors.white))
+                      : (selected == i
+                          ? const Color(0xFFE0F2FE)
+                          : Colors.white),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: _examSubmitted
+                        ? (i == correct
+                            ? const Color(0xFF10B981)
+                            : (selected == i
+                                ? const Color(0xFFEF4444)
+                                : Colors.grey.shade300))
+                        : (selected == i
+                            ? const Color(0xFF0284C7)
+                            : Colors.grey.shade300),
+                  ),
+                ),
+                child: Text(
+                  options[i],
+                  style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ),
+          if (_examSubmitted)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.grey.shade300),
+              ),
+              child: Text(
+                'التعليل العلمي: ${q['explanation']}',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  color: Color(0xFF334155),
+                  height: 1.45,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _examPill(String text, Color bg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w800,
+          fontSize: 12,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPaginationBar({
+    required int curPage,
+    required int totalPages,
+    required int totalItems,
+    required VoidCallback? onPrev,
+    required VoidCallback? onNext,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.grey.shade200),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          TextButton.icon(
+            onPressed: onPrev,
+            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            label: const Text('السابقة', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+          Text(
+            'صفحة ${curPage + 1} / $totalPages ($totalItems)',
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12.5,
+              color: _navy,
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onNext,
+            icon: const Icon(Icons.chevron_left_rounded, size: 18),
+            label: const Text('التالية', style: TextStyle(fontWeight: FontWeight.w800)),
+          ),
+        ],
+      ),
+    );
+  }
+}
