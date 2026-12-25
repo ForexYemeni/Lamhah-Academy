@@ -269,8 +269,9 @@ class AcademyTranslationService {
   }
 }
 
-/// Compact luxury language switcher button (`عربي / EN`) that ONLY appears
-/// when the Admin has enabled `multilingualEnabled` in Admin settings.
+/// Ultra-compact luxury language pill (`EN` / `ع`) that NEVER squeezes the
+/// Academy logo on mobile screens, and ONLY appears when the Admin has enabled
+/// `multilingualEnabled` in Admin settings.
 class AcademyLanguageToggleButton extends StatelessWidget {
   final Color? foregroundColor;
   const AcademyLanguageToggleButton({super.key, this.foregroundColor});
@@ -286,19 +287,29 @@ class AcademyLanguageToggleButton extends StatelessWidget {
           valueListenable: svc.locale,
           builder: (context, loc, __) {
             final isEn = loc.languageCode == 'en';
-            return TextButton.icon(
-              onPressed: svc.toggleLocale,
-              icon: Icon(
-                Icons.translate_rounded,
-                size: 18,
-                color: foregroundColor ?? Colors.white,
-              ),
-              label: Text(
-                isEn ? 'عربي' : 'EN',
-                style: TextStyle(
-                  color: foregroundColor ?? Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 13,
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 3),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(8),
+                onTap: svc.toggleLocale,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: const Color(0xFFF3D58D).withValues(alpha: 0.7),
+                      width: 1,
+                    ),
+                  ),
+                  child: Text(
+                    isEn ? 'ع' : 'EN',
+                    style: TextStyle(
+                      color: foregroundColor ?? Colors.white,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11.5,
+                    ),
+                  ),
                 ),
               ),
             );
