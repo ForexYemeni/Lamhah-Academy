@@ -17,11 +17,15 @@ import 'clinical_toxicology_mastery_page.dart';
 import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_cases_encyclopedia_page.dart';
+import 'yemeni_street_pharmacy_page.dart';
 import 'interactive_courses_admin_page.dart';
 
 /// Central instant router for all interactive courses (0ms navigation delay).
 Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   final builtIn = (ic['built_in_key'] ?? '').toString();
+  if (builtIn == 'yemeni_street_pharmacy_simulator') {
+    return YemeniStreetPharmacyPage(course: ic);
+  }
   if (builtIn == 'clinical_cases_encyclopedia') {
     return ClinicalCasesEncyclopediaPage(course: ic);
   }
