@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/app_core.dart';
 import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
 import 'yemeni_street_pharmacy_data.dart';
@@ -29,27 +31,80 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
 
   // Live Shift HUD State
   int _caseIdx = 0;
-  int _step = 0; // 0 = Triage Question, 1 = Dispense Drug, 2 = Debrief
+  int _step = 0; // 0 = Triage, 1 = Dispense, 2 = Enter Price, 3 = Debrief
   int? _pickedTriage;
   int? _pickedDispense;
+  final TextEditingController _priceCtrl = TextEditingController();
+  String _priceFeedback = '';
   double _reputation = 4.6;
   int _safetyScore = 100;
   int _revenueYer = 0;
   int _patientsServed = 0;
 
-  // Drug Shelf Search
+  // Drug Shelf (1,032+ Yemeni Market Drugs from Supabase)
   String _drugQuery = '';
+  String _selectedCategory = 'الكل';
+  List<Map<String, dynamic>> _remoteDrugs = [];
+  int _totalDrugsCount = 1032;
+  bool _loadingDrugs = false;
+  Timer? _drugSearchDebounce;
+
+  static const List<String> _drugCategories = [
+    'الكل',
+    'مضادات حيوية',
+    'مسكنات وخافضات حرارة',
+    'قلب وضغط',
+    'أدوية السكري',
+    'الجهاز الهضمي',
+    'الجهاز التنفسي',
+    'الحساسية والزكام',
+    'الجلدية',
+    'فيتامينات ومكملات',
+    'سيولة الدم',
+    'دهون وكوليسترول',
+    'الغدد الصماء',
+    'المسالك البولية',
+    'العيون والأذن',
+    'الأعصاب والدوار',
+  ];
 
   @override
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
+    _fetchRemoteDrugs();
   }
 
   @override
   void dispose() {
+    _drugSearchDebounce?.cancel();
+    _priceCtrl.dispose();
     _tabs.dispose();
     super.dispose();
+  }
+
+  Future<void> _fetchRemoteDrugs() async {
+    setState(() => _loadingDrugs = true);
+    try {
+      var q = supabase.from('yemeni_pharmacy_drugs').select();
+      if (_selectedCategory != 'الكل') {
+        q = q.eq('category', _selectedCategory);
+      }
+      final term = _drugQuery.trim();
+      if (term.isNotEmpty) {
+        q = q.or(
+          'scientific_name.ilike.%$term%,yemeni_trade_names.ilike.%$term%,category.ilike.%$term%',
+        );
+      }
+      final rows = await q.order('id', ascending: true).limit(80);
+      if (!mounted) return;
+      setState(() {
+        _remoteDrugs = List<Map<String, dynamic>>.from(rows as List);
+        _loadingDrugs = false;
+      });
+    } catch (_) {
+      if (mounted) setState(() => _loadingDrugs = false);
+    }
   }
 
   void _playFeedback({required bool positive}) {
@@ -84,15 +139,39 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
     _playFeedback(positive: ok);
     setState(() {
       _pickedDispense = idx;
-      _patientsServed += 1;
-      if (ok) {
-        _revenueYer += c.revenueYer;
-        _reputation = (_reputation + 0.15).clamp(1.0, 5.0);
-      } else {
+      if (!ok) {
         _reputation = (_reputation - 0.4).clamp(1.0, 5.0);
         _safetyScore = (_safetyScore - 20).clamp(0, 100);
       }
-      _step = 2;
+      _priceCtrl.text = '${c.revenueYer}';
+      _step = 2; // Proceed to student pricing step
+    });
+  }
+
+  void _confirmPriceAndCollect(YemeniPharmacyCase c) {
+    final entered = int.tryParse(_priceCtrl.text.trim()) ?? 0;
+    if (entered <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى إدخال سعر صحيح بالريال اليمني')),
+      );
+      return;
+    }
+    final fairMax = (c.revenueYer * 1.35).round();
+    final isFair = entered <= fairMax;
+    _playFeedback(positive: isFair);
+    setState(() {
+      _patientsServed += 1;
+      _revenueYer += entered;
+      if (isFair) {
+        _reputation = (_reputation + 0.15).clamp(1.0, 5.0);
+        _priceFeedback =
+            '💬 رد المريض: «الله يبارك في رزقك يا دكتور، سعرك ($entered ر.ي) عادل وطيب!» (+0.15 للسمعة)';
+      } else {
+        _reputation = (_reputation - 0.25).clamp(1.0, 5.0);
+        _priceFeedback =
+            '💬 رد المريض: «غالي شوية يا دكتور! متوسط السعر في السوق حول ${c.revenueYer} ر.ي، بس بأخذه المرة هذي.» (-0.25 للسمعة)';
+      }
+      _step = 3;
     });
   }
 
@@ -103,6 +182,8 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
       _step = 0;
       _pickedTriage = null;
       _pickedDispense = null;
+      _priceCtrl.clear();
+      _priceFeedback = '';
     });
   }
 
@@ -413,7 +494,93 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
           }),
         ],
 
-        if (_step >= 2) ...[
+        if (_step == 2) ...[
+          const SizedBox(height: 6),
+          _buildStepHeader('الخطوة 3: تسعير الوصفة وتحصيل المبلغ (ر.ي)', true),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: _gold.withOpacity(0.65), width: 1.4),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'أدخل السعر الذي ستطلبه من المريض بالريال اليمني (متوسط السوق العادل: ~${c.revenueYer} ر.ي):',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                    color: _navyDeep,
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _priceCtrl,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          hintText: 'مثال: ${c.revenueYer}',
+                          suffixText: 'ر.ي',
+                          filled: true,
+                          fillColor: const Color(0xFFF8FAFC),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _emeraldDark,
+                        foregroundColor: _goldLight,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 16,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(color: _gold),
+                        ),
+                      ),
+                      onPressed: () => _confirmPriceAndCollect(c),
+                      child: const Text(
+                        'تحصيل السعر',
+                        style: TextStyle(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+
+        if (_step >= 3) ...[
+          if (_priceFeedback.isNotEmpty)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: const Color(0xFFFFFBF0),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: _gold),
+              ),
+              child: Text(
+                _priceFeedback,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  color: _navyDeep,
+                  fontSize: 13.5,
+                ),
+              ),
+            ),
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
@@ -546,22 +713,47 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
   }
 
   Widget _buildDrugShelfTab() {
-    final q = _drugQuery.trim().toLowerCase();
-    final filtered = yemeniDrugShelf.where((d) {
-      if (q.isEmpty) return true;
-      return d.scientificName.toLowerCase().contains(q) ||
-          d.yemeniTradeNames.toLowerCase().contains(q) ||
-          d.category.toLowerCase().contains(q);
-    }).toList();
-
     return Column(
       children: [
+        Container(
+          width: double.infinity,
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 6),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(colors: [_emeraldDark, _navyDeep]),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: _gold.withOpacity(0.7)),
+          ),
+          child: Row(
+            children: [
+              const Icon(Icons.medication_liquid_rounded, color: _goldLight),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'رف الأدوية اليمني الموسوعي • $_totalDrugsCount دواء متاح بالأسماء التجارية والأسعار',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
           child: TextField(
-            onChanged: (v) => setState(() => _drugQuery = v),
+            onChanged: (v) {
+              _drugQuery = v;
+              _drugSearchDebounce?.cancel();
+              _drugSearchDebounce = Timer(
+                const Duration(milliseconds: 280),
+                _fetchRemoteDrugs,
+              );
+            },
             decoration: InputDecoration(
-              hintText: 'ابحث بالاسم العلمي أو التجاري في السوق اليمني...',
+              hintText: 'ابحث في 1,032 دواء بالاسم العلمي أو التجاري في اليمن...',
               prefixIcon: const Icon(Icons.search_rounded, color: _emeraldDark),
               filled: true,
               fillColor: Colors.white,
@@ -572,71 +764,129 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
             ),
           ),
         ),
-        Expanded(
+        SizedBox(
+          height: 42,
           child: ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: filtered.length,
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            itemCount: _drugCategories.length,
             itemBuilder: (context, i) {
-              final d = filtered[i];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: _gold.withOpacity(0.4)),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      d.scientificName,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w900,
-                        color: _navyDeep,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '🏷️ الأسماء التجارية: ${d.yemeniTradeNames}',
-                      style: const TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w700,
-                        color: _emeraldDark,
-                      ),
-                    ),
-                    const Divider(height: 16),
-                    Text('💊 الجرعة: ${d.dosing}',
-                        style: const TextStyle(height: 1.5, fontSize: 13)),
-                    const SizedBox(height: 6),
-                    Text('🤰 الحمل: ${d.pregnancySafety}',
-                        style: const TextStyle(height: 1.5, fontSize: 13)),
-                    const SizedBox(height: 6),
-                    Text(
-                      '⚠️ تحذير: ${d.redFlags}',
-                      style: TextStyle(
-                        height: 1.5,
-                        fontSize: 13,
-                        color: Colors.red.shade800,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '💰 البديل الأوفر: ${d.localAlternative}',
-                      style: const TextStyle(
-                        height: 1.5,
-                        fontSize: 13,
-                        color: Colors.teal,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
+              final cat = _drugCategories[i];
+              final selected = cat == _selectedCategory;
+              return Padding(
+                padding: const EdgeInsets.only(left: 8),
+                child: ChoiceChip(
+                  label: Text(cat),
+                  selected: selected,
+                  selectedColor: _emeraldDark,
+                  labelStyle: TextStyle(
+                    color: selected ? _goldLight : _navyDeep,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                  ),
+                  onSelected: (_) {
+                    setState(() => _selectedCategory = cat);
+                    _fetchRemoteDrugs();
+                  },
                 ),
               );
             },
           ),
+        ),
+        Expanded(
+          child: _loadingDrugs && _remoteDrugs.isEmpty
+              ? const Center(
+                  child: CircularProgressIndicator(color: _emeraldDark),
+                )
+              : ListView.builder(
+                  padding: const EdgeInsets.all(16),
+                  itemCount: _remoteDrugs.length,
+                  itemBuilder: (context, i) {
+                    final d = _remoteDrugs[i];
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: _gold.withOpacity(0.4)),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  '${d['scientific_name']} (${d['dosage_form']})',
+                                  style: const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                    color: _navyDeep,
+                                  ),
+                                ),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFFFBF0),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _gold),
+                                ),
+                                child: Text(
+                                  '~${d['fair_price_yer']} ر.ي',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: _emeraldDark,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '🏷️ الأسماء التجارية: ${d['yemeni_trade_names']}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: _emeraldDark,
+                            ),
+                          ),
+                          const Divider(height: 14),
+                          Text('💊 الجرعة: ${d['dosing']}',
+                              style: const TextStyle(height: 1.5, fontSize: 13)),
+                          const SizedBox(height: 4),
+                          Text('🤰 الحمل: ${d['pregnancy_safety']}',
+                              style: const TextStyle(height: 1.5, fontSize: 13)),
+                          const SizedBox(height: 4),
+                          Text(
+                            '⚠️ تحذير: ${d['red_flags']}',
+                            style: TextStyle(
+                              height: 1.5,
+                              fontSize: 13,
+                              color: Colors.red.shade800,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '💰 البديل الأوفر: ${d['local_alternative']}',
+                            style: const TextStyle(
+                              height: 1.5,
+                              fontSize: 13,
+                              color: Colors.teal,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
         ),
       ],
     );
