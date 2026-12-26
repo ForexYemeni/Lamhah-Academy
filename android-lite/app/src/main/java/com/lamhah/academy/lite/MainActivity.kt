@@ -336,24 +336,7 @@ class MainActivity : Activity() {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-            // Feature #2: Pull-to-Refresh at top of page (disabled during fullscreen video)
-            setOnTouchListener { v, event ->
-                if (fullscreenView == null && scrollY == 0) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> pullStartY = event.y
-                        MotionEvent.ACTION_UP -> {
-                            val dy = event.y - pullStartY
-                            if (pullStartY in 1f..dp(180).toFloat() && dy > dp(130)) {
-                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                Toast.makeText(this@MainActivity, "جاري تحديث الصفحة…", Toast.LENGTH_SHORT).show()
-                                reload()
-                            }
-                            pullStartY = 0f
-                        }
-                    }
-                }
-                false
-            }
+            // Pull-to-Refresh intentionally disabled to prevent accidental WebView reloads while scrolling Flutter pages.
 
             addJavascriptInterface(object {
                 @JavascriptInterface
