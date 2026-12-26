@@ -45,7 +45,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   bool _handlingViolation = false;
   String? _activeAttemptId;
   String? _failureReason;
-  bool _loadingInit = true;
+  bool _loadingInit = false;
   bool _submitted = false;
   bool _examLocked = false;
   bool _passedPersisted = false;

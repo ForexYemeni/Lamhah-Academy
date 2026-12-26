@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/perf_cache.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'interactive_exam_widget.dart';
 import 'deferred_course_router.dart';
@@ -2017,7 +2018,16 @@ class _DynamicInteractiveCoursePageState
   Future<void> _fetchFullCourseDetails() async {
     final cid = (_courseData['id'] ?? '').toString();
     if (cid.isEmpty) return;
-    setState(() => _loadingDetails = true);
+    final uid = supabase.auth.currentUser?.id;
+    final cacheKey = 'ic_course_detail_v1_$cid';
+    final cached = LamhahPerfCache.instance.get<Map>(cacheKey, uid: uid);
+    if (cached != null && cached.isNotEmpty) {
+      _courseData = {..._courseData, ...Map<String, dynamic>.from(cached)};
+      _loadingDetails = false;
+      if (mounted) setState(() {});
+    } else {
+      setState(() => _loadingDetails = true);
+    }
     try {
       final row = await supabase
           .from('interactive_courses')
@@ -2025,8 +2035,10 @@ class _DynamicInteractiveCoursePageState
           .eq('id', cid)
           .maybeSingle();
       if (row != null && mounted) {
+        final fresh = Map<String, dynamic>.from(row);
+        LamhahPerfCache.instance.set(cacheKey, fresh, uid: uid);
         setState(() {
-          _courseData = {..._courseData, ...Map<String, dynamic>.from(row)};
+          _courseData = {..._courseData, ...fresh};
           _loadingDetails = false;
         });
         return;
@@ -2480,6 +2492,17 @@ class _InteractiveCourseCheckoutPageState
   }
 
   Future<void> _loadMethods() async {
+    final uid = supabase.auth.currentUser?.id;
+    final cachedMethods =
+        LamhahPerfCache.instance.get<List>('ic_payment_methods_v1', uid: uid);
+    if (cachedMethods != null && cachedMethods.isNotEmpty) {
+      _methods = cachedMethods
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _selectedMethod = _methods.first;
+      _loading = false;
+      if (mounted) setState(() {});
+    }
     try {
       final rows = await supabase
           .from('payment_methods')
@@ -2487,6 +2510,7 @@ class _InteractiveCourseCheckoutPageState
           .eq('is_active', true)
           .order('created_at', ascending: true);
       _methods = List<Map<String, dynamic>>.from(rows as List);
+      LamhahPerfCache.instance.set('ic_payment_methods_v1', _methods, uid: uid);
       if (_methods.isNotEmpty) _selectedMethod = _methods.first;
 
       final uid = supabase.auth.currentUser?.id;
