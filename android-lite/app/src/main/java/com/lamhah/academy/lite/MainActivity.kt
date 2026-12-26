@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var splashOverlay: FrameLayout
     private lateinit var offlineOverlay: FrameLayout
+    private lateinit var offlineReadingBanner: TextView
     private var ecgAnimator: ValueAnimator? = null
     private var splashDismissed = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -538,6 +539,32 @@ class MainActivity : Activity() {
         offlineOverlay = buildLuxuryOfflineOverlay()
         rootLayout.addView(offlineOverlay)
 
+        // Feature #21: Luxury Royal Navy × 24K Gold Offline Reading Banner
+        offlineReadingBanner = TextView(this).apply {
+            text = "📖 وضع القراءة بدون إنترنت — تتصفح النسخة المحفوظة"
+            setTextColor(Color.parseColor("#F5D76E"))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            visibility = View.GONE
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#0D2347"), Color.parseColor("#132D57"))
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#D4AF37"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+        rootLayout.addView(offlineReadingBanner)
+
         splashOverlay = buildLuxurySplashOverlay()
         rootLayout.addView(splashOverlay)
 
@@ -767,20 +794,41 @@ class MainActivity : Activity() {
         }
     }
 
-    // Feature #4: Auto-reconnect when internet returns
+    // Feature #4 & #21: Auto-reconnect + Smart Offline Reading Mode (LOAD_CACHE_ELSE_NETWORK)
     private fun registerNetworkMonitor() {
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            // Check initial connectivity so offline cold-start immediately reads from cache
+            val activeNet = cm.activeNetwork
+            val caps = cm.getNetworkCapabilities(activeNet)
+            val initiallyOnline = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            if (!initiallyOnline) {
+                webView.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                offlineReadingBanner.visibility = View.VISIBLE
+            }
+
             val req = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
             networkCallback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     runOnUiThread {
+                        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        if (offlineReadingBanner.visibility == View.VISIBLE) {
+                            offlineReadingBanner.visibility = View.GONE
+                            Toast.makeText(this@MainActivity, "✅ عاد الاتصال بالإنترنت", Toast.LENGTH_SHORT).show()
+                        }
                         if (offlineOverlay.visibility == View.VISIBLE) {
                             offlineOverlay.visibility = View.GONE
                             webView.reload()
                         }
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    runOnUiThread {
+                        webView.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                        offlineReadingBanner.visibility = View.VISIBLE
                     }
                 }
             }
