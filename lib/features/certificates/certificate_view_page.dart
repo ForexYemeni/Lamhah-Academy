@@ -629,10 +629,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                         textDirection: TextDirection.ltr,
                         child: Stack(
                           children: [
-                            // 100% Master Luxury Royal Burgundy & 24K Gold Template (4K Artwork)
+                            // 100% Master Luxury Royal Burgundy & 24K Gold Template (4K WebP — 91% smaller!)
                             Positioned.fill(
                               child: Image.asset(
-                                'assets/images/certificate_royal_template.png',
+                                'assets/images/certificate_royal_template.webp',
                                 fit: BoxFit.fill,
                               ),
                             ),
