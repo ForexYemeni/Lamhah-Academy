@@ -594,6 +594,41 @@ class MainActivity : Activity() {
 
         // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
         mainHandler.postDelayed({ checkForLiteAppUpdate() }, 4_000L)
+
+        // Feature #22: Automatic Web Version Sync (clears stale WebView cache ONLY when a new web deploy is live)
+        checkForWebVersionSync()
+    }
+
+    private fun checkForWebVersionSync() {
+        Thread {
+            try {
+                val url = java.net.URL("$ACADEMY_URL/version.json?t=${System.currentTimeMillis()}")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    useCaches = false
+                }
+                if (conn.responseCode != 200) return@Thread
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val remoteSig = body.hashCode().toString()
+                val prefs = getSharedPreferences("lamhah_lite_prefs", Context.MODE_PRIVATE)
+                val lastSig = prefs.getString("last_web_version_sig", null)
+                if (lastSig == null) {
+                    prefs.edit().putString("last_web_version_sig", remoteSig).apply()
+                } else if (lastSig != remoteSig) {
+                    prefs.edit().putString("last_web_version_sig", remoteSig).apply()
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        webView.clearCache(true)
+                        webView.reload()
+                    }
+                }
+            } catch (_: Exception) {
+                // Silent best-effort sync
+            }
+        }.start()
     }
 
     private fun checkForLiteAppUpdate() {
