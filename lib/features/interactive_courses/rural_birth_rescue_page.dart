@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
+import 'rich_medical_lesson_renderer.dart';
 import 'rural_birth_rescue_data.dart';
 
 /// Royal Burgundy-Rose × 24K Gold Interactive Simulator:
@@ -492,13 +493,9 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      (l['content'] ?? '').toString(),
-                      style: const TextStyle(
-                        height: 1.7,
-                        fontSize: 13.5,
-                        color: Color(0xFF1E293B),
-                      ),
+                    RichMedicalLessonRenderer(
+                      rawContent: (l['content'] ?? '').toString(),
+                      accentColor: _burgundy,
                     ),
                   ],
                 ),
