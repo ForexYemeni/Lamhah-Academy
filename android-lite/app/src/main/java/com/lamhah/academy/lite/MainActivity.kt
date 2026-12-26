@@ -606,30 +606,157 @@ class MainActivity : Activity() {
 
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    android.app.AlertDialog.Builder(this)
-                        .setTitle("تحديث جديد متاح ($tag)")
-                        .setMessage("يتوفر إصدار أحدث وأسرع من تطبيق أكاديمية لمحة Lite.\nهل ترغب بتنزيل التحديث الآن؟")
-                        .setPositiveButton("تحديث الآن") { _, _ ->
-                            try {
-                                val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
-                                    setTitle("تحديث أكاديمية لمحة Lite ($tag)")
-                                    setDescription("جاري تنزيل أحدث إصدار...")
-                                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "lamhah-academy-lite-$tag.apk")
-                                }
-                                (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
-                                Toast.makeText(this, "جاري تنزيل التحديث... افتحه من الإشعارات بعد الاكتمال", Toast.LENGTH_LONG).show()
-                            } catch (_: Exception) {
-                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
-                            }
-                        }
-                        .setNegativeButton("لاحقاً", null)
-                        .show()
+                    showLuxuryUpdateDialog(tag, apkUrl)
                 }
             } catch (_: Exception) {
                 // Silent background check — never disrupts UX
             }
         }.start()
+    }
+
+    private fun showLuxuryUpdateDialog(tag: String, apkUrl: String) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(26), dp(24), dp(22))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#0D2347"), Color.parseColor("#07152C"))
+            ).apply {
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(2), Color.parseColor("#D4AF37"))
+            }
+        }
+
+        // Royal Gold circular emblem
+        val badge = TextView(this).apply {
+            text = "✨"
+            textSize = 26f
+            gravity = Gravity.CENTER
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#F5D76E"), Color.parseColor("#C9A227"))
+            ).apply {
+                shape = GradientDrawable.OVAL
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(62), dp(62)).apply {
+                bottomMargin = dp(14)
+            }
+        }
+        card.addView(badge)
+
+        // Version pill
+        val pill = TextView(this).apply {
+            text = "إصدار جديد  •  $tag"
+            setTextColor(Color.parseColor("#F5D76E"))
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1A3561"))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#D4AF37"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        card.addView(pill)
+
+        // Title
+        val titleTv = TextView(this).apply {
+            text = "تحديث فاخر متاح الآن"
+            setTextColor(Color.WHITE)
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        card.addView(titleTv)
+
+        // Subtitle
+        val msgTv = TextView(this).apply {
+            text = "يتوفر إصدار أحدث وأسرع من تطبيق أكاديمية لمحة الطبية بتحسينات أداء وتجربة استخدام أكثر سلاسة."
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(3).toFloat(), 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(22) }
+        }
+        card.addView(msgTv)
+
+        // Primary 24K Gold Button
+        val updateBtn = TextView(this).apply {
+            text = "تحديث الآن"
+            setTextColor(Color.parseColor("#0A1D3D"))
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#F5D76E"), Color.parseColor("#C9A227"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+            setOnClickListener {
+                dialog.dismiss()
+                try {
+                    val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                        setTitle("تحديث أكاديمية لمحة Lite ($tag)")
+                        setDescription("جاري تنزيل أحدث إصدار...")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "lamhah-academy-lite-$tag.apk")
+                    }
+                    (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                    Toast.makeText(this@MainActivity, "جاري تنزيل التحديث... افتحه من الإشعارات بعد الاكتمال", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                }
+            }
+        }
+        card.addView(updateBtn)
+
+        // Secondary subtle glass button
+        val laterBtn = TextView(this).apply {
+            text = "لاحقاً"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#14284B"))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#2A4166"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener { dialog.dismiss() }
+        }
+        card.addView(laterBtn)
+
+        dialog.setContentView(card)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     override fun onNewIntent(intent: Intent?) {
