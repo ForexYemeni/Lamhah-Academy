@@ -105,16 +105,26 @@ class _UserDashboardState extends State<UserDashboard> {
 
   FeatureAccessState? _featureAccess;
 
+  bool _checkingAlt = false;
+
   Future<void> _checkAltSystem() async {
-    final results = await Future.wait<dynamic>([
-      AltSystemService.checkAccess(),
-      FeatureAccessService.load(),
-    ]);
-    if (!mounted) return;
-    setState(() {
-      _altAccess = results[0] as AltAccessResult;
-      _featureAccess = results[1] as FeatureAccessState;
-    });
+    // In-flight guard: never stack overlapping checks (timer + manual
+    // refresh + expiry callbacks can otherwise pile up network requests).
+    if (_checkingAlt) return;
+    _checkingAlt = true;
+    try {
+      final results = await Future.wait<dynamic>([
+        AltSystemService.checkAccess(),
+        FeatureAccessService.load(),
+      ]);
+      if (!mounted) return;
+      setState(() {
+        _altAccess = results[0] as AltAccessResult;
+        _featureAccess = results[1] as FeatureAccessState;
+      });
+    } finally {
+      _checkingAlt = false;
+    }
   }
 
   bool _giftDialogShown = false;
@@ -165,8 +175,11 @@ class _UserDashboardState extends State<UserDashboard> {
     _checkPendingAdminGift();
     _checkForUpdate();
     _checkAltSystem();
-    // Periodic check every 20 seconds for account status & Alt System trial/lock
-    _statusCheckTimer = Timer.periodic(const Duration(seconds: 20), (_) {
+    // Periodic check every 60 seconds for account status & Alt System
+    // trial/lock. Account suspension is also pushed instantly via the
+    // Realtime profile channel below, so 60s polling is plenty — and it
+    // cuts background network traffic by two-thirds vs. the old 20s tick.
+    _statusCheckTimer = Timer.periodic(const Duration(seconds: 60), (_) {
       _checkAccountStatus();
       _checkAltSystem();
     });
@@ -493,7 +506,7 @@ class _UserDashboardState extends State<UserDashboard> {
           .select('id, full_name, phone, avatar_path, role, account_status')
           .eq('id', user.id)
           .single()
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 6));
 
       if (result['account_status'] != 'active') {
         final st = result['account_status']?.toString() ?? 'suspended';
@@ -517,6 +530,27 @@ class _UserDashboardState extends State<UserDashboard> {
         loading = false;
         error = null;
       });
+
+      // First-visit safety net: persist the core profile IMMEDIATELY so the
+      // next open renders instantly from cache even if secondary queries
+      // stall or fail. The full bundle below overwrites this with complete
+      // data once the background queries finish.
+      if (cached == null) {
+        LamhahPerfCache.instance.set(
+          'dashboard_bundle',
+          {
+            'profile': result,
+            'application': null,
+            'unread': 0,
+            'announcements': <dynamic>[],
+            'stats': <String, dynamic>{},
+            'instructorStats': <String, dynamic>{},
+            'studentStats': <String, dynamic>{},
+            'isStaff': false,
+          },
+          uid: user.id,
+        );
+      }
 
       final roleStr = result['role']?.toString() ?? 'student';
       bool staffActive = false;
@@ -575,18 +609,17 @@ class _UserDashboardState extends State<UserDashboard> {
           } catch (_) {}
         }(),
         () async {
-          try {
-            final rpcRes = await supabase.rpc('get_dashboard_stats');
-            if (rpcRes is Map) {
-              loadedStats = Map<String, dynamic>.from(rpcRes);
-            }
-          } catch (_) {
-            if (roleStr == 'student') {
-              try {
-                final own = await supabase.rpc('get_student_dashboard_stats');
-                if (own is Map) loadedStats = Map<String, dynamic>.from(own);
-              } catch (_) {}
-            }
+          // Platform-wide stats are admin/staff-only (server-enforced).
+          // Students and instructors have dedicated role stats (loaded in the
+          // next block), so skip this call for them — it would always fail
+          // and waste a network round-trip on every dashboard open.
+          if (roleStr != 'student' && roleStr != 'instructor') {
+            try {
+              final rpcRes = await supabase.rpc('get_dashboard_stats');
+              if (rpcRes is Map) {
+                loadedStats = Map<String, dynamic>.from(rpcRes);
+              }
+            } catch (_) {}
           }
         }(),
         () async {
