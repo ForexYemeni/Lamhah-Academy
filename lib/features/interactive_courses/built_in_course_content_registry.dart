@@ -18,6 +18,7 @@ import 'clinical_toxicology_assessments_data.dart';
 import 'community_pharmacy_modules_data.dart';
 import 'community_pharmacy_assessments_data.dart';
 import 'yemeni_street_pharmacy_data.dart';
+import 'nursing_night_shift_data.dart';
 
 /// Unified registry for loading built-in interactive course content into the
 /// Admin Content Editor and resolving live admin overrides from Supabase.
@@ -30,6 +31,7 @@ class BuiltInCourseContentRegistry {
   /// auto-population & 1-tap restore in the Admin Content Editor.
   static bool hasDefaults(String builtInKey) {
     switch (builtInKey.trim()) {
+      case 'nursing_night_shift_simulator':
       case 'yemeni_street_pharmacy_simulator':
       case 'clinical_cases_encyclopedia':
       case 'icu_nursing_monitoring_ventilation':
@@ -47,6 +49,13 @@ class BuiltInCourseContentRegistry {
   /// Loads a fresh mutable copy of the built-in content for [builtInKey].
   static Map<String, List<Map<String, dynamic>>> loadDefaults(String builtInKey) {
     switch (builtInKey.trim()) {
+      case 'nursing_night_shift_simulator':
+        return {
+          'modules_json': _cloneList(nursingNightShiftModules),
+          'cases_json': <Map<String, dynamic>>[],
+          'flashcards_json': <Map<String, dynamic>>[],
+          'exam_json': _cloneList(nursingNightShiftExam),
+        };
       case 'yemeni_street_pharmacy_simulator':
         return {
           'modules_json': _cloneList(yemeniPharmacyModules),
