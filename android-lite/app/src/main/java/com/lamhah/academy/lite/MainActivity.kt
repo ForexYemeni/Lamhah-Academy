@@ -558,6 +558,14 @@ class MainActivity : Activity() {
         splashOverlay = buildLuxurySplashOverlay()
         rootLayout.addView(splashOverlay)
 
+        rootLayout.fitsSystemWindows = true
+        if (Build.VERSION.SDK_INT >= 35) {
+            rootLayout.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
         setContentView(rootLayout)
 
         registerNetworkMonitor()
