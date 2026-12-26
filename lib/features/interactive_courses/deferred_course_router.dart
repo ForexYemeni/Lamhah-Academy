@@ -16,14 +16,14 @@ import 'drug_interactions_mastery_page.dart';
 import 'clinical_toxicology_mastery_page.dart';
 import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
-import 'clinical_cases_encyclopedia_page.dart';
+import 'clinical_cases_encyclopedia_page.dart' deferred as cce;
 import 'interactive_courses_admin_page.dart';
 
 /// Central instant router for all interactive courses (0ms navigation delay).
 Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   final builtIn = (ic['built_in_key'] ?? '').toString();
   if (builtIn == 'clinical_cases_encyclopedia') {
-    return ClinicalCasesEncyclopediaPage(course: ic);
+    return _DeferredClinicalCasesPage(course: ic);
   }
   if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
   if (builtIn == 'anesthesia_pharmacology_mastery') {
@@ -68,4 +68,61 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
     return NursingMasteryInteractivePage(course: ic);
   }
   return DynamicInteractiveCoursePage(course: ic);
+}
+
+/// Loads the Clinical Cases Encyclopedia (and its ~2.9 MB of case data) only
+/// when a student actually opens it. After the first open the library is
+/// cached by the browser, so later opens are instant.
+class _DeferredClinicalCasesPage extends StatefulWidget {
+  final Map<String, dynamic> course;
+  const _DeferredClinicalCasesPage({required this.course});
+
+  @override
+  State<_DeferredClinicalCasesPage> createState() =>
+      _DeferredClinicalCasesPageState();
+}
+
+class _DeferredClinicalCasesPageState
+    extends State<_DeferredClinicalCasesPage> {
+  late Future<void> _ready;
+
+  @override
+  void initState() {
+    super.initState();
+    _ready = cce.loadLibrary();
+  }
+
+  void _retry() => setState(() => _ready = cce.loadLibrary());
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<void>(
+      future: _ready,
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.done && !snap.hasError) {
+          return cce.ClinicalCasesEncyclopediaPage(course: widget.course);
+        }
+        return Scaffold(
+          appBar: AppBar(
+            title: Text((widget.course['title'] ?? '').toString()),
+          ),
+          body: Center(
+            child: snap.hasError
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text('تعذر فتح المحتوى، تحقق من الاتصال ثم أعد المحاولة'),
+                      const SizedBox(height: 12),
+                      FilledButton(
+                        onPressed: _retry,
+                        child: const Text('إعادة المحاولة'),
+                      ),
+                    ],
+                  )
+                : const SizedBox.shrink(),
+          ),
+        );
+      },
+    );
+  }
 }
