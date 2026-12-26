@@ -1423,15 +1423,24 @@ class _InteractiveCourseContentEditorPageState
 
     final builtInKey = (widget.course['built_in_key'] ?? '').toString().trim();
     if (BuiltInCourseContentRegistry.hasDefaults(builtInKey)) {
-      final defaults = BuiltInCourseContentRegistry.loadDefaults(builtInKey);
-      if (_modules.isEmpty) _modules = defaults['modules']!;
-      if (_cases.isEmpty) _cases = defaults['cases']!;
-      if (_flashcards.isEmpty) _flashcards = defaults['flashcards']!;
-      if (_exam.isEmpty) _exam = defaults['exam']!;
+      _hydrateBuiltInDefaults(builtInKey);
     }
     if (_modules.isEmpty && _cases.isNotEmpty) {
       _tabs.index = 1;
     }
+  }
+
+  /// Fills empty sections with built-in defaults once the on-demand data
+  /// library is ready. Admin-only; does not block the editor from opening.
+  Future<void> _hydrateBuiltInDefaults(String builtInKey) async {
+    final defaults = await BuiltInCourseContentRegistry.loadDefaults(builtInKey);
+    if (!mounted) return;
+    setState(() {
+      if (_modules.isEmpty) _modules = defaults['modules']!;
+      if (_cases.isEmpty) _cases = defaults['cases']!;
+      if (_flashcards.isEmpty) _flashcards = defaults['flashcards']!;
+      if (_exam.isEmpty) _exam = defaults['exam']!;
+    });
   }
 
   Future<void> _restoreBuiltInDefaults() async {
@@ -1472,7 +1481,8 @@ class _InteractiveCourseContentEditorPageState
       ),
     );
     if (ok != true) return;
-    final defaults = BuiltInCourseContentRegistry.loadDefaults(builtInKey);
+    final defaults = await BuiltInCourseContentRegistry.loadDefaults(builtInKey);
+    if (!mounted) return;
     setState(() {
       _modules = defaults['modules']!;
       _cases = defaults['cases']!;
