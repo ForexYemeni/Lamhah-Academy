@@ -599,10 +599,15 @@ class MainActivity : Activity() {
         checkForWebVersionSync()
     }
 
+    private var lastVersionCheckMs: Long = 0L
+
     private fun checkForWebVersionSync() {
+        val now = System.currentTimeMillis()
+        if (now - lastVersionCheckMs < 45_000L) return
+        lastVersionCheckMs = now
         Thread {
             try {
-                val url = java.net.URL("$ACADEMY_URL/version.json?t=${System.currentTimeMillis()}")
+                val url = java.net.URL("$ACADEMY_URL/version.json?t=$now")
                 val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 5000
@@ -621,8 +626,13 @@ class MainActivity : Activity() {
                     prefs.edit().putString("last_web_version_sig", remoteSig).apply()
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
+                        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
                         webView.clearCache(true)
-                        webView.reload()
+                        // Unregister stale Flutter Service Worker & clear CacheStorage so new deploy loads 100% immediately
+                        webView.evaluateJavascript(
+                            "(async()=>{try{if('serviceWorker' in navigator){const regs=await navigator.serviceWorker.getRegistrations();for(const r of regs){await r.unregister();}}if('caches' in window){const ks=await caches.keys();for(const k of ks){await caches.delete(k);}}}catch(e){}location.replace('$ACADEMY_URL/?v=$now');})();",
+                            null
+                        )
                     }
                 }
             } catch (_: Exception) {
