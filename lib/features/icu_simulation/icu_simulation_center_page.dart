@@ -34,7 +34,7 @@ class _LamhahIcuSimulationCenterPageState
   bool _isAdmin = false;
   bool _simIsPaid = true;
   Set<String> _freeScenarioIds = {'icu_01_septic_shock', 'icu_02_resp_failure'};
-  bool _loadingAccess = true;
+  bool _loadingAccess = false;
 
   @override
   void initState() {
