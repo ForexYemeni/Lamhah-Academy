@@ -10,6 +10,7 @@ import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
 import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
+import 'features/auth/password_recovery.dart';
 import 'features/certificates/verify_certificate_page.dart';
 import 'features/courses/course_deep_link_page.dart';
 import 'features/drugs/drug_guide_page.dart';
@@ -71,6 +72,10 @@ String? _extractVerifyCode(String name) {
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  // Capture recovery intent before Supabase can consume and remove auth tokens
+  // from the browser URL. The auth event is still required to enable the form.
+  final initialRecoveryLink = PasswordRecoveryLink.fromUri(webCurrentUri());
+
   // Flutter Web: enable the path URL strategy + rewrite legacy '#/route'
   // bookmarks, so public deep links (/verify?code=..., /download) actually
   // reach the router (no-op on mobile/desktop).
@@ -96,7 +101,7 @@ Future<void> main() async {
     await AcademyTranslationService.instance
         .init()
         .timeout(const Duration(milliseconds: 800), onTimeout: () {});
-    runApp(const LamhahApp());
+    runApp(LamhahApp(initialRecoveryLink: initialRecoveryLink));
   } catch (e) {
     print('Supabase init error: $e');
     runApp(const LamhahApp(configError: true));
@@ -105,12 +110,14 @@ Future<void> main() async {
 
 class LamhahApp extends StatelessWidget {
   final bool configError;
+  final PasswordRecoveryLink initialRecoveryLink;
 
   static const navy = LamhahColors.navy;
   static const blue = LamhahColors.blue;
   static const gold = LamhahColors.gold;
 
-  const LamhahApp({super.key, this.configError = false});
+  const LamhahApp({super.key, this.configError = false,
+    this.initialRecoveryLink = const PasswordRecoveryLink.none()});
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<Locale>(
@@ -160,6 +167,16 @@ class LamhahApp extends StatelessWidget {
       },
       onGenerateRoute: (settings) {
         final name = settings.name ?? '';
+        if (!configError && (isPasswordRecoveryRoute(name) ||
+            PasswordRecoveryLink.fromUri(Uri.tryParse(name)).isRecovery)) {
+          final link = initialRecoveryLink.isRecovery
+              ? initialRecoveryLink
+              : PasswordRecoveryLink.fromUri(Uri.tryParse(name));
+          return MaterialPageRoute(
+            builder: (_) => AuthGate(initialRecoveryLink: link.isRecovery ? link : const PasswordRecoveryLink.route()),
+            settings: settings,
+          );
+        }
         if (name == '/download' || name.endsWith('/download')) {
           // The APK download page is for signed-in users only (admin request:
           // it must never appear before login, wherever it is opened from).
@@ -209,14 +226,15 @@ class LamhahApp extends StatelessWidget {
       // the engine's defaultRouteName was captured before the path URL
       // strategy became active (null on mobile → normal behavior).
       initialRoute: configError ? null : webInitialRoute(),
-      home: configError ? const ErrorPage() : const _SplashGate(),
+      home: configError ? const ErrorPage() : _SplashGate(initialRecoveryLink: initialRecoveryLink),
       ),
     );
   }
 }
 
 class _SplashGate extends StatefulWidget {
-  const _SplashGate();
+  final PasswordRecoveryLink initialRecoveryLink;
+  const _SplashGate({required this.initialRecoveryLink});
   @override
   State<_SplashGate> createState() => _SplashGateState();
 }
@@ -231,7 +249,7 @@ class _SplashGateState extends State<_SplashGate> {
 
   @override
   Widget build(BuildContext context) {
-    return const AuthGate();
+    return AuthGate(initialRecoveryLink: widget.initialRecoveryLink);
   }
 }
 

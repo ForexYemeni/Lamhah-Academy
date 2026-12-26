@@ -561,6 +561,10 @@ jobs:
             echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
           fi
 
+      - name: Keep Preview metadata on its own origin
+        if: steps.target.outputs.mode == 'preview'
+        run: python3 ci/preview_metadata.py build/web/index.html --manifest build/web/build_manifest.json
+
       - name: Deploy to Firebase Hosting
         id: firebase-deploy
         env:
@@ -694,6 +698,18 @@ jobs:
             fi
             echo "PASS $label -> HTTP $code"
           }
+          check_origin() {
+            local label="$1" url="$2" result code final
+            result=$(curl -sL --max-time 20 -o /dev/null -w '%{http_code} %{url_effective}' "$url" || echo '000')
+            code=${result%% *}
+            final=${result#* }
+            if [ "$code" != "200" ] || ! node -e 'if (new URL(process.argv[1]).origin !== new URL(process.argv[2]).origin) process.exit(1)' "$final" "$BASE_URL"; then
+              echo "::error::FAIL $label -> HTTP $code, final=$final (expected origin: $BASE_URL)"
+              FAIL=1
+              return
+            fi
+            echo "PASS $label -> HTTP $code, origin preserved ($final)"
+          }
           check_json() {
             local label="$1" url="$2"
             local code
@@ -740,6 +756,7 @@ jobs:
           echo "Waiting 8s for Firebase CDN propagation..."
           sleep 8
           check_http "${TARGET_LABEL} GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
+          check_origin "${TARGET_LABEL} GET / (origin)"        "${BASE_URL}"
           check_json "${TARGET_LABEL} GET /version.json"       "${BASE_URL}version.json"
           check_http "${TARGET_LABEL} GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
           check_http "${TARGET_LABEL} GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
@@ -757,12 +774,21 @@ jobs:
           else
             echo "PASS ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
+          check_origin "${TARGET_LABEL} GET /reset-password (SPA rewrite and origin)" "${BASE_URL}reset-password"
           if [ "$FAIL" -ne 0 ]; then
             echo "::error::One or more Firebase ${TARGET_LABEL} verification checks FAILED."
             exit 1
           fi
           echo ""
           echo "All Firebase ${TARGET_LABEL} verification checks PASSED."
+
+      - name: Verify Preview in Chrome (no navigation to official)
+        if: steps.target.outputs.mode == 'preview'
+        env:
+          PREVIEW_URL: ${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lamhah-preview-browser" --no-audit --no-fund playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/lamhah-preview-browser/node_modules" node ci/verify_preview_browser.cjs
 
       # ============================================================
       # GITHUB PAGES BACKWARD-COMPAT LAYER (main branch only)
@@ -779,9 +805,9 @@ jobs:
       # or unknown paths get index.html (the redirect page).
       #
       # The redirect page:
-      #   - Preserves URL hash (#/download, #access_token=...&type=recovery, etc.)
-      #     so Supabase auth deep links continue working after redirect
-      #   - Uses meta refresh as fallback for non-JS users
+      #   - Preserves URL query (?code=...) and hash (#access_token=...&type=recovery)
+      #     for old Supabase recovery emails; new emails point directly to Firebase
+      #   - Uses meta refresh only for non-JS users so it cannot race the redirect
       #   - Uses window.location.replace() so the old URL doesn't stay in history
       # SKIPPED in preview mode (would update production GitHub Pages)
       - name: Record deployed URL as commit status
@@ -833,7 +859,7 @@ jobs:
             '  <meta http-equiv=\"Cache-Control\" content=\"no-cache, no-store, must-revalidate\">',
             '  <meta http-equiv=\"Pragma\" content=\"no-cache\">',
             '  <meta http-equiv=\"Expires\" content=\"0\">',
-            '  <meta http-equiv=\"refresh\" content=\"0;url=https://lamhaacademy.web.app/\">',
+            '  <noscript><meta http-equiv=\"refresh\" content=\"0;url=https://lamhaacademy.web.app/\"></noscript>',
             '  <style>',
             '    body{font-family:Segoe UI,Tahoma,Arial,sans-serif;text-align:center;padding:60px 20px;background:#f3f6fb;color:#123B70;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;margin:0}',
             '    .box{background:white;border-radius:18px;padding:36px 28px;box-shadow:0 4px 20px rgba(10,31,61,.10);max-width:420px}',
@@ -853,11 +879,11 @@ jobs:
             '    <p><a href=\"https://lamhaacademy.web.app/\" id=\"target\">https://lamhaacademy.web.app/</a></p>',
             '  </div>',
             '  <script>',
-            '    // Preserve the FULL URL hash (including Supabase auth tokens like',
-            '    // #access_token=...&type=recovery) so deep links survive the redirect.',
+            '    // Preserve PKCE query codes and implicit recovery tokens from old emails.',
             '    (function(){',
+            '      var q = window.location.search || \"\";',
             '      var h = window.location.hash || \"\";',
-            '      var t = \"https://lamhaacademy.web.app/\" + h;',
+            '      var t = \"https://lamhaacademy.web.app/\" + q + h;',
             '      document.getElementById(\"target\").href = t;',
             '      // Use replace() so the old github.io URL does not stay in browser history',
             '      window.location.replace(t);',
@@ -874,10 +900,11 @@ jobs:
           const fs = require('fs');
           const html = [
             '<!DOCTYPE html><html lang=\"ar\" dir=\"rtl\"><head><meta charset=\"UTF-8\">',
-            '<meta http-equiv=\"refresh\" content=\"0;url=https://lamhaacademy.web.app/\">',
+            '<noscript><meta http-equiv=\"refresh\" content=\"0;url=https://lamhaacademy.web.app/\"></noscript>',
             '</head><body><script>',
+            'var q=window.location.search||\"\";',
             'var h=window.location.hash||\"\";',
-            'window.location.replace(\"https://lamhaacademy.web.app/\"+h);',
+            'window.location.replace(\"https://lamhaacademy.web.app/\"+q+h);',
             '</script></body></html>'
           ].join('');
           fs.writeFileSync('$PAGES_DIR/404.html', html, 'utf8');
