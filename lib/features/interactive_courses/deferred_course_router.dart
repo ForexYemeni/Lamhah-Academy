@@ -18,11 +18,15 @@ import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
 import 'clinical_cases_encyclopedia_page.dart';
 import 'yemeni_street_pharmacy_page.dart';
+import 'nursing_night_shift_page.dart';
 import 'interactive_courses_admin_page.dart';
 
 /// Central instant router for all interactive courses (0ms navigation delay).
 Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   final builtIn = (ic['built_in_key'] ?? '').toString();
+  if (builtIn == 'nursing_night_shift_simulator') {
+    return NursingNightShiftPage(course: ic);
+  }
   if (builtIn == 'yemeni_street_pharmacy_simulator') {
     return YemeniStreetPharmacyPage(course: ic);
   }
