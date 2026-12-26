@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
@@ -26,7 +27,13 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
   late final TabController _tabs;
   bool _soundEnabled = true;
 
-  // Live Rescue Case State
+  // Live Rescue Case State (starts instantaneously with 5 built-in cases, upgrades seamlessly to all 100 Supabase cases)
+  List<BirthRescueCase> _allCases = List<BirthRescueCase>.from(ruralBirthRescueCases);
+  List<BirthRescueCase> _filteredCases = List<BirthRescueCase>.from(ruralBirthRescueCases);
+  final List<String> _categories = ['الكل'];
+  String _selectedCategory = 'الكل';
+  final Map<String, List<BirthRescueCase>> _byCategory = {};
+
   int _caseIdx = 0;
   int? _pickedOption;
   int _savedLives = 0;
@@ -43,6 +50,60 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
   void initState() {
     super.initState();
     _tabs = TabController(length: 4, vsync: this);
+    _loadSupabaseCases();
+  }
+
+  Future<void> _loadSupabaseCases() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('rural_birth_rescue_cases')
+          .select()
+          .order('case_number', ascending: true);
+      if (!mounted || rows.isEmpty) return;
+      final loaded = <BirthRescueCase>[];
+      final cats = <String>{'الكل'};
+      _byCategory.clear();
+      for (final raw in rows) {
+        final r = Map<String, dynamic>.from(raw as Map);
+        final cat = (r['category'] ?? 'عام').toString();
+        cats.add(cat);
+        final opts = ((r['options'] as List?) ?? const [])
+            .map((e) => e.toString())
+            .toList();
+        final c = BirthRescueCase(
+          title: 'حالة ${r['case_number'] ?? loaded.length + 1}: ${(r['title'] ?? '').toString()}',
+          setting: (r['setting'] ?? '').toString(),
+          motherVitals: (r['mother_vitals'] ?? '').toString(),
+          babyStatus: (r['baby_status'] ?? '').toString(),
+          emergencyAlert: (r['emergency_alert'] ?? '').toString(),
+          options: opts,
+          correctIdx: (r['correct_idx'] as num?)?.toInt() ?? 0,
+          clinicalRationale: (r['clinical_rationale'] ?? '').toString(),
+          referralRule: (r['referral_rule'] ?? '').toString(),
+        );
+        loaded.add(c);
+        _byCategory.putIfAbsent(cat, () => []).add(c);
+      }
+      if (!mounted) return;
+      setState(() {
+        _allCases = loaded;
+        _categories
+          ..clear()
+          ..addAll(cats);
+        _applyCategory(_selectedCategory);
+      });
+    } catch (_) {
+      // Offline fallback: built-in cases already visible at 0ms
+    }
+  }
+
+  void _applyCategory(String cat) {
+    _selectedCategory = cat;
+    _filteredCases = cat == 'الكل'
+        ? _allCases
+        : (_byCategory[cat] ?? _allCases);
+    _caseIdx = 0;
+    _pickedOption = null;
   }
 
   @override
@@ -63,7 +124,7 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
 
   void _answerCase(int idx) {
     if (_pickedOption != null) return;
-    final c = ruralBirthRescueCases[_caseIdx];
+    final c = _filteredCases[_caseIdx];
     final ok = idx == c.correctIdx;
     _feedback(ok: ok);
     setState(() {
@@ -78,7 +139,7 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
 
   void _nextCase() {
     setState(() {
-      _caseIdx = (_caseIdx + 1) % ruralBirthRescueCases.length;
+      _caseIdx = (_caseIdx + 1) % _filteredCases.length;
       _pickedOption = null;
     });
   }
@@ -156,7 +217,7 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
   }
 
   Widget _buildRescueTab() {
-    final c = ruralBirthRescueCases[_caseIdx];
+    final c = _filteredCases[_caseIdx];
     final answered = _pickedOption != null;
 
     return ListView(
@@ -176,12 +237,41 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
               _hudItem('🤱 حالات منقذة', '$_savedLives'),
               _hudItem(
                 '🚑 الحالة',
-                '${_caseIdx + 1}/${ruralBirthRescueCases.length}',
+                '${_caseIdx + 1}/${_filteredCases.length}',
               ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
+        if (_categories.length > 1) ...[
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 38,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _categories.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, i) {
+                final cat = _categories[i];
+                final sel = cat == _selectedCategory;
+                return ChoiceChip(
+                  label: Text(
+                    cat == 'الكل' ? 'الكل (${_allCases.length})' : cat,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      color: sel ? _goldLight : _burgundy,
+                    ),
+                  ),
+                  selected: sel,
+                  selectedColor: _burgundy,
+                  backgroundColor: Colors.white,
+                  onSelected: (_) => setState(() => _applyCategory(cat)),
+                );
+              },
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
 
         Container(
           padding: const EdgeInsets.all(16),
