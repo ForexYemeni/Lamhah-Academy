@@ -573,6 +573,72 @@ class MainActivity : Activity() {
             webView.loadUrl(startUrl)
             mainHandler.postDelayed({ dismissSplashSmoothly() }, 12_000L)
         }
+
+        // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
+        mainHandler.postDelayed({ checkForLiteAppUpdate() }, 4_000L)
+    }
+
+    private fun checkForLiteAppUpdate() {
+        Thread {
+            try {
+                val url = java.net.URL("https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "LamhahAcademyLite")
+                }
+                if (conn.responseCode != 200) return@Thread
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val json = org.json.JSONObject(body)
+                val tag = json.optString("tag_name", "").trim()
+                if (!tag.contains("lite", ignoreCase = true)) return@Thread
+                val currentVer = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+                val cleanTag = tag.removePrefix("v").removePrefix("V")
+                if (cleanTag.isEmpty() || cleanTag == currentVer) return@Thread
+
+                var apkUrl = ""
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name", "")
+                        if (name.endsWith(".apk", ignoreCase = true)) {
+                            apkUrl = asset.optString("browser_download_url", "")
+                            break
+                        }
+                    }
+                }
+                if (apkUrl.isEmpty()) return@Thread
+
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("تحديث جديد متاح ($tag)")
+                        .setMessage("يتوفر إصدار أحدث وأسرع من تطبيق أكاديمية لمحة Lite.\nهل ترغب بتنزيل التحديث الآن؟")
+                        .setPositiveButton("تحديث الآن") { _, _ ->
+                            try {
+                                val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                                    setTitle("تحديث أكاديمية لمحة Lite ($tag)")
+                                    setDescription("جاري تنزيل أحدث إصدار...")
+                                    setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "lamhah-academy-lite-$tag.apk")
+                                }
+                                (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                                Toast.makeText(this, "جاري تنزيل التحديث... افتحه من الإشعارات بعد الاكتمال", Toast.LENGTH_LONG).show()
+                            } catch (_: Exception) {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                            }
+                        }
+                        .setNegativeButton("لاحقاً", null)
+                        .show()
+                }
+            } catch (_: Exception) {
+                // Silent background check — never disrupts UX
+            }
+        }.start()
     }
 
     override fun onNewIntent(intent: Intent?) {
