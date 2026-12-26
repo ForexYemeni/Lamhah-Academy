@@ -365,7 +365,7 @@ class RichMedicalLessonRenderer extends StatelessWidget {
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: DataTable(
-          headingRowColor: WidgetStateProperty.all(_navy),
+          headingRowColor: MaterialStateProperty.all(_navy),
           headingTextStyle: const TextStyle(
             color: Color(0xFFF5D76E),
             fontWeight: FontWeight.w900,
