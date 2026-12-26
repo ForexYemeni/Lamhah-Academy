@@ -2513,7 +2513,6 @@ class _InteractiveCourseCheckoutPageState
       LamhahPerfCache.instance.set('ic_payment_methods_v1', _methods, uid: uid);
       if (_methods.isNotEmpty) _selectedMethod = _methods.first;
 
-      final uid = supabase.auth.currentUser?.id;
       final cid = widget.course['id']?.toString();
       if (uid != null && cid != null && cid.isNotEmpty) {
         final enr = await supabase
