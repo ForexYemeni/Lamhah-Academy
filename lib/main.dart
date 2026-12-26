@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
+import 'core/luxury_shimmer_and_prefetch.dart';
 import 'core/perf_cache.dart';
 import 'core/translation_and_settings_service.dart';
 import 'core/typography_service.dart';
@@ -101,6 +102,8 @@ Future<void> main() async {
     await AcademyTranslationService.instance
         .init()
         .timeout(const Duration(milliseconds: 800), onTimeout: () {});
+    LamhahPerfCache.instance.ensureAuthBound(supabase);
+    LamhahSmartPrefetcher.instance.schedulePrefetch();
     runApp(LamhahApp(initialRecoveryLink: initialRecoveryLink));
   } catch (e) {
     print('Supabase init error: $e');

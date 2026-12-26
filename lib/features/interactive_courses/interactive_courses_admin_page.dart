@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/luxury_shimmer_and_prefetch.dart';
 import '../../core/perf_cache.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'interactive_exam_widget.dart';
@@ -2068,7 +2069,7 @@ class _DynamicInteractiveCoursePageState
           backgroundColor: LamhahColors.navy,
           foregroundColor: Colors.white,
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const LuxuryPageSkeleton(cardCount: 4),
       );
     }
 
