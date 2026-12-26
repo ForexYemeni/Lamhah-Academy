@@ -1,3 +1,6 @@
+/// Non-web has no browser origin; recovery falls back to the official URL.
+Uri? webCurrentUri() => null;
+
 /// Non-web stub — nothing to normalize outside the browser.
 void bootstrapWebEntry() {
   // no-op on mobile/desktop

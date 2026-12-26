@@ -653,7 +653,7 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     setState(() => sending = true);
     try {
       await sendPasswordRecoveryEmail(email, projectUrl: supabaseUrl, publicKey: supabaseKey,
-          currentUri: Uri.base);
+          currentUri: webCurrentUri());
       if (!mounted) return;
       Navigator.pop(context);
       showMessage(context, 'تم إرسال رابط الاستعادة إلى بريدك الإلكتروني. افتح الرابط لتغيير كلمة المرور.');

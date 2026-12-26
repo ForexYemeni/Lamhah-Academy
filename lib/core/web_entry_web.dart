@@ -4,6 +4,10 @@ import 'package:flutter_web_plugins/flutter_web_plugins.dart';
 
 import '../features/auth/password_recovery.dart';
 
+/// The actual browser address, independent of Flutter's base href or canonical
+/// metadata. Recovery redirects must use this instead of an inferred origin.
+Uri? webCurrentUri() => Uri.tryParse(html.window.location.href);
+
 /// Flutter-Web bootstrap:
 ///
 /// 1. PATH URL STRATEGY — Flutter Web defaults to the hash strategy (#/...),
@@ -23,17 +27,19 @@ import '../features/auth/password_recovery.dart';
 void bootstrapWebEntry() {
   usePathUrlStrategy();
   try {
-    final frag = Uri.base.fragment;
+    final current = webCurrentUri();
+    if (current == null) return;
+    final frag = current.fragment;
     if (frag.startsWith('/')) {
       final uri = Uri.tryParse(frag);
       if (uri != null && uri.path.isNotEmpty) {
-        final query = isPasswordRecoveryRoute(uri.path) && Uri.base.query.isNotEmpty
-            ? {...Uri.base.queryParametersAll, ...uri.queryParametersAll}
+        final query = isPasswordRecoveryRoute(uri.path) && current.query.isNotEmpty
+            ? {...current.queryParametersAll, ...uri.queryParametersAll}
             : null;
         final target = Uri(
-          scheme: Uri.base.scheme,
-          host: Uri.base.host,
-          port: Uri.base.port == 0 ? null : Uri.base.port,
+          scheme: current.scheme,
+          host: current.host,
+          port: current.port == 0 ? null : current.port,
           path: uri.path,
           query: query == null ? (uri.query.isEmpty ? null : uri.query) : null,
           queryParameters: query,
@@ -52,12 +58,13 @@ void bootstrapWebEntry() {
 /// location through the URL strategy that was active when the browser
 /// history was first created — which (depending on bootstrap timing) can
 /// still be the hash strategy, silently dropping path-form deep links like
-/// `/verify?code=...`. Reading [Uri.base] directly here is deterministic:
+/// `/verify?code=...`. Reading the browser address directly is deterministic:
 /// legacy `/#/route` fragments win over the path, and the result is only
 /// returned when it actually points somewhere (never plain "/").
 String? webInitialRoute() {
   try {
-    final uri = Uri.base;
+    final uri = webCurrentUri();
+    if (uri == null) return null;
     String route;
     final frag = uri.fragment;
     if (frag.startsWith('/')) {
@@ -81,7 +88,8 @@ String? webInitialRoute() {
 /// normal public routes or unrelated query parameters.
 void clearPasswordRecoveryWebUrl() {
   try {
-    final uri = Uri.base;
+    final uri = webCurrentUri();
+    if (uri == null) return;
     final authMarker = uri.queryParameters.containsKey('sb') ||
         (!uri.fragment.startsWith('/') && Uri.splitQueryString(uri.fragment).containsKey('sb'));
     if (!PasswordRecoveryLink.fromUri(uri).isRecovery && !authMarker) return;

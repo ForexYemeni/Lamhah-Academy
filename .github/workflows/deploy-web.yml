@@ -561,6 +561,10 @@ jobs:
             echo "Deploy mode: PREVIEW (channel: $CHANNEL)"
           fi
 
+      - name: Keep Preview metadata on its own origin
+        if: steps.target.outputs.mode == 'preview'
+        run: python3 ci/preview_metadata.py build/web/index.html --manifest build/web/build_manifest.json
+
       - name: Deploy to Firebase Hosting
         id: firebase-deploy
         env:
@@ -694,6 +698,18 @@ jobs:
             fi
             echo "PASS $label -> HTTP $code"
           }
+          check_origin() {
+            local label="$1" url="$2" result code final
+            result=$(curl -sL --max-time 20 -o /dev/null -w '%{http_code} %{url_effective}' "$url" || echo '000')
+            code=${result%% *}
+            final=${result#* }
+            if [ "$code" != "200" ] || ! node -e 'if (new URL(process.argv[1]).origin !== new URL(process.argv[2]).origin) process.exit(1)' "$final" "$BASE_URL"; then
+              echo "::error::FAIL $label -> HTTP $code, final=$final (expected origin: $BASE_URL)"
+              FAIL=1
+              return
+            fi
+            echo "PASS $label -> HTTP $code, origin preserved ($final)"
+          }
           check_json() {
             local label="$1" url="$2"
             local code
@@ -740,6 +756,7 @@ jobs:
           echo "Waiting 8s for Firebase CDN propagation..."
           sleep 8
           check_http "${TARGET_LABEL} GET / (index.html)"      "${BASE_URL}"                "<!DOCTYPE html>"
+          check_origin "${TARGET_LABEL} GET / (origin)"        "${BASE_URL}"
           check_json "${TARGET_LABEL} GET /version.json"       "${BASE_URL}version.json"
           check_http "${TARGET_LABEL} GET /main.dart.js"       "${BASE_URL}main.dart.js"    "flutter"
           check_http "${TARGET_LABEL} GET /flutter.js"         "${BASE_URL}flutter.js"      "flutter"
@@ -757,19 +774,21 @@ jobs:
           else
             echo "PASS ${TARGET_LABEL} GET /download (SPA rewrite) -> HTTP $dl_code"
           fi
-          recovery_code=$(curl -sL --max-time 15 -o /dev/null -w "%{http_code}" "${BASE_URL}reset-password" || echo "000")
-          if [ "$recovery_code" != "200" ]; then
-            echo "::error::FAIL ${TARGET_LABEL} GET /reset-password (SPA rewrite) -> HTTP $recovery_code (expected 200)"
-            FAIL=1
-          else
-            echo "PASS ${TARGET_LABEL} GET /reset-password (SPA rewrite) -> HTTP $recovery_code"
-          fi
+          check_origin "${TARGET_LABEL} GET /reset-password (SPA rewrite and origin)" "${BASE_URL}reset-password"
           if [ "$FAIL" -ne 0 ]; then
             echo "::error::One or more Firebase ${TARGET_LABEL} verification checks FAILED."
             exit 1
           fi
           echo ""
           echo "All Firebase ${TARGET_LABEL} verification checks PASSED."
+
+      - name: Verify Preview in Chrome (no navigation to official)
+        if: steps.target.outputs.mode == 'preview'
+        env:
+          PREVIEW_URL: ${{ steps.firebase-deploy.outputs.canonical_preview_url || steps.firebase-deploy.outputs.preview_url }}
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lamhah-preview-browser" --no-audit --no-fund playwright-core@1.55.0
+          NODE_PATH="$RUNNER_TEMP/lamhah-preview-browser/node_modules" node ci/verify_preview_browser.cjs
 
       # ============================================================
       # GITHUB PAGES BACKWARD-COMPAT LAYER (main branch only)

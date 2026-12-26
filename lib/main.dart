@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -75,7 +74,7 @@ Future<void> main() async {
 
   // Capture recovery intent before Supabase can consume and remove auth tokens
   // from the browser URL. The auth event is still required to enable the form.
-  final initialRecoveryLink = PasswordRecoveryLink.fromUri(kIsWeb ? Uri.base : null);
+  final initialRecoveryLink = PasswordRecoveryLink.fromUri(webCurrentUri());
 
   // Flutter Web: enable the path URL strategy + rewrite legacy '#/route'
   // bookmarks, so public deep links (/verify?code=..., /download) actually

@@ -151,7 +151,7 @@ class _PasswordRecoveryPageState extends State<PasswordRecoveryPage> {
           const Text('رابط الاستعادة غير صالح أو منتهي',
               textAlign: TextAlign.center, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: LamhahColors.navy)),
           const SizedBox(height: 10),
-          const Text('افتح أحدث رابط استعادة من بريدك الإلكتروني، أو اطلب رابطاً جديداً من الموقع الرسمي.',
+          const Text('افتح أحدث رابط استعادة من بريدك الإلكتروني، أو اطلب رابطاً جديداً من هذه الصفحة.',
               textAlign: TextAlign.center, style: TextStyle(color: Colors.black54, height: 1.6)),
           const SizedBox(height: 22),
           FilledButton.icon(

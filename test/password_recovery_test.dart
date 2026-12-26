@@ -1,11 +1,13 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'package:lamhah_academy/core/web_entry.dart';
 import 'package:lamhah_academy/features/auth/password_recovery.dart';
 import 'package:lamhah_academy/features/auth/password_recovery_page.dart';
 
@@ -115,13 +117,24 @@ void main() {
   test('recovery redirects stay on the fixed preview and otherwise use official', () {
     expect(passwordRecoveryRedirectUrl(Uri.parse('$previewPasswordRecoveryUrl?from=test')),
         previewPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(Uri.parse('${previewPasswordRecoveryUrl}reset-password')),
+        previewPasswordRecoveryUrl);
     expect(passwordRecoveryRedirectUrl(Uri.parse('https://lamhaacademy.web.app/')),
         officialPasswordRecoveryUrl);
     expect(passwordRecoveryRedirectUrl(Uri.parse('https://forexyemeni.github.io/Lamhah-Academy/')),
         officialPasswordRecoveryUrl);
     expect(passwordRecoveryRedirectUrl(Uri.parse('https://evil.example/')),
         officialPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(Uri.parse('https://lamhaacademy--preview-ci-xrh7s5cx.web.app.evil.example/')),
+        officialPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(Uri.parse('http://lamhaacademy--preview-ci-xrh7s5cx.web.app/')),
+        officialPasswordRecoveryUrl);
     expect(passwordRecoveryRedirectUrl(null), officialPasswordRecoveryUrl);
+    if (kIsWeb) {
+      expect(webCurrentUri()?.origin, Uri.base.origin);
+    } else {
+      expect(webCurrentUri(), isNull);
+    }
   });
 
   test('reset email uses official root and no browser-bound PKCE verifier', () async {
@@ -218,6 +231,7 @@ void main() {
       onRequestNewLink: () => resend = true,
     )));
     expect(find.text('رابط الاستعادة غير صالح أو منتهي'), findsOneWidget);
+    expect(find.text('افتح أحدث رابط استعادة من بريدك الإلكتروني، أو اطلب رابطاً جديداً من هذه الصفحة.'), findsOneWidget);
     expect(find.byKey(const ValueKey('recovery-password')), findsNothing);
     await tester.tap(find.text('طلب رابط جديد'));
     expect(resend, isTrue);
