@@ -111,11 +111,13 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
     final title = (widget.course['title'] ?? 'محاكي صيدلية الشارع اليمنية')
         .toString();
     final mergedModules = BuiltInCourseContentRegistry.resolveList(
-      widget.course['modules_json'],
+      widget.course,
+      'modules_json',
       yemeniPharmacyModules,
     );
     final mergedExam = BuiltInCourseContentRegistry.resolveList(
-      widget.course['exam_json'],
+      widget.course,
+      'exam_json',
       yemeniPharmacyExam,
     );
 
