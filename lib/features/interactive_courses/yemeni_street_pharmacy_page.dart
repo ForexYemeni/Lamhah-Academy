@@ -165,9 +165,9 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
             _buildLiveShiftTab(),
             _buildCurriculumTab(mergedModules),
             _buildDrugShelfTab(),
-            InteractiveCourseExamTab(
+            InteractiveExamWidget(
               course: widget.course,
-              examQuestions: mergedExam,
+              exam: mergedExam,
             ),
           ],
         ),
