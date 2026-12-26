@@ -531,27 +531,6 @@ class _UserDashboardState extends State<UserDashboard> {
         error = null;
       });
 
-      // First-visit safety net: persist the core profile IMMEDIATELY so the
-      // next open renders instantly from cache even if secondary queries
-      // stall or fail. The full bundle below overwrites this with complete
-      // data once the background queries finish.
-      if (cached == null) {
-        LamhahPerfCache.instance.set(
-          'dashboard_bundle',
-          {
-            'profile': result,
-            'application': null,
-            'unread': 0,
-            'announcements': <dynamic>[],
-            'stats': <String, dynamic>{},
-            'instructorStats': <String, dynamic>{},
-            'studentStats': <String, dynamic>{},
-            'isStaff': false,
-          },
-          uid: user.id,
-        );
-      }
-
       final roleStr = result['role']?.toString() ?? 'student';
       bool staffActive = false;
       Map<String, dynamic>? app;
@@ -900,8 +879,52 @@ class _UserDashboardState extends State<UserDashboard> {
   @override
   Widget build(BuildContext context) => AcademyLocaleBuilder(builder: _buildDashboard);
 
+  Widget _buildDashboardSkeleton() {
+    Widget block(double h, {double? w}) => Container(
+          height: h,
+          width: w,
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: const Color(0xFFE3E9F3)),
+          ),
+        );
+    return Scaffold(
+      backgroundColor: const Color(0xFFF3F6FB),
+      appBar: AppBar(
+        backgroundColor: const Color(0xFF0A1D3D),
+        foregroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          physics: const NeverScrollableScrollPhysics(),
+          children: [
+            block(120),
+            Row(children: [
+              Expanded(child: block(92)),
+              const SizedBox(width: 12),
+              Expanded(child: block(92)),
+            ]),
+            const SizedBox(height: 4),
+            block(180),
+            block(64, w: double.infinity),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildDashboard(BuildContext context) {
-    if (loading) return pageLoading(label: academyUi('جاري تجهيز بوابتك الأكاديمية...'));
+    // No blocking loader: while the first profile fetch is in flight (only
+    // on a truly cold start with no cache) we show an instant, empty
+    // skeleton page instead of a "preparing" screen. Real data replaces it
+    // as soon as it arrives. Access/security checks still run below.
+    if (loading && profile == null && error == null) {
+      return _buildDashboardSkeleton();
+    }
 
     // "النظام الآخر" enforcement (Admins are always bypassed 100%)
     final roleStr = (profile?['role'] ?? 'student').toString();
