@@ -44,11 +44,7 @@ class _AdminCertificateSettingsPageState
   @override
   void initState() {
     super.initState();
-    _init();
-  }
-
-  Future<void> _init() async {
-    await _svc.refreshSettings();
+    // Instant 0ms render from in-memory AcademyTranslationService defaults/cache
     final cfg = _svc.certificateConfig.value;
     for (final key in [
       ..._arToEnPairs.keys,
@@ -62,10 +58,22 @@ class _AdminCertificateSettingsPageState
             '',
       );
     }
+    _multilingual = _svc.multilingualEnabled.value;
+    _loading = false;
+    _init();
+  }
+
+  Future<void> _init() async {
+    await _svc.refreshSettings(force: true);
+    final cfg = _svc.certificateConfig.value;
+    for (final key in _ctrls.keys) {
+      _ctrls[key]?.text = cfg[key] ??
+          AcademyTranslationService.defaultCertificateConfig[key] ??
+          '';
+    }
     if (!mounted) return;
     setState(() {
       _multilingual = _svc.multilingualEnabled.value;
-      _loading = false;
     });
   }
 

@@ -9,6 +9,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/perf_cache.dart';
 import '../../core/translation_and_settings_service.dart';
 import 'certificate_pdf.dart' as gen;
 import 'verify_certificate_page.dart';
@@ -53,7 +54,24 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   }
 
   Future<void> _load() async {
-    setState(() => loading = true);
+    final uid = supabase.auth.currentUser?.id;
+    final cacheKey = 'cert_view_v1_${widget.code}';
+    final cached = LamhahPerfCache.instance.get<Map>(cacheKey, uid: uid);
+    if (cached != null && cached.isNotEmpty) {
+      final cachedData = cached['data'];
+      if (cachedData is Map) {
+        data = Map<String, dynamic>.from(cachedData);
+        _directorName = (cached['director_name'] ?? _directorName).toString();
+        _directorSigUrl = cached['director_sig']?.toString();
+        _instructorName = (cached['instructor_name'] ?? _instructorName).toString();
+        _instructorSigUrl = cached['instructor_sig']?.toString();
+        _translatedCourseEn = cached['course_en']?.toString();
+        loading = false;
+        if (mounted) setState(() {});
+      }
+    } else {
+      setState(() => loading = true);
+    }
     Map<String, dynamic>? loaded;
     try {
       final res = await supabase.rpc(
@@ -178,6 +196,20 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         isAdmin = _ownRole == 'admin' || _ownRole == 'super_admin';
       }
     } catch (_) {}
+    if (loaded != null) {
+      LamhahPerfCache.instance.set(
+        cacheKey,
+        {
+          'data': loaded,
+          'director_name': _directorName,
+          'director_sig': _directorSigUrl,
+          'instructor_name': _instructorName,
+          'instructor_sig': _instructorSigUrl,
+          'course_en': _translatedCourseEn,
+        },
+        uid: uid,
+      );
+    }
     if (mounted) setState(() => loading = false);
   }
 
