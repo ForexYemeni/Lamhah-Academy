@@ -13,6 +13,7 @@ import 'deferred_course_router.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 import 'built_in_course_content_registry.dart';
+import 'rich_medical_lesson_renderer.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -2127,13 +2128,17 @@ class _DynamicInteractiveCoursePageState
                             : null,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                body,
-                                style: const TextStyle(height: 1.75, fontSize: 13.8, color: Color(0xFF1E293B)),
-                              ),
+                            padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
+                            child: RichMedicalLessonRenderer(
+                              rawContent: body,
+                              comparisonTable: (m['comparison_table'] is List)
+                                  ? List<Map<String, dynamic>>.from(
+                                      (m['comparison_table'] as List)
+                                          .whereType<Map>()
+                                          .map((e) => Map<String, dynamic>.from(e)),
+                                    )
+                                  : null,
+                              accentColor: LamhahColors.navy,
                             ),
                           ),
                         ],

@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
 import 'nursing_night_shift_data.dart';
+import 'rich_medical_lesson_renderer.dart';
 
 /// Royal Midnight-Indigo × 24K Gold Interactive Simulator:
 /// «محاكي طوارئ الشيفت الليلي للتمريض — 12-Hour Nursing Night Shift Simulator»
@@ -440,13 +441,9 @@ class _NursingNightShiftPageState extends State<NursingNightShiftPage>
                       ),
                     ),
                     const SizedBox(height: 8),
-                    Text(
-                      (l['content'] ?? '').toString(),
-                      style: const TextStyle(
-                        height: 1.7,
-                        fontSize: 13.5,
-                        color: Color(0xFF1E293B),
-                      ),
+                    RichMedicalLessonRenderer(
+                      rawContent: (l['content'] ?? '').toString(),
+                      accentColor: _indigoDeep,
                     ),
                   ],
                 ),
