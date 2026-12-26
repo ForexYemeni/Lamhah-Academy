@@ -1,11 +1,20 @@
 import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-/// The email must return to the official Firebase host, including when the
-/// request was made from Android. Keep the root URL so it also works when
-/// Supabase only allows the configured site origin.
+/// New emails from production/Android return to the official Firebase host.
+/// The fixed preview channel must return to itself so a preview test cannot
+/// silently open the old production build. Keep the root URL for allowlists.
 const officialPasswordRecoveryUrl = 'https://lamhaacademy.web.app/';
+const previewPasswordRecoveryUrl = 'https://lamhaacademy--preview-ci-xrh7s5cx.web.app/';
 const passwordRecoveryRoute = '/reset-password';
+
+String passwordRecoveryRedirectUrl(Uri? currentUri) {
+  final preview = Uri.parse(previewPasswordRecoveryUrl);
+  if (currentUri?.scheme == preview.scheme && currentUri?.host == preview.host) {
+    return previewPasswordRecoveryUrl;
+  }
+  return officialPasswordRecoveryUrl;
+}
 
 const _authParameters = {
   'access_token',
@@ -145,9 +154,10 @@ class PasswordRecoveryGateState {
       return PasswordRecoveryGateState._(PasswordRecoveryStatus.ready, ambiguous);
     }
     if (event == AuthChangeEvent.signedIn && hasSession && status == PasswordRecoveryStatus.checking) {
-      return ambiguous
-          ? const PasswordRecoveryGateState.normal()
-          : PasswordRecoveryGateState._(PasswordRecoveryStatus.unavailable, ambiguous);
+      // A root auth code without a recovery event must not silently fall back
+      // to login/dashboard. New emails carry an explicit recovery fragment;
+      // an old ambiguous code can safely ask the user to request a fresh link.
+      return PasswordRecoveryGateState._(PasswordRecoveryStatus.unavailable, ambiguous);
     }
     if (event == AuthChangeEvent.signedOut && status == PasswordRecoveryStatus.ready) {
       return PasswordRecoveryGateState._(PasswordRecoveryStatus.unavailable, ambiguous);
@@ -209,6 +219,7 @@ Future<void> sendPasswordRecoveryEmail(
   String email, {
   required String projectUrl,
   required String publicKey,
+  Uri? currentUri,
   http.Client? httpClient,
 }) async {
   final client = GoTrueClient(
@@ -219,7 +230,7 @@ Future<void> sendPasswordRecoveryEmail(
     flowType: AuthFlowType.implicit,
   );
   try {
-    await client.resetPasswordForEmail(email, redirectTo: officialPasswordRecoveryUrl);
+    await client.resetPasswordForEmail(email, redirectTo: passwordRecoveryRedirectUrl(currentUri));
   } finally {
     client.dispose();
   }

@@ -81,10 +81,15 @@ void main() {
       expect(state.exit().status, PasswordRecoveryStatus.normal);
     });
 
-    test('ambiguous root code can still be ordinary sign-in; explicit recovery cannot', () {
+    test('ambiguous and explicit codes never silently return to login', () {
       final ambiguous = PasswordRecoveryGateState.fromLink(PasswordRecoveryLink.fromUri(
           Uri.parse('https://lamhaacademy.web.app/?code=legacy')));
       expect(ambiguous.onAuthEvent(AuthChangeEvent.signedIn, hasSession: true).status,
+          PasswordRecoveryStatus.unavailable);
+      expect(ambiguous.onAuthEvent(AuthChangeEvent.passwordRecovery, hasSession: true).status,
+          PasswordRecoveryStatus.ready);
+      expect(const PasswordRecoveryGateState.normal()
+          .onAuthEvent(AuthChangeEvent.signedIn, hasSession: true).status,
           PasswordRecoveryStatus.normal);
       final explicit = PasswordRecoveryGateState.fromLink(PasswordRecoveryLink.fromUri(
           Uri.parse('https://lamhaacademy.web.app/reset-password?code=legacy')));
@@ -107,6 +112,18 @@ void main() {
     });
   });
 
+  test('recovery redirects stay on the fixed preview and otherwise use official', () {
+    expect(passwordRecoveryRedirectUrl(Uri.parse('$previewPasswordRecoveryUrl?from=test')),
+        previewPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(Uri.parse('https://lamhaacademy.web.app/')),
+        officialPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(Uri.parse('https://forexyemeni.github.io/Lamhah-Academy/')),
+        officialPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(Uri.parse('https://evil.example/')),
+        officialPasswordRecoveryUrl);
+    expect(passwordRecoveryRedirectUrl(null), officialPasswordRecoveryUrl);
+  });
+
   test('reset email uses official root and no browser-bound PKCE verifier', () async {
     late http.Request sent;
     final client = MockClient((request) async {
@@ -124,6 +141,20 @@ void main() {
     expect(body['email'], 'student@example.test');
     expect(body['code_challenge'], isNull);
     expect(body['code_challenge_method'], isNull);
+    client.close();
+  });
+
+  test('preview reset email returns to preview instead of old production', () async {
+    late http.Request sent;
+    final client = MockClient((request) async {
+      sent = request;
+      return http.Response('{}', 200, headers: {'content-type': 'application/json'});
+    });
+    await sendPasswordRecoveryEmail('student@example.test',
+        projectUrl: 'https://project.example.test', publicKey: 'public-test-key',
+        currentUri: Uri.parse(previewPasswordRecoveryUrl), httpClient: client);
+    expect(sent.url.queryParameters['redirect_to'], previewPasswordRecoveryUrl);
+    expect(sent.url.queryParameters['redirect_to'], isNot(officialPasswordRecoveryUrl));
     client.close();
   });
 

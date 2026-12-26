@@ -652,10 +652,11 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     }
     setState(() => sending = true);
     try {
-      await sendPasswordRecoveryEmail(email, projectUrl: supabaseUrl, publicKey: supabaseKey);
+      await sendPasswordRecoveryEmail(email, projectUrl: supabaseUrl, publicKey: supabaseKey,
+          currentUri: Uri.base);
       if (!mounted) return;
       Navigator.pop(context);
-      showMessage(context, 'تم إرسال رابط الاستعادة إلى بريدك الإلكتروني. افتحه على الموقع الرسمي لتغيير كلمة المرور.');
+      showMessage(context, 'تم إرسال رابط الاستعادة إلى بريدك الإلكتروني. افتح الرابط لتغيير كلمة المرور.');
     } on AuthException catch (e) {
       if (mounted) showMessage(context, localizeAuthError(e.message), isError: true);
     } catch (_) {
