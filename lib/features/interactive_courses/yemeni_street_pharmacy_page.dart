@@ -697,7 +697,7 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
                     const SizedBox(height: 8),
                     RichMedicalLessonRenderer(
                       rawContent: (l['content'] ?? '').toString(),
-                      accentColor: _emeraldDeep,
+                      accentColor: _emeraldDark,
                     ),
                   ],
                 ),
