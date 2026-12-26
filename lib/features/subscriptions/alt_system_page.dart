@@ -59,6 +59,17 @@ class AltSystemService {
   static const _kDeviceKey = 'lamhah_alt_secure_device_id_v1';
   static AltAccessResult? lastResult;
 
+  // Performance: short-lived result cache + in-flight deduplication.
+  // The dashboard and FeatureAccessService both call checkAccess() on every
+  // open (and every timer tick). Without this, each call fires a fresh
+  // external IP lookup + RPC — doubling network traffic for the same answer.
+  // A 60-second cache keeps access decisions fresh enough for trial/lock
+  // enforcement while eliminating the duplicate requests.
+  static AltAccessResult? _cachedResult;
+  static DateTime? _cachedAt;
+  static Future<AltAccessResult>? _inFlight;
+  static const Duration _cacheTtl = Duration(seconds: 60);
+
   static Future<String> getOrCreateDeviceId() async {
     final prefs = await SharedPreferences.getInstance();
     var id = prefs.getString(_kDeviceKey);
@@ -84,7 +95,37 @@ class AltSystemService {
     return '';
   }
 
+  /// Public entry point with 60s caching and in-flight deduplication.
+  /// Concurrent callers share a single network request; callers within the
+  /// TTL get the cached result instantly (no IP lookup, no RPC).
   static Future<AltAccessResult> checkAccess() async {
+    final now = DateTime.now();
+    final cached = _cachedResult;
+    final cachedAt = _cachedAt;
+    if (cached != null &&
+        cachedAt != null &&
+        now.difference(cachedAt) < _cacheTtl) {
+      return cached;
+    }
+    final inFlight = _inFlight;
+    if (inFlight != null) return inFlight;
+    final future = _checkAccessFresh();
+    _inFlight = future;
+    try {
+      final result = await future;
+      // Only cache successful (non-error) results so transient failures
+      // retry on the next call instead of sticking for the full TTL.
+      if (result.status != 'disabled') {
+        _cachedResult = result;
+        _cachedAt = DateTime.now();
+      }
+      return result;
+    } finally {
+      _inFlight = null;
+    }
+  }
+
+  static Future<AltAccessResult> _checkAccessFresh() async {
     try {
       final user = supabase.auth.currentUser;
       if (user == null) return const AltAccessResult(status: 'guest');
