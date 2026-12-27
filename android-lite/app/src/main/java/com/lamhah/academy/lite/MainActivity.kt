@@ -690,7 +690,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 12_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 20_000L)
         }
 
         // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
@@ -997,15 +997,16 @@ class MainActivity : Activity() {
     }
 
     private fun pollUntilFlutterPainted(attempt: Int) {
-        if (splashDismissed || attempt > 30) {
+        if (splashDismissed || attempt > 50) {
             dismissSplashSmoothly()
             return
         }
+        // Wait until Flutter has actually mounted its rendered canvas/scene AND painted at least one frame
         webView.evaluateJavascript(
-            "(function(){return !!(document.querySelector('flutter-view,flt-glass-pane') && document.querySelector('flutter-view,flt-glass-pane').getBoundingClientRect().height > 100);})();"
+            "(function(){try{var fv=document.querySelector('flutter-view,flt-glass-pane');if(!fv||fv.getBoundingClientRect().height<100)return false;var c=document.querySelector('flutter-view canvas, flt-scene-host canvas, canvas');if(!c||c.width<50||c.height<50)return false;var sem=document.querySelector('flt-semantics-host, flt-semantics');if(sem&&sem.children&&sem.children.length>0)return true;return (window.__lamhahCanvasSeen=(window.__lamhahCanvasSeen||0)+1)>=3;}catch(e){return false;}})();"
         ) { res ->
             if (res == "true") {
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 400L)
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 450L)
             } else {
                 mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
