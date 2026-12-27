@@ -478,7 +478,19 @@ class _UserDashboardState extends State<UserDashboard> {
   Future<void> loadProfile() async {
     try {
       final user = supabase.auth.currentUser;
-      if (user == null) return;
+      if (user == null) {
+        if (mounted) {
+          setState(() {
+            profile = {
+              'full_name': 'زائر أكاديمية لمحة',
+              'role': 'student',
+              'account_status': 'active',
+            };
+            loading = false;
+          });
+        }
+        return;
+      }
       LamhahPerfCache.instance.ensureAuthBound(supabase);
 
       // Instant SWR render from user-scoped cache (0ms on repeat visits)

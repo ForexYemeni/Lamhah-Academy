@@ -361,7 +361,7 @@ class _GuestOrLoginRouterState extends State<_GuestOrLoginRouter> {
                 ),
               ),
             ),
-            const Expanded(child: CoursesHubPage()),
+            const Expanded(child: UserDashboard()),
           ],
         ),
       ),
@@ -731,6 +731,102 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                   const SizedBox(height: 16),
                   OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage())),
                     icon: const Icon(Icons.person_add_alt_1), label: const Text('إنشاء حساب طالب جديد')),
+                  const SizedBox(height: 10),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () async {
+                        final enabled = await GuestModeService.instance.fetchConfig(force: true);
+                        if (!mounted) return;
+                        if (!enabled) {
+                          await showDialog<void>(
+                            context: context,
+                            builder: (ctx) => Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: Dialog(
+                                backgroundColor: Colors.transparent,
+                                child: Container(
+                                  padding: const EdgeInsets.all(22),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                    ),
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.lock_clock_rounded, color: Color(0xFFFDE68A), size: 42),
+                                      const SizedBox(height: 12),
+                                      const Text(
+                                        'نظام الدخول كزائر مغلق حالياً',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'تم إغلاق التصفح كزائر مؤقتاً من قِبل إدارة أكاديمية لمحة. يرجى تسجيل الدخول أو إنشاء حساب مجاني للاستمتاع بجميع الدورات والمحاكيات.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13, height: 1.55),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFFD4AF37),
+                                            foregroundColor: const Color(0xFF0A1931),
+                                            padding: const EdgeInsets.symmetric(vertical: 12),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          ),
+                                          onPressed: () => Navigator.pop(ctx),
+                                          child: const Text('حسناً', style: TextStyle(fontWeight: FontWeight.w900)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        unawaited(GuestModeService.instance.trackUniqueVisit());
+                        if (!mounted) return;
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(builder: (_) => const _GuestOrLoginRouter()),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Ink(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0F2544), Color(0xFF1D4E89)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFD4AF37), width: 1.3),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.explore_rounded, color: Color(0xFFFDE68A), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              'الدخول كزائر (تصفح الأكاديمية مجاناً)',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   TextButton.icon(onPressed: handleInstructorJoinTap, icon: const Icon(Icons.workspace_premium_outlined), label: const Text('أريد الانضمام كمدرب')),
                   TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerifyCertificatePage())),
