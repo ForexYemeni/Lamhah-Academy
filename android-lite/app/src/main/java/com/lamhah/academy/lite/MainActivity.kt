@@ -97,11 +97,26 @@ class MainActivity : Activity() {
         return url.startsWith(PRIMARY_URL) || url.startsWith(BACKUP_URL)
     }
 
-    private fun tryFailoverToBackupServer(view: WebView, failedUrl: String?): Boolean {
-        if (hasTriedFailover) return false
+    private fun isDeviceOnline(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun tryFailoverToBackupServer(view: WebView, failedUrl: String?, onBothFailed: () -> Unit) {
+        if (hasTriedFailover || !isDeviceOnline()) {
+            onBothFailed()
+            return
+        }
         hasTriedFailover = true
+        // Hide WebView immediately so Android's default "Webpage not available" page NEVER flashes
+        view.visibility = View.INVISIBLE
         val nextBase = if (activeBaseUrl == PRIMARY_URL) BACKUP_URL else PRIMARY_URL
-        activeBaseUrl = nextBase
         val suffix = when {
             failedUrl != null && failedUrl.startsWith(PRIMARY_URL) -> failedUrl.removePrefix(PRIMARY_URL)
             failedUrl != null && failedUrl.startsWith(BACKUP_URL) -> failedUrl.removePrefix(BACKUP_URL)
@@ -109,15 +124,40 @@ class MainActivity : Activity() {
         }
         val targetUrl = nextBase + suffix
         val serverLabel = if (nextBase == PRIMARY_URL) "Vercel" else "Firebase"
-        runOnUiThread {
-            Toast.makeText(
-                this@MainActivity,
-                "⚡ جاري التحويل التلقائي إلى السيرفر الاحتياطي ($serverLabel)...",
-                Toast.LENGTH_SHORT
-            ).show()
-            view.loadUrl(targetUrl)
-        }
-        return true
+
+        // Probe the backup server in background first: only switch if it genuinely responds HTTP 200
+        Thread {
+            var backupHealthy = false
+            try {
+                val conn = (URL(nextBase).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    connectTimeout = 3500
+                    readTimeout = 3500
+                    useCaches = false
+                }
+                val code = conn.responseCode
+                conn.disconnect()
+                backupHealthy = code in 200..399
+            } catch (_: Exception) {
+                backupHealthy = false
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (backupHealthy) {
+                    activeBaseUrl = nextBase
+                    Toast.makeText(
+                        this@MainActivity,
+                        "⚡ تم التحويل تلقائياً إلى السيرفر الاحتياطي ($serverLabel)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    view.loadUrl(targetUrl)
+                } else {
+                    hasTriedFailover = false
+                    onBothFailed()
+                }
+            }
+        }.start()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
