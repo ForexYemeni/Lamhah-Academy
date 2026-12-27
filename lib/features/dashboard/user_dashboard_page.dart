@@ -17,6 +17,7 @@ import '../admin/royal_luxury_tabbed_hub_page.dart';
 import '../admin/telegram_channels_admin_page.dart';
 import '../courses/courses_hub_page.dart';
 import '../lesson_questions/lesson_questions_feature.dart';
+import '../guest_mode/guest_mode_service_and_ui.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -1902,6 +1903,14 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.question_answer_rounded,
             accent: const Color(0xFF0F766E),
             pageWidget: const InstructorStudentQuestionsPage(isAdmin: true),
+          ),
+          _AdminSection(
+            id: 'admin_guest_visitors',
+            title: 'نظام الزوار والإحصائيات الحقيقية',
+            subtitle: 'تشغيل وإيقاف التصفح كزائر والتحكم في تنبيه الـ 12 ساعة ومراقبة عدد الزوار الفريدين الحقيقيين 100%',
+            icon: Icons.travel_explore_rounded,
+            accent: const Color(0xFFB45309),
+            pageWidget: const AdminGuestControlAndStatsPage(),
           ),
           _AdminSection(
             id: 'career_tracks_admin',
