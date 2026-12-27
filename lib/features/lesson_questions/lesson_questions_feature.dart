@@ -403,33 +403,59 @@ class _LessonAskQuestionCardState extends State<LessonAskQuestionCard> {
                 ),
               ),
             ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 44,
-              child: ElevatedButton.icon(
-                onPressed: _sending ? null : _submit,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFFD4AF37),
-                  foregroundColor: const Color(0xFF0B1F3A),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+            const SizedBox(height: 14),
+            Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: _sending ? null : _submit,
+                borderRadius: BorderRadius.circular(14),
+                child: Ink(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF6D365), Color(0xFFD4AF37), Color(0xFFB8860B)],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(14),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.38),
+                        blurRadius: 12,
+                        offset: const Offset(0, 5),
+                      ),
+                    ],
                   ),
-                ),
-                icon: _sending
-                    ? const SizedBox(
-                        width: 18,
-                        height: 18,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      if (_sending)
+                        const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2.2,
+                            color: Color(0xFF0B1F3A),
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.send_rounded,
+                          size: 19,
                           color: Color(0xFF0B1F3A),
                         ),
-                      )
-                    : const Icon(Icons.send_rounded, size: 19),
-                label: Text(
-                  _sending ? 'جاري الإرسال...' : 'إرسال أسئلتي للمدرب',
-                  style: const TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 14,
+                      const SizedBox(width: 10),
+                      Text(
+                        _sending ? 'جاري إرسال أسئلتك...' : 'إرسال أسئلتي للمدرب',
+                        style: const TextStyle(
+                          color: Color(0xFF0B1F3A),
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

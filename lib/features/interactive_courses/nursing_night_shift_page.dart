@@ -5,6 +5,7 @@ import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
 import 'nursing_night_shift_data.dart';
 import 'rich_medical_lesson_renderer.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 
 /// Royal Midnight-Indigo × 24K Gold Interactive Simulator:
 /// «محاكي طوارئ الشيفت الليلي للتمريض — 12-Hour Nursing Night Shift Simulator»
@@ -444,6 +445,14 @@ class _NursingNightShiftPageState extends State<NursingNightShiftPage>
                     RichMedicalLessonRenderer(
                       rawContent: (l['content'] ?? '').toString(),
                       accentColor: _indigoDeep,
+                    ),
+                    LessonAskQuestionCard(
+                      courseType: 'simulator',
+                      courseId: 'nursing-night-shift-simulator',
+                      courseTitle: 'محاكي طوارئ الشفت الليلي للتمريض',
+                      lessonId: (l['title'] ?? 'lesson').toString(),
+                      lessonTitle: (l['title'] ?? 'درس المحاكي').toString(),
+                      instructorId: null,
                     ),
                   ],
                 ),
