@@ -690,7 +690,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 20_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 7_000L)
         }
 
         // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
