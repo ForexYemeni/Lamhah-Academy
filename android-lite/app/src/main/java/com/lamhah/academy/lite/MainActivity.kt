@@ -722,7 +722,10 @@ class MainActivity : Activity() {
                 val remoteSig = body.hashCode().toString()
                 val prefs = getSharedPreferences("lamhah_lite_prefs", Context.MODE_PRIVATE)
                 val lastSig = prefs.getString("last_web_version_sig", null)
-                if (lastSig != remoteSig) {
+                if (lastSig == null) {
+                    // First launch / after Clear Data: already loading fresh from server, just record signature without reloading
+                    prefs.edit().putString("last_web_version_sig", remoteSig).apply()
+                } else if (lastSig != remoteSig) {
                     prefs.edit().putString("last_web_version_sig", remoteSig).apply()
                     runOnUiThread {
                         if (isFinishing || isDestroyed) return@runOnUiThread
