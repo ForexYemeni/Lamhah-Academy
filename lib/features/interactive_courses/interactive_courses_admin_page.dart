@@ -12,6 +12,7 @@ import 'interactive_exam_widget.dart';
 import 'deferred_course_router.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import 'built_in_course_content_registry.dart';
 import 'rich_medical_lesson_renderer.dart';
 
@@ -2129,16 +2130,31 @@ class _DynamicInteractiveCoursePageState
                         children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
-                            child: RichMedicalLessonRenderer(
-                              rawContent: body,
-                              comparisonTable: (m['comparison_table'] is List)
-                                  ? List<Map<String, dynamic>>.from(
-                                      (m['comparison_table'] as List)
-                                          .whereType<Map>()
-                                          .map((e) => Map<String, dynamic>.from(e)),
-                                    )
-                                  : null,
-                              accentColor: LamhahColors.navy,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                RichMedicalLessonRenderer(
+                                  rawContent: body,
+                                  comparisonTable: (m['comparison_table'] is List)
+                                      ? List<Map<String, dynamic>>.from(
+                                          (m['comparison_table'] as List)
+                                              .whereType<Map>()
+                                              .map((e) => Map<String, dynamic>.from(e)),
+                                        )
+                                      : null,
+                                  accentColor: LamhahColors.navy,
+                                ),
+                                LessonAskQuestionCard(
+                                  courseType: 'interactive',
+                                  courseId: (_course['id'] ?? '').toString(),
+                                  courseTitle: (_course['title'] ?? 'دورة تفاعلية').toString(),
+                                  lessonId: 'module_${i + 1}',
+                                  lessonTitle: title.isEmpty ? 'الوحدة ${i + 1}' : title,
+                                  instructorId: (_course['instructor_id'] ?? '').toString().trim().isEmpty
+                                      ? null
+                                      : (_course['instructor_id'] ?? '').toString(),
+                                ),
+                              ],
                             ),
                           ),
                         ],
