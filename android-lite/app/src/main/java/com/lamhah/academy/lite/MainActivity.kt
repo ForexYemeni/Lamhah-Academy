@@ -414,12 +414,22 @@ class MainActivity : Activity() {
 
             // Pull-to-Refresh intentionally disabled to prevent accidental WebView reloads while scrolling Flutter pages.
 
+            setBackgroundColor(Color.parseColor("#0A1628"))
+
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun saveBase64File(dataUrl: String, fileName: String, mimeType: String) {
                     saveBase64ToDownloads(dataUrl, fileName, mimeType)
                 }
             }, "LamhahBlobDownloader")
+
+            // Feature #24: Exact First-Frame Bridge (keeps Royal Splash smoothly visible until Flutter paints its first real frame)
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun onAppReady() {
+                    runOnUiThread { dismissSplashSmoothly() }
+                }
+            }, "LamhahLite")
 
             // Feature #11: PDF & Certificate Downloads (supports HTTP/HTTPS + blob: + data: without crashing!)
             setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
@@ -493,6 +503,11 @@ class MainActivity : Activity() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     hasMainFrameError = false
+                    // Paint Royal Navy background immediately & hook Flutter's native 'flutter-first-frame' event
+                    view.evaluateJavascript(
+                        "(function(){try{document.documentElement.style.background='#0A1628';if(document.body)document.body.style.background='#0A1628';if(!window.__lamhahReadyHooked){window.__lamhahReadyHooked=true;window.addEventListener('flutter-first-frame',function(){try{LamhahLite.onAppReady();}catch(e){}},{once:true});}}catch(e){}})();",
+                        null
+                    )
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -537,6 +552,10 @@ class MainActivity : Activity() {
                         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                             .edit().putString(KEY_LAST_URL, url).apply()
                     }
+                    view.evaluateJavascript(
+                        "(function(){try{document.documentElement.style.background='#0A1628';if(document.body)document.body.style.background='#0A1628';if(!window.__lamhahReadyHooked){window.__lamhahReadyHooked=true;window.addEventListener('flutter-first-frame',function(){try{LamhahLite.onAppReady();}catch(e){}},{once:true});}}catch(e){}})();",
+                        null
+                    )
                     view.visibility = View.VISIBLE
                     offlineOverlay.visibility = View.GONE
                     pollUntilFlutterPainted(0)
@@ -1021,7 +1040,7 @@ class MainActivity : Activity() {
         splashDismissed = true
         splashOverlay.animate()
             .alpha(0f)
-            .setDuration(450L)
+            .setDuration(250L)
             .withEndAction {
                 ecgAnimator?.cancel()
                 splashOverlay.visibility = View.GONE
