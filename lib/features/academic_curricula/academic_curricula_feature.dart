@@ -667,11 +667,60 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                       ),
                     )
                   else
-                    ..._units.map((u) => Card(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16)),
+                    ..._units.map((u) {
+                      final quizList = (u['quiz_json'] is List)
+                          ? List<Map<String, dynamic>>.from(
+                              (u['quiz_json'] as List)
+                                  .whereType<Map>()
+                                  .map((e) => Map<String, dynamic>.from(e)),
+                            )
+                          : <Map<String, dynamic>>[];
+                      final pearls = (u['exam_pearls'] ?? '').toString().trim();
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                            width: 1.2,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(0xFF0A1931).withValues(alpha: 0.06),
+                              blurRadius: 14,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
                           child: ExpansionTile(
+                            tilePadding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 6),
+                            leading: Container(
+                              width: 38,
+                              height: 38,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFF0A1931), Color(0xFF1D4E89)],
+                                ),
+                                borderRadius: BorderRadius.circular(11),
+                                border: Border.all(
+                                  color: const Color(0xFFD4AF37),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                '${u['unit_number']}',
+                                style: const TextStyle(
+                                  color: Color(0xFFFDE68A),
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
                             title: Text(
                               'المحاضرة ${u['unit_number']}: ${u['title']}',
                               style: const TextStyle(
@@ -680,18 +729,78 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                                 color: Color(0xFF0A1931),
                               ),
                             ),
+                            subtitle: quizList.isNotEmpty
+                                ? Text(
+                                    'شرح جامعي شامل • ${quizList.length} أسئلة تفاعلية بالتصحيح الفوري',
+                                    style: const TextStyle(
+                                      fontSize: 11.5,
+                                      color: Color(0xFF0F766E),
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  )
+                                : null,
                             children: [
                               Padding(
                                 padding:
-                                    const EdgeInsets.fromLTRB(14, 4, 14, 14),
-                                child: RichMedicalLessonRenderer(
-                                  rawContent: (u['content'] ?? '').toString(),
-                                  accentColor: const Color(0xFF0A1931),
+                                    const EdgeInsets.fromLTRB(14, 6, 14, 16),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    RichMedicalLessonRenderer(
+                                      rawContent: (u['content'] ?? '').toString(),
+                                      accentColor: const Color(0xFF0A1931),
+                                    ),
+                                    if (pearls.isNotEmpty) ...[
+                                      const SizedBox(height: 12),
+                                      Container(
+                                        padding: const EdgeInsets.all(13),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFFFFBEB),
+                                          borderRadius: BorderRadius.circular(14),
+                                          border: Border.all(
+                                            color: const Color(0xFFF59E0B)
+                                                .withValues(alpha: 0.6),
+                                          ),
+                                        ),
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            const Text(
+                                              '🎯 خلاصة الامتحان الذهبية (High-Yield Pearls)',
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 12.5,
+                                                color: Color(0xFFB45309),
+                                              ),
+                                            ),
+                                            const SizedBox(height: 5),
+                                            Text(
+                                              pearls,
+                                              style: const TextStyle(
+                                                fontSize: 12.8,
+                                                color: Color(0xFF78350F),
+                                                height: 1.55,
+                                                fontWeight: FontWeight.w700,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                    if (quizList.isNotEmpty) ...[
+                                      const SizedBox(height: 16),
+                                      _LectureInteractiveQuiz(
+                                          questions: quizList),
+                                    ],
+                                  ],
                                 ),
                               ),
                             ],
                           ),
-                        )),
+                        ),
+                      );
+                    }),
                   LessonAskQuestionCard(
                     courseType: 'interactive',
                     courseId: widget.subject['id'].toString(),
@@ -864,3 +973,214 @@ class _AdminAcademicCurriculaPageState
     );
   }
 }
+
+/// Interactive University Quiz widget with instant Right/Wrong feedback and full rationale.
+class _LectureInteractiveQuiz extends StatefulWidget {
+  final List<Map<String, dynamic>> questions;
+  const _LectureInteractiveQuiz({required this.questions});
+
+  @override
+  State<_LectureInteractiveQuiz> createState() =>
+      _LectureInteractiveQuizState();
+}
+
+class _LectureInteractiveQuizState extends State<_LectureInteractiveQuiz> {
+  final Map<int, int> _picked = {};
+
+  @override
+  Widget build(BuildContext context) {
+    int correctCount = 0;
+    for (int i = 0; i < widget.questions.length; i++) {
+      final ans = int.tryParse('${widget.questions[i]['correct'] ?? 0}') ?? 0;
+      if (_picked[i] == ans) correctCount++;
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(15),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0A1931), Color(0xFF132F5C)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: const Color(0xFFD4AF37).withValues(alpha: 0.7),
+          width: 1.3,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              const Icon(Icons.quiz_rounded,
+                  color: Color(0xFFFDE68A), size: 22),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'اختبار المحاضرة التفاعلي (تصحيح فوري مع التفسير)',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFD4AF37),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  '$correctCount / ${widget.questions.length}',
+                  style: const TextStyle(
+                    color: Color(0xFF0A1931),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 12,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          ...List.generate(widget.questions.length, (qi) {
+            final q = widget.questions[qi];
+            final opts = (q['options'] is List)
+                ? (q['options'] as List).map((e) => e.toString()).toList()
+                : <String>[];
+            final correctIdx = int.tryParse('${q['correct'] ?? 0}') ?? 0;
+            final rationale = (q['rationale'] ?? '').toString();
+            final picked = _picked[qi];
+            final answered = picked != null;
+            final isRight = answered && picked == correctIdx;
+
+            return Container(
+              margin: const EdgeInsets.only(bottom: 12),
+              padding: const EdgeInsets.all(13),
+              decoration: BoxDecoration(
+                color: Colors.white.withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.14),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'س${qi + 1}: ${(q['q'] ?? '').toString()}',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                      height: 1.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  ...List.generate(opts.length, (oi) {
+                    Color bg = Colors.white.withValues(alpha: 0.08);
+                    Color border = Colors.white.withValues(alpha: 0.2);
+                    IconData? icon;
+                    Color iconColor = Colors.white;
+                    if (answered) {
+                      if (oi == correctIdx) {
+                        bg = const Color(0xFF059669).withValues(alpha: 0.28);
+                        border = const Color(0xFF34D399);
+                        icon = Icons.check_circle_rounded;
+                        iconColor = const Color(0xFF6EE7B7);
+                      } else if (oi == picked) {
+                        bg = const Color(0xFFDC2626).withValues(alpha: 0.28);
+                        border = const Color(0xFFF87171);
+                        icon = Icons.cancel_rounded;
+                        iconColor = const Color(0xFFFCA5A5);
+                      }
+                    }
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 7),
+                      child: InkWell(
+                        onTap: () => setState(() => _picked[qi] = oi),
+                        borderRadius: BorderRadius.circular(11),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(11),
+                            border: Border.all(color: border),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  opts[oi],
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              if (icon != null)
+                                Icon(icon, color: iconColor, size: 20),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                  if (answered) ...[
+                    const SizedBox(height: 6),
+                    Container(
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: isRight
+                            ? const Color(0xFF065F46).withValues(alpha: 0.55)
+                            : const Color(0xFF7F1D1D).withValues(alpha: 0.55),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: isRight
+                              ? const Color(0xFF34D399)
+                              : const Color(0xFFF87171),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            isRight
+                                ? '✅ إجابة صحيحة! أحسنت'
+                                : '❌ إجابة خاطئة — إليك التفسير العلمي:',
+                            style: TextStyle(
+                              color: isRight
+                                  ? const Color(0xFF6EE7B7)
+                                  : const Color(0xFFFCA5A5),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 12.5,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            rationale,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12.5,
+                              height: 1.55,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}
+
