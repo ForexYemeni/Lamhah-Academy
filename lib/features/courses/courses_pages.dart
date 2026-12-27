@@ -13,6 +13,7 @@ import '../../core/telegram_media_service.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -4096,6 +4097,17 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               ),
 
           const SizedBox(height: 14),
+
+          LessonAskQuestionCard(
+            courseType: 'regular',
+            courseId: (widget.course['id'] ?? '').toString(),
+            courseTitle: (widget.course['title'] ?? 'دورة تدريبية').toString(),
+            lessonId: (currentLesson['id'] ?? 'lesson_$currentIndex').toString(),
+            lessonTitle: (currentLesson['title'] ?? 'الدرس ${currentIndex + 1}').toString(),
+            instructorId: (widget.course['instructor_id'] ?? '').toString().trim().isEmpty
+                ? null
+                : (widget.course['instructor_id'] ?? '').toString(),
+          ),
 
           // Premium Previous / Next Lesson Navigation Bar
           Builder(

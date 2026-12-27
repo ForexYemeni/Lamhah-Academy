@@ -16,6 +16,7 @@ import '../admin/course_categories_admin_page.dart';
 import '../admin/royal_luxury_tabbed_hub_page.dart';
 import '../admin/telegram_channels_admin_page.dart';
 import '../courses/courses_hub_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -1895,6 +1896,14 @@ class _UserDashboardState extends State<UserDashboard> {
             pageWidget: const AdminEducationUnifiedHubPage(),
           ),
           _AdminSection(
+            id: 'admin_student_questions',
+            title: 'أسئلة الطلاب',
+            subtitle: 'استعراض أسئلة الطلاب على الدروس والوحدات في جميع الدورات والرد عليها بإشعار فوري',
+            icon: Icons.question_answer_rounded,
+            accent: const Color(0xFF0F766E),
+            pageWidget: const InstructorStudentQuestionsPage(isAdmin: true),
+          ),
+          _AdminSection(
             id: 'career_tracks_admin',
             title: 'إدارة الدبلومات ومسارات التخصص',
             subtitle: 'إضافة وتعديل وحذف الدبلومات المعتمدة وتحديد دوراتها وأسعارها وخصوماتها',
@@ -2920,6 +2929,17 @@ class _UserDashboardState extends State<UserDashboard> {
             onTap: () => _openAndRefreshSync(const InstructorStudentsPage()),
           ),
           PremiumSectionData(
+            id: 'instructor_student_questions',
+            title: 'أسئلة الطلاب',
+            subtitle: 'أسئلة طلابك على دروس ووحدات دوراتك مع الرد المباشر وإرسال إشعار فوري للطالب',
+            icon: Icons.question_answer_rounded,
+            accent: const Color(0xFF0F766E),
+            countLabel: 'الرد المباشر',
+            onTap: () => _openAndRefreshSync(
+              const InstructorStudentQuestionsPage(isAdmin: false),
+            ),
+          ),
+          PremiumSectionData(
             id: 'notifications',
             title: 'الرسائل والإشعارات',
             subtitle: 'إشعاراتك الخاصة بمحتواك والطلاب الذين تابعوا دوراتك',
@@ -3127,6 +3147,15 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF123B70),
             countLabel: 'متابعة فورية',
             onTap: () => _openAndRefreshSync(const StudentMyRequestsPage()),
+          ),
+          PremiumSectionData(
+            id: 'student_my_questions',
+            title: 'أسئلتي',
+            subtitle: 'جميع الأسئلة التي أرسلتها على دروس الدورات العادية والتفاعلية والمحاكيات وحالة الرد عليها',
+            icon: Icons.question_answer_rounded,
+            accent: const Color(0xFF0F766E),
+            countLabel: 'متابعة الإجابات',
+            onTap: () => _openAndRefreshSync(const StudentMyQuestionsPage()),
           ),
         ],
       ),
