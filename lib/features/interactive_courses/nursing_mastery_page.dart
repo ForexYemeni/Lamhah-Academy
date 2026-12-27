@@ -237,7 +237,7 @@ class _NursingMasteryInteractivePageState
                 style: const TextStyle(color: _goldLight, fontWeight: FontWeight.w900, fontSize: 14.5),
               ),
               const Text(
-                'أكاديمية لمحة الطبية — تعلّم اليوم… واصنع مستقبلك',
+                'أكاديمية لمحة الطبية — كل معرفة تبدأ بـــ لمحة',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(color: Colors.white70, fontSize: 10.5),
