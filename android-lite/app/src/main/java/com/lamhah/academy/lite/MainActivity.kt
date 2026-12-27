@@ -1176,7 +1176,7 @@ class MainActivity : Activity() {
         })
 
         col.addView(TextView(this).apply {
-            text = "تعلّم اليوم… واصنع مستقبلك"
+            text = "كل معرفة تبدأ بـــ لمحة"
             setTextColor(Color.parseColor("#F6DE9D"))
             textSize = 14.5f
             gravity = Gravity.CENTER

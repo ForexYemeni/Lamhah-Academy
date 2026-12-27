@@ -1484,7 +1484,7 @@ class _UserDashboardState extends State<UserDashboard> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              academyUi('تعلّم اليوم… واصنع مستقبلك © جميع الحقوق محفوظة'),
+                              academyUi('كل معرفة تبدأ بـــ لمحة © جميع الحقوق محفوظة'),
                               style: const TextStyle(
                                 color: Colors.black38,
                                 fontSize: 11.5,

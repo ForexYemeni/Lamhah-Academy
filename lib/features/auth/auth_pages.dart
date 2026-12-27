@@ -570,7 +570,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
               child: Column(children: [
                 _medicalLogo(),
                 const SizedBox(height: 22),
-                _appTitle('تعلّم الطب… واصنع مستقبلاً صحياً'),
+                _appTitle('كل معرفة تبدأ بـــ لمحة'),
                 const SizedBox(height: 28),
                 _glassCard(children: [
                   Row(children: [

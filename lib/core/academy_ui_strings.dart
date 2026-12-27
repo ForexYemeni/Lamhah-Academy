@@ -33,7 +33,7 @@ const Map<String, String> academyUiStrings = {
   'أكاديمية لمحة الطبية': 'Lamhah Medical Academy',
   'أكاديمية لمحة التعليمية': 'Lamhah Academy',
   'أكاديمية لمحة للتعليم والتدريب الإلكتروني': 'Lamhah Academy for E-Learning and Training',
-  'تعلّم اليوم… واصنع مستقبلك © جميع الحقوق محفوظة': 'Learn today… shape your future © All rights reserved',
+  'كل معرفة تبدأ بـــ لمحة © جميع الحقوق محفوظة': 'Learn today… shape your future © All rights reserved',
   'جاري تجهيز بوابتك الأكاديمية...': 'Preparing your academy dashboard...',
   'تعذر تحميل الحساب': 'Could not load the account',
   'تعذر تحميل بيانات الحساب. تحقق من الاتصال والصلاحيات.': 'Could not load account data. Check your connection and permissions.',

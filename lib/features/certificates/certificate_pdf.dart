@@ -182,7 +182,7 @@ Future<Uint8List> buildCertificatePdf({
                     children: [
                       pw.Text(academyName, style: t(size: 28, bold: true)),
                       pw.SizedBox(height: 2),
-                      pw.Text('تعلّم اليوم… واصنع مستقبلك',
+                      pw.Text('كل معرفة تبدأ بـــ لمحة',
                           style: t(size: 12, color: goldDark, bold: true)),
                       pw.SizedBox(height: 10),
                       // Ornamental golden divider
