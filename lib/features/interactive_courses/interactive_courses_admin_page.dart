@@ -2146,13 +2146,15 @@ class _DynamicInteractiveCoursePageState
                                 ),
                                 LessonAskQuestionCard(
                                   courseType: 'interactive',
-                                  courseId: (_course['id'] ?? '').toString(),
-                                  courseTitle: (_course['title'] ?? 'دورة تفاعلية').toString(),
+                                  courseId: (widget.course['id'] ?? '').toString(),
+                                  courseTitle: (widget.course['title'] ?? 'دورة تفاعلية').toString(),
                                   lessonId: 'module_${i + 1}',
-                                  lessonTitle: title.isEmpty ? 'الوحدة ${i + 1}' : title,
-                                  instructorId: (_course['instructor_id'] ?? '').toString().trim().isEmpty
+                                  lessonTitle: (m['title'] ?? '').toString().trim().isEmpty
+                                      ? 'الوحدة ${i + 1}'
+                                      : (m['title'] ?? '').toString(),
+                                  instructorId: (widget.course['instructor_id'] ?? '').toString().trim().isEmpty
                                       ? null
-                                      : (_course['instructor_id'] ?? '').toString(),
+                                      : (widget.course['instructor_id'] ?? '').toString(),
                                 ),
                               ],
                             ),

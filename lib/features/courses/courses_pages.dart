@@ -4100,13 +4100,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
 
           LessonAskQuestionCard(
             courseType: 'regular',
-            courseId: (widget.course['id'] ?? '').toString(),
-            courseTitle: (widget.course['title'] ?? 'دورة تدريبية').toString(),
-            lessonId: (currentLesson['id'] ?? 'lesson_$currentIndex').toString(),
-            lessonTitle: (currentLesson['title'] ?? 'الدرس ${currentIndex + 1}').toString(),
-            instructorId: (widget.course['instructor_id'] ?? '').toString().trim().isEmpty
-                ? null
-                : (widget.course['instructor_id'] ?? '').toString(),
+            courseId: (widget.lessons[currentIndex]['course_id'] ?? '').toString(),
+            courseTitle: (widget.lessons[currentIndex]['course_title'] ?? 'دورة تدريبية').toString(),
+            lessonId: (widget.lessons[currentIndex]['id'] ?? 'lesson_$currentIndex').toString(),
+            lessonTitle: (widget.lessons[currentIndex]['title'] ?? 'الدرس ${currentIndex + 1}').toString(),
+            instructorId: null,
           ),
 
           // Premium Previous / Next Lesson Navigation Bar
