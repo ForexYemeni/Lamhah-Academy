@@ -6,6 +6,7 @@ import '../../core/app_core.dart';
 import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
 import 'rich_medical_lesson_renderer.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import 'yemeni_street_pharmacy_data.dart';
 
 /// Royal Emerald-Navy × 24K Gold Interactive Simulator:
@@ -698,6 +699,14 @@ class _YemeniStreetPharmacyPageState extends State<YemeniStreetPharmacyPage>
                     RichMedicalLessonRenderer(
                       rawContent: (l['content'] ?? '').toString(),
                       accentColor: _emeraldDark,
+                    ),
+                    LessonAskQuestionCard(
+                      courseType: 'simulator',
+                      courseId: 'yemeni-street-pharmacy-simulator',
+                      courseTitle: 'محاكي صيدلية الشارع اليمنية',
+                      lessonId: (l['title'] ?? 'lesson').toString(),
+                      lessonTitle: (l['title'] ?? 'درس المحاكي').toString(),
+                      instructorId: null,
                     ),
                   ],
                 ),

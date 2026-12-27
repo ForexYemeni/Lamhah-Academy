@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'built_in_course_content_registry.dart';
 import 'interactive_exam_widget.dart';
 import 'rich_medical_lesson_renderer.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import 'rural_birth_rescue_data.dart';
 
 /// Royal Burgundy-Rose × 24K Gold Interactive Simulator:
@@ -496,6 +497,14 @@ class _RuralBirthRescuePageState extends State<RuralBirthRescuePage>
                     RichMedicalLessonRenderer(
                       rawContent: (l['content'] ?? '').toString(),
                       accentColor: _burgundy,
+                    ),
+                    LessonAskQuestionCard(
+                      courseType: 'simulator',
+                      courseId: 'rural-birth-rescue-simulator',
+                      courseTitle: 'محاكي إنقاذ الولادة المنزلية والريفية',
+                      lessonId: (l['title'] ?? 'lesson').toString(),
+                      lessonTitle: (l['title'] ?? 'درس المحاكي').toString(),
+                      instructorId: null,
                     ),
                   ],
                 ),
