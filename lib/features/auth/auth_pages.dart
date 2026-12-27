@@ -7,6 +7,8 @@ import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
 import '../../core/web_entry.dart';
 import '../dashboard/user_dashboard_page.dart';
+import '../courses/courses_hub_page.dart';
+import '../guest_mode/guest_mode_service_and_ui.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../certificates/verify_certificate_page.dart';
 import 'password_recovery.dart';
@@ -236,9 +238,134 @@ class _AuthGateState extends State<AuthGate> {
     }
     final session = _session;
     if (session != null) {
+      unawaited(GuestModeService.instance.markConvertedIfNeeded());
       return UserDashboard(key: ValueKey(session.user.id));
     }
-    return const LoginPage();
+    return const _GuestOrLoginRouter();
+  }
+}
+
+class _GuestOrLoginRouter extends StatefulWidget {
+  const _GuestOrLoginRouter();
+
+  @override
+  State<_GuestOrLoginRouter> createState() => _GuestOrLoginRouterState();
+}
+
+class _GuestOrLoginRouterState extends State<_GuestOrLoginRouter> {
+  bool _loading = true;
+  bool _guestEnabled = true;
+  bool _showLogin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final enabled = await GuestModeService.instance.fetchConfig();
+    if (enabled) {
+      unawaited(GuestModeService.instance.trackUniqueVisit());
+    }
+    if (!mounted) return;
+    setState(() {
+      _guestEnabled = enabled;
+      _loading = false;
+    });
+    if (enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        GuestModeService.instance.maybeShowLuxuryNudge(
+          context,
+          onOpenAuth: () {
+            if (mounted) setState(() => _showLogin = true);
+          },
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0A1931),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
+        ),
+      );
+    }
+    if (!_guestEnabled || _showLogin) {
+      return const LoginPage();
+    }
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF0A1931), Color(0xFF163A6B)],
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                  ),
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.explore_rounded,
+                        color: Color(0xFFFDE68A), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'تصفح حر كزائر — أكاديمية لمحة الطبية',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => setState(() => _showLogin = true),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF6D365), Color(0xFFD4AF37)],
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'دخول / حساب جديد',
+                          style: TextStyle(
+                            color: Color(0xFF0A1931),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Expanded(child: CoursesHubPage()),
+          ],
+        ),
+      ),
+    );
   }
 }
 
