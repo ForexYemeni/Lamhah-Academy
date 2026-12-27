@@ -65,9 +65,15 @@ class MainActivity : Activity() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var pullStartY = 0f
     private val mainHandler = Handler(Looper.getMainLooper())
+    // Feature #23: Smart Dual-Server Auto-Failover (Vercel Primary <-> Firebase Backup)
+    @Volatile
+    private var activeBaseUrl: String = PRIMARY_URL
+    private var hasTriedFailover: Boolean = false
 
     companion object {
-        private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
+        private const val PRIMARY_URL = "https://lamhah-academy.vercel.app/"
+        private const val BACKUP_URL = "https://lamhaacademy.web.app/"
+        private const val ACADEMY_URL = PRIMARY_URL
         private const val PREFS_NAME = "lamhah_lite_v6"
         private const val KEY_LAST_URL = "last_url"
         private const val KEY_APP_LOCK = "app_lock_enabled"
@@ -78,11 +84,80 @@ class MainActivity : Activity() {
         private const val FILE_CHOOSER_REQ = 3001
         private const val APP_LOCK_REQ = 3002
         private val ALLOWED_HOSTS = listOf(
+            "lamhah-academy.vercel.app", "vercel.app",
             "lamhaacademy.web.app", "firebaseapp.com", "supabase.co",
             "youtube.com", "youtu.be", "youtube-nocookie.com",
             "gstatic.com", "googleapis.com"
         )
         private val EXTERNAL_SCHEMES = listOf("whatsapp:", "tel:", "mailto:", "tg:", "sms:", "intent:")
+    }
+
+    private fun isAcademyUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.startsWith(PRIMARY_URL) || url.startsWith(BACKUP_URL)
+    }
+
+    private fun isDeviceOnline(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun tryFailoverToBackupServer(view: WebView, failedUrl: String?, onBothFailed: () -> Unit) {
+        if (hasTriedFailover || !isDeviceOnline()) {
+            onBothFailed()
+            return
+        }
+        hasTriedFailover = true
+        // Hide WebView immediately so Android's default "Webpage not available" page NEVER flashes
+        view.visibility = View.INVISIBLE
+        val nextBase = if (activeBaseUrl == PRIMARY_URL) BACKUP_URL else PRIMARY_URL
+        val suffix = when {
+            failedUrl != null && failedUrl.startsWith(PRIMARY_URL) -> failedUrl.removePrefix(PRIMARY_URL)
+            failedUrl != null && failedUrl.startsWith(BACKUP_URL) -> failedUrl.removePrefix(BACKUP_URL)
+            else -> ""
+        }
+        val targetUrl = nextBase + suffix
+        val serverLabel = if (nextBase == PRIMARY_URL) "Vercel" else "Firebase"
+
+        // Probe the backup server in background first: only switch if it genuinely responds HTTP 200
+        Thread {
+            var backupHealthy = false
+            try {
+                val conn = (URL(nextBase).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    connectTimeout = 3500
+                    readTimeout = 3500
+                    useCaches = false
+                }
+                val code = conn.responseCode
+                conn.disconnect()
+                backupHealthy = code in 200..399
+            } catch (_: Exception) {
+                backupHealthy = false
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (backupHealthy) {
+                    activeBaseUrl = nextBase
+                    Toast.makeText(
+                        this@MainActivity,
+                        "⚡ تم التحويل تلقائياً إلى السيرفر الاحتياطي ($serverLabel)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    view.loadUrl(targetUrl)
+                } else {
+                    hasTriedFailover = false
+                    onBothFailed()
+                }
+            }
+        }.start()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -425,8 +500,26 @@ class MainActivity : Activity() {
                     if (request.isForMainFrame) {
                         hasMainFrameError = true
                         view.visibility = View.INVISIBLE
-                        offlineOverlay.visibility = View.VISIBLE
-                        dismissSplashSmoothly()
+                        tryFailoverToBackupServer(view, request.url?.toString()) {
+                            offlineOverlay.visibility = View.VISIBLE
+                            dismissSplashSmoothly()
+                        }
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: WebResourceResponse
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    if (request.isForMainFrame && errorResponse.statusCode in listOf(402, 403, 429, 500, 502, 503, 504)) {
+                        hasMainFrameError = true
+                        view.visibility = View.INVISIBLE
+                        tryFailoverToBackupServer(view, request.url?.toString()) {
+                            offlineOverlay.visibility = View.VISIBLE
+                            dismissSplashSmoothly()
+                        }
                     }
                 }
 
@@ -438,8 +531,9 @@ class MainActivity : Activity() {
                         dismissSplashSmoothly()
                         return
                     }
+                    hasTriedFailover = false
                     // Feature #7: Save last visited Academy page
-                    if (url.startsWith(ACADEMY_URL)) {
+                    if (isAcademyUrl(url)) {
                         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                             .edit().putString(KEY_LAST_URL, url).apply()
                     }
@@ -580,9 +674,16 @@ class MainActivity : Activity() {
 
         registerNetworkMonitor()
 
-        // Feature #5 & #7 & #13: Handle Deep Link / App Shortcut / Last Visited URL
-        val deepLinkUrl = intent?.dataString?.takeIf { it.startsWith(ACADEMY_URL) }
-        val startUrl = deepLinkUrl ?: prefs.getString(KEY_LAST_URL, ACADEMY_URL) ?: ACADEMY_URL
+        // Feature #5 & #7 & #13 & #23: Handle Deep Link / App Shortcut / Last Visited URL (prefer Vercel Primary)
+        val deepLinkUrl = intent?.dataString?.takeIf { isAcademyUrl(it) }
+        val savedLastUrl = prefs.getString(KEY_LAST_URL, null)
+        val normalizedSavedUrl = when {
+            savedLastUrl != null && savedLastUrl.startsWith(BACKUP_URL) ->
+                PRIMARY_URL + savedLastUrl.removePrefix(BACKUP_URL)
+            savedLastUrl != null && savedLastUrl.startsWith(PRIMARY_URL) -> savedLastUrl
+            else -> PRIMARY_URL
+        }
+        val startUrl = deepLinkUrl ?: normalizedSavedUrl
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
@@ -607,7 +708,8 @@ class MainActivity : Activity() {
         lastVersionCheckMs = now
         Thread {
             try {
-                val url = java.net.URL("$ACADEMY_URL/version.json?t=$now")
+                val base = activeBaseUrl.trimEnd('/')
+                val url = java.net.URL("$base/version.json?t=$now")
                 val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     connectTimeout = 5000
@@ -628,7 +730,7 @@ class MainActivity : Activity() {
                         webView.clearCache(true)
                         // Unregister stale Flutter Service Worker & clear CacheStorage so new deploy loads 100% immediately
                         webView.evaluateJavascript(
-                            "(async()=>{try{if('serviceWorker' in navigator){const regs=await navigator.serviceWorker.getRegistrations();for(const r of regs){await r.unregister();}}if('caches' in window){const ks=await caches.keys();for(const k of ks){await caches.delete(k);}}}catch(e){}location.replace('$ACADEMY_URL/?v=$now');})();",
+                            "(async()=>{try{if('serviceWorker' in navigator){const regs=await navigator.serviceWorker.getRegistrations();for(const r of regs){await r.unregister();}}if('caches' in window){const ks=await caches.keys();for(const k of ks){await caches.delete(k);}}}catch(e){}location.replace('$base/?v=$now');})();",
                             null
                         )
                     }
