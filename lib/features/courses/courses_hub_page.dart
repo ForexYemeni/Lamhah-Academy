@@ -860,7 +860,6 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       final pending = status == 'pending';
                       final locked = coursePaid &&
                           !_access.isAdmin &&
-                          !_access.hasActiveDrugSub &&
                           !approved;
 
                       return Container(

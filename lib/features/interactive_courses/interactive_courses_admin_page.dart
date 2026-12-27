@@ -244,7 +244,7 @@ class _InteractiveCoursesSectionWidgetState
                     final coursePaid = c['is_paid'] == true || _access.interactiveCoursesPaid;
                     final approved = status == 'approved';
                     final pending = status == 'pending';
-                    final locked = coursePaid && !_access.isAdmin && !_access.hasActiveDrugSub && !approved;
+                    final locked = coursePaid && !_access.isAdmin && !approved;
                     return ElevatedButton.icon(
                       onPressed: () async {
                         if (locked) {
