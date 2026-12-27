@@ -498,13 +498,12 @@ class MainActivity : Activity() {
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
                     super.onReceivedError(view, request, error)
                     if (request.isForMainFrame) {
-                        if (tryFailoverToBackupServer(view, request.url?.toString())) {
-                            return
-                        }
                         hasMainFrameError = true
                         view.visibility = View.INVISIBLE
-                        offlineOverlay.visibility = View.VISIBLE
-                        dismissSplashSmoothly()
+                        tryFailoverToBackupServer(view, request.url?.toString()) {
+                            offlineOverlay.visibility = View.VISIBLE
+                            dismissSplashSmoothly()
+                        }
                     }
                 }
 
@@ -514,8 +513,13 @@ class MainActivity : Activity() {
                     errorResponse: WebResourceResponse
                 ) {
                     super.onReceivedHttpError(view, request, errorResponse)
-                    if (request.isForMainFrame && errorResponse.statusCode in listOf(402, 403, 404, 429, 500, 502, 503, 504)) {
-                        tryFailoverToBackupServer(view, request.url?.toString())
+                    if (request.isForMainFrame && errorResponse.statusCode in listOf(402, 403, 429, 500, 502, 503, 504)) {
+                        hasMainFrameError = true
+                        view.visibility = View.INVISIBLE
+                        tryFailoverToBackupServer(view, request.url?.toString()) {
+                            offlineOverlay.visibility = View.VISIBLE
+                            dismissSplashSmoothly()
+                        }
                     }
                 }
 
