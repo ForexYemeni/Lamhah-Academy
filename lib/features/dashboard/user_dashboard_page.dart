@@ -18,6 +18,7 @@ import '../admin/telegram_channels_admin_page.dart';
 import '../courses/courses_hub_page.dart';
 import '../lesson_questions/lesson_questions_feature.dart';
 import '../guest_mode/guest_mode_service_and_ui.dart';
+import '../support/support_chat_feature.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -1080,6 +1081,14 @@ class _UserDashboardState extends State<UserDashboard> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FB),
+      floatingActionButton: (role != 'admin' && role != 'super_admin')
+          ? SupportFloatingActionButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SupportChatPage()),
+              ),
+            )
+          : null,
       appBar: AppBar(
         backgroundColor: const Color(0xFF0A1D3D),
         foregroundColor: Colors.white,
@@ -1923,6 +1932,14 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.travel_explore_rounded,
             accent: const Color(0xFFB45309),
             pageWidget: const AdminGuestControlAndStatsPage(),
+          ),
+          _AdminSection(
+            id: 'admin_support_inbox',
+            title: 'تواصل معنا والدعم الفني 🎧',
+            subtitle: 'المحادثات المباشرة مع الطلاب والمدربين والرد الفوري مع إشعارات تلقائية للطرفين',
+            icon: Icons.support_agent_rounded,
+            accent: const Color(0xFF0F2544),
+            pageWidget: const AdminSupportInboxPage(),
           ),
           _AdminSection(
             id: 'career_tracks_admin',
