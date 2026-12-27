@@ -709,7 +709,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 7_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 30_000L)
         }
 
         // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
@@ -1019,16 +1019,14 @@ class MainActivity : Activity() {
     }
 
     private fun pollUntilFlutterPainted(attempt: Int) {
-        if (splashDismissed || attempt > 50) {
-            dismissSplashSmoothly()
-            return
-        }
-        // Wait until Flutter has actually mounted its rendered canvas/scene AND painted at least one frame
+        // Do NOT dismiss early! Wait for Flutter's native 'flutter-first-frame' event (LamhahLite.onAppReady)
+        // which fires the exact millisecond the Login/Home screen is painted. Only check if it already fired before hook attached.
+        if (splashDismissed || attempt > 80) return
         webView.evaluateJavascript(
-            "(function(){try{var fv=document.querySelector('flutter-view,flt-glass-pane');if(!fv||fv.getBoundingClientRect().height<100)return false;var c=document.querySelector('flutter-view canvas, flt-scene-host canvas, canvas');if(!c||c.width<50||c.height<50)return false;var sem=document.querySelector('flt-semantics-host, flt-semantics');if(sem&&sem.children&&sem.children.length>0)return true;return (window.__lamhahCanvasSeen=(window.__lamhahCanvasSeen||0)+1)>=3;}catch(e){return false;}})();"
+            "(function(){try{var fv=document.querySelector('flutter-view,flt-glass-pane');if(!fv||fv.getBoundingClientRect().height<100)return false;var sr=fv.shadowRoot;var c=(sr&&sr.querySelector('canvas'))||document.querySelector('flutter-view canvas,flt-scene-host canvas');return !!(c&&c.width>100&&c.height>100);}catch(e){return false;}})();"
         ) { res ->
             if (res == "true") {
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 450L)
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 250L)
             } else {
                 mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
