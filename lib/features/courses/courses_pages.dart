@@ -2435,11 +2435,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   final lid = lesson['id'].toString();
                                   final done = completedLessonIds.contains(lid);
                                   final preview = lesson['is_preview'] == true;
+                                  final isFreeCourse = course?['is_free'] == true;
                                   final isLocked = lockedLessonIds.contains(lid);
                                   final canOpen = (isEnrolled ||
                                       preview ||
+                                      isFreeCourse ||
                                       isOwner ||
-                                      isAdmin) && !isLocked;
+                                      isAdmin) && (!isLocked || preview || isFreeCourse);
                                   final cType =
                                       lesson['content_type']?.toString();
                                   final durText = formatDurationAr(
