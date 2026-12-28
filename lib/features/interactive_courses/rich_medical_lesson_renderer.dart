@@ -154,29 +154,48 @@ class RichMedicalLessonRenderer extends StatelessWidget {
       return _buildTimelineCard(lines);
     }
 
-    // 8. Structured Bullet Information Card
+    // 8. Structured Bullet Information Card (Luxury Colorful Royal Card)
     final bulletCount = lines.where((l) => l.startsWith('•') || l.startsWith('- ')).length;
     if (bulletCount >= 2) {
+      final hash = block.hashCode.abs() % 4;
+      final (Color bg, Color borderCol, Color titleCol) = switch (hash) {
+        0 => (const Color(0xFFF0F7FF), const Color(0xFF2563EB), const Color(0xFF1E3A8A)),
+        1 => (const Color(0xFFECFDF5), const Color(0xFF059669), const Color(0xFF065F46)),
+        2 => (const Color(0xFFFAF5FF), const Color(0xFF7C3AED), const Color(0xFF4C1D95)),
+        _ => (const Color(0xFFFFFBEB), const Color(0xFFD97706), const Color(0xFF92400E)),
+      };
       return Container(
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.all(15),
         decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
+          color: bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: borderCol.withValues(alpha: 0.45), width: 1.3),
+          boxShadow: [
+            BoxShadow(
+              color: borderCol.withValues(alpha: 0.08),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: lines.map((l) {
             final isBullet = l.startsWith('•') || l.startsWith('- ');
             if (!isBullet) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+              return Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                decoration: BoxDecoration(
+                  color: borderCol.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: Text(
                   l,
                   style: TextStyle(
                     fontWeight: FontWeight.w900,
                     fontSize: 14,
-                    color: accentColor,
+                    color: titleCol,
                   ),
                 ),
               );
