@@ -436,14 +436,16 @@ class AdminSemesterPricingPage extends StatefulWidget {
 }
 
 class _AdminSemesterPricingPageState extends State<AdminSemesterPricingPage> {
-  static const _navyDark = Color(0xFF0A1931);
-  static const _gold = Color(0xFFD4AF37);
-  static const _emerald = Color(0xFF059669);
+  static const Color _navy = Color(0xFF0A1931);
+  static const Color _navyMid = Color(0xFF132F5C);
+  static const Color _gold = Color(0xFFD4AF37);
+  static const Color _goldSoft = Color(0xFFF3E5AB);
+  static const Color _emerald = Color(0xFF059669);
 
   bool _loading = true;
+  String? _errorMsg;
   String? _specId;
   List<Map<String, dynamic>> _pricing = [];
-  List<Map<String, dynamic>> _pending = [];
 
   @override
   void initState() {
@@ -455,7 +457,10 @@ class _AdminSemesterPricingPageState extends State<AdminSemesterPricingPage> {
   }
 
   Future<void> _load() async {
-    setState(() => _loading = true);
+    setState(() {
+      _loading = true;
+      _errorMsg = null;
+    });
     try {
       final client = Supabase.instance.client;
       if (_specId != null) {
@@ -467,15 +472,35 @@ class _AdminSemesterPricingPageState extends State<AdminSemesterPricingPage> {
             .order('semester_number');
         _pricing = List<Map<String, dynamic>>.from(pr as List);
       }
-      final pend = await client
-          .from('academic_semester_enrollments')
-          .select()
-          .eq('status', 'pending')
-          .order('created_at', ascending: false);
-      _pending = List<Map<String, dynamic>>.from(pend as List);
-    } catch (_) {
+    } catch (e) {
+      _errorMsg = e.toString();
     } finally {
       if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  Future<void> _quickToggleFree(Map<String, dynamic> row, bool makeFree) async {
+    try {
+      await Supabase.instance.client
+          .from('academic_semester_pricing')
+          .update({'is_free': makeFree})
+          .eq('id', row['id']);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: makeFree ? _emerald : _navy,
+            content: Text(makeFree
+                ? '🎁 تم تحويل المستوى ${row['level_number']} الترم ${row['semester_number']} إلى عرض مجاني 100%'
+                : '💳 تم تحويل المستوى ${row['level_number']} الترم ${row['semester_number']} إلى ترم مدفوع'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذر التحديث: $e')));
+      }
     }
   }
 
@@ -492,156 +517,458 @@ class _AdminSemesterPricingPageState extends State<AdminSemesterPricingPage> {
         builder: (ctx, setS) => Directionality(
           textDirection: TextDirection.rtl,
           child: AlertDialog(
-            title: Text('تسعير مستوى ${row['level_number']} — ترم ${row['semester_number']}'),
+            backgroundColor: Colors.white,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(22),
+              side: const BorderSide(color: _gold, width: 1.5),
+            ),
+            title: Row(
+              children: [
+                const Icon(Icons.tune_rounded, color: _gold),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'المستوى ${row['level_number']} — الترم ${row['semester_number']}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w900,
+                      color: _navy,
+                      fontSize: 16,
+                    ),
+                  ),
+                ),
+              ],
+            ),
             content: SingleChildScrollView(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SwitchListTile(
-                    title: const Text('عرض مجاني 100%'),
-                    value: isFree,
-                    onChanged: (v) => setS(() => isFree = v),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: isFree
+                          ? _emerald.withValues(alpha: 0.08)
+                          : _gold.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: isFree ? _emerald : _gold,
+                      ),
+                    ),
+                    child: SwitchListTile(
+                      value: isFree,
+                      activeColor: _emerald,
+                      title: Text(
+                        isFree ? '🎁 عرض مجاني 100%' : '💳 ترم مدفوع',
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w900, fontSize: 13.5),
+                      ),
+                      onChanged: (v) => setS(() => isFree = v),
+                    ),
                   ),
-                  TextField(controller: priceCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'سعر الترم الواحد (ريال)')),
-                  TextField(controller: discCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'خصم باقة الترمين معاً (%)')),
-                  TextField(controller: passCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'نسبة النجاح في الاختبار (%)')),
-                  TextField(controller: retakeCtrl, keyboardType: TextInputType.number, decoration: const InputDecoration(labelText: 'رسوم إعادة الاختبار (ريال)')),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: priceCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'سعر الترم الواحد (ريال يمني)',
+                      prefixIcon: const Icon(Icons.payments_outlined, color: _gold),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: discCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'نسبة خصم باقة الترمين معاً (%)',
+                      prefixIcon: const Icon(Icons.local_offer_outlined, color: _gold),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: passCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'نسبة النجاح في الاختبار الشامل (%)',
+                      prefixIcon: const Icon(Icons.verified_outlined, color: _emerald),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: retakeCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'رسوم إعادة الاختبار عند الرسوب (ريال)',
+                      prefixIcon: const Icon(Icons.refresh_rounded, color: _navy),
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
                 ],
               ),
             ),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-              ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('حفظ')),
+              TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _navy,
+                  foregroundColor: _goldSoft,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('حفظ التعديلات',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
             ],
           ),
         ),
       ),
     );
-    if (ok != true) return;
-    await Supabase.instance.client.from('academic_semester_pricing').update({
-      'is_free': isFree,
-      'price_yer': isFree ? 0 : (int.tryParse(priceCtrl.text.trim()) ?? 1500),
-      'level_bundle_discount_pct': int.tryParse(discCtrl.text.trim()) ?? 30,
-      'pass_percentage': int.tryParse(passCtrl.text.trim()) ?? 70,
-      'retake_fee_yer': int.tryParse(retakeCtrl.text.trim()) ?? 500,
-    }).eq('id', row['id']);
-    await _load();
-  }
-
-  Future<void> _approveRequest(Map<String, dynamic> req, bool approve) async {
-    await Supabase.instance.client
-        .from('academic_semester_enrollments')
-        .update({
-          'status': approve ? 'approved' : 'rejected',
-          'approved_at': approve ? DateTime.now().toIso8601String() : null,
-        })
-        .eq('id', req['id']);
-    await _load();
+    if (ok == true) {
+      await Supabase.instance.client
+          .from('academic_semester_pricing')
+          .update({
+            'is_free': isFree,
+            'price_yer': int.tryParse(priceCtrl.text.trim()) ?? 1500,
+            'level_bundle_discount_pct': int.tryParse(discCtrl.text.trim()) ?? 30,
+            'pass_percentage': int.tryParse(passCtrl.text.trim()) ?? 70,
+            'retake_fee_yer': int.tryParse(retakeCtrl.text.trim()) ?? 500,
+          })
+          .eq('id', row['id']);
+      await _load();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final freeCount = _pricing.where((e) => e['is_free'] == true).length;
+    final paidCount = _pricing.length - freeCount;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF2F6FB),
+        backgroundColor: const Color(0xFFF3F6FB),
         appBar: AppBar(
-          backgroundColor: _navyDark,
+          backgroundColor: _navy,
           foregroundColor: Colors.white,
-          title: const Text('💰 التسعير والعروض وطلبات التفعيل',
-              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+          elevation: 0,
+          title: const Text(
+            '👑 إدارة التسعير والعروض الجامعية',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+          ),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: _goldSoft),
+              onPressed: _load,
+            ),
+          ],
         ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.all(14),
+        body: Column(
+          children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 16),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_navy, _navyMid],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.vertical(bottom: Radius.circular(24)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  DropdownButtonFormField<String>(
-                    value: _specId,
-                    decoration: const InputDecoration(
-                      labelText: 'اختر التخصص',
-                      filled: true,
-                      fillColor: Colors.white,
-                      border: OutlineInputBorder(),
+                  SizedBox(
+                    height: 40,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: widget.specialties.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 8),
+                      itemBuilder: (_, i) {
+                        final s = widget.specialties[i];
+                        final id = s['id'].toString();
+                        final selected = id == _specId;
+                        return InkWell(
+                          onTap: () {
+                            setState(() => _specId = id);
+                            _load();
+                          },
+                          borderRadius: BorderRadius.circular(14),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              gradient: selected
+                                  ? const LinearGradient(
+                                      colors: [_gold, Color(0xFFB8860B)])
+                                  : null,
+                              color: selected
+                                  ? null
+                                  : Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: selected
+                                    ? _goldSoft
+                                    : Colors.white.withValues(alpha: 0.2),
+                              ),
+                            ),
+                            child: Text(
+                              (s['name_ar'] ?? '').toString(),
+                              style: TextStyle(
+                                color: selected ? _navy : Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        );
+                      },
                     ),
-                    items: widget.specialties
-                        .map((s) => DropdownMenuItem(
-                              value: s['id'].toString(),
-                              child: Text((s['name_ar'] ?? '').toString()),
-                            ))
-                        .toList(),
-                    onChanged: (v) {
-                      setState(() => _specId = v);
-                      _load();
-                    },
                   ),
-                  const SizedBox(height: 14),
-                  if (_pending.isNotEmpty) ...[
-                    const Text('طلبات التفعيل وإعادة الاختبار المعلقة',
-                        style: TextStyle(fontWeight: FontWeight.w900, color: _navyDark)),
-                    const SizedBox(height: 8),
-                    ..._pending.map((r) => Card(
-                          child: ListTile(
-                            title: Text('مستوى ${r['level_number']} • ترم ${r['semester_number']} (${r['payment_type']})'),
-                            subtitle: Text('المبلغ: ${r['amount_yer']} ريال • ملاحظة: ${r['receipt_note']}'),
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                IconButton(
-                                  icon: const Icon(Icons.check_circle, color: _emerald),
-                                  onPressed: () => _approveRequest(r, true),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.cancel, color: Colors.red),
-                                  onPressed: () => _approveRequest(r, false),
-                                ),
-                              ],
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      _statPill('🎁 مجاني', '$freeCount أترم', _emerald),
+                      const SizedBox(width: 8),
+                      _statPill('💳 مدفوع', '$paidCount أترم', _gold),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 7),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                                color: _gold.withValues(alpha: 0.4)),
+                          ),
+                          child: const Text(
+                            '💳 طلبات الدفع تصل لقسم المدفوعات المركزي',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _goldSoft,
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
-                        )),
-                    const SizedBox(height: 14),
-                  ],
-                  const Text('تسعير الأترام والمستويات والاختبارات',
-                      style: TextStyle(fontWeight: FontWeight.w900, color: _navyDark)),
-                  const SizedBox(height: 8),
-                  ..._pricing.map((row) {
-                    final free = row['is_free'] == true;
-                    return Container(
-                      margin: const EdgeInsets.only(bottom: 10),
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: free ? _emerald : _gold),
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text('المستوى ${row['level_number']} — الترم ${row['semester_number']}',
-                                    style: const TextStyle(fontWeight: FontWeight.w900, color: _navyDark)),
-                                const SizedBox(height: 4),
-                                Text(
-                                  free
-                                      ? '🎁 عرض مجاني 100% | نجاح ${row['pass_percentage']}% | إعادة ${row['retake_fee_yer']} ريال'
-                                      : '💳 ${row['price_yer']} ريال | خصم الترمين ${row['level_bundle_discount_pct']}% | نجاح ${row['pass_percentage']}%',
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF475569)),
-                                ),
-                              ],
-                            ),
-                          ),
-                          ElevatedButton(
-                            onPressed: () => _editPricing(row),
-                            child: const Text('تعديل'),
-                          ),
-                        ],
-                      ),
-                    );
-                  }),
+                    ],
+                  ),
                 ],
               ),
+            ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _errorMsg != null
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(20),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.error_outline,
+                                    color: Colors.red, size: 42),
+                                const SizedBox(height: 8),
+                                Text('تعذر تحميل التسعير: $_errorMsg',
+                                    textAlign: TextAlign.center),
+                                const SizedBox(height: 10),
+                                ElevatedButton(
+                                  onPressed: _load,
+                                  child: const Text('إعادة المحاولة'),
+                                ),
+                              ],
+                            ),
+                          ),
+                        )
+                      : _pricing.isEmpty
+                          ? Center(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text('لا توجد سجلات تسعير لهذا التخصص'),
+                                  const SizedBox(height: 10),
+                                  ElevatedButton(
+                                    onPressed: _load,
+                                    child: const Text('تحديث'),
+                                  ),
+                                ],
+                              ),
+                            )
+                          : ListView.builder(
+                              padding: const EdgeInsets.all(14),
+                              itemCount: _pricing.length,
+                              itemBuilder: (_, i) {
+                                final row = _pricing[i];
+                                final free = row['is_free'] == true;
+                                final price = (row['price_yer'] as num?)?.toInt() ?? 1500;
+                                final disc = (row['level_bundle_discount_pct'] as num?)?.toInt() ?? 30;
+                                final bundle = ((price * 2) * (100 - disc) / 100).round();
+                                return Container(
+                                  margin: const EdgeInsets.only(bottom: 12),
+                                  padding: const EdgeInsets.all(15),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(18),
+                                    border: Border.all(
+                                      color: free
+                                          ? _emerald.withValues(alpha: 0.7)
+                                          : _gold.withValues(alpha: 0.8),
+                                      width: 1.4,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: _navy.withValues(alpha: 0.06),
+                                        blurRadius: 12,
+                                        offset: const Offset(0, 5),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 5),
+                                            decoration: BoxDecoration(
+                                              gradient: const LinearGradient(
+                                                  colors: [_navy, _navyMid]),
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
+                                            child: Text(
+                                              'المستوى ${row['level_number']} — الترم ${row['semester_number']}',
+                                              style: const TextStyle(
+                                                color: _goldSoft,
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 13,
+                                              ),
+                                            ),
+                                          ),
+                                          const Spacer(),
+                                          Text(
+                                            free ? 'مجاني 🎁' : 'مدفوع 💳',
+                                            style: TextStyle(
+                                              color: free ? _emerald : _navy,
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                          Switch(
+                                            value: free,
+                                            activeColor: _emerald,
+                                            onChanged: (v) =>
+                                                _quickToggleFree(row, v),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 10),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 8,
+                                        children: [
+                                          _infoChip(
+                                            free
+                                                ? '🎁 السعر: مجاني 100%'
+                                                : '💳 الترم: $price ريال',
+                                            free ? _emerald : _navy,
+                                          ),
+                                          if (!free)
+                                            _infoChip(
+                                              '🔥 باقة الترمين (-$disc%): $bundle ريال',
+                                              const Color(0xFFB45309),
+                                            ),
+                                          _infoChip(
+                                            '🎯 النجاح: ${row['pass_percentage']}%',
+                                            const Color(0xFF1D4ED8),
+                                          ),
+                                          _infoChip(
+                                            '🔄 الإعادة: ${row['retake_fee_yer']} ريال',
+                                            const Color(0xFF475569),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 12),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: _navy,
+                                            foregroundColor: _goldSoft,
+                                            padding: const EdgeInsets.symmetric(
+                                                vertical: 11),
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12)),
+                                          ),
+                                          onPressed: () => _editPricing(row),
+                                          icon: const Icon(Icons.tune_rounded,
+                                              size: 18),
+                                          label: const Text(
+                                            'تخصيص السعر والخصم والاختبار',
+                                            style: TextStyle(
+                                                fontWeight: FontWeight.w900),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _statPill(String title, String val, Color c) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.2),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: c.withValues(alpha: 0.6)),
+      ),
+      child: Text(
+        '$title: $val',
+        style: const TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.w900,
+          fontSize: 11.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _infoChip(String text, Color c) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(
+        color: c.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: c.withValues(alpha: 0.28)),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: c,
+          fontWeight: FontWeight.w800,
+          fontSize: 11.5,
+        ),
       ),
     );
   }

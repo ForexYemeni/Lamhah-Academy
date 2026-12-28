@@ -467,6 +467,49 @@ class _AdminUnifiedPaymentsHubPageState
           }
         } catch (_) {}
       }(),
+      () async {
+        try {
+          final specs = await supabase
+              .from('academic_specialties')
+              .select('id, name_ar');
+          final specMap = <String, String>{};
+          for (final s in List<Map<String, dynamic>>.from(specs as List)) {
+            specMap[s['id'].toString()] = (s['name_ar'] ?? '').toString();
+          }
+          final cRows = await supabase
+              .from('academic_semester_enrollments')
+              .select()
+              .order('created_at', ascending: false)
+              .limit(100);
+          for (final r in List<Map<String, dynamic>>.from(cRows as List)) {
+            final uid = r['user_id']?.toString();
+            final specName = specMap[r['specialty_id']?.toString() ?? ''] ?? 'منهج جامعي';
+            final lvl = r['level_number'] ?? 1;
+            final sem = r['semester_number'] ?? 1;
+            final pt = (r['payment_type'] ?? 'single_semester').toString();
+            final typeLabel = pt == 'level_bundle'
+                ? 'باقة المستوى (الترمين معاً)'
+                : pt == 'exam_retake'
+                    ? 'إعادة الاختبار الشامل — الترم $sem'
+                    : 'الترم $sem';
+            final amtYer = r['amount_yer'] ?? 0;
+            all.add(_AdminUnifiedOrder(
+              id: r['id'].toString(),
+              table: 'academic_semester_enrollments',
+              sourceGroup: 'course',
+              categoryLabel: '🏛️ منهج جامعي / اختبار ترم',
+              icon: Icons.account_balance_rounded,
+              title: '🏛️ $specName — المستوى $lvl ($typeLabel)',
+              userName: userNameOf(uid),
+              amountLabel: '$amtYer YER',
+              status: _normStatus((r['status'] ?? 'pending').toString()),
+              createdAt: r['created_at']?.toString() ?? '',
+              receiptUrl: '',
+              note: (r['payment_ref'] ?? '').toString().trim(),
+            ));
+          }
+        } catch (_) {}
+      }(),
     ]);
 
     all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -530,6 +573,11 @@ class _AdminUnifiedPaymentsHubPageState
             .from('alt_subscription_requests')
             .update({'status': 'approved'})
             .eq('id', order.id);
+      } else if (order.table == 'academic_semester_enrollments') {
+        await supabase.from('academic_semester_enrollments').update({
+          'status': 'approved',
+          'approved_at': DateTime.now().toUtc().toIso8601String(),
+        }).eq('id', order.id);
       } else if (order.table == 'cv_template_orders') {
         await supabase
             .from('cv_template_orders')
