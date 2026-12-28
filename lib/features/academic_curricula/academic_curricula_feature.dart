@@ -70,6 +70,7 @@ class _AcademicCurriculaPortalPageState
           .eq('semester_number', _semester)
           .order('sort_order', ascending: true);
       final list = List<Map<String, dynamic>>.from(rows as List).where((s) {
+        if (s['is_active'] == false) return false;
         final dt = (s['degree_track'] ?? 'both').toString();
         return dt == 'both' || dt == _track;
       }).toList();
@@ -1411,8 +1412,22 @@ class AdminAcademicCurriculaPage extends StatefulWidget {
 
 class _AdminAcademicCurriculaPageState
     extends State<AdminAcademicCurriculaPage> {
+  static const _navyDark = Color(0xFF0A1931);
+  static const _navy = Color(0xFF132F5C);
+  static const _gold = Color(0xFFD4AF37);
+  static const _goldSoft = Color(0xFFF3E5AB);
+  static const _emerald = Color(0xFF059669);
+  static const _crimson = Color(0xFFDC2626);
+
   bool _loading = true;
+  bool _systemEnabled = true;
+  List<Map<String, dynamic>> _specialties = [];
+  String? _selectedSpecialtyId;
+  int _filterLevel = 0; // 0 = all
+  int _filterSemester = 0; // 0 = all
+  String _search = '';
   List<Map<String, dynamic>> _subjects = [];
+  Map<String, int> _unitCounts = {};
 
   @override
   void initState() {
@@ -1423,15 +1438,39 @@ class _AdminAcademicCurriculaPageState
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final rows = await Supabase.instance.client
+      final client = Supabase.instance.client;
+      final settingsRow = await client
+          .from('academy_settings')
+          .select('curricula_enabled')
+          .eq('id', 'global')
+          .maybeSingle();
+      final specsRows = await client
+          .from('academic_specialties')
+          .select()
+          .order('sort_order', ascending: true);
+      final subsRows = await client
           .from('academic_subjects')
           .select()
           .order('level_number', ascending: true)
           .order('semester_number', ascending: true)
           .order('sort_order', ascending: true);
+      final unitsRows =
+          await client.from('academic_subject_units').select('subject_id');
+
+      final counts = <String, int>{};
+      for (final u in (unitsRows as List)) {
+        final sid = (u['subject_id'] ?? '').toString();
+        counts[sid] = (counts[sid] ?? 0) + 1;
+      }
+      final specs = List<Map<String, dynamic>>.from(specsRows as List);
       if (mounted) {
         setState(() {
-          _subjects = List<Map<String, dynamic>>.from(rows as List);
+          _systemEnabled = settingsRow?['curricula_enabled'] != false;
+          _specialties = specs;
+          _selectedSpecialtyId ??=
+              specs.isNotEmpty ? specs.first['id'].toString() : null;
+          _subjects = List<Map<String, dynamic>>.from(subsRows as List);
+          _unitCounts = counts;
         });
       }
     } catch (_) {
@@ -1440,10 +1479,185 @@ class _AdminAcademicCurriculaPageState
     }
   }
 
+  Future<void> _toggleGlobalSystem(bool val) async {
+    setState(() => _systemEnabled = val);
+    try {
+      await Supabase.instance.client
+          .from('academy_settings')
+          .update({'curricula_enabled': val}).eq('id', 'global');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          backgroundColor: val ? _emerald : _crimson,
+          content: Text(val
+              ? 'تم تشغيل نظام المناهج الجامعية بالكامل'
+              : 'تم إيقاف نظام المناهج الجامعية مؤقتاً'),
+        ));
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
+  Future<void> _toggleSpecialty(Map<String, dynamic> spec, bool val) async {
+    try {
+      await Supabase.instance.client
+          .from('academic_specialties')
+          .update({'is_active': val}).eq('id', spec['id']);
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
+  Future<void> _toggleSubject(Map<String, dynamic> sub, bool val) async {
+    try {
+      await Supabase.instance.client
+          .from('academic_subjects')
+          .update({'is_active': val}).eq('id', sub['id']);
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
+  Future<void> _deleteSubject(Map<String, dynamic> sub) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('تأكيد حذف المنهج',
+              style: TextStyle(fontWeight: FontWeight.w900, color: _crimson)),
+          content: Text(
+              'هل أنت متأكد من حذف منهج «${sub['name_ar']}» وجميع محاضراته نهائياً؟ لا يمكن التراجع عن هذا الإجراء.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _crimson),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('حذف نهائياً',
+                  style: TextStyle(color: Colors.white)),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await Supabase.instance.client
+          .from('academic_subject_units')
+          .delete()
+          .eq('subject_id', sub['id']);
+      await Supabase.instance.client
+          .from('academic_subjects')
+          .delete()
+          .eq('id', sub['id']);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+              backgroundColor: _crimson, content: Text('تم حذف المنهج بنجاح')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
+  Future<void> _addSubjectDialog() async {
+    if (_selectedSpecialtyId == null) return;
+    final nameArCtrl = TextEditingController();
+    final nameEnCtrl = TextEditingController();
+    final levelCtrl = TextEditingController(
+        text: _filterLevel > 0 ? '$_filterLevel' : '1');
+    final semCtrl = TextEditingController(
+        text: _filterSemester > 0 ? '$_filterSemester' : '1');
+    final hoursCtrl = TextEditingController(text: '3');
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('إضافة منهج جامعي جديد'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                    controller: nameArCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'اسم المنهج (عربي)')),
+                TextField(
+                    controller: nameEnCtrl,
+                    decoration: const InputDecoration(
+                        labelText: 'اسم المنهج (إنجليزي)')),
+                TextField(
+                    controller: levelCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'المستوى (1-4)')),
+                TextField(
+                    controller: semCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'الترم (1-2)')),
+                TextField(
+                    controller: hoursCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(labelText: 'الساعات المعتمدة')),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('إضافة المنهج')),
+          ],
+        ),
+      ),
+    );
+    if (ok != true || nameArCtrl.text.trim().isEmpty) return;
+    try {
+      await Supabase.instance.client.from('academic_subjects').insert({
+        'specialty_id': _selectedSpecialtyId,
+        'degree_track': 'both',
+        'level_number': int.tryParse(levelCtrl.text.trim()) ?? 1,
+        'semester_number': int.tryParse(semCtrl.text.trim()) ?? 1,
+        'name_ar': nameArCtrl.text.trim(),
+        'name_en': nameEnCtrl.text.trim(),
+        'credit_hours': int.tryParse(hoursCtrl.text.trim()) ?? 3,
+        'is_active': true,
+      });
+      await _load();
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
   Future<void> _addLectureDialog(Map<String, dynamic> sub) async {
     final titleCtrl = TextEditingController();
     final contentCtrl = TextEditingController();
-    final numCtrl = TextEditingController(text: '1');
+    final nextNum = (_unitCounts[sub['id'].toString()] ?? 0) + 1;
+    final numCtrl = TextEditingController(text: '$nextNum');
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => Directionality(
@@ -1491,14 +1705,15 @@ class _AdminAcademicCurriculaPageState
     try {
       await Supabase.instance.client.from('academic_subject_units').insert({
         'subject_id': sub['id'],
-        'unit_number': int.tryParse(numCtrl.text.trim()) ?? 1,
+        'unit_number': int.tryParse(numCtrl.text.trim()) ?? nextNum,
         'title': titleCtrl.text.trim(),
         'content': contentCtrl.text.trim(),
       });
+      await _load();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            backgroundColor: Color(0xFF047857),
+            backgroundColor: _emerald,
             content: Text('تم حفظ المحاضرة الجامعية بنجاح!'),
           ),
         );
@@ -1513,45 +1728,331 @@ class _AdminAcademicCurriculaPageState
 
   @override
   Widget build(BuildContext context) {
+    final filtered = _subjects.where((s) {
+      if (_selectedSpecialtyId != null &&
+          s['specialty_id']?.toString() != _selectedSpecialtyId) {
+        return false;
+      }
+      if (_filterLevel > 0 && s['level_number'] != _filterLevel) return false;
+      if (_filterSemester > 0 && s['semester_number'] != _filterSemester) {
+        return false;
+      }
+      if (_search.trim().isNotEmpty) {
+        final q = _search.trim().toLowerCase();
+        final ar = (s['name_ar'] ?? '').toString().toLowerCase();
+        final en = (s['name_en'] ?? '').toString().toLowerCase();
+        if (!ar.contains(q) && !en.contains(q)) return false;
+      }
+      return true;
+    }).toList();
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF4F7FB),
+        backgroundColor: const Color(0xFFF2F6FB),
         appBar: AppBar(
           title: const Text(
-            '🎓 إدارة المناهج الجامعية',
-            style: TextStyle(fontWeight: FontWeight.w900),
+            '🎓 مركز إدارة المناهج الجامعية',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
-          backgroundColor: const Color(0xFF0A1931),
+          backgroundColor: _navyDark,
           foregroundColor: Colors.white,
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.add_circle_outline_rounded, color: _goldSoft),
+              tooltip: 'إضافة منهج جديد',
+              onPressed: _addSubjectDialog,
+            ),
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded),
+              onPressed: _load,
+            ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : ListView.builder(
+            : ListView(
                 padding: const EdgeInsets.all(14),
-                itemCount: _subjects.length,
-                itemBuilder: (_, i) {
-                  final s = _subjects[i];
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14)),
-                    child: ListTile(
-                      title: Text(
-                        (s['name_ar'] ?? '').toString(),
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                children: [
+                  // 1. Global Master ON/OFF Control Card
+                  Container(
+                    padding: const EdgeInsets.all(16),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: _systemEnabled
+                            ? [_navyDark, _navy]
+                            : [const Color(0xFF450A0A), _crimson],
                       ),
-                      subtitle: Text(
-                        'مستوى ${s['level_number']} • ترم ${s['semester_number']} • ${s['credit_hours']} ساعات',
-                      ),
-                      trailing: ElevatedButton.icon(
-                        onPressed: () => _addLectureDialog(s),
-                        icon: const Icon(Icons.add_rounded, size: 18),
-                        label: const Text('إضافة محاضرة'),
-                      ),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _gold, width: 1.4),
                     ),
-                  );
-                },
+                    child: Row(
+                      children: [
+                        Icon(
+                          _systemEnabled
+                              ? Icons.verified_user_rounded
+                              : Icons.power_settings_new_rounded,
+                          color: _goldSoft,
+                          size: 32,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'التحكم الشامل بنظام المناهج الجامعية',
+                                style: TextStyle(
+                                    color: _goldSoft,
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 14),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                _systemEnabled
+                                    ? 'النظام يعمل ومتاح لجميع الطلاب حالياً'
+                                    : 'النظام متوقف بالكامل مؤقتاً عن الطلاب',
+                                style: const TextStyle(
+                                    color: Colors.white70, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Switch(
+                          value: _systemEnabled,
+                          activeColor: _gold,
+                          onChanged: _toggleGlobalSystem,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+
+                  // 2. Specialties Luxury Strip with ON/OFF Switch
+                  const Text('التخصصات الجامعية (تشغيل / إيقاف)',
+                      style: TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: _navyDark,
+                          fontSize: 14)),
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    height: 92,
+                    child: ListView.separated(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _specialties.length,
+                      separatorBuilder: (_, __) => const SizedBox(width: 10),
+                      itemBuilder: (_, i) {
+                        final sp = _specialties[i];
+                        final isSel =
+                            sp['id'].toString() == _selectedSpecialtyId;
+                        final active = sp['is_active'] != false;
+                        return GestureDetector(
+                          onTap: () => setState(() =>
+                              _selectedSpecialtyId = sp['id'].toString()),
+                          child: Container(
+                            width: 210,
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: isSel ? _navyDark : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                  color: isSel ? _gold : Colors.grey.shade300,
+                                  width: isSel ? 1.6 : 1),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Text(
+                                  (sp['name_ar'] ?? '').toString(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                    color: isSel ? _goldSoft : _navyDark,
+                                  ),
+                                ),
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      active ? 'مفعّل' : 'متوقف',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: active ? _emerald : _crimson,
+                                      ),
+                                    ),
+                                    Switch(
+                                      value: active,
+                                      activeColor: _gold,
+                                      materialTapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                      onChanged: (v) => _toggleSpecialty(sp, v),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 3. Search + Level/Semester Filter
+                  TextField(
+                    onChanged: (v) => setState(() => _search = v),
+                    decoration: InputDecoration(
+                      hintText: 'ابحث عن منهج جامعي...',
+                      prefixIcon: const Icon(Icons.search_rounded),
+                      filled: true,
+                      fillColor: Colors.white,
+                      isDense: true,
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (int lvl = 0; lvl <= 4; lvl++)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: ChoiceChip(
+                              label: Text(lvl == 0 ? 'كل المستويات' : 'مستوى $lvl'),
+                              selected: _filterLevel == lvl,
+                              selectedColor: _navyDark,
+                              labelStyle: TextStyle(
+                                color: _filterLevel == lvl
+                                    ? _goldSoft
+                                    : _navyDark,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 12,
+                              ),
+                              onSelected: (_) =>
+                                  setState(() => _filterLevel = lvl),
+                            ),
+                          ),
+                        const SizedBox(width: 8),
+                        for (int sem = 0; sem <= 2; sem++)
+                          Padding(
+                            padding: const EdgeInsets.only(left: 6),
+                            child: ChoiceChip(
+                              label: Text(sem == 0 ? 'كل الأترام' : 'ترم $sem'),
+                              selected: _filterSemester == sem,
+                              selectedColor: _gold,
+                              labelStyle: const TextStyle(
+                                  color: _navyDark,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12),
+                              onSelected: (_) =>
+                                  setState(() => _filterSemester = sem),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 4. Luxury Subject Cards (Toggle ON/OFF, Add Lecture, Delete Subject)
+                  ...filtered.map((s) {
+                    final active = s['is_active'] != false;
+                    final count = _unitCounts[s['id'].toString()] ?? 0;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 10),
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: active
+                              ? _gold.withValues(alpha: 0.45)
+                              : _crimson.withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      (s['name_ar'] ?? '').toString(),
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 14.5,
+                                        color: active
+                                            ? _navyDark
+                                            : Colors.grey.shade600,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'مستوى ${s['level_number']} • ترم ${s['semester_number']} • ${s['credit_hours']} ساعات • $count محاضرة',
+                                      style: const TextStyle(
+                                          fontSize: 12,
+                                          color: Color(0xFF475569)),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Switch(
+                                value: active,
+                                activeColor: _emerald,
+                                onChanged: (v) => _toggleSubject(s, v),
+                              ),
+                            ],
+                          ),
+                          const Divider(height: 16),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: _navyDark,
+                                    foregroundColor: _goldSoft,
+                                    shape: RoundedRectangleBorder(
+                                        borderRadius:
+                                            BorderRadius.circular(10)),
+                                  ),
+                                  onPressed: () => _addLectureDialog(s),
+                                  icon: const Icon(Icons.add_rounded, size: 18),
+                                  label: const Text('إضافة محاضرة',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.w800)),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              OutlinedButton.icon(
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: _crimson,
+                                  side: const BorderSide(color: _crimson),
+                                  shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10)),
+                                ),
+                                onPressed: () => _deleteSubject(s),
+                                icon: const Icon(Icons.delete_outline_rounded,
+                                    size: 18),
+                                label: const Text('حذف',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w800)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                ],
               ),
       ),
     );
