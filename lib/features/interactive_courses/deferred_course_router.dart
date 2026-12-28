@@ -20,11 +20,15 @@ import 'clinical_cases_encyclopedia_page.dart';
 import 'yemeni_street_pharmacy_page.dart';
 import 'nursing_night_shift_page.dart';
 import 'rural_birth_rescue_page.dart';
+import 'lab_diagnostic_mastery_page.dart';
 import 'interactive_courses_admin_page.dart';
 
 /// Central instant router for all interactive courses (0ms navigation delay).
 Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   final builtIn = (ic['built_in_key'] ?? '').toString();
+  if (builtIn == 'lab_diagnostic_mastery') {
+    return LabDiagnosticMasteryPage(course: ic);
+  }
   if (builtIn == 'rural_birth_rescue_simulator') {
     return RuralBirthRescuePage(course: ic);
   }
