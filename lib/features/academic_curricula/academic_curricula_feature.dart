@@ -524,12 +524,20 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
   Widget build(BuildContext context) {
     final nameAr = (widget.subject['name_ar'] ?? '').toString();
     final nameEn = (widget.subject['name_en'] ?? '').toString();
+    final summary = (widget.subject['summary'] ?? '').toString().trim();
+    final isSem2 = (widget.subject['semester_number'] ?? 1) == 2;
+    final totalMcqs = _units.fold<int>(
+      0,
+      (sum, u) => sum + ((u['quiz_json'] is List) ? (u['quiz_json'] as List).length : 0),
+    );
+    final totalTables = _units.where((u) => u['comparison_table'] != null).length;
+
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: const Color(0xFFF3F6FB),
+        backgroundColor: isSem2 ? const Color(0xFFF8FAFC) : const Color(0xFFF3F6FB),
         appBar: AppBar(
-          backgroundColor: const Color(0xFF0A1931),
+          backgroundColor: isSem2 ? const Color(0xFF0B192C) : const Color(0xFF0A1931),
           foregroundColor: Colors.white,
           title: Text(
             nameAr,
@@ -542,25 +550,65 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                 padding: const EdgeInsets.all(14),
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                      gradient: LinearGradient(
+                        begin: Alignment.topRight,
+                        end: Alignment.bottomLeft,
+                        colors: isSem2
+                            ? const [
+                                Color(0xFF0B192C),
+                                Color(0xFF0F4C5C),
+                                Color(0xFF0F766E),
+                              ]
+                            : const [Color(0xFF0A1931), Color(0xFF173B6C)],
                       ),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: const Color(0xFFD4AF37).withValues(alpha: 0.65),
+                        color: const Color(0xFFD4AF37).withValues(alpha: isSem2 ? 0.85 : 0.65),
+                        width: isSem2 ? 1.5 : 1.0,
                       ),
+                      boxShadow: isSem2
+                          ? [
+                              BoxShadow(
+                                color: const Color(0xFF0B192C).withValues(alpha: 0.22),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ]
+                          : null,
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        if (isSem2) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(
+                                color: const Color(0xFFD4AF37).withValues(alpha: 0.7),
+                              ),
+                            ),
+                            child: const Text(
+                              '✦ SEMESTER TWO — SIGNATURE ELITE EDITION',
+                              style: TextStyle(
+                                color: Color(0xFFFDE68A),
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w900,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                        ],
                         Text(
                           nameAr,
                           style: const TextStyle(
                             color: Colors.white,
                             fontWeight: FontWeight.w900,
-                            fontSize: 17,
+                            fontSize: 18,
                           ),
                         ),
                         if (nameEn.isNotEmpty) ...[
@@ -569,19 +617,60 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                             nameEn,
                             style: const TextStyle(
                               color: Color(0xFFFDE68A),
-                              fontSize: 12.5,
+                              fontSize: 12.8,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
-                        const SizedBox(height: 8),
-                        Text(
-                          'المستوى ${widget.subject['level_number']} • الترم ${widget.subject['semester_number']} • ${widget.subject['credit_hours']} ساعات معتمدة',
-                          style: const TextStyle(
-                            color: Color(0xFFCBD5E1),
-                            fontSize: 12,
+                        if (summary.isNotEmpty) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            summary,
+                            style: const TextStyle(
+                              color: Color(0xFFE2E8F0),
+                              fontSize: 12.2,
+                              height: 1.5,
+                            ),
                           ),
+                        ],
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          children: [
+                            _eliteChip(Icons.school_rounded,
+                                'المستوى ${widget.subject['level_number']} • الفصل ${widget.subject['semester_number']}'),
+                            _eliteChip(Icons.schedule_rounded,
+                                '${widget.subject['credit_hours']} ساعات معتمدة'),
+                            _eliteChip(Icons.menu_book_rounded, '${_units.length} وحدات'),
+                            if (totalTables > 0)
+                              _eliteChip(Icons.table_chart_rounded, '$totalTables جداول علمية'),
+                            if (totalMcqs > 0)
+                              _eliteChip(Icons.quiz_rounded, '$totalMcqs سؤال تفاعلي'),
+                          ],
                         ),
+                        if (isSem2) ...[
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              onPressed: () => _openSem2ClinicalSimulator(context),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFD4AF37),
+                                foregroundColor: const Color(0xFF0B192C),
+                                padding: const EdgeInsets.symmetric(vertical: 11),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              icon: const Icon(Icons.biotech_rounded, size: 19),
+                              label: const Text(
+                                'تشغيل المحاكي السريري التفاعلي (حساب الجرعات & العزل PPE)',
+                                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
@@ -823,6 +912,234 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                   ),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _eliteChip(IconData icon, String text) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: const Color(0xFFFDE68A)),
+          const SizedBox(width: 5),
+          Text(
+            text,
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openSem2ClinicalSimulator(BuildContext context) {
+    final desiredCtrl = TextEditingController(text: '500');
+    final haveCtrl = TextEditingController(text: '250');
+    final volCtrl = TextEditingController(text: '5');
+    int ppeIndex = 0;
+    const ppeCases = [
+      (
+        'مريض سل رئوي نشط (Active Pulmonary TB)',
+        'عزل هوائي (Airborne): كمامة N95 + غرفة ضغط سالب + إغلاق الباب دائماً.',
+      ),
+      (
+        'مريض إنفلونزا أو التهاب سحايا بكتيري',
+        'عزل رذاذي (Droplet): كمامة جراحية ضمن مسافة 1–2 متر + واقي عينين عند الرذاذ.',
+      ),
+      (
+        'مريض بكتيريا مقاومة (MRSA) أو إسهال C. difficile',
+        'عزل تلامسي (Contact): قفازات + مريول واقٍ (Gown) + غسل اليدين بالماء والصابون في C. diff!',
+      ),
+    ];
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSt) {
+          final d = double.tryParse(desiredCtrl.text.trim()) ?? 0;
+          final h = double.tryParse(haveCtrl.text.trim()) ?? 1;
+          final v = double.tryParse(volCtrl.text.trim()) ?? 1;
+          final doseResult = h > 0 ? (d / h) * v : 0.0;
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: AlertDialog(
+              backgroundColor: const Color(0xFFF8FAFC),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
+              ),
+              title: const Row(
+                children: [
+                  Icon(Icons.biotech_rounded, color: Color(0xFF0F766E)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'المحاكي السريري — الفصل الثاني',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        color: Color(0xFF0B192C),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              content: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '1️⃣ محاكي حساب الجرعة الدوائية: (D ÷ H) × V',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: Color(0xFF0B192C),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextField(
+                            controller: desiredCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'الموصوفة (D)',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => setSt(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: TextField(
+                            controller: haveCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'المتوفرة (H)',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => setSt(() {}),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: TextField(
+                            controller: volCtrl,
+                            keyboardType: TextInputType.number,
+                            decoration: const InputDecoration(
+                              labelText: 'الحجم (V)',
+                              isDense: true,
+                              border: OutlineInputBorder(),
+                            ),
+                            onChanged: (_) => setSt(() {}),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0F766E).withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFF0F766E)),
+                      ),
+                      child: Text(
+                        '✅ الجرعة المحسوبة: ${doseResult.toStringAsFixed(2)} mL / وحدة',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          color: Color(0xFF0F766E),
+                          fontSize: 13.5,
+                        ),
+                      ),
+                    ),
+                    const Divider(height: 22),
+                    const Text(
+                      '2️⃣ محاكي اختيار احتياطات العزل ومعدات الوقاية (PPE):',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 13,
+                        color: Color(0xFF0B192C),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 6,
+                      children: List.generate(ppeCases.length, (i) {
+                        final sel = ppeIndex == i;
+                        return ChoiceChip(
+                          label: Text(
+                            i == 0 ? 'سل رئوي TB' : (i == 1 ? 'إنفلونزا/سحايا' : 'MRSA / C.diff'),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: sel ? Colors.white : const Color(0xFF0B192C),
+                            ),
+                          ),
+                          selected: sel,
+                          selectedColor: const Color(0xFF0B192C),
+                          onSelected: (_) => setSt(() => ppeIndex = i),
+                        );
+                      }),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0B192C),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ppeCases[ppeIndex].$1,
+                            style: const TextStyle(
+                              color: Color(0xFFFDE68A),
+                              fontWeight: FontWeight.w800,
+                              fontSize: 12,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            ppeCases[ppeIndex].$2,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 12,
+                              height: 1.45,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx),
+                  child: const Text('إغلاق'),
+                ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
