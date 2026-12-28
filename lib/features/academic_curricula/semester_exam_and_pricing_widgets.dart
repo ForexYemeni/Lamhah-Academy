@@ -1,4 +1,6 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../interactive_courses/interactive_exam_widget.dart';
 
@@ -300,56 +302,21 @@ class AcademicSemesterPaywallCard extends StatelessWidget {
   static const _goldSoft = Color(0xFFF3E5AB);
 
   Future<void> _openPaymentDialog(BuildContext context, String type, int amount) async {
-    final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('يرجى تسجيل الدخول أولاً لفتح الترم')),
-      );
-      return;
-    }
-    final noteCtrl = TextEditingController();
-    final ok = await showDialog<bool>(
+    final submitted = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => Directionality(
-        textDirection: TextDirection.rtl,
-        child: AlertDialog(
-          title: Text(type == 'level_bundle'
-              ? 'فتح باقة المستوى $levelNumber كاملاً (الترمين)'
-              : 'فتح الترم $semesterNumber — المستوى $levelNumber'),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('المبلغ المطلوب: $amount ريال يمني',
-                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
-              const SizedBox(height: 10),
-              TextField(
-                controller: noteCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'رقم الحوالة / اسم المودع',
-                  border: OutlineInputBorder(),
-                ),
-              ),
-            ],
-          ),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('إلغاء')),
-            ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('إرسال طلب التفعيل')),
-          ],
-        ),
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _AcademicLuxuryPaymentSheet(
+        specialty: specialty,
+        levelNumber: levelNumber,
+        semesterNumber: semesterNumber,
+        paymentType: type,
+        amountYer: amount,
       ),
     );
-    if (ok != true) return;
-    await Supabase.instance.client.from('academic_semester_enrollments').insert({
-      'user_id': uid,
-      'specialty_id': specialty['id'],
-      'level_number': levelNumber,
-      'semester_number': semesterNumber,
-      'status': 'pending',
-      'payment_type': type,
-      'amount_yer': amount,
-      'receipt_note': noteCtrl.text.trim(),
-    });
-    onSubmitted();
+    if (submitted == true) {
+      onSubmitted();
+    }
   }
 
   @override
@@ -968,6 +935,526 @@ class _AdminSemesterPricingPageState extends State<AdminSemesterPricingPage> {
           color: c,
           fontWeight: FontWeight.w800,
           fontSize: 11.5,
+        ),
+      ),
+    );
+  }
+}
+
+
+/// Royal Luxury Student Payment Bottom Sheet (Admin Payment Methods + Copy Account + Upload Receipt)
+class _AcademicLuxuryPaymentSheet extends StatefulWidget {
+  final Map<String, dynamic> specialty;
+  final int levelNumber;
+  final int semesterNumber;
+  final String paymentType;
+  final int amountYer;
+
+  const _AcademicLuxuryPaymentSheet({
+    required this.specialty,
+    required this.levelNumber,
+    required this.semesterNumber,
+    required this.paymentType,
+    required this.amountYer,
+  });
+
+  @override
+  State<_AcademicLuxuryPaymentSheet> createState() =>
+      _AcademicLuxuryPaymentSheetState();
+}
+
+class _AcademicLuxuryPaymentSheetState
+    extends State<_AcademicLuxuryPaymentSheet> {
+  static const Color _navy = Color(0xFF0A1931);
+  static const Color _navyMid = Color(0xFF132F5C);
+  static const Color _gold = Color(0xFFD4AF37);
+  static const Color _goldSoft = Color(0xFFF3E5AB);
+  static const Color _emerald = Color(0xFF059669);
+
+  bool _loadingMethods = true;
+  bool _submitting = false;
+  List<Map<String, dynamic>> _methods = [];
+  String? _selectedMethodId;
+  PlatformFile? _receiptFile;
+  final _refCtrl = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMethods();
+  }
+
+  @override
+  void dispose() {
+    _refCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _loadMethods() async {
+    try {
+      final rows = await Supabase.instance.client
+          .from('payment_methods')
+          .select('*')
+          .eq('is_active', true)
+          .order('sort_order');
+      final list = List<Map<String, dynamic>>.from(rows as List);
+      if (mounted) {
+        setState(() {
+          _methods = list;
+          if (list.isNotEmpty) _selectedMethodId = list.first['id'].toString();
+          _loadingMethods = false;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loadingMethods = false);
+    }
+  }
+
+  Future<void> _pickReceipt() async {
+    final res = await FilePicker.platform.pickFiles(
+      type: FileType.image,
+      withData: true,
+    );
+    if (res != null && res.files.isNotEmpty) {
+      setState(() => _receiptFile = res.files.first);
+    }
+  }
+
+  Future<void> _submit() async {
+    final client = Supabase.instance.client;
+    final uid = client.auth.currentUser?.id;
+    if (uid == null) return;
+    if (_receiptFile == null && _refCtrl.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Colors.redAccent,
+          content: Text('يرجى رفع صورة إيصال التحويل أو إدخال رقم الحوالة'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => _submitting = true);
+    try {
+      String receiptPath = '';
+      if (_receiptFile != null && _receiptFile!.bytes != null) {
+        final ext = (_receiptFile!.extension ?? 'jpg').toLowerCase();
+        final fileName =
+            '$uid/curricula_${DateTime.now().millisecondsSinceEpoch}.$ext';
+        await client.storage.from('receipts').uploadBinary(
+              fileName,
+              _receiptFile!.bytes!,
+              fileOptions: const FileOptions(upsert: true),
+            );
+        receiptPath = fileName;
+      }
+
+      String methodName = '';
+      for (final m in _methods) {
+        if (m['id'].toString() == _selectedMethodId) {
+          methodName = (m['name'] ?? '').toString();
+          break;
+        }
+      }
+
+      await client.from('academic_semester_enrollments').insert({
+        'user_id': uid,
+        'specialty_id': widget.specialty['id'],
+        'level_number': widget.levelNumber,
+        'semester_number': widget.semesterNumber,
+        'status': 'pending',
+        'payment_type': widget.paymentType,
+        'amount_yer': widget.amountYer,
+        'payment_method_name': methodName,
+        'receipt_url': receiptPath,
+        'payment_ref': _refCtrl.text.trim(),
+      });
+
+      if (mounted) {
+        Navigator.pop(context, true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: _emerald,
+            content: Text(
+              '✅ تم إرسال إيصال الدفع بنجاح — طلبك الآن قيد المراجعة في قسم المدفوعات بالإدارة',
+            ),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('تعذر إرسال الطلب: $e')));
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isBundle = widget.paymentType == 'level_bundle';
+    final title = isBundle
+        ? 'باقة المستوى ${widget.levelNumber} (الترمين معاً)'
+        : 'الترم ${widget.semesterNumber} — المستوى ${widget.levelNumber}';
+
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Container(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
+        decoration: const BoxDecoration(
+          color: Color(0xFFF4F6FA),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Royal Navy + Gold Header
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [_navy, _navyMid],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _goldSoft.withValues(alpha: 0.6),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  const Text(
+                    '👑 بوابة الدفع والتفعيل الفاخر',
+                    style: TextStyle(
+                      color: _goldSoft,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 16,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    '${widget.specialty['name_ar']} • $title',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 13.5,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 16, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: _gold),
+                    ),
+                    child: Text(
+                      'المبلغ المطلوب: ${widget.amountYer} ريال يمني',
+                      style: const TextStyle(
+                        color: _goldSoft,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Flexible(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                    16, 16, 16, MediaQuery.of(context).viewInsets.bottom + 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      '1️⃣ اختر وسيلة الدفع وانسخ رقم الحساب:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: _navy,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    if (_loadingMethods)
+                      const Center(child: CircularProgressIndicator())
+                    else if (_methods.isEmpty)
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: const Text(
+                            'لا توجد وسائل دفع مفعّلة حالياً، تواصل مع الإدارة.'),
+                      )
+                    else
+                      ..._methods.map((m) {
+                        final id = m['id'].toString();
+                        final selected = id == _selectedMethodId;
+                        final name = (m['name'] ?? '').toString();
+                        final accNum = (m['account_number'] ?? '').toString();
+                        final accName = (m['account_name'] ?? '').toString();
+                        final inst = (m['instructions'] ?? '').toString();
+                        return InkWell(
+                          onTap: () => setState(() => _selectedMethodId = id),
+                          borderRadius: BorderRadius.circular(16),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(16),
+                              border: Border.all(
+                                color: selected
+                                    ? _gold
+                                    : const Color(0xFFE2E8F0),
+                                width: selected ? 2 : 1,
+                              ),
+                              boxShadow: selected
+                                  ? [
+                                      BoxShadow(
+                                        color: _gold.withValues(alpha: 0.16),
+                                        blurRadius: 10,
+                                        offset: const Offset(0, 4),
+                                      ),
+                                    ]
+                                  : null,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Icon(
+                                      selected
+                                          ? Icons.radio_button_checked
+                                          : Icons.radio_button_off,
+                                      color: selected ? _gold : Colors.grey,
+                                      size: 20,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        name,
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w900,
+                                          color: _navy,
+                                          fontSize: 14,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                if (accName.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    'باسم: $accName',
+                                    style: const TextStyle(
+                                      color: Color(0xFF475569),
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                                if (accNum.isNotEmpty) ...[
+                                  const SizedBox(height: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 12, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF8FAFC),
+                                      borderRadius: BorderRadius.circular(12),
+                                      border: Border.all(
+                                          color: const Color(0xFFE2E8F0)),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: SelectableText(
+                                            accNum,
+                                            style: const TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 14,
+                                              color: _navy,
+                                              letterSpacing: 0.6,
+                                            ),
+                                          ),
+                                        ),
+                                        ElevatedButton.icon(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: _navy,
+                                            foregroundColor: _goldSoft,
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 10, vertical: 6),
+                                            shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(10)),
+                                          ),
+                                          onPressed: () {
+                                            Clipboard.setData(
+                                                ClipboardData(text: accNum));
+                                            ScaffoldMessenger.of(context)
+                                                .showSnackBar(
+                                              SnackBar(
+                                                backgroundColor: _emerald,
+                                                content: Text(
+                                                    '📋 تم نسخ رقم الحساب: $accNum'),
+                                              ),
+                                            );
+                                          },
+                                          icon: const Icon(Icons.copy_rounded,
+                                              size: 15),
+                                          label: const Text('نسخ',
+                                              style: TextStyle(
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 12)),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ],
+                                if (inst.isNotEmpty) ...[
+                                  const SizedBox(height: 6),
+                                  Text(
+                                    inst,
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: Color(0xFF64748B)),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    const SizedBox(height: 14),
+                    const Text(
+                      '2️⃣ ارفع صورة إيصال التحويل:',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        color: _navy,
+                        fontSize: 14,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    InkWell(
+                      onTap: _pickReceipt,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(16),
+                        decoration: BoxDecoration(
+                          color: _receiptFile != null
+                              ? _emerald.withValues(alpha: 0.08)
+                              : Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: _receiptFile != null ? _emerald : _gold,
+                            width: 1.5,
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              _receiptFile != null
+                                  ? Icons.check_circle_rounded
+                                  : Icons.cloud_upload_rounded,
+                              color: _receiptFile != null ? _emerald : _gold,
+                              size: 32,
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    _receiptFile != null
+                                        ? 'تم اختيار الإيصال بنجاح'
+                                        : 'اضغط هنا لرفع صورة الإيصال',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w900,
+                                      color: _receiptFile != null
+                                          ? _emerald
+                                          : _navy,
+                                    ),
+                                  ),
+                                  Text(
+                                    _receiptFile != null
+                                        ? _receiptFile!.name
+                                        : 'JPG / PNG — يصل مباشرة لقسم المدفوعات بالإدارة',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: Color(0xFF64748B)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _refCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'رقم الحوالة / اسم المودع (اختياري)',
+                        filled: true,
+                        fillColor: Colors.white,
+                        prefixIcon:
+                            const Icon(Icons.receipt_long_rounded, color: _gold),
+                        border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14)),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: _navy,
+                          foregroundColor: _goldSoft,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        onPressed: _submitting ? null : _submit,
+                        icon: _submitting
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: _goldSoft),
+                              )
+                            : const Icon(Icons.verified_rounded),
+                        label: Text(
+                          _submitting
+                              ? 'جاري إرسال الإيصال...'
+                              : 'إرسال الإيصال للتفعيل (قيد المراجعة)',
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w900, fontSize: 14.5),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

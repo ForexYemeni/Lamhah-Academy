@@ -504,8 +504,11 @@ class _AdminUnifiedPaymentsHubPageState
               amountLabel: '$amtYer YER',
               status: _normStatus((r['status'] ?? 'pending').toString()),
               createdAt: r['created_at']?.toString() ?? '',
-              receiptUrl: '',
-              note: (r['payment_ref'] ?? '').toString().trim(),
+              receiptUrl: (r['receipt_url'] ?? '').toString(),
+              note: [
+                (r['payment_method_name'] ?? '').toString().trim(),
+                (r['payment_ref'] ?? '').toString().trim(),
+              ].where((e) => e.isNotEmpty).join(' • '),
             ));
           }
         } catch (_) {}
