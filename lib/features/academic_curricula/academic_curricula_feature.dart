@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../interactive_courses/deferred_course_router.dart';
 import '../interactive_courses/rich_medical_lesson_renderer.dart';
 import '../lesson_questions/lesson_questions_feature.dart';
+import 'semester_exam_and_pricing_widgets.dart';
 
 /// Luxury University Curricula Portal ("بوابة المناهج الجامعية — صنعاء").
 class AcademicCurriculaPortalPage extends StatefulWidget {
@@ -17,12 +18,16 @@ class AcademicCurriculaPortalPage extends StatefulWidget {
 class _AcademicCurriculaPortalPageState
     extends State<AcademicCurriculaPortalPage> {
   bool _loading = true;
+  bool _systemEnabled = true;
   List<Map<String, dynamic>> _specialties = [];
   Map<String, dynamic>? _selectedSpecialty;
   String _track = 'bachelor'; // 'diploma' | 'bachelor'
   int _level = 1;
   int _semester = 1;
   List<Map<String, dynamic>> _subjects = [];
+  Map<String, dynamic>? _currentPricing;
+  bool _semesterUnlocked = true;
+  bool _hasPendingEnrollment = false;
 
   @override
   void initState() {
@@ -33,22 +38,34 @@ class _AcademicCurriculaPortalPageState
   Future<void> _loadSpecialties() async {
     setState(() => _loading = true);
     try {
-      final rows = await Supabase.instance.client
+      final client = Supabase.instance.client;
+      final settings = await client
+          .from('academy_settings')
+          .select('curricula_enabled')
+          .eq('id', 'global')
+          .maybeSingle();
+      final enabled = settings?['curricula_enabled'] != false;
+      if (!enabled) {
+        if (mounted) {
+          setState(() {
+            _systemEnabled = false;
+            _loading = false;
+          });
+        }
+        return;
+      }
+
+      final rows = await client
           .from('academic_specialties')
           .select()
+          .eq('is_active', true)
           .order('sort_order', ascending: true);
       final list = List<Map<String, dynamic>>.from(rows as List);
-      Map<String, dynamic>? active;
-      for (final s in list) {
-        if (s['is_active'] == true) {
-          active = s;
-          break;
-        }
-      }
       if (mounted) {
         setState(() {
+          _systemEnabled = true;
           _specialties = list;
-          _selectedSpecialty = active ?? (list.isNotEmpty ? list.first : null);
+          _selectedSpecialty = list.isNotEmpty ? list.first : null;
         });
       }
       await _loadSubjects();
@@ -62,7 +79,38 @@ class _AcademicCurriculaPortalPageState
     final spec = _selectedSpecialty;
     if (spec == null) return;
     try {
-      final rows = await Supabase.instance.client
+      final client = Supabase.instance.client;
+      final pricingRow = await client
+          .from('academic_semester_pricing')
+          .select()
+          .eq('specialty_id', spec['id'])
+          .eq('level_number', _level)
+          .eq('semester_number', _semester)
+          .maybeSingle();
+
+      bool unlocked = pricingRow == null || pricingRow['is_free'] == true;
+      bool pending = false;
+
+      if (!unlocked) {
+        final uid = client.auth.currentUser?.id;
+        if (uid != null) {
+          final enrolls = await client
+              .from('academic_semester_enrollments')
+              .select()
+              .eq('user_id', uid)
+              .eq('specialty_id', spec['id'])
+              .eq('level_number', _level);
+          for (final e in (enrolls as List)) {
+            final st = (e['status'] ?? '').toString();
+            final pt = (e['payment_type'] ?? '').toString();
+            final matchesSem = pt == 'level_bundle' || e['semester_number'] == _semester;
+            if (matchesSem && st == 'approved') unlocked = true;
+            if (matchesSem && st == 'pending') pending = true;
+          }
+        }
+      }
+
+      final rows = await client
           .from('academic_subjects')
           .select()
           .eq('specialty_id', spec['id'])
@@ -74,7 +122,14 @@ class _AcademicCurriculaPortalPageState
         final dt = (s['degree_track'] ?? 'both').toString();
         return dt == 'both' || dt == _track;
       }).toList();
-      if (mounted) setState(() => _subjects = list);
+      if (mounted) {
+        setState(() {
+          _currentPricing = pricingRow;
+          _semesterUnlocked = unlocked;
+          _hasPendingEnrollment = pending;
+          _subjects = list;
+        });
+      }
     } catch (_) {}
   }
 
@@ -97,7 +152,51 @@ class _AcademicCurriculaPortalPageState
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
-            : Column(
+            : !_systemEnabled
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                          ),
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(
+                              color: const Color(0xFFD4AF37), width: 1.5),
+                        ),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: const [
+                            Icon(Icons.lock_outline_rounded,
+                                color: Color(0xFFF3E5AB), size: 52),
+                            SizedBox(height: 14),
+                            Text(
+                              'بوابة المناهج الجامعية متوقفة مؤقتاً',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 17,
+                              ),
+                            ),
+                            SizedBox(height: 8),
+                            Text(
+                              'تقوم إدارة أكاديمية لمحة بتحديث وتنظيم المناهج الجامعية حالياً، وستعود متاحة قريباً.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 13,
+                                height: 1.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  )
+                : Column(
                 children: [
                   Container(
                     width: double.infinity,
@@ -259,11 +358,115 @@ class _AcademicCurriculaPortalPageState
                               ),
                             ),
                           )
-                        : ListView.builder(
-                            padding: const EdgeInsets.all(14),
-                            itemCount: _subjects.length,
-                            itemBuilder: (_, i) {
-                              final sub = _subjects[i];
+                        : !_semesterUnlocked &&
+                                _selectedSpecialty != null &&
+                                _currentPricing != null
+                            ? SingleChildScrollView(
+                                child: AcademicSemesterPaywallCard(
+                                  specialty: _selectedSpecialty!,
+                                  levelNumber: _level,
+                                  semesterNumber: _semester,
+                                  pricing: _currentPricing!,
+                                  hasPendingRequest: _hasPendingEnrollment,
+                                  onSubmitted: _loadSubjects,
+                                ),
+                              )
+                            : ListView.builder(
+                                padding: const EdgeInsets.all(14),
+                                itemCount: _subjects.length + 1,
+                                itemBuilder: (_, idx) {
+                                  if (idx == 0) {
+                                    final isFree =
+                                        _currentPricing?['is_free'] == true;
+                                    return Container(
+                                      margin: const EdgeInsets.only(bottom: 12),
+                                      padding: const EdgeInsets.all(14),
+                                      decoration: BoxDecoration(
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            Color(0xFF0A1931),
+                                            Color(0xFF132F5C)
+                                          ],
+                                        ),
+                                        borderRadius: BorderRadius.circular(18),
+                                        border: Border.all(
+                                            color: const Color(0xFFD4AF37),
+                                            width: 1.4),
+                                      ),
+                                      child: Row(
+                                        children: [
+                                          const Icon(
+                                              Icons.workspace_premium_rounded,
+                                              color: Color(0xFFF3E5AB),
+                                              size: 34),
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Column(
+                                              crossAxisAlignment:
+                                                  CrossAxisAlignment.start,
+                                              children: [
+                                                Text(
+                                                  isFree
+                                                      ? '🎁 عرض مجاني 100% — الاختبار الشامل للترم'
+                                                      : '🎓 الاختبار الشامل لنهاية الترم والشهادة 4K',
+                                                  style: const TextStyle(
+                                                    color: Color(0xFFF3E5AB),
+                                                    fontWeight: FontWeight.w900,
+                                                    fontSize: 13.5,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                const Text(
+                                                  'اجتز اختبار الترم واحصل على شهادة معتمدة باسمك ونسبة نجاحك',
+                                                  style: TextStyle(
+                                                    color: Colors.white70,
+                                                    fontSize: 11.5,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                          ElevatedButton(
+                                            style: ElevatedButton.styleFrom(
+                                              backgroundColor:
+                                                  const Color(0xFFD4AF37),
+                                              foregroundColor:
+                                                  const Color(0xFF0A1931),
+                                              shape: RoundedRectangleBorder(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                          10)),
+                                            ),
+                                            onPressed: _selectedSpecialty ==
+                                                    null
+                                                ? null
+                                                : () => Navigator.push(
+                                                      context,
+                                                      MaterialPageRoute(
+                                                        builder: (_) =>
+                                                            AcademicSemesterExamPage(
+                                                          specialty:
+                                                              _selectedSpecialty!,
+                                                          levelNumber: _level,
+                                                          semesterNumber:
+                                                              _semester,
+                                                          pricing:
+                                                              _currentPricing ??
+                                                                  const {},
+                                                        ),
+                                                      ),
+                                                    ),
+                                            child: const Text('ابدأ الاختبار',
+                                                style: TextStyle(
+                                                    fontWeight: FontWeight.w900,
+                                                    fontSize: 12)),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }
+                                  final i = idx - 1;
+                                  final sub = _subjects[i];
                               final hasCourse =
                                   (sub['linked_course_slug'] ?? '')
                                       .toString()
@@ -1758,6 +1961,17 @@ class _AdminAcademicCurriculaPageState
           backgroundColor: _navyDark,
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.monetization_on_rounded, color: _goldSoft),
+              tooltip: 'التسعير والعروض والطلبات',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) =>
+                      AdminSemesterPricingPage(specialties: _specialties),
+                ),
+              ),
+            ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline_rounded, color: _goldSoft),
               tooltip: 'إضافة منهج جديد',
