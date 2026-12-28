@@ -750,6 +750,18 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                                       rawContent: (u['content'] ?? '').toString(),
                                       accentColor: const Color(0xFF0A1931),
                                     ),
+                                    if (u['comparison_table'] is Map &&
+                                        ((u['comparison_table'] as Map)['rows']
+                                                is List) &&
+                                        (((u['comparison_table'] as Map)['rows']
+                                                as List)
+                                            .isNotEmpty)) ...[
+                                      const SizedBox(height: 14),
+                                      _buildComparisonTableCard(
+                                        Map<String, dynamic>.from(
+                                            u['comparison_table'] as Map),
+                                      ),
+                                    ],
                                     if (pearls.isNotEmpty) ...[
                                       const SizedBox(height: 12),
                                       Container(
@@ -811,6 +823,126 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                   ),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _buildComparisonTableCard(Map<String, dynamic> tbl) {
+    final title = (tbl['title'] ?? 'جدول مقارنة علمي').toString();
+    final headers = (tbl['headers'] is List)
+        ? (tbl['headers'] as List).map((e) => e.toString()).toList()
+        : <String>[];
+    final rows = (tbl['rows'] is List)
+        ? (tbl['rows'] as List)
+            .whereType<List>()
+            .map((r) => r.map((c) => c.toString()).toList())
+            .toList()
+        : <List<String>>[];
+    if (headers.isEmpty || rows.isEmpty) return const SizedBox.shrink();
+
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFF0A1931).withValues(alpha: 0.22),
+          width: 1.2,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0A1931).withValues(alpha: 0.06),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(15),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0A1931), Color(0xFF1D4E89)],
+                ),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.table_chart_rounded,
+                      color: Color(0xFFE0B43E), size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 12.8,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: DataTable(
+                headingRowColor:
+                    WidgetStateProperty.all(const Color(0xFFF1F5F9)),
+                dataRowMinHeight: 40,
+                dataRowMaxHeight: 72,
+                columnSpacing: 16,
+                horizontalMargin: 12,
+                columns: headers
+                    .map(
+                      (h) => DataColumn(
+                        label: Text(
+                          h,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12.2,
+                            color: Color(0xFF0A1931),
+                          ),
+                        ),
+                      ),
+                    )
+                    .toList(),
+                rows: rows.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final r = entry.value;
+                  return DataRow(
+                    color: WidgetStateProperty.all(
+                      idx.isEven ? Colors.white : const Color(0xFFF8FAFC),
+                    ),
+                    cells: List.generate(
+                      headers.length,
+                      (cIdx) => DataCell(
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 210),
+                          child: Text(
+                            cIdx < r.length ? r[cIdx] : '',
+                            style: TextStyle(
+                              fontSize: 12,
+                              height: 1.4,
+                              fontWeight: cIdx == 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: cIdx == 0
+                                  ? const Color(0xFF0A1931)
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
