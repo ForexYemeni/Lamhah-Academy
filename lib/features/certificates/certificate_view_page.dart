@@ -796,7 +796,6 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       ? 'Has successfully completed and passed the official diploma exam of:'
                                       : 'Has successfully completed and passed the official exam of:';
 
-                              const parchmentMask = Color(0xFFFCF6E6);
                               return <Widget>[
                                 // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
                                 Positioned(
@@ -832,15 +831,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                     ),
                                   ),
                                 ),
-                                // ---- CRISP VECTOR INTRO LINES (Full height mask covering 100% of baked-in text) ----
+                                // ---- NATIVE CRISP VECTOR INTRO LINES (Zero overlay mask) ----
                                 Positioned(
                                   right: 34,
-                                  top: 178,
+                                  top: 181,
                                   width: 326,
-                                  height: 30,
-                                  child: Container(
-                                    color: parchmentMask,
-                                    alignment: Alignment.center,
+                                  height: 24,
+                                  child: Center(
                                     child: Directionality(
                                       textDirection: TextDirection.rtl,
                                       child: FittedBox(
@@ -849,7 +846,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                           introAr,
                                           style: const TextStyle(
                                             color: obsidian,
-                                            fontSize: 12.4,
+                                            fontSize: 12.6,
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
@@ -859,34 +856,30 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 Positioned(
                                   left: 34,
-                                  top: 178,
+                                  top: 181,
                                   width: 326,
-                                  height: 30,
-                                  child: Container(
-                                    color: parchmentMask,
-                                    alignment: Alignment.center,
-                                    child: const FittedBox(
+                                  height: 24,
+                                  child: const Center(
+                                    child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
                                         introEn,
                                         style: TextStyle(
                                           color: obsidian,
-                                          fontSize: 11.6,
+                                          fontSize: 11.8,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                                // ---- CRISP VECTOR COMPLETION LINES (Full height mask covering 100% of baked-in text) ----
+                                // ---- NATIVE CRISP VECTOR COMPLETION LINES (Zero overlay mask) ----
                                 Positioned(
                                   right: 34,
-                                  top: 251,
+                                  top: 254,
                                   width: 326,
-                                  height: 30,
-                                  child: Container(
-                                    color: parchmentMask,
-                                    alignment: Alignment.center,
+                                  height: 24,
+                                  child: Center(
                                     child: Directionality(
                                       textDirection: TextDirection.rtl,
                                       child: FittedBox(
@@ -895,7 +888,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                           compAr,
                                           style: const TextStyle(
                                             color: obsidian,
-                                            fontSize: 12,
+                                            fontSize: 12.2,
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
@@ -905,19 +898,17 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 Positioned(
                                   left: 34,
-                                  top: 251,
+                                  top: 254,
                                   width: 326,
-                                  height: 30,
-                                  child: Container(
-                                    color: parchmentMask,
-                                    alignment: Alignment.center,
+                                  height: 24,
+                                  child: Center(
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
                                       child: Text(
                                         compEn,
                                         style: const TextStyle(
                                           color: obsidian,
-                                          fontSize: 10.8,
+                                          fontSize: 11,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
