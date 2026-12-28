@@ -1205,7 +1205,11 @@ class _AcademicLuxuryPaymentSheetState
                         final id = m['id'].toString();
                         final selected = id == _selectedMethodId;
                         final name = (m['name'] ?? '').toString();
-                        final accNum = (m['account_number'] ?? '').toString();
+                        final accNum = (m['account_details'] ??
+                                m['account_number'] ??
+                                '')
+                            .toString()
+                            .trim();
                         final accName = (m['account_name'] ?? '').toString();
                         final inst = (m['instructions'] ?? '').toString();
                         return InkWell(
