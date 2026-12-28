@@ -531,13 +531,51 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
       (sum, u) => sum + ((u['quiz_json'] is List) ? (u['quiz_json'] as List).length : 0),
     );
     final totalTables = _units.where((u) => u['comparison_table'] != null).length;
+    final isAssessmentElite =
+        widget.subject['id']?.toString() == '440a1bc4-a542-4f24-bff7-cc97a8908a06' ||
+        nameAr.contains('التقييم الصحي والفحص السريري');
+    final isMicrobiologyImperial =
+        widget.subject['id']?.toString() == 'bf6ff948-93ee-4d36-aa84-3d911f1204c8' ||
+        nameAr.contains('الأحياء الدقيقة');
+    final isBiochemMolecular =
+        widget.subject['id']?.toString() == 'ad597ee9-727b-4126-8a54-c6542dbf33f6' ||
+        nameAr.contains('الكيمياء الحيوية');
+    final isPharmaRoyal =
+        widget.subject['id']?.toString() == 'df6a3ea4-ad08-4a61-8b02-4f091926a050' ||
+        nameAr.contains('علم الأدوية');
+    final isPathologyRobbins =
+        widget.subject['id']?.toString() == '8e4743ad-c7cf-4bc3-9c48-6bdd0dc9732e' ||
+        nameAr.contains('علم الأمراض');
+    final isNutritionEmerald =
+        widget.subject['id']?.toString() == 'e6ec3e5c-4de7-4d12-b6b8-e3b85679eff2' ||
+        nameAr.contains('التغذية الأساسية');
+    final isMedSurgOneElite =
+        widget.subject['id']?.toString() == '405f2265-08a8-4ef6-8728-5852eb129bdd' ||
+        nameAr.contains('باطني جراحي 1');
+    final isMedSurgTwoElite =
+        widget.subject['id']?.toString() == 'c990827b-191b-4c61-bf77-b44422ed86e8' ||
+        nameAr.contains('باطني جراحي 2');
+    final isEliteTheme = isAssessmentElite ||
+        isMicrobiologyImperial ||
+        isBiochemMolecular ||
+        isPharmaRoyal ||
+        isPathologyRobbins ||
+        isNutritionEmerald ||
+        isMedSurgOneElite ||
+        isMedSurgTwoElite;
 
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
-        backgroundColor: isSem2 ? const Color(0xFFF8FAFC) : const Color(0xFFF3F6FB),
+        backgroundColor: isEliteTheme
+            ? const Color(0xFFFAF9F6)
+            : (isSem2 ? const Color(0xFFF8FAFC) : const Color(0xFFF3F6FB)),
         appBar: AppBar(
-          backgroundColor: isSem2 ? const Color(0xFF0B192C) : const Color(0xFF0A1931),
+          backgroundColor: isMicrobiologyImperial
+              ? const Color(0xFF064E3B)
+              : (isAssessmentElite
+                  ? const Color(0xFF091428)
+                  : (isSem2 ? const Color(0xFF0B192C) : const Color(0xFF0A1931))),
           foregroundColor: Colors.white,
           title: Text(
             nameAr,
@@ -555,24 +593,37 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                       gradient: LinearGradient(
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
-                        colors: isSem2
+                        colors: isMicrobiologyImperial
                             ? const [
-                                Color(0xFF0B192C),
-                                Color(0xFF0F4C5C),
+                                Color(0xFF064E3B),
+                                Color(0xFF091428),
                                 Color(0xFF0F766E),
                               ]
-                            : const [Color(0xFF0A1931), Color(0xFF173B6C)],
+                            : (isAssessmentElite
+                                ? const [
+                                    Color(0xFF091428),
+                                    Color(0xFF1E3A8A),
+                                    Color(0xFF0F766E),
+                                  ]
+                                : (isSem2
+                                    ? const [
+                                        Color(0xFF0B192C),
+                                        Color(0xFF0F4C5C),
+                                        Color(0xFF0F766E),
+                                      ]
+                                    : const [Color(0xFF0A1931), Color(0xFF173B6C)])),
                       ),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: const Color(0xFFD4AF37).withValues(alpha: isSem2 ? 0.85 : 0.65),
-                        width: isSem2 ? 1.5 : 1.0,
+                        color: const Color(0xFFD4AF37).withValues(
+                            alpha: (isEliteTheme || isSem2) ? 0.9 : 0.65),
+                        width: (isEliteTheme || isSem2) ? 1.6 : 1.0,
                       ),
-                      boxShadow: isSem2
+                      boxShadow: (isEliteTheme || isSem2)
                           ? [
                               BoxShadow(
-                                color: const Color(0xFF0B192C).withValues(alpha: 0.22),
-                                blurRadius: 18,
+                                color: const Color(0xFF091428).withValues(alpha: 0.25),
+                                blurRadius: 20,
                                 offset: const Offset(0, 8),
                               ),
                             ]
@@ -581,20 +632,36 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (isSem2) ...[
+                        if (isEliteTheme || isSem2) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                             decoration: BoxDecoration(
                               color: const Color(0xFFD4AF37).withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(20),
                               border: Border.all(
-                                color: const Color(0xFFD4AF37).withValues(alpha: 0.7),
+                                color: const Color(0xFFD4AF37).withValues(alpha: 0.75),
                               ),
                             ),
-                            child: const Text(
-                              '✦ SEMESTER TWO — SIGNATURE ELITE EDITION',
-                              style: TextStyle(
-                                color: Color(0xFFFDE68A),
+                            child: Text(
+                              isMedSurgTwoElite
+                                  ? '✦ MEDICAL-SURGICAL NURSING II — ROYAL SURGICAL EXCELLENCE'
+                                  : (isMedSurgOneElite
+                                      ? '✦ MEDICAL-SURGICAL NURSING I — ROYAL CLINICAL EXCELLENCE'
+                                      : (isNutritionEmerald
+                                          ? '✦ BASIC NUTRITION — EMERALD VITALITY EDITION'
+                                          : (isPathologyRobbins
+                                              ? '✦ GENERAL & SYSTEMIC PATHOLOGY — ROBBINS ELITE EDITION'
+                                              : (isPharmaRoyal
+                                                  ? '✦ CLINICAL PHARMACOLOGY — ROYAL APOTHECARY EDITION'
+                                                  : (isBiochemMolecular
+                                                      ? '✦ CLINICAL BIOCHEMISTRY — ROYAL MOLECULAR EDITION'
+                                                      : (isMicrobiologyImperial
+                                                          ? '✦ MICROBIOLOGY — IMPERIAL SCIENCE EDITION'
+                                                          : (isAssessmentElite
+                                                              ? '✦ CLINICAL ASSESSMENT — ROYAL PLATINUM EDITION'
+                                                              : '✦ SEMESTER TWO — SIGNATURE ELITE EDITION'))))))),
+                              style: const TextStyle(
+                                color: Color(0xFFF3E5AB),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 0.4,
@@ -765,19 +832,57 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                             )
                           : <Map<String, dynamic>>[];
                       final pearls = (u['exam_pearls'] ?? '').toString().trim();
+                      final unitNum = int.tryParse('${u['unit_number']}') ?? 1;
+                      final accentColor = isMicrobiologyImperial
+                          ? switch (unitNum) {
+                              1 => const Color(0xFF065F46), // Deep Emerald
+                              2 => const Color(0xFF0F766E), // Royal Teal
+                              3 => const Color(0xFF9F1239), // Virology Crimson
+                              4 => const Color(0xFFB45309), // Antique Gold
+                              _ => const Color(0xFF1E3A8A), // Immunology Navy
+                            }
+                          : (isAssessmentElite
+                              ? switch (unitNum) {
+                                  1 => const Color(0xFF1D4ED8), // Royal Sapphire
+                                  2 => const Color(0xFF9F1239), // Crimson Heart
+                                  3 => const Color(0xFF0F766E), // Emerald Teal
+                                  4 => const Color(0xFF4338CA), // Deep Indigo Neuro
+                                  _ => const Color(0xFFB45309), // Champagne Amber
+                                }
+                              : const Color(0xFF1D4E89));
+                      final unitIcon = isMicrobiologyImperial
+                          ? switch (unitNum) {
+                              1 => Icons.biotech_rounded,
+                              2 => Icons.science_rounded,
+                              3 => Icons.coronavirus_rounded,
+                              4 => Icons.bug_report_rounded,
+                              _ => Icons.vaccines_rounded,
+                            }
+                          : switch (unitNum) {
+                              1 => Icons.medical_services_rounded,
+                              2 => Icons.monitor_heart_rounded,
+                              3 => Icons.air_rounded,
+                              4 => Icons.psychology_rounded,
+                              _ => Icons.accessibility_new_rounded,
+                            };
                       return Container(
                         margin: const EdgeInsets.only(bottom: 14),
                         decoration: BoxDecoration(
                           color: Colors.white,
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
-                            width: 1.2,
+                            color: isEliteTheme
+                                ? accentColor.withValues(alpha: 0.42)
+                                : const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                            width: isEliteTheme ? 1.5 : 1.2,
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: const Color(0xFF0A1931).withValues(alpha: 0.06),
-                              blurRadius: 14,
+                              color: (isEliteTheme
+                                      ? accentColor
+                                      : const Color(0xFF0A1931))
+                                  .withValues(alpha: isEliteTheme ? 0.11 : 0.06),
+                              blurRadius: isEliteTheme ? 18 : 14,
                               offset: const Offset(0, 6),
                             ),
                           ],
@@ -786,29 +891,49 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                           borderRadius: BorderRadius.circular(20),
                           child: ExpansionTile(
                             tilePadding: const EdgeInsets.symmetric(
-                                horizontal: 14, vertical: 6),
+                                horizontal: 14, vertical: 8),
                             leading: Container(
-                              width: 38,
-                              height: 38,
+                              width: isEliteTheme ? 44 : 38,
+                              height: isEliteTheme ? 44 : 38,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                gradient: const LinearGradient(
-                                  colors: [Color(0xFF0A1931), Color(0xFF1D4E89)],
+                                gradient: LinearGradient(
+                                  begin: Alignment.topRight,
+                                  end: Alignment.bottomLeft,
+                                  colors: isEliteTheme
+                                      ? [const Color(0xFF091428), accentColor]
+                                      : const [Color(0xFF0A1931), Color(0xFF1D4E89)],
                                 ),
-                                borderRadius: BorderRadius.circular(11),
+                                borderRadius: BorderRadius.circular(13),
                                 border: Border.all(
                                   color: const Color(0xFFD4AF37),
-                                  width: 1,
+                                  width: 1.2,
                                 ),
                               ),
-                              child: Text(
-                                '${u['unit_number']}',
-                                style: const TextStyle(
-                                  color: Color(0xFFFDE68A),
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 15,
-                                ),
-                              ),
+                              child: isEliteTheme
+                                  ? Column(
+                                      mainAxisAlignment: MainAxisAlignment.center,
+                                      children: [
+                                        Icon(unitIcon, color: const Color(0xFFF3E5AB), size: 17),
+                                        Text(
+                                          '$unitNum',
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 10.5,
+                                            height: 1.1,
+                                          ),
+                                        ),
+                                      ],
+                                    )
+                                  : Text(
+                                      '${u['unit_number']}',
+                                      style: const TextStyle(
+                                        color: Color(0xFFFDE68A),
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 15,
+                                      ),
+                                    ),
                             ),
                             title: Text(
                               'المحاضرة ${u['unit_number']}: ${u['title']}',
@@ -820,10 +945,14 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                             ),
                             subtitle: quizList.isNotEmpty
                                 ? Text(
-                                    'شرح جامعي شامل • ${quizList.length} أسئلة تفاعلية بالتصحيح الفوري',
-                                    style: const TextStyle(
+                                    isEliteTheme
+                                        ? 'مرجع جامعي شامل • جدول مقارن • ${quizList.length} سؤالاً تفاعلياً • ~25 دقيقة'
+                                        : 'شرح جامعي شامل • ${quizList.length} أسئلة تفاعلية بالتصحيح الفوري',
+                                    style: TextStyle(
                                       fontSize: 11.5,
-                                      color: Color(0xFF0F766E),
+                                      color: isEliteTheme
+                                          ? accentColor
+                                          : const Color(0xFF0F766E),
                                       fontWeight: FontWeight.w700,
                                     ),
                                   )
