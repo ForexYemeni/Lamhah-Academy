@@ -265,6 +265,8 @@ class _LabDiagnosticMasteryPageState extends State<LabDiagnosticMasteryPage>
                   subtitle: 'الأنبوب / التحضير: ${ch['tube']}',
                 ),
                 const SizedBox(height: 14),
+                _buildChapterMindMapCard(ch),
+                const SizedBox(height: 14),
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
@@ -273,7 +275,8 @@ class _LabDiagnosticMasteryPageState extends State<LabDiagnosticMasteryPage>
                     border: Border.all(color: _gold.withOpacity(0.3)),
                   ),
                   child: RichMedicalLessonRenderer(
-                    content: (ch['content'] ?? '').toString(),
+                    rawContent: (ch['content'] ?? '').toString(),
+                    accentColor: _teal,
                   ),
                 ),
                 if (table != null) ...[
@@ -285,13 +288,77 @@ class _LabDiagnosticMasteryPageState extends State<LabDiagnosticMasteryPage>
                   courseId: (widget.course['id'] ?? 'lab-diagnostic-mastery').toString(),
                   courseTitle: (widget.course['title'] ?? 'Complete Lab Mastery').toString(),
                   courseType: 'interactive',
-                  lessonKey: 'lab_ch_${ch['id']}',
+                  lessonId: 'lab_ch_${ch['id']}',
                   lessonTitle: (ch['title_ar'] ?? '').toString(),
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildChapterMindMapCard(Map<String, dynamic> ch) {
+    final steps = [
+      {'icon': Icons.science_rounded, 'label': '1. العينة والأنبوب', 'val': (ch['tube'] ?? '').toString(), 'color': _teal},
+      {'icon': Icons.monitor_heart_rounded, 'label': '2. العضو المستهدف', 'val': (ch['organ'] ?? '').toString(), 'color': _navy},
+      {'icon': Icons.analytics_rounded, 'label': '3. الربط التشخيصي', 'val': (ch['summary'] ?? '').toString(), 'color': const Color(0xFF0369A1)},
+      {'icon': Icons.emergency_rounded, 'label': '4. القرار التمريضي', 'val': 'تقييم المريض سريرياً -> التحقق من العينة -> إبلاغ الطبيب بـ SBAR عند القيم الحرجة', 'color': _crimson},
+    ];
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _gold, width: 1.2),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: const [
+              Icon(Icons.account_tree_rounded, color: _teal, size: 18),
+              SizedBox(width: 8),
+              Text(
+                'الخريطة الذهنية ومسار التفسير السريري للفحص',
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 13.5, color: _navyDark),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          ...steps.map((s) {
+            final c = s['color'] as Color;
+            return Container(
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: c.withOpacity(0.07),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: c.withOpacity(0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(s['icon'] as IconData, color: c, size: 18),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(s['label'].toString(),
+                            style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: c)),
+                        const SizedBox(height: 2),
+                        Text(s['val'].toString(),
+                            style: const TextStyle(fontSize: 12, color: _navyDark, height: 1.35)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
       ),
     );
   }
