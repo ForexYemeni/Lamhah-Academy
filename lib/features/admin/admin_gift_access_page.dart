@@ -659,13 +659,16 @@ class _StudentGiftFireworksDialogState extends State<StudentGiftFireworksDialog>
                   ),
                 ],
               ),
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.84,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   // Glowing Gift Emblem
                   Container(
-                    width: 82,
-                    height: 82,
+                    width: 72,
+                    height: 72,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: const LinearGradient(
@@ -684,53 +687,164 @@ class _StudentGiftFireworksDialogState extends State<StudentGiftFireworksDialog>
                     child: const Icon(
                       Icons.card_giftcard_rounded,
                       color: Color(0xFF0A1D3D),
-                      size: 44,
+                      size: 38,
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   const Text(
                     '🎉 مبارك لك! هدية خاصة 🎁',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Color(0xFFFDE047),
-                      fontSize: 14,
+                      fontSize: 13.5,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 4),
                   Text(
                     widget.title,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 19,
+                      fontSize: 18,
                       fontWeight: FontWeight.w900,
                       height: 1.3,
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: const Color(0xFFC9A227).withValues(alpha: 0.35),
+                  const SizedBox(height: 12),
+                  Flexible(
+                    child: Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.09),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: const Color(0xFFC9A227).withValues(alpha: 0.45),
+                        ),
                       ),
-                    ),
-                    child: Text(
-                      widget.body,
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        height: 1.6,
-                        fontWeight: FontWeight.w600,
+                      child: Builder(
+                        builder: (context) {
+                          final raw = widget.body.trim();
+                          final parts = raw.split(' • ');
+                          if (parts.length <= 1) {
+                            return SingleChildScrollView(
+                              child: Text(
+                                raw,
+                                textAlign: TextAlign.center,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13.5,
+                                  height: 1.6,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            );
+                          }
+                          final intro = parts.first.contains('تشمل:')
+                              ? parts.first.split('تشمل:').first.trim()
+                              : '';
+                          final firstItem = parts.first.contains('تشمل:')
+                              ? parts.first.split('تشمل:').last.trim()
+                              : parts.first.trim();
+                          final items = [
+                            if (firstItem.isNotEmpty) firstItem,
+                            ...parts.skip(1).map((e) => e.trim()).where((e) => e.isNotEmpty),
+                          ];
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (intro.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(bottom: 8),
+                                  child: Text(
+                                    intro,
+                                    textAlign: TextAlign.center,
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFC9A227).withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: const Color(0xFFFDE047).withValues(alpha: 0.6)),
+                                ),
+                                child: Text(
+                                  '✨ تشمل ${items.length} دورة وميزة مفتوحة لك (مرّر للاستعراض)',
+                                  style: const TextStyle(
+                                    color: Color(0xFFFDE047),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 10),
+                              Flexible(
+                                child: Scrollbar(
+                                  thumbVisibility: true,
+                                  child: ListView.separated(
+                                    shrinkWrap: true,
+                                    itemCount: items.length,
+                                    separatorBuilder: (_, __) => const SizedBox(height: 6),
+                                    itemBuilder: (_, idx) => Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0A1D3D).withValues(alpha: 0.65),
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(
+                                          color: const Color(0xFFC9A227).withValues(alpha: 0.3),
+                                        ),
+                                      ),
+                                      child: Row(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Container(
+                                            width: 22,
+                                            height: 22,
+                                            alignment: Alignment.center,
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFFC9A227),
+                                              borderRadius: BorderRadius.circular(7),
+                                            ),
+                                            child: Text(
+                                              '${idx + 1}',
+                                              style: const TextStyle(
+                                                color: Color(0xFF0A1D3D),
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w900,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Expanded(
+                                            child: Text(
+                                              items[idx],
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 12.5,
+                                                height: 1.4,
+                                                fontWeight: FontWeight.w600,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+                  const SizedBox(height: 16),
                   SizedBox(
                     width: double.infinity,
                     height: 50,
