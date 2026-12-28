@@ -180,7 +180,8 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
           loaded = {
             'valid': true,
             'student_name': (semRow['student_name'] ?? 'طالب أكاديمية لمحة').toString(),
-            'course_title': pct != null ? '$title — بنسبة نجاح $pct%' : title,
+            'course_title': title,
+            if (pct != null) 'score_pct': pct,
             'certificate_number': widget.code.trim(),
             'verification_code': widget.code.trim(),
             'issued_at': semRow['created_at']?.toString() ?? '',
@@ -1207,13 +1208,69 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                               ),
                             ),
-                            // ---- REAL SERIAL NUMBER (Inside Gold SN Pill) ----
+                            // ---- CLEAN MAROON VERIFY BANNER (Covers any baked-in text) ----
                             Positioned(
-                              right: 22,
-                              bottom: 58,
-                              width: 86,
-                              height: 19,
-                              child: Center(
+                              right: 26,
+                              bottom: 81,
+                              width: 76,
+                              height: 24,
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF7A0C1B), Color(0xFF4E0710)],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: const [
+                                    Text(
+                                      'للتحقق من الشهادة',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 7.2,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                    Text(
+                                      'SCAN TO VERIFY',
+                                      style: TextStyle(
+                                        color: Color(0xFFF6D98B),
+                                        fontSize: 6.2,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.3,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // ---- REAL SERIAL NUMBER (Inside Clean Solid Gold SN Pill) ----
+                            Positioned(
+                              right: 19,
+                              bottom: 56,
+                              width: 90,
+                              height: 22,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFFFBE5A2), Color(0xFFE7BA55)],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: const Color(0xFF9E7422),
+                                    width: 1,
+                                  ),
+                                ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
