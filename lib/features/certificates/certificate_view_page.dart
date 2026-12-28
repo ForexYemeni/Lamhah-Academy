@@ -796,7 +796,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                       ? 'Has successfully completed and passed the official diploma exam of:'
                                       : 'Has successfully completed and passed the official exam of:';
 
-                              const parchmentMask = Color(0xFFFAF3E0);
+                              const parchmentMask = Color(0xFFFCF6E6);
                               return <Widget>[
                                 // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
                                 Positioned(
@@ -832,12 +832,12 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                     ),
                                   ),
                                 ),
-                                // ---- CRISP VECTOR INTRO LINES (Masks blurry template text) ----
+                                // ---- CRISP VECTOR INTRO LINES (Full height mask covering 100% of baked-in text) ----
                                 Positioned(
                                   right: 34,
-                                  top: 177,
+                                  top: 178,
                                   width: 326,
-                                  height: 22,
+                                  height: 30,
                                   child: Container(
                                     color: parchmentMask,
                                     alignment: Alignment.center,
@@ -849,7 +849,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                           introAr,
                                           style: const TextStyle(
                                             color: obsidian,
-                                            fontSize: 12.2,
+                                            fontSize: 12.4,
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
@@ -859,9 +859,9 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 Positioned(
                                   left: 34,
-                                  top: 177,
+                                  top: 178,
                                   width: 326,
-                                  height: 22,
+                                  height: 30,
                                   child: Container(
                                     color: parchmentMask,
                                     alignment: Alignment.center,
@@ -871,19 +871,19 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                         introEn,
                                         style: TextStyle(
                                           color: obsidian,
-                                          fontSize: 11.5,
+                                          fontSize: 11.6,
                                           fontWeight: FontWeight.w800,
                                         ),
                                       ),
                                     ),
                                   ),
                                 ),
-                                // ---- CRISP VECTOR COMPLETION LINES (Masks blurry template text) ----
+                                // ---- CRISP VECTOR COMPLETION LINES (Full height mask covering 100% of baked-in text) ----
                                 Positioned(
                                   right: 34,
-                                  top: 252,
+                                  top: 251,
                                   width: 326,
-                                  height: 23,
+                                  height: 30,
                                   child: Container(
                                     color: parchmentMask,
                                     alignment: Alignment.center,
@@ -895,7 +895,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                           compAr,
                                           style: const TextStyle(
                                             color: obsidian,
-                                            fontSize: 11.8,
+                                            fontSize: 12,
                                             fontWeight: FontWeight.w800,
                                           ),
                                         ),
@@ -905,9 +905,9 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 Positioned(
                                   left: 34,
-                                  top: 252,
+                                  top: 251,
                                   width: 326,
-                                  height: 23,
+                                  height: 30,
                                   child: Container(
                                     color: parchmentMask,
                                     alignment: Alignment.center,
