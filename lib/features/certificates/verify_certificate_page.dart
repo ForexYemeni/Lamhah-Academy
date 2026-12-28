@@ -405,6 +405,42 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
         }
       } catch (_) {}
 
+      // Also load passed University Semester Certificates (`academic_semester_exam_attempts`)
+      try {
+        final semRows = await supabase
+            .from('academic_semester_exam_attempts')
+            .select(
+              'id, certificate_code, certificate_title, score_pct, level_number, semester_number, created_at',
+            )
+            .eq('user_id', uid)
+            .eq('passed', true)
+            .not('certificate_code', 'is', null)
+            .order('created_at', ascending: false);
+
+        final seenSem = <String>{};
+        for (final r in List<Map<String, dynamic>>.from(semRows as List)) {
+          final code = (r['certificate_code'] ?? '').toString().trim();
+          if (code.isEmpty || seenSem.contains(code)) continue;
+          seenSem.add(code);
+          final lvl = r['level_number'] ?? 1;
+          final sem = r['semester_number'] ?? 1;
+          final semLabel = sem == 1 ? 'الترم الأول' : 'الترم الثاني';
+          final rawTitle = (r['certificate_title'] ?? '').toString().trim();
+          final title = rawTitle.isNotEmpty
+              ? rawTitle
+              : 'إتمام $semLabel — المستوى $lvl (المناهج الجامعية)';
+          combined.add({
+            'id': r['id'],
+            'certificate_number': code,
+            'verification_code': code,
+            'issued_at': r['created_at'],
+            'score_pct': r['score_pct'],
+            'is_interactive': true,
+            'courses': {'title': '🎓 $title'},
+          });
+        }
+      } catch (_) {}
+
       combined.sort((a, b) {
         final da = (a['issued_at'] ?? '').toString();
         final db = (b['issued_at'] ?? '').toString();

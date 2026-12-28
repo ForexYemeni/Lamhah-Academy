@@ -257,8 +257,10 @@ class _AcademicSemesterExamPageState extends State<AcademicSemesterExamPage> {
                         exam: _questions,
                         certificateNote:
                             'أكمل الطالب $semLabel — المستوى ${widget.levelNumber} من تخصص $specName بنجاح وتفوق — أكاديمية لمحة الطبية',
-                        onExamPassed: (scorePct) async {
-                          final uid = Supabase.instance.client.auth.currentUser?.id;
+                        onExamPassedWithCertificate:
+                            (scorePct, certCode, studentName) async {
+                          final uid =
+                              Supabase.instance.client.auth.currentUser?.id;
                           if (uid == null) return;
                           await Supabase.instance.client
                               .from('academic_semester_exam_attempts')
@@ -269,6 +271,10 @@ class _AcademicSemesterExamPageState extends State<AcademicSemesterExamPage> {
                             'semester_number': widget.semesterNumber,
                             'score_pct': scorePct,
                             'passed': scorePct >= passPct,
+                            'certificate_code': certCode,
+                            'certificate_title':
+                                'إتمام $semLabel — المستوى ${widget.levelNumber} (تخصص $specName)',
+                            'student_name': studentName,
                           });
                         },
                       ),

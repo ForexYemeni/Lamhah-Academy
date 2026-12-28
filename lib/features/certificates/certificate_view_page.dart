@@ -157,6 +157,40 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       } catch (_) {}
     }
 
+    // Fallback 3: University Semester Certificates (`academic_semester_exam_attempts`)
+    if (loaded == null || loaded['valid'] != true) {
+      try {
+        final semRow = await supabase
+            .from('academic_semester_exam_attempts')
+            .select(
+              'certificate_code, student_name, certificate_title, score_pct, level_number, semester_number, created_at',
+            )
+            .eq('certificate_code', widget.code.trim())
+            .eq('passed', true)
+            .maybeSingle();
+        if (semRow != null) {
+          final lvl = semRow['level_number'] ?? 1;
+          final sem = semRow['semester_number'] ?? 1;
+          final semLabel = sem == 1 ? 'الترم الأول' : 'الترم الثاني';
+          final rawTitle = (semRow['certificate_title'] ?? '').toString().trim();
+          final title = rawTitle.isNotEmpty
+              ? rawTitle
+              : 'إتمام $semLabel — المستوى $lvl (المناهج الجامعية)';
+          final pct = semRow['score_pct'];
+          loaded = {
+            'valid': true,
+            'student_name': (semRow['student_name'] ?? 'طالب أكاديمية لمحة').toString(),
+            'course_title': pct != null ? '$title — بنسبة نجاح $pct%' : title,
+            'certificate_number': widget.code.trim(),
+            'verification_code': widget.code.trim(),
+            'issued_at': semRow['created_at']?.toString() ?? '',
+            'signer_name': 'إدارة أكاديمية لمحة الطبية',
+            'signer_title': 'المدير الأكاديمي — LAMHAH ACADEMY',
+          };
+        }
+      } catch (_) {}
+    }
+
     if (!mounted) return;
     setState(() => data = loaded);
     // Refresh Admin certificate customization & auto-translate course title 100%
