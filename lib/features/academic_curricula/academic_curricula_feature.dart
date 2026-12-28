@@ -555,6 +555,9 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
     final isMedSurgTwoElite =
         widget.subject['id']?.toString() == 'c990827b-191b-4c61-bf77-b44422ed86e8' ||
         nameAr.contains('باطني جراحي 2');
+    final isAppliedPharmaImperial =
+        widget.subject['id']?.toString() == 'c12aab39-940f-4b54-aa6c-75d731f6beee' ||
+        nameAr.contains('الأدوية التطبيقي');
     final isEliteTheme = isAssessmentElite ||
         isMicrobiologyImperial ||
         isBiochemMolecular ||
@@ -562,7 +565,8 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
         isPathologyRobbins ||
         isNutritionEmerald ||
         isMedSurgOneElite ||
-        isMedSurgTwoElite;
+        isMedSurgTwoElite ||
+        isAppliedPharmaImperial;
 
     return Directionality(
       textDirection: TextDirection.rtl,
@@ -643,23 +647,25 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                               ),
                             ),
                             child: Text(
-                              isMedSurgTwoElite
-                                  ? '✦ MEDICAL-SURGICAL NURSING II — ROYAL SURGICAL EXCELLENCE'
-                                  : (isMedSurgOneElite
-                                      ? '✦ MEDICAL-SURGICAL NURSING I — ROYAL CLINICAL EXCELLENCE'
-                                      : (isNutritionEmerald
-                                          ? '✦ BASIC NUTRITION — EMERALD VITALITY EDITION'
-                                          : (isPathologyRobbins
-                                              ? '✦ GENERAL & SYSTEMIC PATHOLOGY — ROBBINS ELITE EDITION'
-                                              : (isPharmaRoyal
-                                                  ? '✦ CLINICAL PHARMACOLOGY — ROYAL APOTHECARY EDITION'
-                                                  : (isBiochemMolecular
-                                                      ? '✦ CLINICAL BIOCHEMISTRY — ROYAL MOLECULAR EDITION'
-                                                      : (isMicrobiologyImperial
-                                                          ? '✦ MICROBIOLOGY — IMPERIAL SCIENCE EDITION'
-                                                          : (isAssessmentElite
-                                                              ? '✦ CLINICAL ASSESSMENT — ROYAL PLATINUM EDITION'
-                                                              : '✦ SEMESTER TWO — SIGNATURE ELITE EDITION'))))))),
+                              isAppliedPharmaImperial
+                                  ? '✦ APPLIED PHARMACOLOGY — IMPERIAL CLINICAL APOTHECARY'
+                                  : (isMedSurgTwoElite
+                                      ? '✦ MEDICAL-SURGICAL NURSING II — ROYAL SURGICAL EXCELLENCE'
+                                      : (isMedSurgOneElite
+                                          ? '✦ MEDICAL-SURGICAL NURSING I — ROYAL CLINICAL EXCELLENCE'
+                                          : (isNutritionEmerald
+                                              ? '✦ BASIC NUTRITION — EMERALD VITALITY EDITION'
+                                              : (isPathologyRobbins
+                                                  ? '✦ GENERAL & SYSTEMIC PATHOLOGY — ROBBINS ELITE EDITION'
+                                                  : (isPharmaRoyal
+                                                      ? '✦ CLINICAL PHARMACOLOGY — ROYAL APOTHECARY EDITION'
+                                                      : (isBiochemMolecular
+                                                          ? '✦ CLINICAL BIOCHEMISTRY — ROYAL MOLECULAR EDITION'
+                                                          : (isMicrobiologyImperial
+                                                              ? '✦ MICROBIOLOGY — IMPERIAL SCIENCE EDITION'
+                                                              : (isAssessmentElite
+                                                                  ? '✦ CLINICAL ASSESSMENT — ROYAL PLATINUM EDITION'
+                                                                  : '✦ SEMESTER TWO — SIGNATURE ELITE EDITION')))))))),
                               style: const TextStyle(
                                 color: Color(0xFFF3E5AB),
                                 fontSize: 10.5,
