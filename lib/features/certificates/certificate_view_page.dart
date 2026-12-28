@@ -701,7 +701,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                             // 100% Master Luxury Royal Burgundy & 24K Gold Template (4K WebP — 91% smaller!)
                             Positioned.fill(
                               child: Image.asset(
-                                'assets/images/certificate_royal_template.webp',
+                                'assets/images/certificate_royal_template_clean.webp',
                                 fit: BoxFit.fill,
                               ),
                             ),
