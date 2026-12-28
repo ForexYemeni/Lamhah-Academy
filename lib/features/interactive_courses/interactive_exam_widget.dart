@@ -401,7 +401,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
     if (passed) {
       widget.onExamPassed?.call(pct);
-      widget.onExamPassedWithCertificate?.call(pct, certCode, _studentName);
+      widget.onExamPassedWithCertificate?.call(pct, code, _studentName);
     }
 
     if (!mounted) return;
