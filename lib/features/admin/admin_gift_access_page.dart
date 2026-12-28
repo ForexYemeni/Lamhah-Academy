@@ -638,7 +638,10 @@ class _StudentGiftFireworksDialogState extends State<StudentGiftFireworksDialog>
             ),
             // Royal Navy & Gold Gift Card
             Container(
-              constraints: const BoxConstraints(maxWidth: 420),
+              constraints: BoxConstraints(
+                maxWidth: 420,
+                maxHeight: MediaQuery.of(context).size.height * 0.84,
+              ),
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
@@ -658,9 +661,6 @@ class _StudentGiftFireworksDialogState extends State<StudentGiftFireworksDialog>
                     spreadRadius: 2,
                   ),
                 ],
-              ),
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.of(context).size.height * 0.84,
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
