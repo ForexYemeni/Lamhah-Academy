@@ -145,6 +145,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         if (dipRow != null) {
           loaded = {
             'valid': true,
+            'certificate_type': 'diploma',
             'student_name': (dipRow['student_name'] ?? 'متدرب أكاديمية لمحة').toString(),
             'course_title': (dipRow['diploma_title'] ?? 'دبلوم أكاديمية لمحة').toString(),
             'certificate_number': widget.code.trim(),
@@ -179,6 +180,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
           final pct = semRow['score_pct'];
           loaded = {
             'valid': true,
+            'certificate_type': 'curriculum',
             'student_name': (semRow['student_name'] ?? 'طالب أكاديمية لمحة').toString(),
             'course_title': title,
             if (pct != null) 'score_pct': pct,
@@ -755,40 +757,175 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ],
                               ),
                             ),
-                            // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
-                            Positioned(
-                              right: 58,
-                              top: 133,
-                              width: 274,
-                              height: 36,
-                              child: Center(
-                                child: Directionality(
-                                  textDirection: TextDirection.rtl,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      certCfg['cert_title_ar'] ?? 'شهادة إتمام برنامج تدريبي',
-                                      style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w900),
+                            // ---- DYNAMIC CERTIFICATE TYPE (Course vs Diploma vs University Curriculum) ----
+                            ...() {
+                              final rawType = (data?['certificate_type'] ?? '').toString();
+                              final isCurriculum = rawType == 'curriculum' ||
+                                  courseAr.contains('الترم') ||
+                                  courseAr.contains('المستوى') ||
+                                  courseAr.contains('منهج');
+                              final isDiploma = rawType == 'diploma' ||
+                                  (!isCurriculum && courseAr.contains('دبلوم'));
+
+                              final bannerAr = isCurriculum
+                                  ? 'شهادة إتمام منهج جامعي معتمد'
+                                  : isDiploma
+                                      ? 'شهادة دبلوم مهني معتمد'
+                                      : (certCfg['cert_title_ar'] ?? 'شهادة إتمام دورة تدريبية');
+                              final bannerEn = isCurriculum
+                                  ? 'UNIVERSITY CURRICULUM CERTIFICATE'
+                                  : isDiploma
+                                      ? 'ACCREDITED PROFESSIONAL DIPLOMA'
+                                      : (certCfg['cert_title_en'] ?? 'CERTIFICATE OF COURSE COMPLETION').toUpperCase();
+
+                              final introAr = isCurriculum
+                                  ? 'تشهد إدارة أكاديمية لمحة الطبية بأن الطالب/ة:'
+                                  : isDiploma
+                                      ? 'تشهد إدارة أكاديمية لمحة الطبية بأن الخريج/ة:'
+                                      : 'تشهد إدارة أكاديمية لمحة الطبية بأن المتدرب/ة:';
+                              const introEn = 'Lamhah Medical Academy hereby certifies that:';
+
+                              final compAr = isCurriculum
+                                  ? 'قد أتمّ بنجاح متطلبات واجتاز الاختبار الشامل للمنهج الجامعي:'
+                                  : isDiploma
+                                      ? 'قد أتمّ بنجاح متطلبات واجتاز الاختبار الرسمي للدبلوم المهني:'
+                                      : 'قد أتمّ بنجاح متطلبات واجتاز الاختبار الرسمي للدورة التدريبية:';
+                              final compEn = isCurriculum
+                                  ? 'Has successfully completed and passed the comprehensive university exam of:'
+                                  : isDiploma
+                                      ? 'Has successfully completed and passed the official diploma exam of:'
+                                      : 'Has successfully completed and passed the official exam of:';
+
+                              const parchmentMask = Color(0xFFFAF3E0);
+                              return <Widget>[
+                                // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
+                                Positioned(
+                                  right: 58,
+                                  top: 133,
+                                  width: 274,
+                                  height: 36,
+                                  child: Center(
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          bannerAr,
+                                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            Positioned(
-                              left: 58,
-                              top: 133,
-                              width: 274,
-                              height: 36,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    (certCfg['cert_title_en'] ?? 'CERTIFICATE OF EXCELLENCE').toUpperCase(),
-                                    style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                                Positioned(
+                                  left: 58,
+                                  top: 133,
+                                  width: 274,
+                                  height: 36,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        bannerEn,
+                                        style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
+                                // ---- CRISP VECTOR INTRO LINES (Masks blurry template text) ----
+                                Positioned(
+                                  right: 34,
+                                  top: 177,
+                                  width: 326,
+                                  height: 22,
+                                  child: Container(
+                                    color: parchmentMask,
+                                    alignment: Alignment.center,
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          introAr,
+                                          style: const TextStyle(
+                                            color: obsidian,
+                                            fontSize: 12.2,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 34,
+                                  top: 177,
+                                  width: 326,
+                                  height: 22,
+                                  child: Container(
+                                    color: parchmentMask,
+                                    alignment: Alignment.center,
+                                    child: const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        introEn,
+                                        style: TextStyle(
+                                          color: obsidian,
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                // ---- CRISP VECTOR COMPLETION LINES (Masks blurry template text) ----
+                                Positioned(
+                                  right: 34,
+                                  top: 252,
+                                  width: 326,
+                                  height: 23,
+                                  child: Container(
+                                    color: parchmentMask,
+                                    alignment: Alignment.center,
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          compAr,
+                                          style: const TextStyle(
+                                            color: obsidian,
+                                            fontSize: 11.8,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 34,
+                                  top: 252,
+                                  width: 326,
+                                  height: 23,
+                                  child: Container(
+                                    color: parchmentMask,
+                                    alignment: Alignment.center,
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        compEn,
+                                        style: const TextStyle(
+                                          color: obsidian,
+                                          fontSize: 10.8,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ];
+                            }(),
                             // ---- TRANSPARENT LIVE CENTER SLOGAN (AR + AUTO-EN) ----
                             Positioned(
                               left: 265,
