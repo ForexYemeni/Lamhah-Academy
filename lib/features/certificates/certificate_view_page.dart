@@ -701,7 +701,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                             // 100% Master Luxury Royal Burgundy & 24K Gold Template (4K WebP — 91% smaller!)
                             Positioned.fill(
                               child: Image.asset(
-                                'assets/images/certificate_royal_template_clean.webp',
+                                'assets/images/certificate_royal_template_v5.webp',
                                 fit: BoxFit.fill,
                               ),
                             ),
@@ -1102,76 +1102,136 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               ),
                             ),
                             // ---- ENGLISH HOURS VALUE (Inside Training Hours Pill) ----
+                            // ---- ENGLISH HOURS (Crisp Vector Label + Value) ----
                             Positioned(
                               left: 68,
-                              top: 344,
+                              top: 327,
                               width: 96,
-                              height: 18,
-                              child: Center(
-                                child: Text(
-                                  hoursEn,
-                                  style: const TextStyle(
-                                    color: obsidian,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            // ---- ENGLISH DATE VALUE (Inside Program Period Pill) ----
-                            Positioned(
-                              left: 204,
-                              top: 344,
-                              width: 152,
-                              height: 18,
-                              child: Center(
-                                child: Text(
-                                  issuedStr,
-                                  style: const TextStyle(
-                                    color: obsidian,
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                              ),
-                            ),
-                            // ---- ARABIC HOURS VALUE (Inside عدد الساعات التدريبية Pill) ----
-                            Positioned(
-                              right: 222,
-                              top: 344,
-                              width: 124,
-                              height: 18,
-                              child: Directionality(
-                                textDirection: TextDirection.rtl,
-                                child: Center(
-                                  child: Text(
-                                    hoursAr,
-                                    style: const TextStyle(
+                              height: 36,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Training Hours',
+                                    style: TextStyle(
                                       color: obsidian,
-                                      fontSize: 11.5,
-                                      fontWeight: FontWeight.w900,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.1,
                                     ),
                                   ),
-                                ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    hoursEn,
+                                    style: const TextStyle(
+                                      color: burgundy,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                            // ---- ARABIC DATE VALUE (Inside تاريخ البرنامج Pill) ----
+                            // ---- ENGLISH DATE (Crisp Vector Label + Value) ----
                             Positioned(
-                              right: 64,
-                              top: 344,
-                              width: 136,
-                              height: 18,
-                              child: Directionality(
-                                textDirection: TextDirection.rtl,
-                                child: Center(
-                                  child: Text(
+                              left: 206,
+                              top: 327,
+                              width: 148,
+                              height: 36,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Program Period',
+                                    style: TextStyle(
+                                      color: obsidian,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
                                     issuedStr,
                                     style: const TextStyle(
-                                      color: obsidian,
+                                      color: burgundy,
                                       fontSize: 11.5,
                                       fontWeight: FontWeight.w900,
+                                      height: 1.1,
                                     ),
                                   ),
+                                ],
+                              ),
+                            ),
+                            // ---- ARABIC HOURS (Crisp Vector Label + Value) ----
+                            Positioned(
+                              right: 240,
+                              top: 327,
+                              width: 112,
+                              height: 36,
+                              child: Directionality(
+                                textDirection: TextDirection.rtl,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        'عدد الساعات التدريبية',
+                                        style: TextStyle(
+                                          color: obsidian,
+                                          fontSize: 10.8,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      hoursAr,
+                                      style: const TextStyle(
+                                        color: burgundy,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // ---- ARABIC DATE (Crisp Vector Label + Value) ----
+                            Positioned(
+                              right: 66,
+                              top: 327,
+                              width: 130,
+                              height: 36,
+                              child: Directionality(
+                                textDirection: TextDirection.rtl,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text(
+                                      'تاريخ البرنامج',
+                                      style: TextStyle(
+                                        color: obsidian,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      issuedStr,
+                                      style: const TextStyle(
+                                        color: burgundy,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
