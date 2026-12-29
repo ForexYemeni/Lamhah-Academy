@@ -16,6 +16,7 @@ import 'drug_interactions_mastery_page.dart';
 import 'clinical_toxicology_mastery_page.dart';
 import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
+import 'ecg_mastery_v2/ecg_mastery_v2_page.dart';
 import 'clinical_cases_encyclopedia_page.dart';
 import 'yemeni_street_pharmacy_page.dart';
 import 'nursing_night_shift_page.dart';
@@ -42,6 +43,9 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
     return ClinicalCasesEncyclopediaPage(course: ic);
   }
   if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
+  if (builtIn == 'ecg_mastery_v2_preview') {
+    return const EcgMasteryV2PreviewPage();
+  }
   if (builtIn == 'anesthesia_pharmacology_mastery') {
     return AnesthesiaPharmacologyMasteryPage(course: ic);
   }
