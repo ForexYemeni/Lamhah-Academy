@@ -238,16 +238,32 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
               children: [
                 ClipRRect(
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
-                  child: AspectRatio(
-                    aspectRatio: 16 / 9,
-                    child: Container(
-                      color: const Color(0xFFF8FAFC),
-                      child: Image.asset(
-                        assetPath,
-                        width: double.infinity,
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 340.0;
+                      final h = (w * 9 / 16).clamp(180.0, 320.0);
+                      return Container(
+                        width: w,
+                        height: h,
+                        color: const Color(0xFFF8FAFC),
+                        child: Image.asset(
+                          assetPath,
+                          width: w,
+                          height: h,
+                          fit: BoxFit.contain,
+                          errorBuilder: (_, __, ___) => const Center(
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.broken_image_outlined, color: Color(0xFF94A3B8), size: 36),
+                                SizedBox(height: 6),
+                                Text('تعذر تحميل الصورة', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
                 Positioned(
