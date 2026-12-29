@@ -43,7 +43,7 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
     return ClinicalCasesEncyclopediaPage(course: ic);
   }
   if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
-  if (builtIn == 'ecg_mastery_v2_preview') {
+  if (builtIn == 'ecg_mastery_v2' || builtIn == 'ecg_mastery_v2_preview') {
     return const EcgMasteryV2PreviewPage();
   }
   if (builtIn == 'anesthesia_pharmacology_mastery') {

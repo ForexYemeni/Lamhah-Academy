@@ -211,6 +211,133 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
     );
   }
 
+  Widget _buildInteractiveImageCard({
+    required String assetPath,
+    required String caption,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _gold.withValues(alpha: 0.45), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            onTap: () => _openZoomableImage(assetPath, caption),
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                  child: AspectRatio(
+                    aspectRatio: 16 / 9,
+                    child: Container(
+                      color: const Color(0xFFF8FAFC),
+                      child: Image.asset(
+                        assetPath,
+                        width: double.infinity,
+                        fit: BoxFit.contain,
+                      ),
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: 10,
+                  bottom: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _navy.withValues(alpha: 0.82),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _gold.withValues(alpha: 0.7)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.zoom_in_rounded, color: _gold, size: 15),
+                        SizedBox(width: 4),
+                        Text(
+                          'تكبير الصورة',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: _navy.withValues(alpha: 0.04),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(15)),
+            ),
+            child: Text(
+              caption,
+              style: const TextStyle(
+                color: Color(0xFF334155),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openZoomableImage(String assetPath, String caption) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            foregroundColor: Colors.white,
+            title: Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 5.0,
+              child: Image.asset(assetPath, fit: BoxFit.contain),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _openLessonSheet(EcgV2Lesson lesson) {
     showModalBottomSheet(
       context: context,
@@ -236,13 +363,9 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
               ),
               const SizedBox(height: 10),
               if (lesson.linkedImageAsset != null) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(14),
-                  child: Image.asset(
-                    lesson.linkedImageAsset!,
-                    height: 220,
-                    fit: BoxFit.contain,
-                  ),
+                _buildInteractiveImageCard(
+                  assetPath: lesson.linkedImageAsset!,
+                  caption: 'شكل توضيحي طبي: ${lesson.titleAr} — اضغط للتكبير وفحص التفاصيل',
                 ),
                 const SizedBox(height: 12),
               ],
