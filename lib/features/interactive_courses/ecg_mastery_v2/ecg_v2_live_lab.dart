@@ -53,7 +53,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'normal',
     summaryAr: 'موجة P موجبة ومنتظمة قبل كل مركب QRS ضيق، مع مسافات R–R متساوية وقطعة ST على الخط القاعدي.',
     aclsActionAr: 'نظم طبيعي مستقر — استمر في المراقبة الروتينية.',
-    referenceImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+    referenceImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
   ),
   EcgLabRhythmPreset(
     id: 'sinus_brady',
@@ -70,7 +70,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'warning',
     summaryAr: 'نظم جيبي منتظم بمعدل أقل من 60 نبضة/دقيقة مع موجة P طبيعية قبل كل QRS.',
     aclsActionAr: 'إذا كان المريض مستقراً: مراقبة فقط. إذا كان غير مستقر: Atropine 1 mg IV (حتى 3 mg) ثم TCP.',
-    referenceImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+    referenceImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
   ),
   EcgLabRhythmPreset(
     id: 'afib',
@@ -87,7 +87,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'warning',
     summaryAr: 'غياب تام لموجات P مع خط قاعدي مرتعش (f waves) وعدم انتظام تام في المسافات R–R.',
     aclsActionAr: 'مستقر: ضبط المعدل بـ Metoprolol أو Diltiazem + تقييم CHA2DS2-VASc. غير مستقر: تقويم كهربائي متزامن.',
-    referenceImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+    referenceImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
   ),
   EcgLabRhythmPreset(
     id: 'aflutter',
@@ -104,7 +104,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'warning',
     summaryAr: 'موجات رفرفة أذينية منتظمة تشبه أسنان المنشار (Sawtooth) بمعدل أذيني ~300 ومعدل بطيني ~150/دقيقة.',
     aclsActionAr: 'ضبط المعدل وتقييم منع التخثر بنفس قواعد الرجفان الأذيني، أو تقويم متزامن عند عدم الاستقرار.',
-    referenceImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    referenceImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgLabRhythmPreset(
     id: 'svt',
@@ -121,7 +121,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'warning',
     summaryAr: 'تسرع منتظم جداً بمركب QRS ضيق ومعدل 150–250 نبضة/دقيقة مع اختفاء موجات P.',
     aclsActionAr: 'مستقر: Modified Valsalva ← Adenosine 6 mg IV Push سريع ثم 12 mg. غير مستقر: تقويم متزامن.',
-    referenceImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    referenceImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgLabRhythmPreset(
     id: 'vtach',
@@ -138,7 +138,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'تسرع منتظم بمركبات QRS عريضة وغريبة الشكل (>120 ms) — يُعامل كـ VT حتى يثبت العكس.',
     aclsActionAr: 'بلا نبض: إزالة رجفان غير متزامن + CPR. غير مستقر بنبض: تقويم متزامن 100 J. مستقر: Amiodarone 150 mg IV.',
-    referenceImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+    referenceImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
   ),
   EcgLabRhythmPreset(
     id: 'vfib',
@@ -155,7 +155,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'نشاط كهربائي فوضوي تام بلا مركبات QRS ولا نتاج قلبي — حالة توقف قلب فورية قاتلة.',
     aclsActionAr: 'CPR فوري + صدمة غير متزامنة (120–200 J Biphasic) + Epinephrine 1 mg بعد الصدمة 2 + Amiodarone 300 mg بعد الصدمة 3.',
-    referenceImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+    referenceImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
   ),
   EcgLabRhythmPreset(
     id: 'torsades',
@@ -172,7 +172,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'تسرع بطيني متعدد الأشكال تلتف فيه سعة واتجاه QRS حول الخط القاعدي على خلفية تطاول QTc.',
     aclsActionAr: 'Magnesium Sulfate 2 g IV فوراً (أو إزالة رجفان غير متزامن عند عدم الاستقرار) + تصحيح K+ > 4.0.',
-    referenceImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    referenceImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgLabRhythmPreset(
     id: 'stemi',
@@ -189,7 +189,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'ارتفاع محدب بارز في قطعة ST (≥ 2 mm) يندمج مع موجة T العالية — علامة انسداد تاجي حاد كامل.',
     aclsActionAr: 'تفعيل مختبر القسطرة فوراً (PCI ≤ 90 دقيقة) + أسبرين 300 mg + P2Y12 + هيبارين.',
-    referenceImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+    referenceImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
   ),
   EcgLabRhythmPreset(
     id: 'hyperk',
@@ -206,7 +206,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'موجات T عالية ومؤنفة وضيقة القاعدة (Peaked T) مع تسطح P واتساع QRS.',
     aclsActionAr: 'Calcium Gluconate 10% (10 mL IV) فوراً لحماية القلب + Insulin/D50W + Salbutamol + غسيل كلوي.',
-    referenceImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+    referenceImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
   ),
   EcgLabRhythmPreset(
     id: 'avb3',
@@ -223,7 +223,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'انقطاع تام للتوصيل بين الأذينين والبطينين: موجات P منتظمة ومركبات QRS بطيئة مستقلة بلا علاقة.',
     aclsActionAr: 'تحضير وتركيب ناظم خطى عبر الجلد (TCP) فوراً واستدعاء القلبية لناظم خطى مؤقت/دائم.',
-    referenceImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+    referenceImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
   ),
   EcgLabRhythmPreset(
     id: 'asystole',
@@ -240,7 +240,7 @@ const List<EcgLabRhythmPreset> lamhahLiveLabPresets = [
     severity: 'critical',
     summaryAr: 'غياب كامل للنشاط الكهربائي البطيني (تأكد من الأقطاب والـ Gain في اشتقاقين).',
     aclsActionAr: 'غير قابل للصدمة! CPR عالي الجودة فوراً + Epinephrine 1 mg IV كل 3–5 دقائق + علاج H\'s & T\'s.',
-    referenceImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+    referenceImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
   ),
 ];
 

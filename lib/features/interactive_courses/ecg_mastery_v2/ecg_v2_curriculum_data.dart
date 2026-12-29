@@ -23,7 +23,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'الأدوية التي تغلق قنوات البوتاسيوم (مثل Amiodarone و Sotalol) تطيل المرحلة 3 وبالتالي تطيل فترة QTc.',
           'فرط البوتاسيوم يبطئ المرحلة 0 فيؤدي إلى اتساع QRS وتضخم موجة T المؤنفة.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.png',
+        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 2,
@@ -37,7 +37,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تأخر التوصيل في العقدة AV يحمي البطينين من التسرع القاتل أثناء الرجفان الأذيني.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 3,
@@ -50,7 +50,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إصابة الغصن الأيسر تمنع التنبيه الطبيعي للحاجز من اليسار لليمين فتختفي موجة q الحاجزية في V5–V6.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 4,
@@ -64,7 +64,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'الموجة U البارزة مع تسطح T وانخفاض ST هي الثلاثية الكلاسيكية لنقص البوتاسيوم.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.png',
+        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 5,
@@ -78,7 +78,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إذا كانت موجة P ومركب QRS موجبين في aVR وسالبين في I ← تحقّق فوراً من تبديل أقطاب الذراعين (LA/RA Reversal) قبل تشخيص القلب اليميني!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
       ),
     ],
   ),
@@ -100,7 +100,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إذا ضُبطت السرعة خطأً على 50 mm/sec سيظهر النبض بطيئاً للنصف ومركب QRS عريضاً كاذباً!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.png',
+        linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 7,
@@ -114,7 +114,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'وضع V1–V2 عالياً في المسافة الوربية الثانية هو أشيع خطأ تقني في المستشفيات.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.png',
+        linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 8,
@@ -128,7 +128,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'قانون أينتهوفن: ارتفاع موجة R في Lead II يساوي مجموعها في Lead I + Lead III.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/04_electrode_body_map.png',
+        linkedImageAsset: 'assets/images/ecg_v2/04_electrode_body_map.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 9,
@@ -141,7 +141,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'احتشاء البطين الأيمن يعتمد على الحمل القبلي (Preload-Dependent): النيتروجليسرين قد يُسقط ضغط المريض بشكل كارثي!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/04_electrode_body_map.png',
+        linkedImageAsset: 'assets/images/ecg_v2/04_electrode_body_map.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 10,
@@ -154,7 +154,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'افحص المريض أولاً: مريض جالس يتحدث بوعي كامل مستحيل أن يكون في رجفان بطيني حقيقي!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.png',
+        linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.webp',
       ),
     ],
   ),
@@ -176,7 +176,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تستخدم قاعدة 300 أبداً في الرجفان الأذيني لأن المسافات بين R–R متغيرة باستمرار.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 12,
@@ -188,7 +188,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تغير شكل موجة P إلى ≥ 3 أشكال مختلفة مع معدل > 100 يُشخّص التسرع الأذيني متعدد البؤر (MAT) الشائع في COPD.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 13,
@@ -202,7 +202,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'قاعدة سريعة على السرير: إذا كانت فترة QT أكبر من نصف المسافة R–R عند نبض طبيعي، فغالباً QTc متطاول!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 14,
@@ -217,7 +217,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'استخدم Lead I و Lead II (وليس فقط aVF) لتحديد LAD الفسيولوجي (−30° إلى 0°) مقابل المرضي (< −30°).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 15,
@@ -231,7 +231,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'دائماً قارن ارتفاع أو انخفاض ST بالخط القاعدي TP (وليس PR في حالة التهاب التأمور حيث ينخفض PR!).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
     ],
   ),
@@ -252,7 +252,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'الأتروبين غير فعّال غالباً في إحصار Mobitz II والدرجة الثالثة تحت العقدة AV، بل وقد يُفاقمهما!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 17,
@@ -266,7 +266,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'قاعدة ذهبية: في إحصار 2:1 لا يمكن الجزم هل هو Mobitz I أم II من PR وحدها؛ انظر لعرض QRS (الضيق يرجّح العقدي، العريض يرجّح تحت العقدي الخطير).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 18,
@@ -279,7 +279,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'ابحث دائماً عن الأسباب القابلة للعكس: فرط البوتاسيوم، سمّية الديجوكسين أو حاصرات بيتا، والاحتشاء السفلي.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 19,
@@ -291,7 +291,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'في LBBB تكون موجة T وقطعة ST معاكستين لاتجاه QRS طبيعياً؛ أي توافق (Concordance) يعني احتشاءً حاداً!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 20,
@@ -305,7 +305,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'الحزيمة الخلفية اليسرى (LPF) سميكة ولها تروية مزدوجة، لذا فإن ظهور LPFB معزول نادر جداً ويجب أولاً استبعاد RVH والاحتشاء الجانبي.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
       ),
     ],
   ),
@@ -327,7 +327,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تقم بتقويم نظم كهربائي أو دوائي لرجفان أذيني مستمر > 48 ساعة دون منع تخثر 3 أسابيع أو إيكو عبر المريء (TEE) لاستبعاد خثرة الأذينة!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 22,
@@ -340,7 +340,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'قاعدة طوارئ لا تُنسى: أي تسرع منتظم بـ QRS ضيق ومعدل 150 نبضة/دقيقة بالضبط ← فكّر في Atrial Flutter 2:1 حتى يثبت العكس!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 23,
@@ -352,7 +352,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تجنب Adenosine في الربو الشديد وفي AFib المصاحب لمتلازمة WPW!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 24,
@@ -365,7 +365,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'احفظ اختصار الممنوعات في Pre-excited AFib: ABCD (Adenosine, Beta-blockers, Calcium channel blockers, Digoxin).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 25,
@@ -378,7 +378,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'التقويم الكهربائي لا ينجح في MAT لأنها ناتجة عن زيادة التلقائية البؤرية وليس إعادة الدخول.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
     ],
   ),
@@ -399,7 +399,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'افحص البوتاسيوم والمغنيسيوم ونقص التروية دائماً قبل وصف أي مضاد اضطراب نظم لـ PVCs.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 27,
@@ -413,7 +413,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إعطاء Verapamil لمريض VT ظناً أنه SVT قد يُسبب توقف قلب فوري!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+        linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 28,
@@ -426,7 +426,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إذا كان المريض غير مستقر أو بلا نبض في Torsades ← إزالة رجفان غير متزامنة فوراً!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 29,
@@ -439,7 +439,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تتوقف عن الضغطات الصدرية لفحص النبض مباشرة بعد الصدمة؛ استأنف CPR فوراً لمدة دقيقتين كاملتين.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+        linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 30,
@@ -452,7 +452,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تأكد دائماً من Asystole في اشتقاقين على الأقل وتأكد من عدم انفصال الأقطاب أو انخفاض Gain.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
       ),
     ],
   ),
@@ -473,7 +473,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تضخم الأذين الأيسر هو مقدمة شائعة جداً لتطور الرجفان الأذيني.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.png',
+        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 32,
@@ -487,7 +487,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'LVH قد يسبب ارتفاع ST ثانوي في V1–V3 يُحاكي STEMI؛ قارن دائماً بتخطيط قديم للمريض!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 33,
@@ -500,7 +500,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'في مريض بألم صدري حاد مع R عالية وانخفاض ST في V1–V3 ← فكّر في الاحتشاء الخلفي أولاً وليس RVH!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/04_electrode_body_map.png',
+        linkedImageAsset: 'assets/images/ecg_v2/04_electrode_body_map.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 34,
@@ -512,7 +512,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'أي إغماء أثناء الجهد لدى شاب مع علامات HCM يتطلب إيقاف الرياضة وتقييم قلبية عاجل.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 35,
@@ -525,7 +525,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'ثلاثية الاندحاس القلبي على ECG: تسرع جيبي + انخفاض جهد + تناوب كهربائي (Electrical Alternans).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
     ],
   ),
@@ -548,7 +548,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إعادة التخطيط كل 15–30 دقيقة في مريض الألم الصدري ذي التخطيط الأول الطبيعي تنقذ حياته!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+        linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 37,
@@ -562,7 +562,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'الانخفاض الانعكاسي في aVL يسبق أحياناً ظهور ارتفاع ST الكامل في II, III, aVF!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 38,
@@ -576,7 +576,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إجراء اختبار جهد لمريض Wellens قد يُسبب احتشاءً أمامياً قاتلاً وتوقف قلب فوري.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 39,
@@ -591,7 +591,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'معايير Smith-Modified Sgarbossa أكثر حساسية ونوعية بكثير من قاعدة «LBBB الجديد = STEMI».',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+        linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 40,
@@ -603,7 +603,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إعطاء مذيبات الخثرة (Thrombolytics) لمريض التهاب التأمور قد يُسبب نزيفاً تأمورياً قاتلاً (Hemopericardium)!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
       ),
     ],
   ),
@@ -626,7 +626,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تنتظر نتيجة المختبر إذا رأيت Sine Wave في مريض فشل كلوي؛ أعطِ الكالسيوم الوريدي فوراً!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 42,
@@ -640,7 +640,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تذكّر دائماً: نقص المغنيسيوم يُرافق نقص البوتاسيوم ويمنع تصحيحه ويزيد خطر Torsades.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 43,
@@ -653,7 +653,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'نقص البوتاسيوم يُضاعف سمّية الديجوكسين لأن البوتاسيوم والديجوكسين يتنافسان على نفس موقع المضخة Na+/K+ ATPase.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 44,
@@ -666,7 +666,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'في مريض التسمم بـ TCAs يُمنع استخدام Flumazenil أو مضادات اضطراب النظم من الفئة IA/IC!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 45,
@@ -679,7 +679,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'مريض انخفاض الحرارة الشديد لا يُعلن وفاته قبل إعادة تدفئته (Not dead until warm and dead).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
       ),
     ],
   ),
@@ -701,7 +701,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تخطيط القلب الطبيعي لا يستبعد الصمة الرئوية أبداً!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 47,
@@ -714,7 +714,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تجنب Propofol و Flecainide و Procainamide في مرضى Brugada.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 48,
@@ -726,7 +726,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'أي VT بشكل LBBB مع محور سفلي أو علوي في شاب يستدعي استبعاد ARVC.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 49,
@@ -738,7 +738,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'في مريض صداع صاعق وتغيّر وعي مع انقلابات T عميقة: أجرِ CT للدماغ أولاً قبل إعطاء الأسبرين والهيبارين!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 50,
@@ -750,7 +750,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'في BER تكون نسبة ارتفاع ST إلى ارتفاع موجة T في V6 أقل من 0.25 (عكس التهاب التأمور حيث تكون > 0.25).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
       ),
     ],
   ),
@@ -771,7 +771,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'النواظم ثنائية القطب الحديثة تُنتج شوكة تنبيه صغيرة جداً قد يصعب رؤيتها بالعين المجردة!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 52,
@@ -785,7 +785,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'وضع مغناطيس طبي فوق ناظم الخطى يُحوّله مؤقتاً للوضع غير المتزامن (DOO/VOO) عند الحاجة الإسعافية.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 53,
@@ -799,7 +799,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'تذكر دائماً عمر الطفل قبل تشخيص RVH أو نقص التروية!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 54,
@@ -812,7 +812,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'التسرع الجيبي في الرضع نادراً ما يتجاوز 220/دقيقة وتسبقه موجة P واضحة ويتغير معدله مع السوائل والحرارة.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 55,
@@ -824,7 +824,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تؤجل القسطرة لمريض ألم صدري حاد فقط لأن لديه ناظم خطى بطيني!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+        linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
       ),
     ],
   ),
@@ -845,7 +845,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تعالج الشاشة وحدها أبداً؛ قارن شريط ECG بموجة SpO2 وضغط الدم ووعي المريض.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 57,
@@ -858,7 +858,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'مرضى السكري وكبار السن والنساء قد يأتون بـ STEMI صامت على هيئة غثيان أو تعرق أو ضيق نفس فقط!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 58,
@@ -870,7 +870,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'احرص على وضع علامات قلم خفيفة على الصدر عند تكرار التخطيط لضمان تطابق مواضع V1–V6.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 59,
@@ -886,7 +886,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'لا تعتمد أبداً على القراءة الآلية المطبوعة أعلى ورقة الجهاز؛ نسبة خطئها في اضطرابات النظم والاحتشاء تتجاوز 15–20%!',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 60,
@@ -898,7 +898,7 @@ final List<EcgV2Module> ecgV2Modules = [
         clinicalPearlsAr: [
           'إتقان ECG يُبنى بالممارسة اليومية المنهجية: اقرأ 5 شرائط يومياً بنفس الخوارزمية وستصل لمستوى الخبراء.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
       ),
     ],
   ),

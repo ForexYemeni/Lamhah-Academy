@@ -250,6 +250,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                           assetPath,
                           width: w,
                           height: h,
+                          cacheWidth: 1024,
                           fit: BoxFit.contain,
                           errorBuilder: (_, __, ___) => const Center(
                             child: Column(

@@ -11,7 +11,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'احتشاء أمامي حاد (انسداد LAD القريب)',
     immediateActionAr: 'تفعيل مختبر القسطرة فوراً (PCI ≤ 90 دقيقة) + أسبرين 300 mg + P2Y12 + هيبارين.',
     clinicalPearlAr: 'وجود انخفاض انعكاسي يؤكد STEMI الحقيقي ويستبعد التهاب التأمور.',
-    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
   ),
   EcgV2Case(
     caseNumber: 2,
@@ -22,7 +22,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'احتشاء سفلي + احتشاء البطين الأيمن (انسداد RCA القريب)',
     immediateActionAr: 'سوائل وريدية متوازنة (Bolus) + قسطرة عاجلة؛ يُمنع النيتروجليسرين منعاً باتاً!',
     clinicalPearlAr: 'أي احتشاء سفلي يستوجب طلب اشتقاق V4R قبل إعطاء النيتروجليسرين.',
-    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
   ),
   EcgV2Case(
     caseNumber: 3,
@@ -33,7 +33,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'احتشاء خلفي حاد (Posterior STEMI — LCx/RCA)',
     immediateActionAr: 'تفعيل القسطرة العاجلة فوراً (يُعامل كـ STEMI كامل!).',
     clinicalPearlAr: 'انخفاض ST في V1–V3 مع R عالية هو صورة مرآة لارتفاع ST في الجدار الخلفي.',
-    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
   ),
   EcgV2Case(
     caseNumber: 4,
@@ -44,7 +44,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'تضيق حرج جداً في الشريان الأمامي النازل القريب (LAD)',
     immediateActionAr: 'إدخال للعناية القلبية وقسطرة تشخيصية مبكرة؛ يُمنع اختبار الجهد منعاً باتاً!',
     clinicalPearlAr: 'إجراء اختبار جهد لمريض Wellens قد يؤدي إلى احتشاء أمامي قاتل.',
-    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
   ),
   EcgV2Case(
     caseNumber: 5,
@@ -55,7 +55,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'مكافئ STEMI — انسداد حاد في LAD القريب',
     immediateActionAr: 'تفعيل مختبر القسطرة العاجلة فوراً كما في STEMI.',
     clinicalPearlAr: 'نمط de Winter يُشاهد في ~2% من انسدادات LAD الحادة ويجب عدم تأخيره.',
-    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
   ),
   EcgV2Case(
     caseNumber: 6,
@@ -66,7 +66,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'رجفان أذيني مع استجابة بطينية سريعة مستقر هيموديناميكياً',
     immediateActionAr: 'ضبط المعدل بـ Metoprolol أو Diltiazem وريدياً + تقييم CHA2DS2-VASc لمضادات التخثر.',
     clinicalPearlAr: 'لا تقم بالتقويم الكهربائي لـ AFib > 48 ساعة دون منع تخثر أو TEE إذا كان المريض مستقراً.',
-    linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+    linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
   ),
   EcgV2Case(
     caseNumber: 7,
@@ -77,7 +77,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'رفرفة أذينية (Atrial Flutter 2:1)',
     immediateActionAr: 'ضبط المعدل بحاصرات بيتا أو Diltiazem وتقييم منع التخثر بنفس قواعد AFib.',
     clinicalPearlAr: 'أي تسرع منتظم ضيق QRS بمعدل 150/دقيقة بالضبط = فكّر في Flutter 2:1 أولاً.',
-    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgV2Case(
     caseNumber: 8,
@@ -88,7 +88,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'تسرع فوق بطيني انتيابي مستقر (SVT)',
     immediateActionAr: 'مناورة فالسالفا المعدّلة أولاً؛ وإن فشلت ← Adenosine 6 mg IV Push سريع ثم 12 mg.',
     clinicalPearlAr: 'مناورة Modified Valsalva ترفع نسبة النجاح إلى >40% دون دواء.',
-    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgV2Case(
     caseNumber: 9,
@@ -99,7 +99,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'رجفان أذيني مسبق التنبيه (WPW + AFib) غير مستقر',
     immediateActionAr: 'تقويم نظم كهربائي متزامن فوراً (120–200 J)؛ يُمنع ABCD منعاً باتاً!',
     clinicalPearlAr: 'إعطاء Adenosine أو Verapamil أو Digoxin هنا قد يُطلق رجفاناً بطينياً قاتلاً.',
-    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgV2Case(
     caseNumber: 10,
@@ -110,7 +110,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'تسرع بطيني أحادي الشكل مستقر',
     immediateActionAr: 'Amiodarone 150 mg IV خلال 10 دقائق أو Procainamide، مع تحضير جهاز الصدمات.',
     clinicalPearlAr: 'أي تسرع منتظم عريض QRS مع تاريخ احتشاء سابق هو VT بنسبة >95%.',
-    linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+    linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
   ),
   EcgV2Case(
     caseNumber: 11,
@@ -121,7 +121,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'Torsades de Pointes بسبب تطاول QTc',
     immediateActionAr: 'Magnesium Sulfate 2 g IV خلال 1–2 دقيقة + إيقاف الأدوية المطيلة لـ QT + رفع K+ > 4.0.',
     clinicalPearlAr: 'المغنيسيوم هو العلاج النوعي الأول حتى لو كان مستواه بالدم طبيعياً.',
-    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgV2Case(
     caseNumber: 12,
@@ -132,7 +132,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'رجفان بطيني (توقف قلب قابل للصدمة)',
     immediateActionAr: 'CPR فوري + إزالة رجفان غير متزامن (120–200 J Biphasic) + Epinephrine 1 mg بعد الصدمة الثانية + Amiodarone 300 mg بعد الثالثة.',
     clinicalPearlAr: 'استأنف الضغطات الصدرية فوراً بعد الصدمة لمدة دقيقتين قبل فحص النبض.',
-    linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.png',
+    linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
   ),
   EcgV2Case(
     caseNumber: 13,
@@ -143,7 +143,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'إحصار أذيني بطيني تام (3rd-Degree AV Block)',
     immediateActionAr: 'تركيب ناظم خطى عبر الجلد (TCP) فوراً + تحضير ناظم خطى مؤقت ثم دائم.',
     clinicalPearlAr: 'الأتروبين غالباً لا ينجح في الإحصار التام تحت العقدة؛ لا تؤخر TCP.',
-    linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+    linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
   ),
   EcgV2Case(
     caseNumber: 14,
@@ -154,7 +154,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'إحصار AV من الدرجة الثانية — Mobitz II',
     immediateActionAr: 'مراقبة لصيقة وتحضير TCP واستشارة قلبية عاجلة لزرع ناظم خطى دائم.',
     clinicalPearlAr: 'Mobitz II آفة تحت العقدة AV وتحمل خطراً عالياً للتطور المفاجئ نحو إحصار تام.',
-    linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+    linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
   ),
   EcgV2Case(
     caseNumber: 15,
@@ -165,7 +165,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'إحصار Mobitz I (Wenckebach)',
     immediateActionAr: 'مراقبة سريرية؛ نادراً ما يحتاج تدخلاً إلا إذا صاحبه هبوط ضغط (يستجيب لـ Atropine).',
     clinicalPearlAr: 'تذكر القاعدة: «تطول، تطول، تطول، ثم تسقط = Wenckebach».',
-    linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+    linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
   ),
   EcgV2Case(
     caseNumber: 16,
@@ -176,7 +176,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'فرط بوتاسيوم شديد مهدد بتوقف القلب',
     immediateActionAr: 'Calcium Gluconate 10% (10 mL IV) فوراً لحماية القلب + Insulin/D50W + Salbutamol + غسيل كلوي طارئ.',
     clinicalPearlAr: 'الكالسيوم يحمي غشاء القلب خلال 1–3 دقائق لكنه لا يخفض مستوى K+.',
-    linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+    linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
   ),
   EcgV2Case(
     caseNumber: 17,
@@ -187,7 +187,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'نقص بوتاسيوم شديد (مع خطر Torsades)',
     immediateActionAr: 'تعويض KCl وريدياً ببطء (≤10 mEq/hr محيطياً) + تعويض المغنيسيوم بالتوازي.',
     clinicalPearlAr: 'تصحيح نقص المغنيسيوم شرط أساسي لنجاح تصحيح نقص البوتاسيوم.',
-    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
   ),
   EcgV2Case(
     caseNumber: 18,
@@ -198,7 +198,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'التهاب تأمور حاد (Acute Pericarditis)',
     immediateActionAr: 'NSAIDs بجرعة مضادة للالتهاب (Ibuprofen) + Colchicine؛ يُمنع إعطاء مذيبات الخثرة!',
     clinicalPearlAr: 'انخفاض PR وغياب الانخفاض الانعكاسي لـ ST يفرقانه عن STEMI.',
-    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
   ),
   EcgV2Case(
     caseNumber: 19,
@@ -209,7 +209,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'صمة رئوية حادة مع إجهاد البطين الأيمن',
     immediateActionAr: 'أكسجين + مضاد تخثر فوري (LMWH/UFH) + CTPA عاجل وتقييم إذابة الخثرة عند عدم الاستقرار.',
     clinicalPearlAr: 'التسرع الجيبي هو أشيع علامة، وانقلاب T في V1–V4 + III هو الأكثر نوعية.',
-    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
   ),
   EcgV2Case(
     caseNumber: 20,
@@ -220,7 +220,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'متلازمة بروغادا النوع الأول المكشوفة بالحمى',
     immediateActionAr: 'خفض الحرارة فوراً بالباراسيتامول + مراقبة قلبية + إحالة للكهرباء القلبية لزرع ICD.',
     clinicalPearlAr: 'الحمى تضعف قنوات الصوديوم وتُحرّض الرجفان البطيني في مرضى Brugada.',
-    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
   ),
   EcgV2Case(
     caseNumber: 21,
@@ -231,7 +231,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'تسمم حاد بحاصرات قنوات الصوديوم (TCAs)',
     immediateActionAr: 'Sodium Bicarbonate 1–2 mEq/kg IV Bolus متكرر حتى يضيق QRS < 100 ms.',
     clinicalPearlAr: 'موجة R في aVR > 3 mm مؤشر خطير للتشنجات واضطراب النظم البطيني.',
-    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
   ),
   EcgV2Case(
     caseNumber: 22,
@@ -242,7 +242,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'سمّية الديجوكسين',
     immediateActionAr: 'إيقاف الديجوكسين + تصحيح البوتاسيوم والمغنيسيوم + إعطاء Digoxin Immune Fab.',
     clinicalPearlAr: 'ترافق التسرع الأذيني مع إحصار AV علامة كلاسيكية لسمّية الديجوكسين.',
-    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
   ),
   EcgV2Case(
     caseNumber: 23,
@@ -253,7 +253,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'اندحاس قلبي حاد (Cardiac Tamponade)',
     immediateActionAr: 'بزل تأمور إسعافي موجه بالإيكو (Emergent Pericardiocentesis).',
     clinicalPearlAr: 'التناوب الكهربائي ينتج عن تأرجح القلب داخل كيس التأمور الممتلئ بالسائل.',
-    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
   ),
   EcgV2Case(
     caseNumber: 24,
@@ -264,7 +264,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'موجات T الدماغية الثانوية لنزيف تحت العنكبوتية',
     immediateActionAr: 'CT للدماغ فوراً + جراحة أعصاب؛ لا تعطِ أسبرين أو هيبارين قبل استبعاد النزيف!',
     clinicalPearlAr: 'الكوارث الدماغية تحاكي ACS بقوة بسبب عاصفة الكاتيكولامينات.',
-    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
   ),
   EcgV2Case(
     caseNumber: 25,
@@ -275,7 +275,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'انخفاض حرارة شديد مع موجات Osborn',
     immediateActionAr: 'إعادة تدفئة فعالة داخلية وخارجية مع التعامل اللطيف لتفادي إطلاق VF.',
     clinicalPearlAr: 'كلما انخفضت الحرارة زاد ارتفاع موجة Osborn وازداد خطر VF.',
-    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
   ),
   EcgV2Case(
     caseNumber: 26,
@@ -286,7 +286,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'احتشاء حاد في وجود LBBB (إيجابي لمعايير Sgarbossa)',
     immediateActionAr: 'تفعيل مختبر القسطرة العاجلة فوراً كما في STEMI.',
     clinicalPearlAr: 'أي توافق (Concordance) في LBBB يُعد احتشاءً حاداً حتى يثبت العكس.',
-    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
   ),
   EcgV2Case(
     caseNumber: 27,
@@ -297,7 +297,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'تضخم البطين الأيسر (LVH) مع نمط إجهاد',
     immediateActionAr: 'ضبط الضغط المزمن وتقييم بالإيكو؛ قارن بتخطيط سابق لنفي الإقفار الحاد.',
     clinicalPearlAr: 'معيار Sokolow-Lyon ≥ 35 mm مع نمط Strain يرفع خطر الأحداث القلبية.',
-    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
   ),
   EcgV2Case(
     caseNumber: 28,
@@ -308,7 +308,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'تسرع أذيني متعدد البؤر (MAT)',
     immediateActionAr: 'أكسجين + موسعات قصبات + تصحيح البوتاسيوم والمغنيسيوم (وليس التقويم الكهربائي).',
     clinicalPearlAr: 'تمييزه عن AFib يعتمد على وجود موجات P واضحة بـ ≥ 3 أشكال مختلفة.',
-    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgV2Case(
     caseNumber: 29,
@@ -319,7 +319,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'خطأ تقني: تبديل قطبي الذراعين (LA/RA)',
     immediateActionAr: 'إعادة توصيل الأقطاب بشكل صحيح وإعادة طباعة التخطيط.',
     clinicalPearlAr: 'بقاء V1–V6 طبيعية يفرق تبديل الأقطاب فوراً عن القلب اليميني (Dextrocardia).',
-    linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.png',
+    linkedImageAsset: 'assets/images/ecg_v2/01_electrode_placement.webp',
   ),
   EcgV2Case(
     caseNumber: 30,
@@ -330,7 +330,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'فشل التقاط ناظم الخطى (Failure to Capture)',
     immediateActionAr: 'فحص البوتاسيوم والأكسجة فوراً + تركيب TCP لحين برمجة أو استبدال الناظم.',
     clinicalPearlAr: 'فرط البوتاسيوم ونقص التروية يرفعان عتبة التنبيه ويسببان فشل الالتقاط.',
-    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
   ),
   EcgV2Case(
     caseNumber: 31,
@@ -341,7 +341,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'فشل استشعار (Undersensing) مع خطر R-on-T',
     immediateActionAr: 'إعادة برمجة حساسية الناظم عاجلاً ومراقبة لصيقة لخطر VF.',
     clinicalPearlAr: 'سقوط شوكة التنبيه على قمة موجة T قد يُطلق رجفاناً بطينياً فورياً.',
-    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
   ),
   EcgV2Case(
     caseNumber: 32,
@@ -352,7 +352,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'SVT في رضيع مستقر',
     immediateActionAr: 'تطبيق كيس ثلج على الوجه 15 ثانية؛ وإن فشل ← Adenosine 0.1 mg/kg IV سريع.',
     clinicalPearlAr: 'في الرضع: معدل > 220/دقيقة وثابت يرجح SVT وليس تسرعاً جيبياً.',
-    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.png',
+    linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
   ),
   EcgV2Case(
     caseNumber: 33,
@@ -363,7 +363,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'انسداد حرج في الجذع الأيسر (LMCA) أو مرض ثلاثة شرايين',
     immediateActionAr: 'تفعيل عاجل للقسطرة وجراحة القلب؛ تجنب إعطاء P2Y12 قبل استشارة القسطرة إن احتاج CABG.',
     clinicalPearlAr: 'ارتفاع ST في aVR > V1 مؤشر عالي الدقة لآفة الجذع الأيسر.',
-    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.png',
+    linkedImageAsset: 'assets/images/ecg_v2/08_stemi_territories.webp',
   ),
   EcgV2Case(
     caseNumber: 34,
@@ -374,7 +374,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'إعادة استقطاب مبكرة حميدة (Benign Early Repolarization)',
     immediateActionAr: 'تطمين المريض وتوثيق التخطيط كمرجع مستقبلي دون تدخل.',
     clinicalPearlAr: 'نسبة ST/T في V6 < 0.25 تساعد في تمييزها عن التهاب التأمور.',
-    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.png',
+    linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
   ),
   EcgV2Case(
     caseNumber: 35,
@@ -385,7 +385,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'اعتلال عضلة القلب الضخامي (HCM)',
     immediateActionAr: 'إيقاف الرياضة التنافسية فوراً + إيكو عاجل وتقييم خطر الموت المفاجئ لزرع ICD.',
     clinicalPearlAr: 'موجات Q الخنجرية الضيقة في الشباب تختلف عن موجات Q العريضة للاحتشاء.',
-    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.png',
+    linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
   ),
   EcgV2Case(
     caseNumber: 36,
@@ -396,7 +396,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'إحصار غصن أيمن تام (Complete RBBB)',
     immediateActionAr: 'إذا كان معزولاً وبلا أعراض فلا يحتاج علاجاً؛ ابحث عن PE إذا كان جديداً مع ضيق نفس.',
     clinicalPearlAr: 'ظهور RBBB جديد مع ضيق نفس حاد يُنذر بصمة رئوية أو احتشاء أمامي.',
-    linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.png',
+    linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
   ),
   EcgV2Case(
     caseNumber: 37,
@@ -407,7 +407,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'إحصار ثنائي الحزم (Bifascicular Block)',
     immediateActionAr: 'تقييم عاجل بالهولتر والكهرباء القلبية لخطر التطور نحو إحصار AV تام.',
     clinicalPearlAr: 'بقاء حزيمة واحدة فقط (LPF) للتوصيل يعني هامش أمان كهربائي ضيق جداً.',
-    linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.png',
+    linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
   ),
   EcgV2Case(
     caseNumber: 38,
@@ -418,7 +418,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'نقص كالسيوم شديد يطيل QTc',
     immediateActionAr: 'Calcium Gluconate 10% (10–20 mL IV ببطء) مع مراقبة ECG ومستوى Mg2+.',
     clinicalPearlAr: 'تطاول QTc بسبب إطالة قطعة ST المسطحة علامة مميزة لنقص الكالسيوم.',
-    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.png',
+    linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
   ),
   EcgV2Case(
     caseNumber: 39,
@@ -429,7 +429,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'فرط كالسيوم شديد (Hypercalcemia)',
     immediateActionAr: 'إماهة وريدية غزيرة بـ Normal Saline + Calcitonin + Bisphosphonates.',
     clinicalPearlAr: 'قصر QTc مع بدء موجة T مباشرة بعد QRS علامة نوعية لفرط الكالسيوم.',
-    linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.png',
+    linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
   ),
   EcgV2Case(
     caseNumber: 40,
@@ -440,7 +440,7 @@ const List<EcgV2Case> ecgV2ClinicalCases = [
     diagnosisAr: 'عودة الدوران التلقائي (ROSC)',
     immediateActionAr: 'التأكد من النبض السباتي + رعاية ما بعد التوقف (تخطيط 12 اشتقاقاً، ضبط SpO2 92–98%، MAP ≥ 65).',
     clinicalPearlAr: 'قفزة EtCO2 المفاجئة هي أبكر وأدق مؤشر سريري على نجاح الإنعاش وعودة النبض.',
-    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.png',
+    linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
   ),
 ];
 
