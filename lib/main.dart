@@ -83,6 +83,12 @@ class LamhahApp extends StatelessWidget {
       },
       onGenerateRoute: (settings) {
         final name = settings.name ?? '';
+        if (name.contains('ecg-v2-preview')) {
+          return MaterialPageRoute(
+            builder: (_) => const EcgMasteryV2PreviewPage(),
+            settings: settings,
+          );
+        }
         if (name == '/download' || name.endsWith('/download')) {
           // The APK download page is for signed-in users only (admin request:
           // it must never appear before login, wherever it is opened from).
