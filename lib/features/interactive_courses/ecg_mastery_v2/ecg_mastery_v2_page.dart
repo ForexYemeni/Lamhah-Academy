@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'ecg_v2_assessments_data.dart';
 import 'ecg_v2_atlas_data.dart';
 import 'ecg_v2_curriculum_data.dart';
@@ -26,6 +27,9 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
 
   late final TabController _tabController;
 
+  // Dynamic modules loaded from Supabase `modules_json` (with built-in fallback)
+  List<EcgV2Module> _modules = ecgV2Modules;
+
   // Interactive states
   final Set<int> _completedLessons = <int>{};
   final Set<int> _revealedCases = <int>{};
@@ -40,6 +44,57 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
   void initState() {
     super.initState();
     _tabController = TabController(length: 6, vsync: this);
+    _loadRemoteModules();
+  }
+
+  Future<void> _loadRemoteModules() async {
+    try {
+      final row = await Supabase.instance.client
+          .from('interactive_courses')
+          .select('modules_json')
+          .eq('built_in_key', 'ecg_mastery_v2')
+          .maybeSingle();
+      final raw = row?['modules_json'];
+      if (raw is List && raw.isNotEmpty) {
+        final parsed = <EcgV2Module>[];
+        for (final m in raw) {
+          if (m is! Map) continue;
+          final rawLessons = m['lessons'];
+          final lessons = <EcgV2Lesson>[];
+          if (rawLessons is List) {
+            for (final l in rawLessons) {
+              if (l is! Map) continue;
+              final pearls = (l['clinicalPearlsAr'] is List)
+                  ? (l['clinicalPearlsAr'] as List).map((e) => e.toString()).toList()
+                  : const <String>[];
+              final img = l['linkedImageAsset']?.toString().trim();
+              lessons.add(EcgV2Lesson(
+                lessonNumber: (l['lessonNumber'] as num?)?.toInt() ?? (lessons.length + 1),
+                titleAr: (l['titleAr'] ?? '').toString(),
+                summaryAr: (l['summaryAr'] ?? '').toString(),
+                deepContentAr: (l['deepContentAr'] ?? '').toString(),
+                clinicalPearlsAr: pearls,
+                linkedImageAsset: (img != null && img.isNotEmpty) ? img : null,
+              ));
+            }
+          }
+          if (lessons.isNotEmpty) {
+            parsed.add(EcgV2Module(
+              moduleNumber: (m['moduleNumber'] as num?)?.toInt() ?? (parsed.length + 1),
+              titleAr: (m['titleAr'] ?? '').toString(),
+              subtitleAr: (m['subtitleAr'] ?? '').toString(),
+              iconLabel: (m['iconLabel'] ?? '${parsed.length + 1}'.padLeft(2, '0')).toString(),
+              lessons: lessons,
+            ));
+          }
+        }
+        if (parsed.isNotEmpty && mounted) {
+          setState(() => _modules = parsed);
+        }
+      }
+    } catch (_) {
+      // Safe fallback to built-in ecgV2Modules
+    }
   }
 
   @override
@@ -126,7 +181,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
     final totalLessons = ecgV2Modules.fold<int>(0, (sum, m) => sum + m.lessons.length);
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: ecgV2Modules.length + 1,
+      itemCount: _modules.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
           return Container(
@@ -151,7 +206,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'أنجزت ${_completedLessons.length} من $totalLessons درساً سريرياً عبر ${ecgV2Modules.length} وحدة معتمدة.',
+                        'أنجزت ${_completedLessons.length} من $totalLessons درساً سريرياً عبر ${_modules.length} وحدة معتمدة.',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
                       ),
                     ],
@@ -161,7 +216,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
             ),
           );
         }
-        final module = ecgV2Modules[index - 1];
+        final module = _modules[index - 1];
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
@@ -211,6 +266,42 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
     );
   }
 
+  Widget _buildEcgImage(
+    String src, {
+    double? width,
+    double? height,
+    int? cacheWidth,
+  }) {
+    final err = (_, __, ___) => const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.broken_image_outlined, color: Color(0xFF94A3B8), size: 36),
+              SizedBox(height: 6),
+              Text('تعذر تحميل الصورة', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+            ],
+          ),
+        );
+    if (src.startsWith('http://') || src.startsWith('https://')) {
+      return Image.network(
+        src,
+        width: width,
+        height: height,
+        cacheWidth: cacheWidth,
+        fit: BoxFit.contain,
+        errorBuilder: err,
+      );
+    }
+    return Image.asset(
+      src,
+      width: width,
+      height: height,
+      cacheWidth: cacheWidth,
+      fit: BoxFit.contain,
+      errorBuilder: err,
+    );
+  }
+
   Widget _buildInteractiveImageCard({
     required String assetPath,
     required String caption,
@@ -246,22 +337,11 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                         width: w,
                         height: h,
                         color: const Color(0xFFF8FAFC),
-                        child: Image.asset(
+                        child: _buildEcgImage(
                           assetPath,
                           width: w,
                           height: h,
                           cacheWidth: 1024,
-                          fit: BoxFit.contain,
-                          errorBuilder: (_, __, ___) => const Center(
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(Icons.broken_image_outlined, color: Color(0xFF94A3B8), size: 36),
-                                SizedBox(height: 6),
-                                Text('تعذر تحميل الصورة', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
-                              ],
-                            ),
-                          ),
                         ),
                       );
                     },
@@ -347,7 +427,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
             child: InteractiveViewer(
               minScale: 1.0,
               maxScale: 5.0,
-              child: Image.asset(assetPath, fit: BoxFit.contain),
+              child: _buildEcgImage(assetPath),
             ),
           ),
         ),
