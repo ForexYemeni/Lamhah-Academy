@@ -16,6 +16,10 @@ import '../admin/course_categories_admin_page.dart';
 import '../admin/royal_luxury_tabbed_hub_page.dart';
 import '../admin/telegram_channels_admin_page.dart';
 import '../courses/courses_hub_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
+import '../guest_mode/guest_mode_service_and_ui.dart';
+import '../support/support_chat_feature.dart';
+import '../academic_curricula/academic_curricula_feature.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
 import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
@@ -476,7 +480,19 @@ class _UserDashboardState extends State<UserDashboard> {
   Future<void> loadProfile() async {
     try {
       final user = supabase.auth.currentUser;
-      if (user == null) return;
+      if (user == null) {
+        if (mounted) {
+          setState(() {
+            profile = {
+              'full_name': 'زائر أكاديمية لمحة',
+              'role': 'student',
+              'account_status': 'active',
+            };
+            loading = false;
+          });
+        }
+        return;
+      }
       LamhahPerfCache.instance.ensureAuthBound(supabase);
 
       // Instant SWR render from user-scoped cache (0ms on repeat visits)
@@ -1066,6 +1082,14 @@ class _UserDashboardState extends State<UserDashboard> {
 
     return Scaffold(
       backgroundColor: const Color(0xFFF3F6FB),
+      floatingActionButton: (role != 'admin' && role != 'super_admin')
+          ? SupportFloatingActionButton(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const SupportChatPage()),
+              ),
+            )
+          : null,
       appBar: AppBar(
         backgroundColor: const Color(0xFF0A1D3D),
         foregroundColor: Colors.white,
@@ -1484,7 +1508,7 @@ class _UserDashboardState extends State<UserDashboard> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              academyUi('تعلّم اليوم… واصنع مستقبلك © جميع الحقوق محفوظة'),
+                              academyUi('كل معرفة تبدأ بـــ لمحة © جميع الحقوق محفوظة'),
                               style: const TextStyle(
                                 color: Colors.black38,
                                 fontSize: 11.5,
@@ -1893,6 +1917,38 @@ class _UserDashboardState extends State<UserDashboard> {
             pendingLabel: 'بانتظار النشر',
             countLabel: '4 أقسام موحدة',
             pageWidget: const AdminEducationUnifiedHubPage(),
+          ),
+          _AdminSection(
+            id: 'admin_student_questions',
+            title: 'أسئلة الطلاب',
+            subtitle: 'استعراض أسئلة الطلاب على الدروس والوحدات في جميع الدورات والرد عليها بإشعار فوري',
+            icon: Icons.question_answer_rounded,
+            accent: const Color(0xFF0F766E),
+            pageWidget: const InstructorStudentQuestionsPage(isAdmin: true),
+          ),
+          _AdminSection(
+            id: 'admin_guest_visitors',
+            title: 'نظام الزوار والإحصائيات الحقيقية',
+            subtitle: 'تشغيل وإيقاف التصفح كزائر والتحكم في تنبيه الـ 12 ساعة ومراقبة عدد الزوار الفريدين الحقيقيين 100%',
+            icon: Icons.travel_explore_rounded,
+            accent: const Color(0xFFB45309),
+            pageWidget: const AdminGuestControlAndStatsPage(),
+          ),
+          _AdminSection(
+            id: 'admin_support_inbox',
+            title: 'تواصل معنا والدعم الفني 🎧',
+            subtitle: 'المحادثات المباشرة مع الطلاب والمدربين والرد الفوري مع إشعارات تلقائية للطرفين',
+            icon: Icons.support_agent_rounded,
+            accent: const Color(0xFF0F2544),
+            pageWidget: const AdminSupportInboxPage(),
+          ),
+          _AdminSection(
+            id: 'admin_academic_curricula',
+            title: 'إدارة المناهج الجامعية 🎓',
+            subtitle: 'إدارة التخصصات والمستويات والأترام والمواد الجامعية وإضافة المحاضرات والملخصات',
+            icon: Icons.account_balance_rounded,
+            accent: const Color(0xFF1D4ED8),
+            pageWidget: const AdminAcademicCurriculaPage(),
           ),
           _AdminSection(
             id: 'career_tracks_admin',
@@ -2920,6 +2976,17 @@ class _UserDashboardState extends State<UserDashboard> {
             onTap: () => _openAndRefreshSync(const InstructorStudentsPage()),
           ),
           PremiumSectionData(
+            id: 'instructor_student_questions',
+            title: 'أسئلة الطلاب',
+            subtitle: 'أسئلة طلابك على دروس ووحدات دوراتك مع الرد المباشر وإرسال إشعار فوري للطالب',
+            icon: Icons.question_answer_rounded,
+            accent: const Color(0xFF0F766E),
+            countLabel: 'الرد المباشر',
+            onTap: () => _openAndRefreshSync(
+              const InstructorStudentQuestionsPage(isAdmin: false),
+            ),
+          ),
+          PremiumSectionData(
             id: 'notifications',
             title: 'الرسائل والإشعارات',
             subtitle: 'إشعاراتك الخاصة بمحتواك والطلاب الذين تابعوا دوراتك',
@@ -3127,6 +3194,24 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF123B70),
             countLabel: 'متابعة فورية',
             onTap: () => _openAndRefreshSync(const StudentMyRequestsPage()),
+          ),
+          PremiumSectionData(
+            id: 'student_my_questions',
+            title: 'أسئلتي',
+            subtitle: 'جميع الأسئلة التي أرسلتها على دروس الدورات العادية والتفاعلية والمحاكيات وحالة الرد عليها',
+            icon: Icons.question_answer_rounded,
+            accent: const Color(0xFF0F766E),
+            countLabel: 'متابعة الإجابات',
+            onTap: () => _openAndRefreshSync(const StudentMyQuestionsPage()),
+          ),
+          PremiumSectionData(
+            id: 'academic_curricula_portal',
+            title: 'المناهج الجامعية (صنعاء) 🎓',
+            subtitle: 'تخصصات كليات ومعاهد صنعاء (دبلوم وبكالوريوس) مرتبة بالمستويات والأترام ومربوطة بالدورات التفاعلية',
+            icon: Icons.account_balance_rounded,
+            accent: const Color(0xFF1D4ED8),
+            countLabel: '45 مادة تمريض',
+            onTap: () => _openAndRefreshSync(const AcademicCurriculaPortalPage()),
           ),
         ],
       ),

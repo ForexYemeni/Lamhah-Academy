@@ -56,6 +56,7 @@ class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var splashOverlay: FrameLayout
     private lateinit var offlineOverlay: FrameLayout
+    private lateinit var offlineReadingBanner: TextView
     private var ecgAnimator: ValueAnimator? = null
     private var splashDismissed = false
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
@@ -64,9 +65,15 @@ class MainActivity : Activity() {
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var pullStartY = 0f
     private val mainHandler = Handler(Looper.getMainLooper())
+    // Feature #23: Smart Dual-Server Auto-Failover (Vercel Primary <-> Firebase Backup)
+    @Volatile
+    private var activeBaseUrl: String = PRIMARY_URL
+    private var hasTriedFailover: Boolean = false
 
     companion object {
-        private const val ACADEMY_URL = "https://lamhaacademy.web.app/"
+        private const val PRIMARY_URL = "https://lamhah-academy.vercel.app/"
+        private const val BACKUP_URL = "https://lamhaacademy.web.app/"
+        private const val ACADEMY_URL = PRIMARY_URL
         private const val PREFS_NAME = "lamhah_lite_v6"
         private const val KEY_LAST_URL = "last_url"
         private const val KEY_APP_LOCK = "app_lock_enabled"
@@ -77,11 +84,80 @@ class MainActivity : Activity() {
         private const val FILE_CHOOSER_REQ = 3001
         private const val APP_LOCK_REQ = 3002
         private val ALLOWED_HOSTS = listOf(
+            "lamhah-academy.vercel.app", "vercel.app",
             "lamhaacademy.web.app", "firebaseapp.com", "supabase.co",
             "youtube.com", "youtu.be", "youtube-nocookie.com",
             "gstatic.com", "googleapis.com"
         )
         private val EXTERNAL_SCHEMES = listOf("whatsapp:", "tel:", "mailto:", "tg:", "sms:", "intent:")
+    }
+
+    private fun isAcademyUrl(url: String?): Boolean {
+        if (url.isNullOrBlank()) return false
+        return url.startsWith(PRIMARY_URL) || url.startsWith(BACKUP_URL)
+    }
+
+    private fun isDeviceOnline(): Boolean {
+        return try {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            val net = cm.activeNetwork ?: return false
+            val caps = cm.getNetworkCapabilities(net) ?: return false
+            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+        } catch (_: Exception) {
+            true
+        }
+    }
+
+    private fun tryFailoverToBackupServer(view: WebView, failedUrl: String?, onBothFailed: () -> Unit) {
+        if (hasTriedFailover || !isDeviceOnline()) {
+            onBothFailed()
+            return
+        }
+        hasTriedFailover = true
+        // Hide WebView immediately so Android's default "Webpage not available" page NEVER flashes
+        view.visibility = View.INVISIBLE
+        val nextBase = if (activeBaseUrl == PRIMARY_URL) BACKUP_URL else PRIMARY_URL
+        val suffix = when {
+            failedUrl != null && failedUrl.startsWith(PRIMARY_URL) -> failedUrl.removePrefix(PRIMARY_URL)
+            failedUrl != null && failedUrl.startsWith(BACKUP_URL) -> failedUrl.removePrefix(BACKUP_URL)
+            else -> ""
+        }
+        val targetUrl = nextBase + suffix
+        val serverLabel = if (nextBase == PRIMARY_URL) "Vercel" else "Firebase"
+
+        // Probe the backup server in background first: only switch if it genuinely responds HTTP 200
+        Thread {
+            var backupHealthy = false
+            try {
+                val conn = (URL(nextBase).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "HEAD"
+                    connectTimeout = 3500
+                    readTimeout = 3500
+                    useCaches = false
+                }
+                val code = conn.responseCode
+                conn.disconnect()
+                backupHealthy = code in 200..399
+            } catch (_: Exception) {
+                backupHealthy = false
+            }
+
+            runOnUiThread {
+                if (isFinishing || isDestroyed) return@runOnUiThread
+                if (backupHealthy) {
+                    activeBaseUrl = nextBase
+                    Toast.makeText(
+                        this@MainActivity,
+                        "⚡ تم التحويل تلقائياً إلى السيرفر الاحتياطي ($serverLabel)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    view.loadUrl(targetUrl)
+                } else {
+                    hasTriedFailover = false
+                    onBothFailed()
+                }
+            }
+        }.start()
     }
 
     private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
@@ -336,24 +412,9 @@ class MainActivity : Activity() {
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
-            // Feature #2: Pull-to-Refresh at top of page (disabled during fullscreen video)
-            setOnTouchListener { v, event ->
-                if (fullscreenView == null && scrollY == 0) {
-                    when (event.actionMasked) {
-                        MotionEvent.ACTION_DOWN -> pullStartY = event.y
-                        MotionEvent.ACTION_UP -> {
-                            val dy = event.y - pullStartY
-                            if (pullStartY in 1f..dp(180).toFloat() && dy > dp(130)) {
-                                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
-                                Toast.makeText(this@MainActivity, "جاري تحديث الصفحة…", Toast.LENGTH_SHORT).show()
-                                reload()
-                            }
-                            pullStartY = 0f
-                        }
-                    }
-                }
-                false
-            }
+            // Pull-to-Refresh intentionally disabled to prevent accidental WebView reloads while scrolling Flutter pages.
+
+            setBackgroundColor(Color.parseColor("#0A1628"))
 
             addJavascriptInterface(object {
                 @JavascriptInterface
@@ -361,6 +422,14 @@ class MainActivity : Activity() {
                     saveBase64ToDownloads(dataUrl, fileName, mimeType)
                 }
             }, "LamhahBlobDownloader")
+
+            // Feature #24: Exact First-Frame Bridge (keeps Royal Splash smoothly visible until Flutter paints its first real frame)
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun onAppReady() {
+                    runOnUiThread { dismissSplashSmoothly() }
+                }
+            }, "LamhahLite")
 
             // Feature #11: PDF & Certificate Downloads (supports HTTP/HTTPS + blob: + data: without crashing!)
             setDownloadListener { url, userAgent, contentDisposition, mimetype, _ ->
@@ -434,6 +503,11 @@ class MainActivity : Activity() {
                 override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     hasMainFrameError = false
+                    // Paint Royal Navy background immediately & hook Flutter's native 'flutter-first-frame' event
+                    view.evaluateJavascript(
+                        "(function(){try{document.documentElement.style.background='#0A1628';if(document.body)document.body.style.background='#0A1628';if(!window.__lamhahReadyHooked){window.__lamhahReadyHooked=true;window.addEventListener('flutter-first-frame',function(){try{LamhahLite.onAppReady();}catch(e){}},{once:true});}}catch(e){}})();",
+                        null
+                    )
                 }
 
                 override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
@@ -441,8 +515,26 @@ class MainActivity : Activity() {
                     if (request.isForMainFrame) {
                         hasMainFrameError = true
                         view.visibility = View.INVISIBLE
-                        offlineOverlay.visibility = View.VISIBLE
-                        dismissSplashSmoothly()
+                        tryFailoverToBackupServer(view, request.url?.toString()) {
+                            offlineOverlay.visibility = View.VISIBLE
+                            dismissSplashSmoothly()
+                        }
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    errorResponse: WebResourceResponse
+                ) {
+                    super.onReceivedHttpError(view, request, errorResponse)
+                    if (request.isForMainFrame && errorResponse.statusCode in listOf(402, 403, 429, 500, 502, 503, 504)) {
+                        hasMainFrameError = true
+                        view.visibility = View.INVISIBLE
+                        tryFailoverToBackupServer(view, request.url?.toString()) {
+                            offlineOverlay.visibility = View.VISIBLE
+                            dismissSplashSmoothly()
+                        }
                     }
                 }
 
@@ -454,11 +546,16 @@ class MainActivity : Activity() {
                         dismissSplashSmoothly()
                         return
                     }
+                    hasTriedFailover = false
                     // Feature #7: Save last visited Academy page
-                    if (url.startsWith(ACADEMY_URL)) {
+                    if (isAcademyUrl(url)) {
                         getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
                             .edit().putString(KEY_LAST_URL, url).apply()
                     }
+                    view.evaluateJavascript(
+                        "(function(){try{document.documentElement.style.background='#0A1628';if(document.body)document.body.style.background='#0A1628';if(!window.__lamhahReadyHooked){window.__lamhahReadyHooked=true;window.addEventListener('flutter-first-frame',function(){try{LamhahLite.onAppReady();}catch(e){}},{once:true});}}catch(e){}})();",
+                        null
+                    )
                     view.visibility = View.VISIBLE
                     offlineOverlay.visibility = View.GONE
                     pollUntilFlutterPainted(0)
@@ -555,24 +652,305 @@ class MainActivity : Activity() {
         offlineOverlay = buildLuxuryOfflineOverlay()
         rootLayout.addView(offlineOverlay)
 
+        // Feature #21: Luxury Royal Navy × 24K Gold Offline Reading Banner
+        offlineReadingBanner = TextView(this).apply {
+            text = "📖 وضع القراءة بدون إنترنت — تتصفح النسخة المحفوظة"
+            setTextColor(Color.parseColor("#F5D76E"))
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(8), dp(16), dp(8))
+            visibility = View.GONE
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#0D2347"), Color.parseColor("#132D57"))
+            ).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#D4AF37"))
+            }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = dp(10)
+            }
+        }
+        rootLayout.addView(offlineReadingBanner)
+
         splashOverlay = buildLuxurySplashOverlay()
         rootLayout.addView(splashOverlay)
 
+        rootLayout.fitsSystemWindows = true
+        if (Build.VERSION.SDK_INT >= 35) {
+            rootLayout.setOnApplyWindowInsetsListener { v, insets ->
+                val bars = insets.getInsets(android.view.WindowInsets.Type.systemBars())
+                v.setPadding(bars.left, bars.top, bars.right, bars.bottom)
+                insets
+            }
+        }
         setContentView(rootLayout)
 
         registerNetworkMonitor()
 
-        // Feature #5 & #7 & #13: Handle Deep Link / App Shortcut / Last Visited URL
-        val deepLinkUrl = intent?.dataString?.takeIf { it.startsWith(ACADEMY_URL) }
-        val startUrl = deepLinkUrl ?: prefs.getString(KEY_LAST_URL, ACADEMY_URL) ?: ACADEMY_URL
+        // Feature #5 & #7 & #13 & #23: Handle Deep Link / App Shortcut / Last Visited URL (prefer Vercel Primary)
+        val deepLinkUrl = intent?.dataString?.takeIf { isAcademyUrl(it) }
+        val savedLastUrl = prefs.getString(KEY_LAST_URL, null)
+        val normalizedSavedUrl = when {
+            savedLastUrl != null && savedLastUrl.startsWith(BACKUP_URL) ->
+                PRIMARY_URL + savedLastUrl.removePrefix(BACKUP_URL)
+            savedLastUrl != null && savedLastUrl.startsWith(PRIMARY_URL) -> savedLastUrl
+            else -> PRIMARY_URL
+        }
+        val startUrl = deepLinkUrl ?: normalizedSavedUrl
 
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 12_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 30_000L)
         }
+
+        // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
+        mainHandler.postDelayed({ checkForLiteAppUpdate() }, 4_000L)
+
+        // Feature #22: Automatic Web Version Sync (clears stale WebView cache ONLY when a new web deploy is live)
+        checkForWebVersionSync()
+    }
+
+    private var lastVersionCheckMs: Long = 0L
+
+    private fun checkForWebVersionSync() {
+        val now = System.currentTimeMillis()
+        if (now - lastVersionCheckMs < 45_000L) return
+        lastVersionCheckMs = now
+        Thread {
+            try {
+                val base = activeBaseUrl.trimEnd('/')
+                val url = java.net.URL("$base/version.json?t=$now")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    useCaches = false
+                }
+                if (conn.responseCode != 200) return@Thread
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val remoteSig = body.hashCode().toString()
+                val prefs = getSharedPreferences("lamhah_lite_prefs", Context.MODE_PRIVATE)
+                val lastSig = prefs.getString("last_web_version_sig", null)
+                if (lastSig == null) {
+                    // First launch / after Clear Data: already loading fresh from server, just record signature without reloading
+                    prefs.edit().putString("last_web_version_sig", remoteSig).apply()
+                } else if (lastSig != remoteSig) {
+                    prefs.edit().putString("last_web_version_sig", remoteSig).apply()
+                    runOnUiThread {
+                        if (isFinishing || isDestroyed) return@runOnUiThread
+                        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        webView.clearCache(true)
+                        // Unregister stale Flutter Service Worker & clear CacheStorage so new deploy loads 100% immediately
+                        webView.evaluateJavascript(
+                            "(async()=>{try{if('serviceWorker' in navigator){const regs=await navigator.serviceWorker.getRegistrations();for(const r of regs){await r.unregister();}}if('caches' in window){const ks=await caches.keys();for(const k of ks){await caches.delete(k);}}}catch(e){}location.replace('$base/?v=$now');})();",
+                            null
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                // Silent best-effort sync
+            }
+        }.start()
+    }
+
+    private fun checkForLiteAppUpdate() {
+        Thread {
+            try {
+                val url = java.net.URL("https://api.github.com/repos/ForexYemeni/Lamhah-Academy/releases/latest")
+                val conn = (url.openConnection() as java.net.HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    connectTimeout = 6000
+                    readTimeout = 6000
+                    setRequestProperty("Accept", "application/vnd.github+json")
+                    setRequestProperty("User-Agent", "LamhahAcademyLite")
+                }
+                if (conn.responseCode != 200) return@Thread
+                val body = conn.inputStream.bufferedReader().use { it.readText() }
+                conn.disconnect()
+                val json = org.json.JSONObject(body)
+                val tag = json.optString("tag_name", "").trim()
+                if (!tag.contains("lite", ignoreCase = true)) return@Thread
+                val currentVer = packageManager.getPackageInfo(packageName, 0).versionName ?: ""
+                val cleanTag = tag.removePrefix("v").removePrefix("V")
+                if (cleanTag.isEmpty() || cleanTag == currentVer) return@Thread
+
+                var apkUrl = ""
+                val assets = json.optJSONArray("assets")
+                if (assets != null) {
+                    for (i in 0 until assets.length()) {
+                        val asset = assets.optJSONObject(i) ?: continue
+                        val name = asset.optString("name", "")
+                        if (name.endsWith(".apk", ignoreCase = true)) {
+                            apkUrl = asset.optString("browser_download_url", "")
+                            break
+                        }
+                    }
+                }
+                if (apkUrl.isEmpty()) return@Thread
+
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    showLuxuryUpdateDialog(tag, apkUrl)
+                }
+            } catch (_: Exception) {
+                // Silent background check — never disrupts UX
+            }
+        }.start()
+    }
+
+    private fun showLuxuryUpdateDialog(tag: String, apkUrl: String) {
+        val dialog = Dialog(this)
+        dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(24), dp(26), dp(24), dp(22))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#0D2347"), Color.parseColor("#07152C"))
+            ).apply {
+                cornerRadius = dp(24).toFloat()
+                setStroke(dp(2), Color.parseColor("#D4AF37"))
+            }
+        }
+
+        // Royal Gold circular emblem
+        val badge = TextView(this).apply {
+            text = "✨"
+            textSize = 26f
+            gravity = Gravity.CENTER
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.parseColor("#F5D76E"), Color.parseColor("#C9A227"))
+            ).apply {
+                shape = GradientDrawable.OVAL
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(62), dp(62)).apply {
+                bottomMargin = dp(14)
+            }
+        }
+        card.addView(badge)
+
+        // Version pill
+        val pill = TextView(this).apply {
+            text = "إصدار جديد  •  $tag"
+            setTextColor(Color.parseColor("#F5D76E"))
+            textSize = 12.5f
+            setTypeface(null, Typeface.BOLD)
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#1A3561"))
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.parseColor("#D4AF37"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        card.addView(pill)
+
+        // Title
+        val titleTv = TextView(this).apply {
+            text = "تحديث فاخر متاح الآن"
+            setTextColor(Color.WHITE)
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        card.addView(titleTv)
+
+        // Subtitle
+        val msgTv = TextView(this).apply {
+            text = "يتوفر إصدار أحدث وأسرع من تطبيق أكاديمية لمحة الطبية بتحسينات أداء وتجربة استخدام أكثر سلاسة."
+            setTextColor(Color.parseColor("#CBD5E1"))
+            textSize = 13.5f
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(3).toFloat(), 1f)
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(22) }
+        }
+        card.addView(msgTv)
+
+        // Primary 24K Gold Button
+        val updateBtn = TextView(this).apply {
+            text = "تحديث الآن"
+            setTextColor(Color.parseColor("#0A1D3D"))
+            textSize = 15f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(13), dp(16), dp(13))
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#F5D76E"), Color.parseColor("#C9A227"))
+            ).apply {
+                cornerRadius = dp(14).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+            setOnClickListener {
+                dialog.dismiss()
+                try {
+                    val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                        setTitle("تحديث أكاديمية لمحة Lite ($tag)")
+                        setDescription("جاري تنزيل أحدث إصدار...")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "lamhah-academy-lite-$tag.apk")
+                    }
+                    (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                    Toast.makeText(this@MainActivity, "جاري تنزيل التحديث... افتحه من الإشعارات بعد الاكتمال", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                }
+            }
+        }
+        card.addView(updateBtn)
+
+        // Secondary subtle glass button
+        val laterBtn = TextView(this).apply {
+            text = "لاحقاً"
+            setTextColor(Color.parseColor("#94A3B8"))
+            textSize = 13.5f
+            setTypeface(null, Typeface.BOLD)
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#14284B"))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#2A4166"))
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+            setOnClickListener { dialog.dismiss() }
+        }
+        card.addView(laterBtn)
+
+        dialog.setContentView(card)
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.88).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     override fun onNewIntent(intent: Intent?) {
@@ -583,20 +961,41 @@ class MainActivity : Activity() {
         }
     }
 
-    // Feature #4: Auto-reconnect when internet returns
+    // Feature #4 & #21: Auto-reconnect + Smart Offline Reading Mode (LOAD_CACHE_ELSE_NETWORK)
     private fun registerNetworkMonitor() {
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            // Check initial connectivity so offline cold-start immediately reads from cache
+            val activeNet = cm.activeNetwork
+            val caps = cm.getNetworkCapabilities(activeNet)
+            val initiallyOnline = caps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            if (!initiallyOnline) {
+                webView.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                offlineReadingBanner.visibility = View.VISIBLE
+            }
+
             val req = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
                 .build()
             networkCallback = object : ConnectivityManager.NetworkCallback() {
                 override fun onAvailable(network: Network) {
                     runOnUiThread {
+                        webView.settings.cacheMode = WebSettings.LOAD_DEFAULT
+                        if (offlineReadingBanner.visibility == View.VISIBLE) {
+                            offlineReadingBanner.visibility = View.GONE
+                            Toast.makeText(this@MainActivity, "✅ عاد الاتصال بالإنترنت", Toast.LENGTH_SHORT).show()
+                        }
                         if (offlineOverlay.visibility == View.VISIBLE) {
                             offlineOverlay.visibility = View.GONE
                             webView.reload()
                         }
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    runOnUiThread {
+                        webView.settings.cacheMode = WebSettings.LOAD_CACHE_ELSE_NETWORK
+                        offlineReadingBanner.visibility = View.VISIBLE
                     }
                 }
             }
@@ -620,15 +1019,14 @@ class MainActivity : Activity() {
     }
 
     private fun pollUntilFlutterPainted(attempt: Int) {
-        if (splashDismissed || attempt > 30) {
-            dismissSplashSmoothly()
-            return
-        }
+        // Do NOT dismiss early! Wait for Flutter's native 'flutter-first-frame' event (LamhahLite.onAppReady)
+        // which fires the exact millisecond the Login/Home screen is painted. Only check if it already fired before hook attached.
+        if (splashDismissed || attempt > 80) return
         webView.evaluateJavascript(
-            "(function(){return !!(document.querySelector('flutter-view,flt-glass-pane') && document.querySelector('flutter-view,flt-glass-pane').getBoundingClientRect().height > 100);})();"
+            "(function(){try{var fv=document.querySelector('flutter-view,flt-glass-pane');if(!fv||fv.getBoundingClientRect().height<100)return false;var sr=fv.shadowRoot;var c=(sr&&sr.querySelector('canvas'))||document.querySelector('flutter-view canvas,flt-scene-host canvas');return !!(c&&c.width>100&&c.height>100);}catch(e){return false;}})();"
         ) { res ->
             if (res == "true") {
-                mainHandler.postDelayed({ dismissSplashSmoothly() }, 400L)
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 250L)
             } else {
                 mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
@@ -640,7 +1038,7 @@ class MainActivity : Activity() {
         splashDismissed = true
         splashOverlay.animate()
             .alpha(0f)
-            .setDuration(450L)
+            .setDuration(250L)
             .withEndAction {
                 ecgAnimator?.cancel()
                 splashOverlay.visibility = View.GONE
@@ -778,7 +1176,7 @@ class MainActivity : Activity() {
         })
 
         col.addView(TextView(this).apply {
-            text = "تعلّم اليوم… واصنع مستقبلك"
+            text = "كل معرفة تبدأ بـــ لمحة"
             setTextColor(Color.parseColor("#F6DE9D"))
             textSize = 14.5f
             gravity = Gravity.CENTER

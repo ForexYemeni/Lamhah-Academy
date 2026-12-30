@@ -1,127 +1,228 @@
 import 'package:flutter/material.dart';
-import 'anesthesia_pharmacology_mastery_page.dart';
-import 'cpr_mastery_page.dart';
-import 'antibiotics_mastery_page.dart';
-import 'nursing_mastery_page.dart';
+import 'anesthesia_pharmacology_mastery_page.dart' deferred as anesthesia_lib;
+import 'cpr_mastery_page.dart' deferred as cpr_lib;
+import 'antibiotics_mastery_page.dart' deferred as antibiotics_lib;
+import 'nursing_mastery_page.dart' deferred as nursing_lib;
 import 'nursing_courses_data.dart';
-import 'nursing_daily_practice_page.dart';
-import 'medication_admin_mastery_page.dart';
-import 'iv_therapy_mastery_page.dart';
-import 'patient_assessment_mastery_page.dart';
-import 'emergency_nursing_mastery_page.dart';
-import 'icu_ventilation_mastery_page.dart';
-import 'clinical_midwifery_mastery_page.dart';
-import 'infectious_diseases_mastery_page.dart';
-import 'drug_interactions_mastery_page.dart';
-import 'clinical_toxicology_mastery_page.dart';
-import 'community_pharmacy_mastery_page.dart';
-import 'ecg_mastery_page.dart';
-import 'ecg_mastery_v2/ecg_mastery_v2_page.dart';
-import 'clinical_cases_encyclopedia_page.dart' deferred as cce;
+import 'nursing_daily_practice_page.dart' deferred as nursing_daily_lib;
+import 'medication_admin_mastery_page.dart' deferred as med_admin_lib;
+import 'iv_therapy_mastery_page.dart' deferred as iv_therapy_lib;
+import 'patient_assessment_mastery_page.dart' deferred as patient_assess_lib;
+import 'emergency_nursing_mastery_page.dart' deferred as emergency_nurs_lib;
+import 'icu_ventilation_mastery_page.dart' deferred as icu_vent_lib;
+import 'clinical_midwifery_mastery_page.dart' deferred as midwifery_lib;
+import 'infectious_diseases_mastery_page.dart' deferred as infectious_lib;
+import 'drug_interactions_mastery_page.dart' deferred as drug_interactions_lib;
+import 'clinical_toxicology_mastery_page.dart' deferred as toxicology_lib;
+import 'community_pharmacy_mastery_page.dart' deferred as community_pharm_lib;
+import 'ecg_mastery_page.dart' deferred as ecg_v1_lib;
+import 'ecg_mastery_v2/ecg_mastery_v2_page.dart' deferred as ecg_v2_lib;
+import 'clinical_cases_encyclopedia_page.dart' deferred as cases_enc_lib;
+import 'yemeni_street_pharmacy_page.dart' deferred as yemeni_pharm_lib;
+import 'nursing_night_shift_page.dart' deferred as night_shift_lib;
+import 'rural_birth_rescue_page.dart' deferred as rural_birth_lib;
+import 'lab_diagnostic_mastery_page.dart' deferred as lab_diag_lib;
 import 'interactive_courses_admin_page.dart';
 
-/// Central instant router for all interactive courses (0ms navigation delay).
+/// Central lazy-loading router for all interactive courses.
+/// Keeps main.dart.js ultra-light by loading each course bundle only when opened.
 Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   final builtIn = (ic['built_in_key'] ?? '').toString();
+  if (builtIn == 'lab_diagnostic_mastery') {
+    return _DeferredCourseLoader(
+      loader: lab_diag_lib.loadLibrary,
+      builder: () => lab_diag_lib.LabDiagnosticMasteryPage(course: ic),
+    );
+  }
+  if (builtIn == 'rural_birth_rescue_simulator') {
+    return _DeferredCourseLoader(
+      loader: rural_birth_lib.loadLibrary,
+      builder: () => rural_birth_lib.RuralBirthRescuePage(course: ic),
+    );
+  }
+  if (builtIn == 'nursing_night_shift_simulator') {
+    return _DeferredCourseLoader(
+      loader: night_shift_lib.loadLibrary,
+      builder: () => night_shift_lib.NursingNightShiftPage(course: ic),
+    );
+  }
+  if (builtIn == 'yemeni_street_pharmacy_simulator') {
+    return _DeferredCourseLoader(
+      loader: yemeni_pharm_lib.loadLibrary,
+      builder: () => yemeni_pharm_lib.YemeniStreetPharmacyPage(course: ic),
+    );
+  }
   if (builtIn == 'clinical_cases_encyclopedia') {
-    return _DeferredClinicalCasesPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: cases_enc_lib.loadLibrary,
+      builder: () => cases_enc_lib.ClinicalCasesEncyclopediaPage(course: ic),
+    );
   }
-  if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
-  if (builtIn == 'ecg_mastery_v2') return const EcgMasteryV2PreviewPage();
+  if (builtIn == 'ecg_mastery') {
+    return _DeferredCourseLoader(
+      loader: ecg_v1_lib.loadLibrary,
+      builder: () => ecg_v1_lib.EcgMasteryInteractivePage(),
+    );
+  }
+  if (builtIn == 'ecg_mastery_v2' || builtIn == 'ecg_mastery_v2_preview') {
+    return _DeferredCourseLoader(
+      loader: ecg_v2_lib.loadLibrary,
+      builder: () => ecg_v2_lib.EcgMasteryV2PreviewPage(),
+    );
+  }
   if (builtIn == 'anesthesia_pharmacology_mastery') {
-    return AnesthesiaPharmacologyMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: anesthesia_lib.loadLibrary,
+      builder: () => anesthesia_lib.AnesthesiaPharmacologyMasteryPage(course: ic),
+    );
   }
-  if (builtIn == 'cpr_mastery') return CprMasteryInteractivePage(course: ic);
+  if (builtIn == 'cpr_mastery') {
+    return _DeferredCourseLoader(
+      loader: cpr_lib.loadLibrary,
+      builder: () => cpr_lib.CprMasteryInteractivePage(course: ic),
+    );
+  }
   if (builtIn == 'antibiotics_mastery') {
-    return AntibioticsMasteryInteractivePage(course: ic);
+    return _DeferredCourseLoader(
+      loader: antibiotics_lib.loadLibrary,
+      builder: () => antibiotics_lib.AntibioticsMasteryInteractivePage(course: ic),
+    );
   }
   if (builtIn == 'nursing_daily_practice') {
-    return NursingDailyPracticeMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: nursing_daily_lib.loadLibrary,
+      builder: () => nursing_daily_lib.NursingDailyPracticeMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'medication_administration') {
-    return MedicationAdminMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: med_admin_lib.loadLibrary,
+      builder: () => med_admin_lib.MedicationAdminMasteryPage(course: ic),
+    );
   }
-  if (builtIn == 'iv_therapy_mastery') return IvTherapyMasteryPage(course: ic);
+  if (builtIn == 'iv_therapy_mastery') {
+    return _DeferredCourseLoader(
+      loader: iv_therapy_lib.loadLibrary,
+      builder: () => iv_therapy_lib.IvTherapyMasteryPage(course: ic),
+    );
+  }
   if (builtIn == 'patient_assessment') {
-    return PatientAssessmentMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: patient_assess_lib.loadLibrary,
+      builder: () => patient_assess_lib.PatientAssessmentMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'nursing_emergency_response') {
-    return EmergencyNursingMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: emergency_nurs_lib.loadLibrary,
+      builder: () => emergency_nurs_lib.EmergencyNursingMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'icu_nursing_monitoring_ventilation') {
-    return IcuVentilationMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: icu_vent_lib.loadLibrary,
+      builder: () => icu_vent_lib.IcuVentilationMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'clinical_midwifery_mastery') {
-    return ClinicalMidwiferyMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: midwifery_lib.loadLibrary,
+      builder: () => midwifery_lib.ClinicalMidwiferyMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'clinical_infectious_diseases_mastery') {
-    return InfectiousDiseasesMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: infectious_lib.loadLibrary,
+      builder: () => infectious_lib.InfectiousDiseasesMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'clinical_drug_interactions_mastery') {
-    return DrugInteractionsMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: drug_interactions_lib.loadLibrary,
+      builder: () => drug_interactions_lib.DrugInteractionsMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'clinical_toxicology_mastery') {
-    return ClinicalToxicologyMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: toxicology_lib.loadLibrary,
+      builder: () => toxicology_lib.ClinicalToxicologyMasteryPage(course: ic),
+    );
   }
   if (builtIn == 'community_pharmacy_mastery') {
-    return CommunityPharmacyMasteryPage(course: ic);
+    return _DeferredCourseLoader(
+      loader: community_pharm_lib.loadLibrary,
+      builder: () => community_pharm_lib.CommunityPharmacyMasteryPage(course: ic),
+    );
   }
   if (isNursingBuiltInCourse(builtIn)) {
-    return NursingMasteryInteractivePage(course: ic);
+    return _DeferredCourseLoader(
+      loader: nursing_lib.loadLibrary,
+      builder: () => nursing_lib.NursingMasteryInteractivePage(course: ic),
+    );
   }
   return DynamicInteractiveCoursePage(course: ic);
 }
 
-/// Loads the Clinical Cases Encyclopedia (and its ~2.9 MB of case data) only
-/// when a student actually opens it. After the first open the library is
-/// cached by the browser, so later opens are instant.
-class _DeferredClinicalCasesPage extends StatefulWidget {
-  final Map<String, dynamic> course;
-  const _DeferredClinicalCasesPage({required this.course});
+class _DeferredCourseLoader extends StatefulWidget {
+  final Future<void> Function() loader;
+  final Widget Function() builder;
+  const _DeferredCourseLoader({required this.loader, required this.builder});
 
   @override
-  State<_DeferredClinicalCasesPage> createState() =>
-      _DeferredClinicalCasesPageState();
+  State<_DeferredCourseLoader> createState() => _DeferredCourseLoaderState();
 }
 
-class _DeferredClinicalCasesPageState
-    extends State<_DeferredClinicalCasesPage> {
-  late Future<void> _ready;
+class _DeferredCourseLoaderState extends State<_DeferredCourseLoader> {
+  late Future<void> _future;
 
   @override
   void initState() {
     super.initState();
-    _ready = cce.loadLibrary();
+    _future = widget.loader();
   }
-
-  void _retry() => setState(() => _ready = cce.loadLibrary());
 
   @override
   Widget build(BuildContext context) {
     return FutureBuilder<void>(
-      future: _ready,
+      future: _future,
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.done && !snap.hasError) {
-          return cce.ClinicalCasesEncyclopediaPage(course: widget.course);
+          return widget.builder();
         }
-        return Scaffold(
-          appBar: AppBar(
-            title: Text((widget.course['title'] ?? '').toString()),
-          ),
-          body: Center(
-            child: snap.hasError
-                ? Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Text('تعذر فتح المحتوى، تحقق من الاتصال ثم أعد المحاولة'),
-                      const SizedBox(height: 12),
-                      FilledButton(
-                        onPressed: _retry,
-                        child: const Text('إعادة المحاولة'),
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(
+            backgroundColor: const Color(0xFF0A1628),
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: Color(0xFFD4AF37)),
+                  const SizedBox(height: 16),
+                  Text(
+                    snap.hasError
+                        ? 'تعذر تحميل الدورة — يرجى المحاولة مجدداً'
+                        : 'جاري تجهيز الدورة التفاعلية...',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  if (snap.hasError) ...[
+                    const SizedBox(height: 12),
+                    ElevatedButton(
+                      onPressed: () => setState(() => _future = widget.loader()),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFFD4AF37),
+                        foregroundColor: const Color(0xFF0A1628),
                       ),
-                    ],
-                  )
-                : const SizedBox.shrink(),
+                      child: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ],
+              ),
+            ),
           ),
         );
       },

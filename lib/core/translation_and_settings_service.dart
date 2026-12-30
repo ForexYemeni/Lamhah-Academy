@@ -25,6 +25,8 @@ class AcademyTranslationService {
 
   final Map<String, String> _memoryCache = {};
   bool _initialized = false;
+  DateTime? _lastSettingsFetch;
+  static const Duration _settingsTtl = Duration(minutes: 5);
 
   static const Map<String, String> defaultCertificateConfig = {
     'country_ar': 'الجمهورية اليمنية',
@@ -94,13 +96,19 @@ class AcademyTranslationService {
     await refreshSettings();
   }
 
-  Future<void> refreshSettings() async {
+  Future<void> refreshSettings({bool force = false}) async {
+    if (!force &&
+        _lastSettingsFetch != null &&
+        DateTime.now().difference(_lastSettingsFetch!) < _settingsTtl) {
+      return;
+    }
     try {
       final row = await supabase
           .from('academy_settings')
           .select('multilingual_enabled, certificate_config')
           .eq('id', 'global')
           .maybeSingle();
+      _lastSettingsFetch = DateTime.now();
       if (row != null) {
         final enabled = row['multilingual_enabled'] == true;
         multilingualEnabled.value = enabled;
@@ -146,6 +154,7 @@ class AcademyTranslationService {
       'updated_at': DateTime.now().toIso8601String(),
     }).eq('id', 'global');
     certificateConfig.value = Map<String, String>.from(config);
+    _lastSettingsFetch = DateTime.now();
   }
 
   /// 100% Automatic Arabic -> English translation for any course / diploma title.

@@ -821,7 +821,38 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       endDrawer: _buildDrawer(),
       body: Column(
         children: [
-          if (disabled)
+          if (supabase.auth.currentUser == null)
+            Container(
+              margin: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFD4AF37), width: 1.4),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, color: Color(0xFFFDE68A), size: 28),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'مساعد لمحة الطبي الذكي متاح مجاناً للأعضاء! يرجى الضغط على "دخول / حساب جديد" في الأعلى لإنشاء حسابك المجاني في ثوانٍ وبدء المحادثة فوراً.',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (disabled)
             Container(
               color: Colors.orange.shade50,
               padding: const EdgeInsets.all(12),

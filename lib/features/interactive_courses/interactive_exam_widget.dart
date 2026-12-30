@@ -13,6 +13,8 @@ class InteractiveExamWidget extends StatefulWidget {
   final List<Map<String, dynamic>> exam;
   final String certificateNote;
   final void Function(int scorePct)? onExamPassed;
+  final void Function(int scorePct, String? certCode, String studentName)?
+      onExamPassedWithCertificate;
 
   const InteractiveExamWidget({
     super.key,
@@ -20,6 +22,7 @@ class InteractiveExamWidget extends StatefulWidget {
     required this.exam,
     this.certificateNote = 'أكاديمية لمحة الطبية — LAMHAH ACADEMY',
     this.onExamPassed,
+    this.onExamPassedWithCertificate,
   });
 
   @override
@@ -45,7 +48,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   bool _handlingViolation = false;
   String? _activeAttemptId;
   String? _failureReason;
-  bool _loadingInit = true;
+  bool _loadingInit = false;
   bool _submitted = false;
   bool _examLocked = false;
   bool _passedPersisted = false;
@@ -398,6 +401,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
     if (passed) {
       widget.onExamPassed?.call(pct);
+      widget.onExamPassedWithCertificate?.call(pct, code, _studentName);
     }
 
     if (!mounted) return;

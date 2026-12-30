@@ -13,6 +13,7 @@ import '../../core/telegram_media_service.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import '../interactive_courses/ecg_mastery_page.dart';
 import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../instructor_application/instructor_application_page.dart';
@@ -2434,11 +2435,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   final lid = lesson['id'].toString();
                                   final done = completedLessonIds.contains(lid);
                                   final preview = lesson['is_preview'] == true;
+                                  final isFreeCourse = widget.course['is_free'] == true;
                                   final isLocked = lockedLessonIds.contains(lid);
                                   final canOpen = (isEnrolled ||
                                       preview ||
+                                      isFreeCourse ||
                                       isOwner ||
-                                      isAdmin) && !isLocked;
+                                      isAdmin) && (!isLocked || preview || isFreeCourse);
                                   final cType =
                                       lesson['content_type']?.toString();
                                   final durText = formatDurationAr(
@@ -4096,6 +4099,15 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               ),
 
           const SizedBox(height: 14),
+
+          LessonAskQuestionCard(
+            courseType: 'regular',
+            courseId: (widget.lessons[currentIndex]['course_id'] ?? '').toString(),
+            courseTitle: (widget.lessons[currentIndex]['course_title'] ?? 'دورة تدريبية').toString(),
+            lessonId: (widget.lessons[currentIndex]['id'] ?? 'lesson_$currentIndex').toString(),
+            lessonTitle: (widget.lessons[currentIndex]['title'] ?? 'الدرس ${currentIndex + 1}').toString(),
+            instructorId: null,
+          ),
 
           // Premium Previous / Next Lesson Navigation Bar
           Builder(

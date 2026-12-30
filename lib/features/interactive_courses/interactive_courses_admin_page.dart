@@ -5,12 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/luxury_shimmer_and_prefetch.dart';
+import '../../core/perf_cache.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
 import 'interactive_exam_widget.dart';
 import 'deferred_course_router.dart';
 import 'clinical_simulators_widget.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
 import 'built_in_course_content_registry.dart';
+import 'rich_medical_lesson_renderer.dart';
 
 /// Student-facing section rendered at the top of CoursesPage.
 /// Loads all published interactive courses from Supabase `public.interactive_courses`.
@@ -241,7 +245,7 @@ class _InteractiveCoursesSectionWidgetState
                     final coursePaid = c['is_paid'] == true || _access.interactiveCoursesPaid;
                     final approved = status == 'approved';
                     final pending = status == 'pending';
-                    final locked = coursePaid && !_access.isAdmin && !_access.hasActiveDrugSub && !approved;
+                    final locked = coursePaid && !_access.isAdmin && !approved;
                     return ElevatedButton.icon(
                       onPressed: () async {
                         if (locked) {
@@ -1423,24 +1427,15 @@ class _InteractiveCourseContentEditorPageState
 
     final builtInKey = (widget.course['built_in_key'] ?? '').toString().trim();
     if (BuiltInCourseContentRegistry.hasDefaults(builtInKey)) {
-      _hydrateBuiltInDefaults(builtInKey);
-    }
-    if (_modules.isEmpty && _cases.isNotEmpty) {
-      _tabs.index = 1;
-    }
-  }
-
-  /// Fills empty sections with built-in defaults once the on-demand data
-  /// library is ready. Admin-only; does not block the editor from opening.
-  Future<void> _hydrateBuiltInDefaults(String builtInKey) async {
-    final defaults = await BuiltInCourseContentRegistry.loadDefaults(builtInKey);
-    if (!mounted) return;
-    setState(() {
+      final defaults = BuiltInCourseContentRegistry.loadDefaults(builtInKey);
       if (_modules.isEmpty) _modules = defaults['modules']!;
       if (_cases.isEmpty) _cases = defaults['cases']!;
       if (_flashcards.isEmpty) _flashcards = defaults['flashcards']!;
       if (_exam.isEmpty) _exam = defaults['exam']!;
-    });
+    }
+    if (_modules.isEmpty && _cases.isNotEmpty) {
+      _tabs.index = 1;
+    }
   }
 
   Future<void> _restoreBuiltInDefaults() async {
@@ -1481,8 +1476,7 @@ class _InteractiveCourseContentEditorPageState
       ),
     );
     if (ok != true) return;
-    final defaults = await BuiltInCourseContentRegistry.loadDefaults(builtInKey);
-    if (!mounted) return;
+    final defaults = BuiltInCourseContentRegistry.loadDefaults(builtInKey);
     setState(() {
       _modules = defaults['modules']!;
       _cases = defaults['cases']!;
@@ -2027,7 +2021,16 @@ class _DynamicInteractiveCoursePageState
   Future<void> _fetchFullCourseDetails() async {
     final cid = (_courseData['id'] ?? '').toString();
     if (cid.isEmpty) return;
-    setState(() => _loadingDetails = true);
+    final uid = supabase.auth.currentUser?.id;
+    final cacheKey = 'ic_course_detail_v1_$cid';
+    final cached = LamhahPerfCache.instance.get<Map>(cacheKey, uid: uid);
+    if (cached != null && cached.isNotEmpty) {
+      _courseData = {..._courseData, ...Map<String, dynamic>.from(cached)};
+      _loadingDetails = false;
+      if (mounted) setState(() {});
+    } else {
+      setState(() => _loadingDetails = true);
+    }
     try {
       final row = await supabase
           .from('interactive_courses')
@@ -2035,8 +2038,10 @@ class _DynamicInteractiveCoursePageState
           .eq('id', cid)
           .maybeSingle();
       if (row != null && mounted) {
+        final fresh = Map<String, dynamic>.from(row);
+        LamhahPerfCache.instance.set(cacheKey, fresh, uid: uid);
         setState(() {
-          _courseData = {..._courseData, ...Map<String, dynamic>.from(row)};
+          _courseData = {..._courseData, ...fresh};
           _loadingDetails = false;
         });
         return;
@@ -2066,7 +2071,7 @@ class _DynamicInteractiveCoursePageState
           backgroundColor: LamhahColors.navy,
           foregroundColor: Colors.white,
         ),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const LuxuryPageSkeleton(cardCount: 4),
       );
     }
 
@@ -2124,13 +2129,34 @@ class _DynamicInteractiveCoursePageState
                             : null,
                         children: [
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                            child: Align(
-                              alignment: Alignment.centerRight,
-                              child: Text(
-                                body,
-                                style: const TextStyle(height: 1.75, fontSize: 13.8, color: Color(0xFF1E293B)),
-                              ),
+                            padding: const EdgeInsets.fromLTRB(14, 6, 14, 16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                RichMedicalLessonRenderer(
+                                  rawContent: body,
+                                  comparisonTable: (m['comparison_table'] is List)
+                                      ? List<Map<String, dynamic>>.from(
+                                          (m['comparison_table'] as List)
+                                              .whereType<Map>()
+                                              .map((e) => Map<String, dynamic>.from(e)),
+                                        )
+                                      : null,
+                                  accentColor: LamhahColors.navy,
+                                ),
+                                LessonAskQuestionCard(
+                                  courseType: 'interactive',
+                                  courseId: (widget.course['id'] ?? '').toString(),
+                                  courseTitle: (widget.course['title'] ?? 'دورة تفاعلية').toString(),
+                                  lessonId: 'module_${i + 1}',
+                                  lessonTitle: (m['title'] ?? '').toString().trim().isEmpty
+                                      ? 'الوحدة ${i + 1}'
+                                      : (m['title'] ?? '').toString(),
+                                  instructorId: (widget.course['instructor_id'] ?? '').toString().trim().isEmpty
+                                      ? null
+                                      : (widget.course['instructor_id'] ?? '').toString(),
+                                ),
+                              ],
                             ),
                           ),
                         ],
@@ -2211,7 +2237,78 @@ class _DynamicInteractiveCoursePageState
     final List<Map<String, String>> simScenarios;
     String simTitle;
 
-    if (slug == 'clinical-lab-mastery') {
+    if (slug == 'immunization-yemen-who-mastery') {
+      simTitle = '💉 محاكي قرارات التحصين وجدول التطعيم اليمني (EPI Live Lab)';
+      mindMapNodes = [
+        {
+          'title': '📅 جدول التحصين اليمني السريع (MoPHP / WHO)',
+          'color': 0xFF0F766E,
+          'items': [
+            'الولادة (0–24س): BCG (0.05ml ID أيسر) + OPV-0 + HepB-0 (IM فخذ أيمن)',
+            '6 و 10 أسابيع: الخماسي + PCV-13 + OPV + الروتا الفموي',
+            '14 أسبوعاً: الخماسي 3 + PCV-3 + IPV-1 (فصل ≥2.5سم) + OPV-3',
+            '9 و 18 شهراً: MR (0.5ml SC ذراع أيمن) + OPV + فيتامين أ (100k ثم 200k IU)',
+          ]
+        },
+        {
+          'title': '❄️ سلسلة التبريد، راصد VVM، واختبار الرج',
+          'color': 0xFF0369A1,
+          'items': [
+            'الحرارة المثالية: +2°C إلى +8°C + تكييف أكياس الثلج حتى 0°C قبل الحمل',
+            'VVM المرحلة 1 و 2: صالح ✅ | المرحلة 3 و 4: يُتلف فوراً ❌',
+            'اللقاحات المحلولة (BCG / MR): تُتلف بعد 6 ساعات أو نهاية الجلسة أيهما أسبق',
+            'اللقاح الخماسي / Td / HepB: حساسة للتجميد ← تُفحص باختبار الرج (Shake Test)',
+          ]
+        },
+        {
+          'title': '🎯 زوايا الحقن الآمن وتعويض الجرعات (Catch-Up)',
+          'color': 0xFF6D28D9,
+          'items': [
+            'ID (BCG): 10–15° | SC (MR): 45° | IM (الخماسي/PCV/IPV): 90° في الفخذ الأمامي الوحشي',
+            'ممنوع الحقن في الإلية (Buttock) للرضع (خطر العصب الوركي)',
+            'قاعدة Catch-Up: لا تُعد السلسلة أبداً (Never Restart)؛ الفاصل الأدنى 28 يوماً',
+            'الزكام الخفيف وحرارة <38.5°C والمضادات الحيوية وسوء التغذية: موانع كاذبة (طعّم اليوم!)',
+          ]
+        },
+        {
+          'title': '🚨 طوارئ صدمة الحساسية المفرطة (AEFI & Anaphylaxis)',
+          'color': 0xFFB91C1C,
+          'items': [
+            'المراقبة الإلزامية: 15–30 دقيقة بعد كل تطعيم داخل المركز الصحي',
+            'الدواء الأول المنقذ للحياة: Epinephrine 1:1000 IM فوراً بجرعة 0.01 ml/kg',
+            'الطفل 10 كجم ← 0.1 ml IM | 15 كجم ← 0.15 ml IM | الحد الأقصى للطفل 0.3 ml',
+            'تكرار كل 5–15 دقيقة + أكسجين + Normal Saline 20 ml/kg + نقل للمستشفى',
+          ]
+        },
+      ];
+      simScenarios = [
+        {
+          'label': 'راصد VVM المرحلة 3',
+          'input': 'انقطاع كهرباء 14 ساعة • قارورة OPV • المربع الداخلي يطابق لون الدائرة الخارجية',
+          'result': '❌ القرار: إتلاف القارورة فوراً (VVM Stage 3 — Discard Point).\nاللقاح فقد فعاليته الحرارية ولا يجوز إعطاؤه لأي طفل.'
+        },
+        {
+          'label': 'تعويض جرعات فائتة (6 أشهر)',
+          'input': 'طفل عمره 6 أشهر • أخذ جرعة الولادة و 6 أسابيع فقط • انقطع 4 أشهر',
+          'result': '✅ القرار: لا تُعد السلسلة أبداً (Never Restart)!\nأعطه اليوم: Penta-2 + PCV-2 + OPV-2 + Rota-2، والموعد القادم بعد 4 أسابيع (28 يوماً).'
+        },
+        {
+          'label': 'صدمة حساسية (طفل 10 كجم)',
+          'input': 'بعد 8 دقائق من لقاح MR • طفح شرى + تورم شفتين + صرير حنجري Stridor',
+          'result': '🚨 القرار الفوري: Epinephrine 1:1000 IM في الفخذ الأمامي الوحشي بجرعة 0.1 ml (0.01 ml/kg) فوراً!\n+ استلقاء ورفع الساقين + أكسجين + تكرار كل 5–15 دقيقة عند اللزوم.'
+        },
+        {
+          'label': 'اشتباه تجميد الخماسي (-2°C)',
+          'input': 'ثلاجة المركز سجّلت -2°C • قوارير الخماسي ملاصقة للفريزر',
+          'result': '🧪 القرار: إجراء اختبار الرج (WHO Shake Test) مع قارورة ضابطة مجمدة عمداً.\nإذا ترسبت القارورة المشتبه بها بسرعة الضابطة ← تالفة بالتجميد وتُتلف فوراً ❌.'
+        },
+        {
+          'label': 'حامل بالأسبوع 24 (غير مطعمة)',
+          'input': 'أول حمل • الأسبوع 24 • لم تأخذ Td من قبل',
+          'result': '✅ القرار: Td1 اليوم (الأسبوع 24) + Td2 بعد 4 أسابيع (الأسبوع 28 — قبل الولادة بأسبوعين) لحماية 3 سنوات، ثم Td3 بعد 6 أشهر، Td4 بعد سنة، Td5 بعد سنة (حماية مدى الحياة).'
+        },
+      ];
+    } else if (slug == 'clinical-lab-mastery') {
       simTitle = '🧪 محاكي تحليل ABG والشوارد الحي';
       mindMapNodes = [
         {'title': '🩸 CBC & الأنيميا', 'color': 0xFFB91C1C, 'items': ['MCV < 80: IDA (↓Ferritin, ↑RDW) vs Thalassemia (Mentzer < 13)', 'MCV 80–100: Retics > 2% (انحلال/نزف) vs < 2% (نخاع/كلى)', 'MCV > 100: B12 (↑MMA) vs Folate (MMA طبيعي)']},
@@ -2490,6 +2587,17 @@ class _InteractiveCourseCheckoutPageState
   }
 
   Future<void> _loadMethods() async {
+    final uid = supabase.auth.currentUser?.id;
+    final cachedMethods =
+        LamhahPerfCache.instance.get<List>('ic_payment_methods_v1', uid: uid);
+    if (cachedMethods != null && cachedMethods.isNotEmpty) {
+      _methods = cachedMethods
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
+      _selectedMethod = _methods.first;
+      _loading = false;
+      if (mounted) setState(() {});
+    }
     try {
       final rows = await supabase
           .from('payment_methods')
@@ -2497,9 +2605,9 @@ class _InteractiveCourseCheckoutPageState
           .eq('is_active', true)
           .order('created_at', ascending: true);
       _methods = List<Map<String, dynamic>>.from(rows as List);
+      LamhahPerfCache.instance.set('ic_payment_methods_v1', _methods, uid: uid);
       if (_methods.isNotEmpty) _selectedMethod = _methods.first;
 
-      final uid = supabase.auth.currentUser?.id;
       final cid = widget.course['id']?.toString();
       if (uid != null && cid != null && cid.isNotEmpty) {
         final enr = await supabase

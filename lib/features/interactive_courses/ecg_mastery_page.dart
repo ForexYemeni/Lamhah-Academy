@@ -25,7 +25,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
     with TickerProviderStateMixin {
   late TabController _tabs;
   late AnimationController _monitorAnim;
-  bool _loadingAccess = true;
+  bool _loadingAccess = false;
   FeatureAccessState _access = const FeatureAccessState();
   bool _courseIsPaid = false;
   double _coursePriceUsd = 0;

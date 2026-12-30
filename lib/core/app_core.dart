@@ -193,7 +193,7 @@ class PlatformConfig extends ChangeNotifier {
 
   // ===== General Academy Settings =====
   String academyName = 'أكاديمية لمحة';
-  String academyTagline = 'تعلّم اليوم… واصنع مستقبلك';
+  String academyTagline = 'كل معرفة تبدأ بـــ لمحة';
   String contactEmail = '';
   String contactPhone = '';
   String supportWhatsapp = '';

@@ -147,7 +147,7 @@ Future<Uint8List> buildLamhahCardPdf({
                         ),
                       ),
                       pw.Text(
-                        'تعلّم اليوم… واصنع مستقبلك',
+                        'كل معرفة تبدأ بـــ لمحة',
                         style: pw.TextStyle(
                           font: font,
                           fontSize: 8.5,

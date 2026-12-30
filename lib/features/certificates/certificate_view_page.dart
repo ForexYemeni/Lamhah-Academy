@@ -9,10 +9,9 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
-import '../../core/academy_brand.dart';
+import '../../core/perf_cache.dart';
 import '../../core/translation_and_settings_service.dart';
 import 'certificate_pdf.dart' as gen;
-import 'certificate_template_widgets.dart';
 import 'verify_certificate_page.dart';
 import '../../core/web_download.dart';
 
@@ -55,7 +54,24 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   }
 
   Future<void> _load() async {
-    setState(() => loading = true);
+    final uid = supabase.auth.currentUser?.id;
+    final cacheKey = 'cert_view_v1_${widget.code}';
+    final cached = LamhahPerfCache.instance.get<Map>(cacheKey, uid: uid);
+    if (cached != null && cached.isNotEmpty) {
+      final cachedData = cached['data'];
+      if (cachedData is Map) {
+        data = Map<String, dynamic>.from(cachedData);
+        _directorName = (cached['director_name'] ?? _directorName).toString();
+        _directorSigUrl = cached['director_sig']?.toString();
+        _instructorName = (cached['instructor_name'] ?? _instructorName).toString();
+        _instructorSigUrl = cached['instructor_sig']?.toString();
+        _translatedCourseEn = cached['course_en']?.toString();
+        loading = false;
+        if (mounted) setState(() {});
+      }
+    } else {
+      setState(() => loading = true);
+    }
     Map<String, dynamic>? loaded;
     try {
       final res = await supabase.rpc(
@@ -129,11 +145,48 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         if (dipRow != null) {
           loaded = {
             'valid': true,
+            'certificate_type': 'diploma',
             'student_name': (dipRow['student_name'] ?? 'متدرب أكاديمية لمحة').toString(),
             'course_title': (dipRow['diploma_title'] ?? 'دبلوم أكاديمية لمحة').toString(),
             'certificate_number': widget.code.trim(),
             'verification_code': widget.code.trim(),
             'issued_at': dipRow['issued_at']?.toString() ?? '',
+            'signer_name': 'إدارة أكاديمية لمحة الطبية',
+            'signer_title': 'المدير الأكاديمي — LAMHAH ACADEMY',
+          };
+        }
+      } catch (_) {}
+    }
+
+    // Fallback 3: University Semester Certificates (`academic_semester_exam_attempts`)
+    if (loaded == null || loaded['valid'] != true) {
+      try {
+        final semRow = await supabase
+            .from('academic_semester_exam_attempts')
+            .select(
+              'certificate_code, student_name, certificate_title, score_pct, level_number, semester_number, created_at',
+            )
+            .eq('certificate_code', widget.code.trim())
+            .eq('passed', true)
+            .maybeSingle();
+        if (semRow != null) {
+          final lvl = semRow['level_number'] ?? 1;
+          final sem = semRow['semester_number'] ?? 1;
+          final semLabel = sem == 1 ? 'الترم الأول' : 'الترم الثاني';
+          final rawTitle = (semRow['certificate_title'] ?? '').toString().trim();
+          final title = rawTitle.isNotEmpty
+              ? rawTitle
+              : 'إتمام $semLabel — المستوى $lvl (المناهج الجامعية)';
+          final pct = semRow['score_pct'];
+          loaded = {
+            'valid': true,
+            'certificate_type': 'curriculum',
+            'student_name': (semRow['student_name'] ?? 'طالب أكاديمية لمحة').toString(),
+            'course_title': title,
+            if (pct != null) 'score_pct': pct,
+            'certificate_number': widget.code.trim(),
+            'verification_code': widget.code.trim(),
+            'issued_at': semRow['created_at']?.toString() ?? '',
             'signer_name': 'إدارة أكاديمية لمحة الطبية',
             'signer_title': 'المدير الأكاديمي — LAMHAH ACADEMY',
           };
@@ -180,6 +233,20 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         isAdmin = _ownRole == 'admin' || _ownRole == 'super_admin';
       }
     } catch (_) {}
+    if (loaded != null) {
+      LamhahPerfCache.instance.set(
+        cacheKey,
+        {
+          'data': loaded,
+          'director_name': _directorName,
+          'director_sig': _directorSigUrl,
+          'instructor_name': _instructorName,
+          'instructor_sig': _instructorSigUrl,
+          'course_en': _translatedCourseEn,
+        },
+        uid: uid,
+      );
+    }
     if (mounted) setState(() => loading = false);
   }
 
@@ -200,7 +267,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       }
     } catch (_) {}
     if (id == null || id.isEmpty) {
-      if (mounted) showMessage(context, academyUi('تعذر تحديد الشهادة'), isError: true);
+      if (mounted) showMessage(context, 'تعذر تحديد الشهادة', isError: true);
       return;
     }
     String? reason;
@@ -209,25 +276,25 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: Text(academyUi('سبب إبطال الشهادة')),
+          title: const Text('سبب إبطال الشهادة'),
           content: TextField(
             controller: ctrl,
             maxLines: 2,
-            decoration: InputDecoration(hintText: academyUi('مثال: تحقق مكتشف الغش')),
+            decoration: const InputDecoration(hintText: 'مثال: تحقق مكتشف الغش'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(academyUi('إلغاء'))),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
             FilledButton(
                 style: FilledButton.styleFrom(backgroundColor: Colors.red),
                 onPressed: () => Navigator.pop(c, true),
-                child: Text(academyUi('إبطال الشهادة'))),
+                child: const Text('إبطال الشهادة')),
           ],
         ),
       );
       if (ok != true) return;
       reason = ctrl.text.trim();
       if (reason.isEmpty) {
-        if (mounted) showMessage(context, academyUi('أدخل سبب الإبطال'), isError: true);
+        if (mounted) showMessage(context, 'أدخل سبب الإبطال', isError: true);
         return;
       }
     }
@@ -236,10 +303,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       if (action == 'revoke') {
         await supabase.rpc('admin_revoke_certificate',
             params: {'p_certificate_id': id, 'p_reason': reason});
-        if (mounted) showMessage(context, academyUi('تم إبطال الشهادة وتسجيل السبب ✓'));
+        if (mounted) showMessage(context, 'تم إبطال الشهادة وتسجيل السبب ✓');
       } else {
         await supabase.rpc('admin_restore_certificate', params: {'p_certificate_id': id});
-        if (mounted) showMessage(context, academyUi('تمت استعادة الشهادة ✓'));
+        if (mounted) showMessage(context, 'تمت استعادة الشهادة ✓');
       }
       await _load();
     } on PostgrestException catch (e) {
@@ -255,7 +322,7 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       if (mounted) showMessage(context, successMsg, isError: false);
     } catch (_) {
       if (mounted) {
-        showMessage(context, academyUi('تعذر النسخ — انسخ يدوياً: $text'), isError: true);
+        showMessage(context, 'تعذر النسخ — انسخ يدوياً: $text', isError: true);
       }
     }
   }
@@ -266,31 +333,22 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
     final code = d['verification_code']?.toString() ?? widget.code;
     final link = gen.publicVerifyUrl(code);
     final student = d['student_name']?.toString() ?? '';
-    final course = (AcademyTranslationService.instance.isEnglish &&
-            (_translatedCourseEn ?? '').isNotEmpty)
-        ? _translatedCourseEn!
-        : d['course_title']?.toString() ?? '';
-    final text = academyUi(
-      'شهادة إتمام دورة "$course" من أكاديمية لمحة'
-      '${student.isNotEmpty ? ' باسم $student' : ''}\n'
-      'رقم الشهادة: ${d['certificate_number'] ?? ''}\n'
-      'تحقق من صحة الشهادة: $link',
-      'Lamhah Academy course completion certificate for "$course"'
-      '${student.isNotEmpty ? ' — $student' : ''}\n'
-      'Certificate number: ${d['certificate_number'] ?? ''}\n'
-      'Verify the certificate: $link',
-    );
+    final course = d['course_title']?.toString() ?? '';
+    final text = 'شهادة إتمام دورة "$course" من أكاديمية لمحة'
+        '${student.isNotEmpty ? ' باسم $student' : ''}\n'
+        'رقم الشهادة: ${d['certificate_number'] ?? ''}\n'
+        'تحقق من صحة الشهادة: $link';
     try {
       final shared = await webShareText(
-        title: academyUi('شهادة أكاديمية لمحة'),
+        title: 'شهادة أكاديمية لمحة',
         text: text,
         url: link,
       );
       if (!shared && mounted) {
-        await _copyToClipboard(text, academyUi('المشاركة غير مدعومة هنا — تم نسخ بيانات الشهادة بدلاً منها'));
+        await _copyToClipboard(text, 'المشاركة غير مدعومة هنا — تم نسخ بيانات الشهادة بدلاً منها');
       }
     } catch (_) {
-      if (mounted) showMessage(context, academyUi('تعذر المشاركة'), isError: true);
+      if (mounted) showMessage(context, 'تعذر المشاركة', isError: true);
     }
   }
 
@@ -351,10 +409,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
       final ok = await webDownloadBytes(
           bytes, 'lamhah-certificate-${d['certificate_number'] ?? widget.code}.pdf');
       if (!ok && mounted) {
-        showMessage(context, academyUi('التنزيل متاح على الموقع (المتصفح) حالياً'), isError: true);
+        showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
       }
     } catch (e) {
-      if (mounted) showMessage(context, academyUi('تعذر توليد الـ PDF: $e'), isError: true);
+      if (mounted) showMessage(context, 'تعذر توليد الـ PDF: $e', isError: true);
     }
   }
 
@@ -375,10 +433,10 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         'lamhah-certificate-${d['certificate_number'] ?? widget.code}.png',
       );
       if (!ok && mounted) {
-        showMessage(context, academyUi('التنزيل متاح على الموقع (المتصفح) حالياً'), isError: true);
+        showMessage(context, 'التنزيل متاح على الموقع (المتصفح) حالياً', isError: true);
       }
     } catch (e) {
-      if (mounted) showMessage(context, academyUi('تعذر تنزيل الصورة: $e'), isError: true);
+      if (mounted) showMessage(context, 'تعذر تنزيل الصورة: $e', isError: true);
     }
   }
 
@@ -468,15 +526,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
   }
 
   @override
-  Widget build(BuildContext context) => AcademyLocaleBuilder(builder: _buildPage);
-
-  Widget _buildPage(BuildContext context) {
+  Widget build(BuildContext context) {
     final valid = data?['valid'] == true;
     final revoked = data?['revoked'] == true;
     final d = data;
 
     return Scaffold(
-      appBar: AppBar(title: Text(academyUi('الشهادة'))),
+      appBar: AppBar(title: const Text('الشهادة')),
       body: loading
           ? const Center(child: CircularProgressIndicator())
           : SingleChildScrollView(
@@ -505,12 +561,12 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                 color: revoked ? Colors.orange : Colors.red, size: 44),
             const SizedBox(height: 10),
             Text(
-              academyUi(revoked ? 'هذه الشهادة ملغاة من إدارة الأكاديمية' : 'لم يتم العثور على الشهادة'),
+              revoked ? 'هذه الشهادة ملغاة من إدارة الأكاديمية' : 'لم يتم العثور على الشهادة',
               style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
             ),
             if (revoked && data?['revocation_reason'] != null) ...[
               const SizedBox(height: 6),
-              Text(academyUi('السبب: ${data!['revocation_reason']}'),
+              Text('السبب: ${data!['revocation_reason']}',
                   style: const TextStyle(color: Colors.black87)),
             ],
           ],
@@ -642,13 +698,11 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                         textDirection: TextDirection.ltr,
                         child: Stack(
                           children: [
-                            // Decorative artwork only; editable and generated text is
-                            // rendered below, once, from the current certificate data.
+                            // 100% Master Luxury Royal Burgundy & 24K Gold Template (4K WebP — 91% smaller!)
                             Positioned.fill(
                               child: Image.asset(
-                                certificateRoyalTemplateAsset,
+                                'assets/images/certificate_royal_template_v5.webp',
                                 fit: BoxFit.fill,
-                                filterQuality: FilterQuality.high,
                               ),
                             ),
                             // ---- TRANSPARENT LIVE HEADER (ARABIC RIGHT + AUTO-EN LEFT) ----
@@ -662,19 +716,16 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    CertificateTemplateText(
-                                      text: certCfg['country_ar'] ?? 'الجمهورية اليمنية',
-                                      textDirection: TextDirection.rtl,
+                                    Text(
+                                      certCfg['country_ar'] ?? 'الجمهورية اليمنية',
                                       style: const TextStyle(color: burgundy, fontSize: 15, fontWeight: FontWeight.w900),
                                     ),
-                                    CertificateTemplateText(
-                                      text: certCfg['academy_name_ar'] ?? 'أكاديمية لمحة الطبية',
-                                      textDirection: TextDirection.rtl,
+                                    Text(
+                                      certCfg['academy_name_ar'] ?? 'أكاديمية لمحة الطبية',
                                       style: const TextStyle(color: obsidian, fontSize: 21, fontWeight: FontWeight.w900, height: 1.15),
                                     ),
-                                    CertificateTemplateText(
-                                      text: certCfg['academy_subtitle_ar'] ?? 'للتدريب الطبي والاستشارات المتقدمة',
-                                      textDirection: TextDirection.rtl,
+                                    Text(
+                                      certCfg['academy_subtitle_ar'] ?? 'للتدريب الطبي والاستشارات المتقدمة',
                                       style: const TextStyle(color: goldDeep, fontSize: 11.5, fontWeight: FontWeight.w800),
                                     ),
                                   ],
@@ -689,55 +740,183 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  CertificateTemplateText(
-                                    text: (certCfg['country_en'] ?? 'REPUBLIC OF YEMEN').toUpperCase(),
+                                  Text(
+                                    (certCfg['country_en'] ?? 'REPUBLIC OF YEMEN').toUpperCase(),
                                     style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900, letterSpacing: 0.8),
                                   ),
-                                  CertificateTemplateText(
-                                    text: certCfg['academy_name_en'] ?? 'Lamhah Medical Academy',
+                                  Text(
+                                    certCfg['academy_name_en'] ?? 'Lamhah Medical Academy',
                                     style: const TextStyle(color: obsidian, fontSize: 18, fontWeight: FontWeight.w900, height: 1.15),
+                                    textAlign: TextAlign.center,
                                   ),
-                                  CertificateTemplateText(
-                                    text: certCfg['academy_subtitle_en'] ?? 'Advanced Medical Training & Consultation',
+                                  Text(
+                                    certCfg['academy_subtitle_en'] ?? 'Advanced Medical Training & Consultation',
                                     style: const TextStyle(color: goldDeep, fontSize: 10.5, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
+                                    textAlign: TextAlign.center,
                                   ),
                                 ],
                               ),
                             ),
-                            // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
-                            Positioned(
-                              right: 58,
-                              top: 133,
-                              width: 274,
-                              height: 36,
-                              child: Center(
-                                child: Directionality(
-                                  textDirection: TextDirection.rtl,
-                                  child: FittedBox(
-                                    fit: BoxFit.scaleDown,
-                                    child: Text(
-                                      certCfg['cert_title_ar'] ?? 'شهادة إتمام برنامج تدريبي',
-                                      style: const TextStyle(color: Colors.white, fontSize: 17.5, fontWeight: FontWeight.w900),
+                            // ---- DYNAMIC CERTIFICATE TYPE (Course vs Diploma vs University Curriculum) ----
+                            ...() {
+                              final rawType = (data?['certificate_type'] ?? '').toString();
+                              final isCurriculum = rawType == 'curriculum' ||
+                                  courseAr.contains('الترم') ||
+                                  courseAr.contains('المستوى') ||
+                                  courseAr.contains('منهج');
+                              final isDiploma = rawType == 'diploma' ||
+                                  (!isCurriculum && courseAr.contains('دبلوم'));
+
+                              final bannerAr = isCurriculum
+                                  ? 'شهادة إتمام منهج جامعي معتمد'
+                                  : isDiploma
+                                      ? 'شهادة دبلوم مهني معتمد'
+                                      : (certCfg['cert_title_ar'] ?? 'شهادة إتمام دورة تدريبية');
+                              final bannerEn = isCurriculum
+                                  ? 'UNIVERSITY CURRICULUM CERTIFICATE'
+                                  : isDiploma
+                                      ? 'ACCREDITED PROFESSIONAL DIPLOMA'
+                                      : (certCfg['cert_title_en'] ?? 'CERTIFICATE OF COURSE COMPLETION').toUpperCase();
+
+                              final introAr = isCurriculum
+                                  ? 'تشهد إدارة أكاديمية لمحة الطبية بأن الطالب/ة:'
+                                  : isDiploma
+                                      ? 'تشهد إدارة أكاديمية لمحة الطبية بأن الخريج/ة:'
+                                      : 'تشهد إدارة أكاديمية لمحة الطبية بأن المتدرب/ة:';
+                              const introEn = 'Lamhah Medical Academy hereby certifies that:';
+
+                              final compAr = isCurriculum
+                                  ? 'قد أتمّ بنجاح متطلبات واجتاز الاختبار الشامل للمنهج الجامعي:'
+                                  : isDiploma
+                                      ? 'قد أتمّ بنجاح متطلبات واجتاز الاختبار الرسمي للدبلوم المهني:'
+                                      : 'قد أتمّ بنجاح متطلبات واجتاز الاختبار الرسمي للدورة التدريبية:';
+                              final compEn = isCurriculum
+                                  ? 'Has successfully completed and passed the comprehensive university exam of:'
+                                  : isDiploma
+                                      ? 'Has successfully completed and passed the official diploma exam of:'
+                                      : 'Has successfully completed and passed the official exam of:';
+
+                              return <Widget>[
+                                // ---- TRANSPARENT LIVE BURGUNDY PILL BANNERS (AR RIGHT + AUTO-EN LEFT) ----
+                                Positioned(
+                                  right: 58,
+                                  top: 133,
+                                  width: 274,
+                                  height: 36,
+                                  child: Center(
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          bannerAr,
+                                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                            ),
-                            Positioned(
-                              left: 58,
-                              top: 133,
-                              width: 274,
-                              height: 36,
-                              child: Center(
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(
-                                    (certCfg['cert_title_en'] ?? 'CERTIFICATE OF EXCELLENCE').toUpperCase(),
-                                    style: const TextStyle(color: Colors.white, fontSize: 14.5, fontWeight: FontWeight.w900, letterSpacing: 0.6),
+                                Positioned(
+                                  left: 58,
+                                  top: 133,
+                                  width: 274,
+                                  height: 36,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        bannerEn,
+                                        style: const TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
+                                // ---- NATIVE CRISP VECTOR INTRO LINES (Zero overlay mask) ----
+                                Positioned(
+                                  right: 34,
+                                  top: 181,
+                                  width: 326,
+                                  height: 24,
+                                  child: Center(
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          introAr,
+                                          style: const TextStyle(
+                                            color: obsidian,
+                                            fontSize: 12.6,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 34,
+                                  top: 181,
+                                  width: 326,
+                                  height: 24,
+                                  child: const Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        introEn,
+                                        style: TextStyle(
+                                          color: obsidian,
+                                          fontSize: 11.8,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                // ---- NATIVE CRISP VECTOR COMPLETION LINES (Zero overlay mask) ----
+                                Positioned(
+                                  right: 34,
+                                  top: 254,
+                                  width: 326,
+                                  height: 24,
+                                  child: Center(
+                                    child: Directionality(
+                                      textDirection: TextDirection.rtl,
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          compAr,
+                                          style: const TextStyle(
+                                            color: obsidian,
+                                            fontSize: 12.2,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                Positioned(
+                                  left: 34,
+                                  top: 254,
+                                  width: 326,
+                                  height: 24,
+                                  child: Center(
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        compEn,
+                                        style: const TextStyle(
+                                          color: obsidian,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ];
+                            }(),
                             // ---- TRANSPARENT LIVE CENTER SLOGAN (AR + AUTO-EN) ----
                             Positioned(
                               left: 265,
@@ -747,13 +926,14 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               child: Column(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  CertificateTemplateText(
-                                    text: certCfg['slogan_ar'] ?? '— معاً .. نحو تعليم طبي متميز —',
-                                    textDirection: TextDirection.rtl,
+                                  Text(
+                                    certCfg['slogan_ar'] ?? '— معاً .. نحو تعليم طبي متميز —',
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(color: burgundy, fontSize: 13, fontWeight: FontWeight.w900),
                                   ),
-                                  CertificateTemplateText(
-                                    text: certCfg['slogan_en'] ?? 'Together .. for Excellence in Medical Education',
+                                  Text(
+                                    certCfg['slogan_en'] ?? 'Together .. for Excellence in Medical Education',
+                                    textAlign: TextAlign.center,
                                     style: const TextStyle(color: obsidian, fontSize: 10, fontWeight: FontWeight.w700, fontStyle: FontStyle.italic),
                                   ),
                                 ],
@@ -768,54 +948,40 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                               child: Padding(
                                 padding: const EdgeInsets.symmetric(horizontal: 14),
                                 child: Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                   children: [
-                                    Expanded(
-                                      child: Row(
-                                        children: [
-                                          const Icon(Icons.language_rounded, color: goldBright, size: 13),
-                                          const SizedBox(width: 5),
-                                          Expanded(
-                                            child: CertificateTemplateText(
-                                              text: certCfg['footer_website'] ?? 'www.lamhaacademy.web.app',
-                                              textAlign: TextAlign.left,
-                                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.language_rounded, color: goldBright, size: 13),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          certCfg['footer_website'] ?? 'www.lamhaacademy.web.app',
+                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.center,
-                                        children: [
-                                          const Icon(Icons.email_outlined, color: goldBright, size: 13),
-                                          const SizedBox(width: 5),
-                                          Expanded(
-                                            child: CertificateTemplateText(
-                                              text: certCfg['footer_email'] ?? 'info@lamhah-academy.com',
-                                              style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.email_outlined, color: goldBright, size: 13),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          certCfg['footer_email'] ?? 'info@lamhah-academy.com',
+                                          style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Row(
-                                        mainAxisAlignment: MainAxisAlignment.end,
-                                        children: [
-                                          const Icon(Icons.verified_user_rounded, color: goldBright, size: 13),
-                                          const SizedBox(width: 5),
-                                          Expanded(
-                                            child: CertificateTemplateText(
-                                              text: certCfg['footer_trust'] ?? 'Trusted • Verified • Professional',
-                                              textAlign: TextAlign.right,
-                                              style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700),
-                                            ),
-                                          ),
-                                        ],
-                                      ),
+                                    Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        const Icon(Icons.verified_user_rounded, color: goldBright, size: 13),
+                                        const SizedBox(width: 5),
+                                        Text(
+                                          certCfg['footer_trust'] ?? 'Trusted • Verified • Professional',
+                                          style: const TextStyle(color: goldBright, fontSize: 10, fontWeight: FontWeight.w700),
+                                        ),
+                                      ],
                                     ),
                                   ],
                                 ),
@@ -837,15 +1003,11 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                                 child: ClipOval(
                                   child: Image.asset(
-                                    academyLogoAsset,
+                                    'assets/images/lamhah_logo.jpg',
                                     fit: BoxFit.cover,
                                   ),
                                 ),
                               ),
-                            ),
-                            // ---- LIVE INTRO AND COMPLETION COPY (no baked-in text) ----
-                            Positioned.fill(
-                              child: CertificateTemplatePhrases(config: certCfg),
                             ),
                             // ---- ENGLISH STUDENT NAME (Left) ----
                             Positioned(
@@ -939,47 +1101,138 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                               ),
                             ),
-                            // ---- LIVE LABELS AND VALUES (the artwork only holds icons/borders) ----
+                            // ---- ENGLISH HOURS VALUE (Inside Training Hours Pill) ----
+                            // ---- ENGLISH HOURS (Crisp Vector Label + Value) ----
                             Positioned(
-                              left: 70,
-                              top: 328,
-                              width: 90,
-                              height: 34,
-                              child: CertificateMetaPill(
-                                label: 'Training Hours',
-                                value: hoursEn,
+                              left: 68,
+                              top: 327,
+                              width: 96,
+                              height: 36,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Training Hours',
+                                    style: TextStyle(
+                                      color: obsidian,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    hoursEn,
+                                    style: const TextStyle(
+                                      color: burgundy,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
+                            // ---- ENGLISH DATE (Crisp Vector Label + Value) ----
                             Positioned(
-                              left: 218,
-                              top: 328,
+                              left: 206,
+                              top: 327,
+                              width: 148,
+                              height: 36,
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  const Text(
+                                    'Program Period',
+                                    style: TextStyle(
+                                      color: obsidian,
+                                      fontSize: 10.5,
+                                      fontWeight: FontWeight.w800,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 1),
+                                  Text(
+                                    issuedStr,
+                                    style: const TextStyle(
+                                      color: burgundy,
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w900,
+                                      height: 1.1,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            // ---- ARABIC HOURS (Crisp Vector Label + Value) ----
+                            Positioned(
+                              right: 240,
+                              top: 327,
+                              width: 112,
+                              height: 36,
+                              child: Directionality(
+                                textDirection: TextDirection.rtl,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        'عدد الساعات التدريبية',
+                                        style: TextStyle(
+                                          color: obsidian,
+                                          fontSize: 10.8,
+                                          fontWeight: FontWeight.w800,
+                                          height: 1.1,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      hoursAr,
+                                      style: const TextStyle(
+                                        color: burgundy,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // ---- ARABIC DATE (Crisp Vector Label + Value) ----
+                            Positioned(
+                              right: 66,
+                              top: 327,
                               width: 130,
-                              height: 34,
-                              child: CertificateMetaPill(
-                                label: 'Program Period',
-                                value: issuedStr,
-                              ),
-                            ),
-                            Positioned(
-                              right: 236,
-                              top: 328,
-                              width: 108,
-                              height: 34,
-                              child: CertificateMetaPill(
-                                label: 'عدد الساعات التدريبية',
-                                value: hoursAr,
+                              height: 36,
+                              child: Directionality(
                                 textDirection: TextDirection.rtl,
-                              ),
-                            ),
-                            Positioned(
-                              right: 62,
-                              top: 328,
-                              width: 132,
-                              height: 34,
-                              child: CertificateMetaPill(
-                                label: 'تاريخ البرنامج',
-                                value: issuedStr,
-                                textDirection: TextDirection.rtl,
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    const Text(
+                                      'تاريخ البرنامج',
+                                      style: TextStyle(
+                                        color: obsidian,
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 1),
+                                    Text(
+                                      issuedStr,
+                                      style: const TextStyle(
+                                        color: burgundy,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
                               ),
                             ),
                             // ---- ENGLISH GRADE (Inside Left Gold Grade Pill) ----
@@ -1143,21 +1396,69 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                                 ),
                               ),
                             ),
-                            // ---- LIVE QR CAPTION (bilingual, separate from the QR and serial) ----
-                            const Positioned(
-                              right: 22,
-                              bottom: 82,
-                              width: 87,
-                              height: 25,
-                              child: CertificateQrCaption(),
-                            ),
-                            // ---- REAL SERIAL NUMBER (Inside Gold SN Pill) ----
+                            // ---- CLEAN MAROON VERIFY BANNER (Covers any baked-in text) ----
                             Positioned(
-                              right: 22,
-                              bottom: 58,
-                              width: 86,
-                              height: 19,
-                              child: Center(
+                              right: 26,
+                              bottom: 81,
+                              width: 76,
+                              height: 24,
+                              child: Container(
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFF7A0C1B), Color(0xFF4E0710)],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
+                                  borderRadius: BorderRadius.circular(5),
+                                ),
+                                child: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: const [
+                                    Text(
+                                      'للتحقق من الشهادة',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 7.2,
+                                        fontWeight: FontWeight.w800,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                    Text(
+                                      'SCAN TO VERIFY',
+                                      style: TextStyle(
+                                        color: Color(0xFFF6D98B),
+                                        fontSize: 6.2,
+                                        fontWeight: FontWeight.w900,
+                                        letterSpacing: 0.3,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                            // ---- REAL SERIAL NUMBER (Inside Clean Solid Gold SN Pill) ----
+                            Positioned(
+                              right: 19,
+                              bottom: 56,
+                              width: 90,
+                              height: 22,
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 6),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  gradient: const LinearGradient(
+                                    colors: [Color(0xFFFBE5A2), Color(0xFFE7BA55)],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
+                                  borderRadius: BorderRadius.circular(11),
+                                  border: Border.all(
+                                    color: const Color(0xFF9E7422),
+                                    width: 1,
+                                  ),
+                                ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
                                   child: Text(
@@ -1199,40 +1500,40 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                           backgroundColor: const Color(0xFF0F2A43)),
                       onPressed: _downloadPdf,
                       icon: const Icon(Icons.picture_as_pdf_rounded),
-                      label: Text(academyUi('تحميل PDF')),
+                      label: const Text('تحميل PDF'),
                     ),
                     FilledButton.icon(
                       style: FilledButton.styleFrom(
                           backgroundColor: const Color(0xFF6E0D19)),
                       onPressed: _downloadPng,
                       icon: const Icon(Icons.image_rounded),
-                      label: Text(academyUi('تحميل كصورة (PNG)')),
+                      label: const Text('تحميل كصورة (PNG)'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
                           data?['certificate_number']?.toString() ?? '',
-                          academyUi('تم نسخ رقم الشهادة ✓')),
+                          'تم نسخ رقم الشهادة ✓'),
                       icon: const Icon(Icons.numbers_rounded),
-                      label: Text(academyUi('نسخ رقم الشهادة')),
+                      label: const Text('نسخ رقم الشهادة'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
                           data?['verification_code']?.toString() ?? '',
-                          academyUi('تم نسخ رمز التحقق ✓')),
+                          'تم نسخ رمز التحقق ✓'),
                       icon: const Icon(Icons.copy, size: 18),
-                      label: Text(academyUi('نسخ رمز التحقق')),
+                      label: const Text('نسخ رمز التحقق'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => _copyToClipboard(
                           gen.publicVerifyUrl(data?['verification_code']?.toString() ?? widget.code),
-                          academyUi('تم نسخ رابط التحقق العام ✓')),
+                          'تم نسخ رابط التحقق العام ✓'),
                       icon: const Icon(Icons.link_rounded),
-                      label: Text(academyUi('نسخ رابط التحقق')),
+                      label: const Text('نسخ رابط التحقق'),
                     ),
                     OutlinedButton.icon(
                       onPressed: _shareCertificate,
                       icon: const Icon(Icons.share_rounded),
-                      label: Text(academyUi('مشاركة')),
+                      label: const Text('مشاركة'),
                     ),
                     OutlinedButton.icon(
                       onPressed: () => Navigator.push(
@@ -1242,13 +1543,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                         ),
                       ),
                       icon: const Icon(Icons.verified_rounded),
-                      label: Text(academyUi('بوابة التحقق')),
+                      label: const Text('بوابة التحقق'),
                     ),
                   ],
                 ),
                 if (isAdmin) ...[
                   const Divider(height: 24),
-                  Text(isAdmin ? academyUi('إجراءات الإدارة') : '',
+                  Text(isAdmin ? 'إجراءات الإدارة' : '',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                   const SizedBox(height: 8),
                   Wrap(
@@ -1260,13 +1561,13 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
                           style: FilledButton.styleFrom(backgroundColor: Colors.red),
                           onPressed: _adminWorking ? null : () => _adminAction('revoke'),
                           icon: const Icon(Icons.gpp_bad_rounded),
-                          label: Text(academyUi('إبطال الشهادة')),
+                          label: const Text('إبطال الشهادة'),
                         ),
                       if (revoked)
                         FilledButton.icon(
                           onPressed: _adminWorking ? null : () => _adminAction('restore'),
                           icon: const Icon(Icons.restore_rounded),
-                          label: Text(academyUi('استعادة الشهادة')),
+                          label: const Text('استعادة الشهادة'),
                         ),
                     ],
                   ),

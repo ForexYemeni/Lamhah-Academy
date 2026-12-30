@@ -23,7 +23,7 @@
   <meta property="og:locale" content="ar_AR">
   <meta property="og:site_name" content="أكاديمية لمحة الطبية">
   <meta property="og:title" content="أكاديمية لمحة الطبية — الدورات التفاعلية والمحاكاة السريرية">
-  <meta property="og:description" content="تعلّم اليوم… واصنع مستقبلك. دورات طبية وتمريضية تفاعلية، محاكاة سريرية حية، ومستشفى افتراضي متكامل.">
+  <meta property="og:description" content="كل معرفة تبدأ بـــ لمحة. دورات طبية وتمريضية تفاعلية، محاكاة سريرية حية، ومستشفى افتراضي متكامل.">
   <meta property="og:url" content="https://lamhaacademy.web.app/">
   <meta property="og:image" content="https://lamhaacademy.web.app/lamhah_logo.jpg">
 
@@ -54,7 +54,18 @@
 
   <link rel="manifest" href="manifest.json">
 </head>
-<body>
+<body style="margin:0;background:#0A1628;">
+  <div id="lamhah-boot" style="position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0A1628;color:#fff;font-family:system-ui,-apple-system,sans-serif;z-index:9999;">
+    <div style="width:44px;height:44px;border:3px solid rgba(212,175,55,0.25);border-top-color:#D4AF37;border-radius:50%;animation:ls 0.8s linear infinite;"></div>
+    <div style="margin-top:14px;font-size:15px;font-weight:700;color:#D4AF37;">أكاديمية لمحة الطبية</div>
+  </div>
+  <style>@keyframes ls{to{transform:rotate(360deg)}}</style>
+  <script>
+    window.addEventListener('flutter-first-frame', function () {
+      var el = document.getElementById('lamhah-boot');
+      if (el) el.remove();
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
