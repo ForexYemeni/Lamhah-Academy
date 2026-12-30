@@ -85,6 +85,12 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
       builder: () => cpr_lib.CprMasteryInteractivePage(course: ic),
     );
   }
+  if (builtIn == 'cpr_mastery_v2' || builtIn == 'cpr_mastery_v2_preview') {
+    return _DeferredCourseLoader(
+      loader: cpr_v2_lib.loadLibrary,
+      builder: () => cpr_v2_lib.CprMasteryV2PreviewPage(course: ic),
+    );
+  }
   if (builtIn == 'antibiotics_mastery') {
     return _DeferredCourseLoader(
       loader: antibiotics_lib.loadLibrary,

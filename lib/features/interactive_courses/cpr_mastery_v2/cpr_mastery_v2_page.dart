@@ -1,0 +1,1266 @@
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../interactive_exam_widget.dart';
+import 'cpr_v2_assessments_data.dart';
+import 'cpr_v2_atlas_data.dart';
+import 'cpr_v2_curriculum_data.dart';
+import 'cpr_v2_live_lab.dart';
+import 'cpr_v2_models.dart';
+
+/// ============================================================================
+/// LAMHAH ACADEMY — CPR MASTERY V2
+/// Royal Navy (#0A1628) + Gold (#D4AF37) + White | 100% Arabic RTL
+/// Fully integrated with InteractiveExamWidget (Exam + Retry Fees + Certificate)
+/// and persistent lesson progress saving.
+/// ============================================================================
+class CprMasteryV2PreviewPage extends StatefulWidget {
+  final Map<String, dynamic>? course;
+  const CprMasteryV2PreviewPage({super.key, this.course});
+
+  @override
+  State<CprMasteryV2PreviewPage> createState() => _CprMasteryV2PreviewPageState();
+}
+
+class _CprMasteryV2PreviewPageState extends State<CprMasteryV2PreviewPage>
+    with SingleTickerProviderStateMixin {
+  static const Color _navy = Color(0xFF0A1628);
+  static const Color _navySoft = Color(0xFF13294B);
+  static const Color _gold = Color(0xFFD4AF37);
+  static const Color _bg = Color(0xFFF8FAFC);
+
+  late final TabController _tabController;
+
+  // Dynamic modules loaded from Supabase `modules_json` (with built-in fallback)
+  List<CprV2Module> _modules = cprV2Modules;
+
+  // Interactive states
+  final Set<int> _completedLessons = <int>{};
+  final Set<int> _revealedCases = <int>{};
+  int _flashcardIndex = 0;
+  bool _flashcardFlipped = false;
+
+  // Quiz states
+  int _selectedQuizModule = 1; // 1..10 = Unit Quiz
+  final Map<String, int> _selectedAnswers = <String, int>{};
+
+  late Map<String, dynamic> _courseData;
+  late final List<Map<String, dynamic>> _officialFinalExam;
+
+  String get _progressPrefsKey {
+    final uid = Supabase.instance.client.auth.currentUser?.id ?? 'guest';
+    return 'cpr_v2_completed_lessons_$uid';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _courseData = Map<String, dynamic>.from(
+      widget.course ??
+          <String, dynamic>{
+            'id': 'c9a1b2d3-4e5f-4a6b-8c7d-1e2f3a4b5c6d',
+            'built_in_key': 'cpr_mastery_v2',
+            'title': 'إتقان الإنعاش القلبي الرئوي — الإصدار المتقدم (V2)',
+          },
+    );
+    _officialFinalExam = cprV2FinalExamQuestions
+        .map(
+          (q) => <String, dynamic>{
+            'question': q.questionAr,
+            'options': q.optionsAr,
+            'correct_index': q.correctIndex,
+            'explanation': q.rationaleAr,
+          },
+        )
+        .toList(growable: false);
+    _tabController = TabController(length: 7, vsync: this);
+    _loadRemoteModulesAndCourse();
+    _loadSavedProgress();
+  }
+
+  Future<void> _loadSavedProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_progressPrefsKey) ?? const <String>[];
+      final nums = saved.map(int.tryParse).whereType<int>().toSet();
+      if (nums.isNotEmpty && mounted) {
+        setState(() => _completedLessons.addAll(nums));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _progressPrefsKey,
+        _completedLessons.map((e) => e.toString()).toList(),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _loadRemoteModulesAndCourse() async {
+    try {
+      final row = await Supabase.instance.client
+          .from('interactive_courses')
+          .select('*')
+          .eq('built_in_key', 'cpr_mastery_v2')
+          .maybeSingle();
+      if (row != null && mounted) {
+        setState(() {
+          _courseData = <String, dynamic>{...row, ..._courseData};
+        });
+      }
+      final raw = row?['modules_json'];
+      if (raw is List && raw.isNotEmpty) {
+        final parsed = <CprV2Module>[];
+        for (final m in raw) {
+          if (m is! Map) continue;
+          final rawLessons = m['lessons'];
+          final lessons = <CprV2Lesson>[];
+          if (rawLessons is List) {
+            for (final l in rawLessons) {
+              if (l is! Map) continue;
+              final pearls = (l['clinicalPearlsAr'] is List)
+                  ? (l['clinicalPearlsAr'] as List).map((e) => e.toString()).toList()
+                  : const <String>[];
+              final img = l['linkedImageAsset']?.toString().trim();
+              lessons.add(CprV2Lesson(
+                lessonNumber: (l['lessonNumber'] as num?)?.toInt() ?? (lessons.length + 1),
+                titleAr: (l['titleAr'] ?? '').toString(),
+                summaryAr: (l['summaryAr'] ?? '').toString(),
+                deepContentAr: (l['deepContentAr'] ?? '').toString(),
+                clinicalPearlsAr: pearls,
+                linkedImageAsset: (img != null && img.isNotEmpty) ? img : null,
+              ));
+            }
+          }
+          if (lessons.isNotEmpty) {
+            parsed.add(CprV2Module(
+              moduleNumber: (m['moduleNumber'] as num?)?.toInt() ?? (parsed.length + 1),
+              titleAr: (m['titleAr'] ?? '').toString(),
+              subtitleAr: (m['subtitleAr'] ?? '').toString(),
+              iconLabel: (m['iconLabel'] ?? '${parsed.length + 1}'.padLeft(2, '0')).toString(),
+              lessons: lessons,
+            ));
+          }
+        }
+        if (parsed.isNotEmpty && mounted) {
+          setState(() => _modules = parsed);
+        }
+      }
+    } catch (_) {
+      // Safe fallback to built-in cprV2Modules
+    }
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: _bg,
+        appBar: AppBar(
+          backgroundColor: _navy,
+          foregroundColor: Colors.white,
+          elevation: 0,
+          title: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Text(
+                    'CPR Mastery V2 — أكاديمية لمحة',
+                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: Colors.white),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: _gold),
+                    ),
+                    child: const Text(
+                      'PREVIEW',
+                      style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                '10 وحدات • 50 درساً • 12 صورة • 40 حالة • 170 سؤالاً • Live Lab',
+                style: TextStyle(fontSize: 11, color: _gold.withValues(alpha: 0.92), fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+          bottom: TabBar(
+            controller: _tabController,
+            isScrollable: true,
+            indicatorColor: _gold,
+            indicatorWeight: 3,
+            labelColor: _gold,
+            unselectedLabelColor: Colors.white70,
+            labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
+            tabs: const [
+              Tab(text: 'المنهج (50 درساً)'),
+              Tab(text: 'أطلس الإنعاش (12)'),
+              Tab(text: 'LIVE CPR LAB'),
+              Tab(text: 'الحالات (40)'),
+              Tab(text: 'البطاقات (40)'),
+              Tab(text: 'اختبارات الوحدات (100)'),
+              Tab(text: 'الامتحان والشهادة'),
+            ],
+          ),
+        ),
+        body: TabBarView(
+          controller: _tabController,
+          children: [
+            _buildCurriculumTab(),
+            _buildAtlasTab(),
+            const LamhahLiveCprLabWidget(),
+            _buildCasesTab(),
+            _buildFlashcardsTab(),
+            _buildQuizTab(),
+            InteractiveExamWidget(
+              course: _courseData,
+              exam: _officialFinalExam,
+              certificateNote:
+                  'شهادة إتمام معتمدة في إتقان الإنعاش القلبي الرئوي (V2) — أكاديمية لمحة الطبية',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ==================== TAB 1: 10 MODULES / 50 LESSONS ====================
+  Widget _buildCurriculumTab() {
+    final totalLessons = cprV2Modules.fold<int>(0, (sum, m) => sum + m.lessons.length);
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: _modules.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(colors: [_navy, _navySoft]),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(color: _gold.withValues(alpha: 0.5)),
+            ),
+            child: Row(
+              children: [
+                const Icon(Icons.school_rounded, color: _gold, size: 32),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'المنهج السريري الموسّع لإتقان الإنعاش القلبي الرئوي',
+                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        'أنجزت ${_completedLessons.length} من $totalLessons درساً سريرياً عبر ${_modules.length} وحدة معتمدة.',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          );
+        }
+        final module = _modules[index - 1];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _navy.withValues(alpha: 0.1)),
+          ),
+          child: ExpansionTile(
+            tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+            leading: CircleAvatar(
+              backgroundColor: _navy,
+              child: Text(
+                module.iconLabel,
+                style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 13),
+              ),
+            ),
+            title: Text(
+              module.titleAr,
+              style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 14),
+            ),
+            subtitle: Text(
+              '${module.subtitleAr} (${module.lessons.length} دروس)',
+              style: const TextStyle(color: Color(0xFF475569), fontSize: 12),
+            ),
+            children: module.lessons.map((lesson) {
+              final done = _completedLessons.contains(lesson.lessonNumber);
+              return ListTile(
+                onTap: () => _openLessonSheet(lesson),
+                leading: Icon(
+                  done ? Icons.check_circle_rounded : Icons.play_circle_outline_rounded,
+                  color: done ? const Color(0xFF10B981) : _gold,
+                ),
+                title: Text(
+                  'الدرس ${lesson.lessonNumber}: ${lesson.titleAr}',
+                  style: const TextStyle(color: _navy, fontWeight: FontWeight.w800, fontSize: 13),
+                ),
+                subtitle: Text(
+                  lesson.summaryAr,
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 11.5),
+                ),
+                trailing: const Icon(Icons.arrow_back_ios_new_rounded, size: 14, color: _navy),
+              );
+            }).toList(),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildCprImage(
+    String src, {
+    double? width,
+    double? height,
+    int? cacheWidth,
+  }) {
+    final err = (_, __, ___) => const Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.broken_image_outlined, color: Color(0xFF94A3B8), size: 36),
+              SizedBox(height: 6),
+              Text('تعذر تحميل الصورة', style: TextStyle(color: Color(0xFF64748B), fontSize: 12)),
+            ],
+          ),
+        );
+    if (src.startsWith('http://') || src.startsWith('https://')) {
+      return Image.network(
+        src,
+        width: width,
+        height: height,
+        cacheWidth: cacheWidth,
+        fit: BoxFit.contain,
+        errorBuilder: err,
+      );
+    }
+    return Image.asset(
+      src,
+      width: width,
+      height: height,
+      cacheWidth: cacheWidth,
+      fit: BoxFit.contain,
+      errorBuilder: err,
+    );
+  }
+
+  Widget _buildInteractiveImageCard({
+    required String assetPath,
+    required String caption,
+  }) {
+    return Container(
+      width: double.infinity,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _gold.withValues(alpha: 0.45), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withValues(alpha: 0.08),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          GestureDetector(
+            onTap: () => _openZoomableImage(assetPath, caption),
+            child: Stack(
+              children: [
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 340.0;
+                      final h = (w * 9 / 16).clamp(180.0, 320.0);
+                      return Container(
+                        width: w,
+                        height: h,
+                        color: const Color(0xFFF8FAFC),
+                        child: _buildCprImage(
+                          assetPath,
+                          width: w,
+                          height: h,
+                          cacheWidth: 1024,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Positioned(
+                  left: 10,
+                  bottom: 10,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: _navy.withValues(alpha: 0.82),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: _gold.withValues(alpha: 0.7)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.zoom_in_rounded, color: _gold, size: 15),
+                        SizedBox(width: 4),
+                        Text(
+                          'تكبير الصورة',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            decoration: BoxDecoration(
+              color: _navy.withValues(alpha: 0.04),
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(15)),
+            ),
+            child: Text(
+              caption,
+              style: const TextStyle(
+                color: Color(0xFF334155),
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                height: 1.45,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openZoomableImage(String assetPath, String caption) {
+    showDialog<void>(
+      context: context,
+      barrierColor: Colors.black.withValues(alpha: 0.92),
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          appBar: AppBar(
+            backgroundColor: Colors.transparent,
+            elevation: 0,
+            foregroundColor: Colors.white,
+            title: Text(
+              caption,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+            ),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.close_rounded, color: Colors.white),
+                onPressed: () => Navigator.of(ctx).pop(),
+              ),
+            ],
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 5.0,
+              child: _buildCprImage(assetPath),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  List<({String title, String body})> _parseLessonPoints(String raw) {
+    final lines = raw
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final items = <({String title, String body})>[];
+    for (final line in lines) {
+      final clean = line.startsWith('•') ? line.substring(1).trim() : line;
+      final colonIdx = clean.indexOf(':');
+      if (colonIdx > 2 && colonIdx < 95) {
+        final t = clean.substring(0, colonIdx).trim();
+        final b = clean.substring(colonIdx + 1).trim();
+        if (b.isNotEmpty) {
+          items.add((title: t, body: b));
+          continue;
+        }
+      }
+      items.add((title: 'محور سريري', body: clean));
+    }
+    return items;
+  }
+
+  Widget _buildLessonReferenceTable(List<({String title, String body})> points) {
+    if (points.length < 2) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _gold.withValues(alpha: 0.45), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: const BoxDecoration(
+              color: _navy,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.table_chart_rounded, color: _gold, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  'الجدول المرجعي السريري السريع (Quick Clinical Reference)',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Table(
+            columnWidths: const {
+              0: FlexColumnWidth(1.15),
+              1: FlexColumnWidth(2.15),
+            },
+            border: TableBorder(
+              horizontalInside: BorderSide(color: _navy.withValues(alpha: 0.08)),
+              verticalInside: BorderSide(color: _navy.withValues(alpha: 0.08)),
+            ),
+            children: [
+              TableRow(
+                decoration: BoxDecoration(color: _gold.withValues(alpha: 0.14)),
+                children: const [
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Text(
+                      'المحور / المعيار',
+                      style: TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 12),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Text(
+                      'الدلالة السريرية والقرار الفوري',
+                      style: TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+              ...points.asMap().entries.map((entry) {
+                final i = entry.key;
+                final pt = entry.value;
+                return TableRow(
+                  decoration: BoxDecoration(
+                    color: i.isEven ? Colors.white : const Color(0xFFF8FAFC),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      child: Text(
+                        pt.title,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      child: Text(
+                        pt.body,
+                        style: const TextStyle(
+                          color: Color(0xFF334155),
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openLessonSheet(CprV2Lesson lesson) {
+    final points = _parseLessonPoints(lesson.deepContentAr);
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: _bg,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (_) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: DraggableScrollableSheet(
+          initialChildSize: 0.9,
+          minChildSize: 0.55,
+          maxChildSize: 0.96,
+          expand: false,
+          builder: (_, scroll) => ListView(
+            controller: scroll,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
+            children: [
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4.5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: _navy.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+              // Royal Navy + Gold Lesson Header Card
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [_navy, _navySoft],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _gold.withValues(alpha: 0.55), width: 1.2),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _gold.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: _gold.withValues(alpha: 0.7)),
+                          ),
+                          child: Text(
+                            'الدرس ${lesson.lessonNumber} من 50',
+                            style: const TextStyle(
+                              color: _gold,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (_completedLessons.contains(lesson.lessonNumber))
+                          const Row(
+                            children: [
+                              Icon(Icons.verified_rounded, color: Color(0xFF4ADE80), size: 17),
+                              SizedBox(width: 4),
+                              Text(
+                                'مكتمل',
+                                style: TextStyle(
+                                  color: Color(0xFF4ADE80),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      lesson.titleAr,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16.5,
+                        height: 1.4,
+                      ),
+                    ),
+                    if (lesson.summaryAr.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        lesson.summaryAr,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.86),
+                          fontSize: 12.8,
+                          height: 1.55,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              // Linked Medical Illustration Card
+              if (lesson.linkedImageAsset != null) ...[
+                _buildInteractiveImageCard(
+                  assetPath: lesson.linkedImageAsset!,
+                  caption:
+                      'اللوحة الطبية المرتبطة بالدرس ${lesson.lessonNumber}: ${lesson.titleAr} — اضغط للتكبير ومطابقة المحاور مع الشرح أدناه',
+                ),
+                const SizedBox(height: 16),
+              ],
+              // Structured Concept Cards
+              const Row(
+                children: [
+                  Icon(Icons.auto_stories_rounded, color: _navy, size: 19),
+                  SizedBox(width: 7),
+                  Text(
+                    'الشرح العلمي المعمّق (بطاقات المحاور)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14.5,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...points.asMap().entries.map((entry) {
+                final idx = entry.key + 1;
+                final pt = entry.value;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: _navy.withValues(alpha: 0.1)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _navy.withValues(alpha: 0.04),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _navy,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              idx.toString().padLeft(2, '0'),
+                              style: const TextStyle(
+                                color: _gold,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              pt.title,
+                              style: const TextStyle(
+                                color: _navy,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.8,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        pt.body,
+                        style: const TextStyle(
+                          color: Color(0xFF1E293B),
+                          fontSize: 13.4,
+                          height: 1.72,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              // Quick Clinical Reference Table
+              _buildLessonReferenceTable(points),
+              // Clinical Pearls Section
+              if (lesson.clinicalPearlsAr.isNotEmpty) ...[
+                const Row(
+                  children: [
+                    Icon(Icons.lightbulb_rounded, color: _gold, size: 20),
+                    SizedBox(width: 6),
+                    Text(
+                      'لآلئ سريرية وإنذارات حرجة (Clinical Pearls)',
+                      style: TextStyle(
+                        color: _navy,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...lesson.clinicalPearlsAr.map(
+                  (p) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: _gold.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.star_rounded, color: _gold, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            p,
+                            style: const TextStyle(
+                              color: _navy,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              height: 1.55,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 14),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _navy,
+                  foregroundColor: _gold,
+                  padding: const EdgeInsets.symmetric(vertical: 15),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                onPressed: () {
+                  setState(() => _completedLessons.add(lesson.lessonNumber));
+                  _saveProgress();
+                  Navigator.pop(context);
+                },
+                icon: const Icon(Icons.check_circle_rounded),
+                label: const Text(
+                  'تحديد الدرس كمكتمل',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  // ==================== TAB 2: 12-IMAGE EDUCATIONAL ATLAS ====================
+  Widget _buildAtlasTab() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: cprV2AtlasImages.length,
+      itemBuilder: (context, idx) {
+        final item = cprV2AtlasImages[idx];
+        return Container(
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _navy.withValues(alpha: 0.12)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: const BoxDecoration(
+                  color: _navy,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(17)),
+                ),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 14,
+                      backgroundColor: _gold,
+                      child: Text(
+                        '${item.index}',
+                        style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 12),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        item.titleAr,
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: InteractiveViewer(
+                        maxScale: 4,
+                        child: Image.asset(
+                          item.assetPath,
+                          height: 240,
+                          width: double.infinity,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      item.scientificExplanationAr,
+                      style: const TextStyle(color: Color(0xFF1E293B), fontSize: 13.5, height: 1.65),
+                    ),
+                    const SizedBox(height: 8),
+                    ...item.keyMeasurementsAr.map(
+                      (m) => Padding(
+                        padding: const EdgeInsets.only(bottom: 4),
+                        child: Text(
+                          '• $m',
+                          style: const TextStyle(color: _navy, fontWeight: FontWeight.w700, fontSize: 12.5),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: _gold.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _gold.withValues(alpha: 0.4)),
+                      ),
+                      child: Text(
+                        item.accuracyReviewNoteAr,
+                        style: const TextStyle(color: _navy, fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ==================== TAB 4: 40 CLINICAL CASES ====================
+  Widget _buildCasesTab() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: cprV2ClinicalCases.length,
+      itemBuilder: (context, index) {
+        final c = cprV2ClinicalCases[index];
+        final revealed = _revealedCases.contains(c.caseNumber);
+        return Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _navy.withValues(alpha: 0.12)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                    decoration: BoxDecoration(color: _navy, borderRadius: BorderRadius.circular(10)),
+                    child: Text(
+                      'حالة ${c.caseNumber}',
+                      style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 11.5),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      c.titleAr,
+                      style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 14),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text('العرض السريري: ${c.presentationAr}', style: const TextStyle(fontSize: 13, height: 1.5)),
+              const SizedBox(height: 4),
+              Text('الموجودات: ${c.findingsAr}', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: _navySoft)),
+              const SizedBox(height: 10),
+              if (!revealed)
+                OutlinedButton.icon(
+                  onPressed: () => setState(() => _revealedCases.add(c.caseNumber)),
+                  icon: const Icon(Icons.visibility_rounded, size: 18),
+                  label: const Text('إظهار التشخيص والتدبير الإسعافي'),
+                )
+              else
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFECFDF5),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFF10B981)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('التشخيص: ${c.diagnosisAr}', style: const TextStyle(fontWeight: FontWeight.w900, color: _navy)),
+                      const SizedBox(height: 4),
+                      Text('التدبير الفوري: ${c.immediateActionAr}', style: const TextStyle(fontSize: 12.5, height: 1.5)),
+                      const SizedBox(height: 4),
+                      Text('★ ${c.clinicalPearlAr}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF065F46))),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  // ==================== TAB 5: 40 FLASHCARDS ====================
+  Widget _buildFlashcardsTab() {
+    final card = cprV2Flashcards[_flashcardIndex];
+    return Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        children: [
+          Text(
+            'البطاقة ${_flashcardIndex + 1} من ${cprV2Flashcards.length} • ${card.categoryAr}',
+            style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 14),
+          ),
+          const SizedBox(height: 16),
+          Expanded(
+            child: GestureDetector(
+              onTap: () => setState(() => _flashcardFlipped = !_flashcardFlipped),
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(24),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: _flashcardFlipped ? const [Color(0xFF0F2942), _navy] : const [_navy, _navySoft],
+                  ),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: _gold, width: 1.8),
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      _flashcardFlipped ? 'الإجابة العلمية' : 'السؤال السريري (اضغط للقلب)',
+                      style: const TextStyle(color: _gold, fontWeight: FontWeight.w800, fontSize: 13),
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      _flashcardFlipped ? card.backAr : card.frontAr,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800, height: 1.65),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: _navy, foregroundColor: _gold),
+                onPressed: _flashcardIndex > 0
+                    ? () => setState(() {
+                          _flashcardIndex--;
+                          _flashcardFlipped = false;
+                        })
+                    : null,
+                icon: const Icon(Icons.arrow_forward_rounded),
+                label: const Text('السابقة'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: _navy, foregroundColor: _gold),
+                onPressed: _flashcardIndex < cprV2Flashcards.length - 1
+                    ? () => setState(() {
+                          _flashcardIndex++;
+                          _flashcardFlipped = false;
+                        })
+                    : null,
+                icon: const Icon(Icons.arrow_back_rounded),
+                label: const Text('التالية'),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ==================== TAB 6: 100 UNIT MCQS + 50 FINAL EXAM ====================
+  Widget _buildQuizTab() {
+    final questions = _selectedQuizModule == 0
+        ? cprV2FinalExamQuestions
+        : cprV2UnitQuestions.where((q) => q.moduleNumber == _selectedQuizModule).toList();
+
+    return Column(
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Row(
+            children: [
+              ChoiceChip(
+                label: const Text('الاختبار النهائي (50 سؤالاً)'),
+                selected: _selectedQuizModule == 0,
+                selectedColor: _gold.withValues(alpha: 0.35),
+                onSelected: (_) => setState(() => _selectedQuizModule = 0),
+              ),
+              const SizedBox(width: 8),
+              ...List.generate(10, (i) {
+                final mod = i + 1;
+                return Padding(
+                  padding: const EdgeInsets.only(left: 6),
+                  child: ChoiceChip(
+                    label: Text('الوحدة $mod (10)'),
+                    selected: _selectedQuizModule == mod,
+                    selectedColor: _gold.withValues(alpha: 0.35),
+                    onSelected: (_) => setState(() => _selectedQuizModule = mod),
+                  ),
+                );
+              }),
+            ],
+          ),
+        ),
+        Expanded(
+          child: ListView.builder(
+            padding: const EdgeInsets.all(16),
+            itemCount: questions.length,
+            itemBuilder: (context, idx) {
+              final q = questions[idx];
+              final key = '${_selectedQuizModule}_${q.id}';
+              final chosen = _selectedAnswers[key];
+              return Container(
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: _navy.withValues(alpha: 0.12)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'س${idx + 1}: ${q.questionAr}',
+                      style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 13.5),
+                    ),
+                    const SizedBox(height: 8),
+                    ...List.generate(q.optionsAr.length, (optIdx) {
+                      final isChosen = chosen == optIdx;
+                      final isCorrect = optIdx == q.correctIndex;
+                      Color border = _navy.withValues(alpha: 0.15);
+                      Color fill = Colors.white;
+                      if (chosen != null) {
+                        if (isCorrect) {
+                          border = const Color(0xFF10B981);
+                          fill = const Color(0xFFECFDF5);
+                        } else if (isChosen) {
+                          border = const Color(0xFFEF4444);
+                          fill = const Color(0xFFFEF2F2);
+                        }
+                      }
+                      return InkWell(
+                        onTap: () => setState(() => _selectedAnswers[key] = optIdx),
+                        child: Container(
+                          width: double.infinity,
+                          margin: const EdgeInsets.only(bottom: 6),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: fill,
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: border),
+                          ),
+                          child: Text(q.optionsAr[optIdx], style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                      );
+                    }),
+                    if (chosen != null) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'التعليل العلمي: ${q.rationaleAr}',
+                        style: const TextStyle(color: Color(0xFF065F46), fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+}
