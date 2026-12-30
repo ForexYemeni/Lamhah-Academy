@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../interactive_exam_widget.dart';
 import 'ecg_v2_assessments_data.dart';
 import 'ecg_v2_atlas_data.dart';
 import 'ecg_v2_curriculum_data.dart';
@@ -7,12 +9,14 @@ import 'ecg_v2_live_lab.dart';
 import 'ecg_v2_models.dart';
 
 /// ============================================================================
-/// LAMHAH ACADEMY — ECG MASTERY V2 (SEPARATE DEVELOPMENT PREVIEW)
+/// LAMHAH ACADEMY — ECG MASTERY V2
 /// Royal Navy (#0A1628) + Gold (#D4AF37) + White | 100% Arabic RTL
-/// Does NOT modify or delete the existing production ECG Mastery course.
+/// Fully integrated with InteractiveExamWidget (Exam + Retry Fees + Certificate)
+/// and persistent lesson progress saving.
 /// ============================================================================
 class EcgMasteryV2PreviewPage extends StatefulWidget {
-  const EcgMasteryV2PreviewPage({super.key});
+  final Map<String, dynamic>? course;
+  const EcgMasteryV2PreviewPage({super.key, this.course});
 
   @override
   State<EcgMasteryV2PreviewPage> createState() => _EcgMasteryV2PreviewPageState();
@@ -37,23 +41,76 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
   bool _flashcardFlipped = false;
 
   // Quiz states
-  int _selectedQuizModule = 1; // 1..12 = Unit Quiz, 0 = 50-Question Final Exam
+  int _selectedQuizModule = 1; // 1..12 = Unit Quiz
   final Map<String, int> _selectedAnswers = <String, int>{};
+
+  late Map<String, dynamic> _courseData;
+  late final List<Map<String, dynamic>> _officialFinalExam;
+
+  String get _progressPrefsKey {
+    final uid = Supabase.instance.client.auth.currentUser?.id ?? 'guest';
+    return 'ecg_v2_completed_lessons_$uid';
+  }
 
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 6, vsync: this);
-    _loadRemoteModules();
+    _courseData = Map<String, dynamic>.from(
+      widget.course ??
+          <String, dynamic>{
+            'id': '709c1eee-e849-4e19-a50c-1cc901131f13',
+            'built_in_key': 'ecg_mastery_v2',
+            'title': 'إتقان تفسير تخطيط القلب السريري — الإصدار المتقدم (V2)',
+          },
+    );
+    _officialFinalExam = ecgV2FinalExamQuestions
+        .map(
+          (q) => <String, dynamic>{
+            'question': q.questionAr,
+            'options': q.optionsAr,
+            'correct_index': q.correctIndex,
+            'explanation': q.rationaleAr,
+          },
+        )
+        .toList(growable: false);
+    _tabController = TabController(length: 7, vsync: this);
+    _loadRemoteModulesAndCourse();
+    _loadSavedProgress();
   }
 
-  Future<void> _loadRemoteModules() async {
+  Future<void> _loadSavedProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final saved = prefs.getStringList(_progressPrefsKey) ?? const <String>[];
+      final nums = saved.map(int.tryParse).whereType<int>().toSet();
+      if (nums.isNotEmpty && mounted) {
+        setState(() => _completedLessons.addAll(nums));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(
+        _progressPrefsKey,
+        _completedLessons.map((e) => e.toString()).toList(),
+      );
+    } catch (_) {}
+  }
+
+  Future<void> _loadRemoteModulesAndCourse() async {
     try {
       final row = await Supabase.instance.client
           .from('interactive_courses')
-          .select('modules_json')
+          .select('*')
           .eq('built_in_key', 'ecg_mastery_v2')
           .maybeSingle();
+      if (row != null && mounted) {
+        setState(() {
+          _courseData = <String, dynamic>{...row, ..._courseData};
+        });
+      }
       final raw = row?['modules_json'];
       if (raw is List && raw.isNotEmpty) {
         final parsed = <EcgV2Module>[];
@@ -157,7 +214,8 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
               Tab(text: 'LIVE ECG LAB'),
               Tab(text: 'الحالات (40)'),
               Tab(text: 'البطاقات (40)'),
-              Tab(text: 'الاختبارات (170)'),
+              Tab(text: 'اختبارات الوحدات (120)'),
+              Tab(text: 'الامتحان والشهادة'),
             ],
           ),
         ),
@@ -170,6 +228,12 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
             _buildCasesTab(),
             _buildFlashcardsTab(),
             _buildQuizTab(),
+            InteractiveExamWidget(
+              course: _courseData,
+              exam: _officialFinalExam,
+              certificateNote:
+                  'شهادة إتمام معتمدة في إتقان تفسير تخطيط القلب السريري (V2) — أكاديمية لمحة الطبية',
+            ),
           ],
         ),
       ),
@@ -828,6 +892,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                 ),
                 onPressed: () {
                   setState(() => _completedLessons.add(lesson.lessonNumber));
+                  _saveProgress();
                   Navigator.pop(context);
                 },
                 icon: const Icon(Icons.check_circle_rounded),

@@ -70,7 +70,7 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
   if (builtIn == 'ecg_mastery_v2' || builtIn == 'ecg_mastery_v2_preview') {
     return _DeferredCourseLoader(
       loader: ecg_v2_lib.loadLibrary,
-      builder: () => ecg_v2_lib.EcgMasteryV2PreviewPage(),
+      builder: () => ecg_v2_lib.EcgMasteryV2PreviewPage(course: ic),
     );
   }
   if (builtIn == 'anesthesia_pharmacology_mastery') {
