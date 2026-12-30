@@ -435,76 +435,395 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
     );
   }
 
+  List<({String title, String body})> _parseLessonPoints(String raw) {
+    final lines = raw
+        .split('\n')
+        .map((e) => e.trim())
+        .where((e) => e.isNotEmpty)
+        .toList();
+    final items = <({String title, String body})>[];
+    for (final line in lines) {
+      final clean = line.startsWith('•') ? line.substring(1).trim() : line;
+      final colonIdx = clean.indexOf(':');
+      if (colonIdx > 2 && colonIdx < 95) {
+        final t = clean.substring(0, colonIdx).trim();
+        final b = clean.substring(colonIdx + 1).trim();
+        if (b.isNotEmpty) {
+          items.add((title: t, body: b));
+          continue;
+        }
+      }
+      items.add((title: 'محور سريري', body: clean));
+    }
+    return items;
+  }
+
+  Widget _buildLessonReferenceTable(List<({String title, String body})> points) {
+    if (points.length < 2) return const SizedBox.shrink();
+    return Container(
+      margin: const EdgeInsets.only(top: 6, bottom: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _gold.withValues(alpha: 0.45), width: 1.2),
+        boxShadow: [
+          BoxShadow(
+            color: _navy.withValues(alpha: 0.06),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: const BoxDecoration(
+              color: _navy,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(15)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.table_chart_rounded, color: _gold, size: 18),
+                SizedBox(width: 8),
+                Text(
+                  'الجدول المرجعي السريري السريع (Quick Clinical Reference)',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12.5,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Table(
+            columnWidths: const {
+              0: FlexColumnWidth(1.15),
+              1: FlexColumnWidth(2.15),
+            },
+            border: TableBorder(
+              horizontalInside: BorderSide(color: _navy.withValues(alpha: 0.08)),
+              verticalInside: BorderSide(color: _navy.withValues(alpha: 0.08)),
+            ),
+            children: [
+              TableRow(
+                decoration: BoxDecoration(color: _gold.withValues(alpha: 0.14)),
+                children: const [
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Text(
+                      'المحور / المعيار',
+                      style: TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 12),
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    child: Text(
+                      'الدلالة الكهربائية والقرار السريري',
+                      style: TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+              ...points.asMap().entries.map((entry) {
+                final i = entry.key;
+                final pt = entry.value;
+                return TableRow(
+                  decoration: BoxDecoration(
+                    color: i.isEven ? Colors.white : const Color(0xFFF8FAFC),
+                  ),
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      child: Text(
+                        pt.title,
+                        style: const TextStyle(
+                          color: _navy,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                          height: 1.45,
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+                      child: Text(
+                        pt.body,
+                        style: const TextStyle(
+                          color: Color(0xFF334155),
+                          fontSize: 12,
+                          height: 1.5,
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              }),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   void _openLessonSheet(EcgV2Lesson lesson) {
+    final points = _parseLessonPoints(lesson.deepContentAr);
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Colors.white,
+      backgroundColor: _bg,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (_) => Directionality(
         textDirection: TextDirection.rtl,
         child: DraggableScrollableSheet(
-          initialChildSize: 0.85,
-          minChildSize: 0.5,
-          maxChildSize: 0.95,
+          initialChildSize: 0.9,
+          minChildSize: 0.55,
+          maxChildSize: 0.96,
           expand: false,
           builder: (_, scroll) => ListView(
             controller: scroll,
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
             children: [
-              Text(
-                'الدرس ${lesson.lessonNumber}: ${lesson.titleAr}',
-                style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 17),
+              // Drag handle
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4.5,
+                  margin: const EdgeInsets.only(bottom: 14),
+                  decoration: BoxDecoration(
+                    color: _navy.withValues(alpha: 0.2),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
               ),
-              const SizedBox(height: 10),
-              if (lesson.linkedImageAsset != null) ...[
-                _buildInteractiveImageCard(
-                  assetPath: lesson.linkedImageAsset!,
-                  caption: 'شكل توضيحي طبي: ${lesson.titleAr} — اضغط للتكبير وفحص التفاصيل',
-                ),
-                const SizedBox(height: 12),
-              ],
+              // Royal Navy + Gold Lesson Header Card
               Container(
-                padding: const EdgeInsets.all(14),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: _bg,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: _navy.withValues(alpha: 0.1)),
+                  gradient: const LinearGradient(
+                    colors: [_navy, _navySoft],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
+                  ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _gold.withValues(alpha: 0.55), width: 1.2),
                 ),
-                child: Text(
-                  lesson.deepContentAr,
-                  style: const TextStyle(color: Color(0xFF1E293B), fontSize: 14, height: 1.75),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: _gold.withValues(alpha: 0.2),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(color: _gold.withValues(alpha: 0.7)),
+                          ),
+                          child: Text(
+                            'الدرس ${lesson.lessonNumber} من 60',
+                            style: const TextStyle(
+                              color: _gold,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 11.5,
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        if (_completedLessons.contains(lesson.lessonNumber))
+                          const Row(
+                            children: [
+                              Icon(Icons.verified_rounded, color: Color(0xFF4ADE80), size: 17),
+                              SizedBox(width: 4),
+                              Text(
+                                'مكتمل',
+                                style: TextStyle(
+                                  color: Color(0xFF4ADE80),
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 11.5,
+                                ),
+                              ),
+                            ],
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      lesson.titleAr,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16.5,
+                        height: 1.4,
+                      ),
+                    ),
+                    if (lesson.summaryAr.trim().isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        lesson.summaryAr,
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.86),
+                          fontSize: 12.8,
+                          height: 1.55,
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'لآلئ سريرية (Clinical Pearls):',
-                style: TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 14.5),
-              ),
-              const SizedBox(height: 6),
-              ...lesson.clinicalPearlsAr.map(
-                (p) => Container(
-                  margin: const EdgeInsets.only(bottom: 8),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: _gold.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: _gold.withValues(alpha: 0.45)),
+              // Linked Medical Illustration Card
+              if (lesson.linkedImageAsset != null) ...[
+                _buildInteractiveImageCard(
+                  assetPath: lesson.linkedImageAsset!,
+                  caption:
+                      'اللوحة الطبية المرتبطة بالدرس ${lesson.lessonNumber}: ${lesson.titleAr} — اضغط للتكبير ومطابقة الموجات مع الشرح أدناه',
+                ),
+                const SizedBox(height: 16),
+              ],
+              // Structured Concept Cards
+              const Row(
+                children: [
+                  Icon(Icons.auto_stories_rounded, color: _navy, size: 19),
+                  SizedBox(width: 7),
+                  Text(
+                    'الشرح العلمي المعمّق (بطاقات المحاور)',
+                    style: TextStyle(
+                      color: _navy,
+                      fontWeight: FontWeight.w900,
+                      fontSize: 14.5,
+                    ),
                   ),
-                  child: Text(
-                    '★ $p',
-                    style: const TextStyle(color: _navy, fontWeight: FontWeight.w700, fontSize: 13),
+                ],
+              ),
+              const SizedBox(height: 10),
+              ...points.asMap().entries.map((entry) {
+                final idx = entry.key + 1;
+                final pt = entry.value;
+                return Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(15),
+                    border: Border.all(color: _navy.withValues(alpha: 0.1)),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _navy.withValues(alpha: 0.04),
+                        blurRadius: 8,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: _navy,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              idx.toString().padLeft(2, '0'),
+                              style: const TextStyle(
+                                color: _gold,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 11.5,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              pt.title,
+                              style: const TextStyle(
+                                color: _navy,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.8,
+                                height: 1.4,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        pt.body,
+                        style: const TextStyle(
+                          color: Color(0xFF1E293B),
+                          fontSize: 13.4,
+                          height: 1.72,
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }),
+              // Quick Clinical Reference Table
+              _buildLessonReferenceTable(points),
+              // Clinical Pearls Section
+              if (lesson.clinicalPearlsAr.isNotEmpty) ...[
+                const Row(
+                  children: [
+                    Icon(Icons.lightbulb_rounded, color: _gold, size: 20),
+                    SizedBox(width: 6),
+                    Text(
+                      'لآلئ سريرية وإنذارات حرجة (Clinical Pearls)',
+                      style: TextStyle(
+                        color: _navy,
+                        fontWeight: FontWeight.w900,
+                        fontSize: 14.5,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                ...lesson.clinicalPearlsAr.map(
+                  (p) => Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.all(13),
+                    decoration: BoxDecoration(
+                      color: _gold.withValues(alpha: 0.13),
+                      borderRadius: BorderRadius.circular(13),
+                      border: Border.all(color: _gold.withValues(alpha: 0.5)),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Icon(Icons.star_rounded, color: _gold, size: 18),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            p,
+                            style: const TextStyle(
+                              color: _navy,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                              height: 1.55,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 12),
+              ],
+              const SizedBox(height: 14),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _navy,
                   foregroundColor: _gold,
-                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  padding: const EdgeInsets.symmetric(vertical: 15),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                 ),
                 onPressed: () {
@@ -512,7 +831,10 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                   Navigator.pop(context);
                 },
                 icon: const Icon(Icons.check_circle_rounded),
-                label: const Text('تحديد الدرس كمكتمل', style: TextStyle(fontWeight: FontWeight.w900)),
+                label: const Text(
+                  'تحديد الدرس كمكتمل',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14.5),
+                ),
               ),
             ],
           ),
