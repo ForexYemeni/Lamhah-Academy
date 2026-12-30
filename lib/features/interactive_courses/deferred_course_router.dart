@@ -4,6 +4,7 @@ import 'web_reload_helper_stub.dart'
     if (dart.library.js_interop) 'web_reload_helper_web.dart' as web_reload;
 import 'anesthesia_pharmacology_mastery_page.dart' deferred as anesthesia_lib;
 import 'cpr_mastery_page.dart' deferred as cpr_lib;
+import 'cpr_mastery_v2/cpr_mastery_v2_page.dart' deferred as cpr_v2_lib;
 import 'antibiotics_mastery_page.dart' deferred as antibiotics_lib;
 import 'nursing_mastery_page.dart' deferred as nursing_lib;
 import 'nursing_courses_data.dart';
