@@ -97,11 +97,11 @@ Future<void> main() async {
       LamhahPerfCache.instance.initPersistent(),
       LamhahTypographyService.instance
           .init()
-          .timeout(const Duration(milliseconds: 800), onTimeout: () {}),
+          .timeout(const Duration(milliseconds: 400), onTimeout: () {}),
+      AcademyTranslationService.instance
+          .init()
+          .timeout(const Duration(milliseconds: 400), onTimeout: () {}),
     ]);
-    await AcademyTranslationService.instance
-        .init()
-        .timeout(const Duration(milliseconds: 800), onTimeout: () {});
     LamhahPerfCache.instance.ensureAuthBound(supabase);
     LamhahSmartPrefetcher.instance.schedulePrefetch();
     runApp(LamhahApp(initialRecoveryLink: initialRecoveryLink));

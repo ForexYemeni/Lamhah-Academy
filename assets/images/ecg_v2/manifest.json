@@ -1,0 +1,119 @@
+[
+  {
+    "file": "01_electrode_placement.png",
+    "original": "1000326654.png",
+    "title_ar": "مواضع أقطاب تخطيط القلب 12 اشتقاقاً",
+    "recommended_placement": "الوحدة 2: تجهيز المريض ووضع الأقطاب",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "02_bedside_monitor.png",
+    "original": "1000326653.png",
+    "title_ar": "شاشة مراقبة ECG مع SpO2 وEtCO2",
+    "recommended_placement": "وحدة المراقبة السريرية والمحاكاة",
+    "width": 691,
+    "height": 1514,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "03_twelve_lead_simulator.png",
+    "original": "1000326652.png",
+    "title_ar": "واجهة محاكي تخطيط القلب 12 اشتقاقاً",
+    "recommended_placement": "مختبر المحاكاة",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "04_electrode_body_map.png",
+    "original": "1000326651.png",
+    "title_ar": "خريطة الجسم ومواضع الأقطاب والاشتقاقات",
+    "recommended_placement": "الوحدة 2: التوصيلات والاشتقاقات",
+    "width": 691,
+    "height": 1514,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "05_basic_rhythm_atlas.png",
+    "original": "1000326650.png",
+    "title_ar": "أطلس النظم الأساسية: VF وVT وTorsades وSVT وSTEMI وAF وFlutter وPVC والجيبي",
+    "recommended_placement": "الوحدة 5: اضطرابات النظم",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "06_systematic_interpretation.png",
+    "original": "1000326649.png",
+    "title_ar": "منهج القراءة المنهجية ومقاييس PR وQRS وQTc",
+    "recommended_placement": "الوحدة 3: القراءة المنهجية",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "07_ecg_wave_anatomy.png",
+    "original": "1000326646.png",
+    "title_ar": "تشريح موجات ECG والعلاقة بالنشاط الكهربائي",
+    "recommended_placement": "الوحدة 1: أساسيات الموجات",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "08_stemi_territories.png",
+    "original": "1000326647.png",
+    "title_ar": "مناطق الاحتشاء بحسب الاشتقاقات",
+    "recommended_placement": "الوحدة 8: نقص التروية والاحتشاء",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "09_conduction_pathway.png",
+    "original": "1000326645.png",
+    "title_ar": "مسار التوصيل الكهربائي والعلاقة بموجات ECG",
+    "recommended_placement": "الوحدة 1: نظام التوصيل",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "10_conduction_system.png",
+    "original": "1000326648.png",
+    "title_ar": "العقدة الجيبية والأذينية البطينية وحزمة هيس وفروعها",
+    "recommended_placement": "الوحدة 1: نظام التوصيل",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "11_normal_ecg_intervals.png",
+    "original": "1000326642.png",
+    "title_ar": "الموجات والفترات الطبيعية على ورق ECG",
+    "recommended_placement": "الوحدة 3: القياسات والفترات",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "12_stemi_localization.png",
+    "original": "1000326644.png",
+    "title_ar": "دليل توطين STEMI والتغيرات الانعكاسية",
+    "recommended_placement": "الوحدة 8: توطين الاحتشاء",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  },
+  {
+    "file": "13_rhythm_strips.png",
+    "original": "1000326643.png",
+    "title_ar": "شرائط الرجفان الأذيني والتسرع البطيني والرجفان البطيني",
+    "recommended_placement": "الوحدة 5: تحليل النظم",
+    "width": 691,
+    "height": 1513,
+    "review_note": "صورة تعليمية مرجعية؛ يجب تدقيق النصوص/القياسات قبل اعتمادها كمصدر سريري."
+  }
+]
