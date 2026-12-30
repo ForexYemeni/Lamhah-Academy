@@ -16,6 +16,7 @@ import 'drug_interactions_mastery_page.dart';
 import 'clinical_toxicology_mastery_page.dart';
 import 'community_pharmacy_mastery_page.dart';
 import 'ecg_mastery_page.dart';
+import 'ecg_mastery_v2/ecg_mastery_v2_page.dart';
 import 'clinical_cases_encyclopedia_page.dart' deferred as cce;
 import 'interactive_courses_admin_page.dart';
 
@@ -26,6 +27,7 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
     return _DeferredClinicalCasesPage(course: ic);
   }
   if (builtIn == 'ecg_mastery') return const EcgMasteryInteractivePage();
+  if (builtIn == 'ecg_mastery_v2') return const EcgMasteryV2PreviewPage();
   if (builtIn == 'anesthesia_pharmacology_mastery') {
     return AnesthesiaPharmacologyMasteryPage(course: ic);
   }
