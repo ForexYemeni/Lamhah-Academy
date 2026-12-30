@@ -1,4 +1,7 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'web_reload_helper_stub.dart'
+    if (dart.library.js_interop) 'web_reload_helper_web.dart' as web_reload;
 import 'anesthesia_pharmacology_mastery_page.dart' deferred as anesthesia_lib;
 import 'cpr_mastery_page.dart' deferred as cpr_lib;
 import 'antibiotics_mastery_page.dart' deferred as antibiotics_lib;
@@ -178,7 +181,24 @@ class _DeferredCourseLoaderState extends State<_DeferredCourseLoader> {
   @override
   void initState() {
     super.initState();
-    _future = widget.loader();
+    _future = _loadWithRecovery();
+  }
+
+  Future<void> _loadWithRecovery() async {
+    try {
+      await widget.loader();
+    } catch (_) {
+      await Future<void>.delayed(const Duration(milliseconds: 400));
+      try {
+        await widget.loader();
+      } catch (err) {
+        if (kIsWeb && web_reload.tryAutoReloadOnceForDeferredChunk()) {
+          // Page is reloading to fetch fresh main.dart.js + deferred part chunks
+          await Future<void>.delayed(const Duration(seconds: 5));
+        }
+        rethrow;
+      }
+    }
   }
 
   @override
@@ -193,34 +213,71 @@ class _DeferredCourseLoaderState extends State<_DeferredCourseLoader> {
           textDirection: TextDirection.rtl,
           child: Scaffold(
             backgroundColor: const Color(0xFF0A1628),
+            appBar: snap.hasError
+                ? AppBar(
+                    backgroundColor: const Color(0xFF0A1628),
+                    foregroundColor: Colors.white,
+                    elevation: 0,
+                    title: const Text('تحميل الدورة التفاعلية'),
+                  )
+                : null,
             body: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const CircularProgressIndicator(color: Color(0xFFD4AF37)),
-                  const SizedBox(height: 16),
-                  Text(
-                    snap.hasError
-                        ? 'تعذر تحميل الدورة — يرجى المحاولة مجدداً'
-                        : 'جاري تجهيز الدورة التفاعلية...',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  if (snap.hasError) ...[
-                    const SizedBox(height: 12),
-                    ElevatedButton(
-                      onPressed: () => setState(() => _future = widget.loader()),
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFFD4AF37),
-                        foregroundColor: const Color(0xFF0A1628),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!snap.hasError)
+                      const CircularProgressIndicator(color: Color(0xFFD4AF37))
+                    else
+                      const Icon(
+                        Icons.refresh_rounded,
+                        color: Color(0xFFD4AF37),
+                        size: 46,
                       ),
-                      child: const Text('إعادة المحاولة'),
+                    const SizedBox(height: 16),
+                    Text(
+                      snap.hasError
+                          ? 'تم تحديث المنصة بنسخة جديدة — يرجى تحديث الصفحة لفتح الدورة'
+                          : 'جاري تجهيز الدورة التفاعلية...',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
+                    if (snap.hasError) ...[
+                      const SizedBox(height: 16),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        alignment: WrapAlignment.center,
+                        children: [
+                          if (kIsWeb)
+                            ElevatedButton.icon(
+                              onPressed: web_reload.forceReloadPage,
+                              icon: const Icon(Icons.sync_rounded, size: 18),
+                              label: const Text('تحديث الصفحة'),
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFFD4AF37),
+                                foregroundColor: const Color(0xFF0A1628),
+                              ),
+                            ),
+                          OutlinedButton(
+                            onPressed: () =>
+                                setState(() => _future = _loadWithRecovery()),
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: Colors.white,
+                              side: const BorderSide(color: Color(0xFFD4AF37)),
+                            ),
+                            child: const Text('إعادة المحاولة'),
+                          ),
+                        ],
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
           ),
