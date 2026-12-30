@@ -323,7 +323,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'إحصار Mobitz II في مريض احتشاء جدار أمامي (LAD) يعني أذية واسعة لحزمة هيس والغصنين وهو مؤشر إنذار حرج يستدعي تحضير تنظيم خطى فوري.',
           'تجنب إعطاء حاصرات العقدة AV أو الأتروبين عشوائياً في Mobitz II لأن تسريع الأذين قد يزيد نسبة السقوط إلى 3:1 أو إحصار تام.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u4_av_blocks.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 18,
@@ -340,7 +340,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'معدل بطيني منتظم وبطيء جداً (~35/دقيقة) لدى مريض رجفان أذيني مزمن يعني وجود إحصار AV تام مع نظم إنقاذ وصلي منتظم (Regularized AFib — علامة كلاسيكية لسمّية الديجوكسين!).',
           'ابحث دائماً عن ارتفاع البوتاسيوم في مريض الإحصار التام مع QRS عريض جداً؛ تصحيح الكالسيوم والبوتاسيوم قد يُعيد التوصيل دون الحاجة لناظم خطى دائم.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/10_conduction_system.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u4_av_blocks.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 19,
@@ -357,7 +357,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'في RBBB يظل أول 40–60 ms من مركب QRS طبيعياً تماماً؛ لذلك لا يمنع RBBB تشخيص موجات Q المرضية ولا تشخيص ارتفاع ST الاحتشائي.',
           'ظهور RBBB جديد في مريض ضيق نفس حاد وهبوط ضغط هو علامة إنذار عالية لصمة رئوية ضخمة (Massive PE) أو احتشاء أمامي واسع (LAD القريب).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/09_conduction_pathway.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u4_rbbb_vs_lbbb.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 20,
@@ -399,7 +399,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'في الرجفان الأذيني السريع (RVR) الثانوي لإنتان أو نزيف أو جفاف: لا تندفع لإعطاء حاصرات بيتا/ديلتيازيم قبل تعويض السوائل وعلاج السبب لأن التسرع قد يكون تعويضياً!',
           'ظاهرة Ashman: في AFib قد تظهر نبضة QRS عريضة واحدة (بشكل RBBB) بعد دورة «طويلة ثم قصيرة» (Long-Short)؛ لا تخلطها مع PVC خطيرة.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u5_afib_vs_flutter.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 22,
@@ -416,7 +416,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'احذر من إعطاء مضادات اللانظمية من الصنف IC (مثل Flecainide) في الرفرفة الأذينية بدون حاصر للعقدة AV، لأنها تبطئ الأذين إلى ~200/دقيقة فتسمح للعقدة AV بتوصيل 1:1 قاتل!',
           'التقويم الكهربائي للرفرفة الأذينية المستمرة > 48 ساعة يتطلب نفس احتياطات منع التخثر (3 أسابيع أو TEE) لتجنب السكتة الدماغية.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u5_afib_vs_flutter.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 23,
@@ -450,7 +450,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'موجة دلتا السالبة في II و III و aVF قد تُحاكي موجات Q مرضية وتضلّل الطبيب لتشخيص احتشاء سفلي قديم (Pseudo-Infarction Pattern).',
           'الكي القسطري بالترددات الراديوية (RF Ablation) للحزمة الإضافية يُعد علاجاً شافياً نهائياً لمتلازمة WPW العرضية بنسبة نجاح تفوق 95%.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u5_wpw_delta_wave.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 25,
@@ -509,7 +509,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'استقرار ضغط الدم ووعي المريض لا يستبعد VT أبداً؛ كثير من مرضى VT يأتون متحدثين بضغط مقبول قبل أن يتدهوروا فجأة.',
           'أشيع سبب لـ Monomorphic VT هو ندبة احتشاء قلبي قديم تشكّل دائرة إعادة دخول مستقرة حول النسيج المتليّف.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u6_vt_torsades_vf.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 28,
@@ -526,7 +526,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'التفريق بين Torsades (QTc متطاول ← مغنيسيوم وتسريع النبض) و Polymorphic VT الإقفاري (QTc طبيعي ← علاج الإقفار/قسطرة عاجلة و Amiodarone/بيتا بلوكر) ينقذ حياة المريض.',
           'أي مريض لديه QTc > 500 ms على شاشة المراقبة هو قنبلة موقوتة لـ Torsades؛ أوقف الأدوية المسببة وصحّح K+ و Mg2+ قبل أن تنفجر النوبة.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u6_vt_torsades_vf.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 29,
@@ -543,7 +543,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'في VF الدقيق جداً (Fine VF) قد يلتبس الأمر مع Asystole؛ افحص اشتقاقين متعامدين وتأكد من عدم انفصال الأقطاب قبل تصنيف النظم غير قابل للصدمة.',
           'تذكّر أن الصدمة في VF و Pulseless VT تكون «غير متزامنة» (Defibrillation — بدون زر Sync) لأن الجهاز لن يجد موجات R منتظمة للتزامن معها.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/13_rhythm_strips.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u6_vt_torsades_vf.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 30,
@@ -585,7 +585,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'الجزء السالب العميق والعريض في V1 (P Terminal Force) هو أدق معيار تخطيطي لتضخم الأذين الأيسر.',
           'موجة P-Pulmonale مع انحراف محور أيمن في مريض ضيق نفس مزمن توجه فوراً نحو قلب رئوي مزمن (Cor Pulmonale).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/07_ecg_wave_anatomy.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u7_atrial_enlargement.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 32,
@@ -602,7 +602,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'قارن دائماً تخطيط مريض LVH بتخطيطه المرجعي السابق قبل تفعيل القسطرة بسبب ارتفاع ST الخفيف في V1–V3.',
           'ترافق LVH مع LAE وانحراف محور أيسر يرفع يقين التشخيص إلى > 90% ويستدعي إيكو قلبياً لتقييم سماكة الجدار والصمام الأبهري.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u7_lvh_strain.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 33,
@@ -712,7 +712,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'نمط de Winter ثابت لا يتطور أحياناً إلى ارتفاع ST تقليدي؛ لا تنتظر ارتفاع ST بل فعّل القسطرة القلبية مباشرة.',
           'في ارتفاع aVR مع انخفاض ST منتشر، استبعد أولاً الأسباب غير التاجية (صدمة نزفية، تسرع شديد، فقر دم حاد، تسلخ أبهر) قبل التشخيص النهائي.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u8_wellens_dewinter.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 39,
@@ -746,7 +746,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'في التهاب التأمور يتطور التخطيط عبر 4 مراحل: (1) ارتفاع ST وانخفاض PR، (2) عودة ST للقاعدة وتسطح T، (3) انقلاب T منتشر، (4) عودة طبيعية — ولا تظهر موجات Q مرضية أبداً.',
           'ألم التهاب التأمور يشتد بالاستلقاء والشهيق العميق ويخف بالانحناء للأمام، بينما ألم STEMI ضاغط عاصر لا يتغير بالوضعية.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/12_stemi_localization.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u8_pericarditis_vs_stemi.webp',
       ),
     ],
   ),
@@ -771,7 +771,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'الكالسيوم الوريدي لا يخفض مستوى البوتاسيوم في الدم بل يحمي القلب مؤقتاً فقط؛ لذا يجب إتباعه فوراً بـ Insulin/Dextrose وطرح البوتاسيوم.',
           'التخطيط الطبيعي لا يستبعد فرط البوتاسيوم الشديد، خصوصاً في مرضى الغسيل الكلوي المزمن الذين يتأقلمون تدريجياً مع ارتفاعه.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/11_normal_ecg_intervals.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u9_hyperkalemia_stages.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 42,
@@ -805,7 +805,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'تذكّر: فرط البوتاسيوم في التسمم الحاد بالديجوكسين هو مؤشر خطورة عالٍ جداً على الوفاة ويُعد استطباباً مباشراً لـ Digoxin Fab.',
           'تجنب التقويم الكهربائي الاختياري في سمّية الديجوكسين إلا للضرورة القصوى (عدم استقرار شديد) وبأقل طاقة ممكنة لأنه قد يُحرّض VF معنّداً.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/06_systematic_interpretation.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u9_digoxin_osborn.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 44,
@@ -839,7 +839,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'اجتماع دواءين مطيلين لـ QT (مثل Ondansetron + Levofloxacin) مع نقص بوتاسيوم خفيف يكفي لإطلاق Torsades de Pointes قاتلة.',
           'أعد تسجيل ECG بعد التدفئة للتأكد من اختفاء موجة Osborn وعودة الفترات لطبيعتها.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u9_digoxin_osborn.webp',
       ),
     ],
   ),
@@ -864,7 +864,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'تخطيط القلب الطبيعي لا يستبعد الصمة الرئوية أبداً — دوره هو رفع الاشتباه وكشف إجهاد البطين الأيمن واستبعاد STEMI.',
           'ظهور RBBB جديد + تسرع جيبي + هبوط ضغط في مريض بعد جراحة أو سفر طويل هو إنذار عاجل لصمة رئوية ضخمة (Massive PE).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u10_pe_s1q3t3.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 47,
@@ -881,7 +881,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'مريض شاب راجع الطوارئ بحمى وإغماء وظهر لديه Type 1 Brugada في V1–V2: خفّض الحرارة فوراً، راقب القلب، وأحِله لاختصاصي كهرباء القلب.',
           'تجنب Propofol و Bupivacaine في التخدير لمرضى بروغادا واستشر طبيب التخدير والقلبية مسبقاً.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/03_twelve_lead_simulator.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u10_brugada_type1.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 48,
@@ -898,7 +898,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'موجة Epsilon صغيرة جداً؛ كبّر الشريط (Double Standard) وافحص نهاية QRS في V1–V2 بعناية عند تقييم شاب لديه إغماء جهدي.',
           'أي تسرع بطيني (VT) بشكل LBBB في شاب سليم ظاهرياً يستدعي التمييز بين RVOT-VT الحميد وبين ARVC الخطير عبر MRI.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/05_basic_rhythm_atlas.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u10_arvc_epsilon.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 49,
@@ -957,7 +957,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'موجة R موجبة في V1 أثناء تنبيه بطيني أيمن وحيد (بدون CRT) قد تعني ثقب الحاجز أو وضع السلك خطأً في البطين الأيسر!',
           'قواعد التنافر (Discordance) في التنبيه البطيني مطابقة تماماً لـ LBBB: قطعة ST وموجة T تتجهان عكس اتجاه QRS.',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u11_pacemaker_malfunctions.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 52,
@@ -974,7 +974,7 @@ final List<EcgV2Module> ecgV2Modules = [
           'تذكّر الفرق البصري الحاسم: شوكات كثيرة في غير مكانها = Undersensing؛ غياب شوكات متوقعة مع توقفات = Oversensing؛ شوكة في مكانها بلا QRS بعدها = Failure to Capture.',
           'وضع المغناطيس على جهاز ICD (مزيل الرجفان المزروع) يُوقف «الصدمات» فقط ولا يغيّر وضع تنظيم الخطى (عكس الـ Pacemaker العادي).',
         ],
-        linkedImageAsset: 'assets/images/ecg_v2/02_bedside_monitor.webp',
+        linkedImageAsset: 'assets/images/ecg_v2/u11_pacemaker_malfunctions.webp',
       ),
       EcgV2Lesson(
         lessonNumber: 53,
