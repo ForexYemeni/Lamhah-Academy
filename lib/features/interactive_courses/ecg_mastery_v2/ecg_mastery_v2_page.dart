@@ -242,10 +242,12 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
               '${module.subtitleAr} (${module.lessons.length} دروس)',
               style: const TextStyle(color: Color(0xFF475569), fontSize: 12),
             ),
-            children: module.lessons.map((lesson) {
+            children: module.lessons.asMap().entries.map((entry) {
+              final lesson = entry.value;
+              final lessonIndex = entry.key;
               final done = _completedLessons.contains(lesson.lessonNumber);
               return ListTile(
-                onTap: () => _openLessonSheet(lesson),
+                onTap: () => _openLessonSheet(lesson, module.moduleNumber, lessonIndex),
                 leading: Icon(
                   done ? Icons.check_circle_rounded : Icons.play_circle_outline_rounded,
                   color: done ? const Color(0xFF10B981) : _gold,
@@ -436,7 +438,13 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
     );
   }
 
-  void _openLessonSheet(EcgV2Lesson lesson) {
+  void _openLessonSheet(EcgV2Lesson lesson, int moduleNumber, int lessonIndex) {
+    // Two unit questions per lesson, taken in order from the module's 10 questions.
+    final lessonQuestions = ecgV2UnitQuestions
+        .where((q) => q.moduleNumber == moduleNumber)
+        .skip(lessonIndex * 2)
+        .take(2)
+        .toList();
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -468,10 +476,7 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                 ),
                 const SizedBox(height: 12),
               ],
-              PremiumLessonSection(
-                title: 'المحتوى العلمي',
-                children: ecgV2MarkdownToWidgets(lesson.deepContentAr),
-              ),
+              ...ecgV2MarkdownToWidgets(lesson.deepContentAr),
               const SizedBox(height: 14),
               const Text(
                 'لآلئ سريرية (Clinical Pearls):',
@@ -481,6 +486,14 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
               ...lesson.clinicalPearlsAr.map(
                 (p) => PremiumClinicalCard(text: p),
               ),
+              if (lessonQuestions.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                PremiumQuizSection(
+                  title: 'اختبر فهمك — اضغط على الإجابة',
+                  child: EcgV2InteractiveQuiz(questions: lessonQuestions),
+                ),
+                const SizedBox(height: 14),
+              ],
               const SizedBox(height: 12),
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
