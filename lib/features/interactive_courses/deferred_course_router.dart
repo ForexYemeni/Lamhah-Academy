@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_core.dart';
 import 'web_reload_helper_stub.dart'
     if (dart.library.js_interop) 'web_reload_helper_web.dart' as web_reload;
 import 'anesthesia_pharmacology_mastery_page.dart' deferred as anesthesia_lib;

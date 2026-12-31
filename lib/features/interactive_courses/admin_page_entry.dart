@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../core/luxury_shimmer_and_prefetch.dart';
+import '../../core/luxury_shimmer_and_prefetch.dart';
 import 'interactive_courses_admin_page.dart' deferred as ic_admin;
 
 /// Lazy-loading entry points for `interactive_courses_admin_page.dart`.

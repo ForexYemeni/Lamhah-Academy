@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../core/app_core.dart';
 import '../../core/deferred_page_loader.dart';
+import '../../core/perf_cache.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart' deferred as cc_sim_lib;
 import '../emergency_center/emergency_center_page.dart' deferred as er_lib;
 import '../icu_simulation/icu_simulation_center_page.dart' deferred as icu_lib;
