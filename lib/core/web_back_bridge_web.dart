@@ -57,7 +57,7 @@ void _ensureExported() {
   if (_exported) return;
   _exported = true;
   try {
-    _exportPopRoute(_popTopRoute.toJS);
+    _exportPopRoute = _popTopRoute.toJS;
   } catch (_) {
     // Non-web runtimes never reach this file; a plain browser just gets an
     // inert global function.
