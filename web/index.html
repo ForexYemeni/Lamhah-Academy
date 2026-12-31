@@ -55,26 +55,10 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body style="margin:0;background:#0A1628;">
-  <div id="lamhah-web-splash" style="display:none;position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 42%,#13294B 0%,#0A1628 70%);color:#fff;font-family:system-ui,-apple-system,sans-serif;z-index:9999;transition:opacity 250ms ease;">
-    <img src="lamhah_logo.jpg" alt="أكاديمية لمحة الطبية" style="width:92px;height:92px;border-radius:24px;border:2px solid rgba(212,175,55,0.75);box-shadow:0 12px 32px rgba(0,0,0,0.45);object-fit:cover;">
-    <div style="margin-top:16px;font-size:18px;font-weight:800;color:#fff;letter-spacing:0.2px;">أكاديمية لمحة الطبية</div>
-    <div style="margin-top:6px;font-size:12.5px;color:#D4AF37;font-weight:600;">كل معرفة تبدأ بـ لمحة</div>
-  </div>
   <script>
-    (function () {
-      var isNativeLite = typeof window.LamhahLite !== 'undefined';
-      var splash = document.getElementById('lamhah-web-splash');
-      if (!isNativeLite && splash) {
-        splash.style.display = 'flex';
-      }
-      window.addEventListener('flutter-first-frame', function () {
-        try { if (window.LamhahLite && window.LamhahLite.onAppReady) window.LamhahLite.onAppReady(); } catch (e) {}
-        if (splash) {
-          splash.style.opacity = '0';
-          setTimeout(function () { if (splash && splash.parentNode) splash.parentNode.removeChild(splash); }, 260);
-        }
-      }, { once: true });
-    })();
+    window.addEventListener('flutter-first-frame', function () {
+      try { if (window.LamhahLite && window.LamhahLite.onAppReady) window.LamhahLite.onAppReady(); } catch (e) {}
+    }, { once: true });
     // Offline shell: custom service worker (Flutter no longer ships one).
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
