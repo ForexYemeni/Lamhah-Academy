@@ -182,29 +182,35 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
           ),
           title: Row(
             children: [
-              // Golden medallion icon
+              // Royal golden medallion (double ring)
               Container(
-                width: 40,
-                height: 40,
+                width: 46,
+                height: 46,
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
-                  boxShadow: [
-                    BoxShadow(
-                      color: _gold.withValues(alpha: 0.45),
-                      blurRadius: 10,
-                      offset: const Offset(0, 2),
-                    ),
-                  ],
+                  border: Border.all(color: _gold.withValues(alpha: 0.65), width: 1.5),
                 ),
-                child: const Icon(Icons.monitor_heart_rounded, color: _navy, size: 21),
+                child: Container(
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _gold.withValues(alpha: 0.5),
+                        blurRadius: 12,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Icon(Icons.monitor_heart_rounded, color: _navy, size: 20),
+                ),
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -212,20 +218,34 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                   children: [
                     Row(
                       children: [
-                        const Flexible(
-                          child: Text(
-                            'ECG Mastery V2 — أكاديمية لمحة',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: Colors.white),
+                        Flexible(
+                          child: ShaderMask(
+                            shaderCallback: (bounds) => const LinearGradient(
+                              colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ).createShader(bounds),
+                            child: const Text(
+                              'إتقان تفسير تخطيط القلب السريري',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: Colors.white),
+                            ),
                           ),
                         ),
                         const SizedBox(width: 7),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                           decoration: BoxDecoration(
-                            gradient: const LinearGradient(colors: [Color(0xFFE8C766), _gold]),
+                            gradient: const LinearGradient(colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold]),
                             borderRadius: BorderRadius.circular(8),
+                            boxShadow: [
+                              BoxShadow(
+                                color: _gold.withValues(alpha: 0.4),
+                                blurRadius: 6,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                           ),
                           child: const Text(
                             'PREVIEW',
@@ -234,12 +254,19 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 2),
+                    const Text(
+                      'ECG MASTERY V2',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: _gold, letterSpacing: 1.6),
+                    ),
+                    const SizedBox(height: 2),
                     Text(
                       '12 وحدة  ◆  60 درساً  ◆  13 صورة  ◆  40 حالة  ◆  170 سؤالاً  ◆  Live Lab',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 10.5, color: _gold.withValues(alpha: 0.95), fontWeight: FontWeight.w600),
+                      style: TextStyle(fontSize: 10, color: _gold.withValues(alpha: 0.9), fontWeight: FontWeight.w600),
                     ),
                   ],
                 ),
@@ -255,9 +282,21 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
                   controller: _tabController,
                   isScrollable: true,
                   padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 14),
                   indicator: BoxDecoration(
-                    color: _gold,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
                     borderRadius: BorderRadius.circular(16),
+                    boxShadow: [
+                      BoxShadow(
+                        color: _gold.withValues(alpha: 0.4),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
                   ),
                   indicatorSize: TabBarIndicatorSize.tab,
                   dividerColor: Colors.transparent,
