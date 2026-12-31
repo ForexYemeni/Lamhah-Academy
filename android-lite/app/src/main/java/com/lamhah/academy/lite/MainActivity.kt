@@ -359,6 +359,13 @@ class MainActivity : Activity() {
                         val block = obj.optBoolean("block_screenshots", false)
                         val maint = obj.optBoolean("lite_maintenance_mode", false)
                         val maintMsg = obj.optString("lite_maintenance_message", "التطبيق في وضع الصيانة المؤقتة. نعود قريباً.")
+                        // Admin-authored, user-facing update note (NEVER the
+                        // technical GitHub release body).
+                        val userMsg = obj.optString("lite_update_message", "")
+                        if (userMsg.isNotBlank()) {
+                            getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                                .edit().putString("lite_update_message_user", userMsg).apply()
+                        }
                         runOnUiThread {
                             applyScreenshotProtection(block)
                             if (maint) {
@@ -669,7 +676,15 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(offlineReadingBanner)
 
-        splashOverlay = buildLuxurySplashOverlay()
+        // Warm open (re-opened within 12h): show the LIGHT splash — same
+        // academy logo, no aura/stars/ECG animation — so returning users are
+        // in almost immediately. First open of the day keeps the full royal
+        // splash. Dismissal logic is identical for both.
+        val nowMs = System.currentTimeMillis()
+        val lastOpenMs = prefs.getLong("last_open_ms", 0L)
+        val warmOpen = lastOpenMs > 0 && (nowMs - lastOpenMs) < (12L * 60 * 60 * 1000)
+        prefs.edit().putLong("last_open_ms", nowMs).apply()
+        splashOverlay = buildLuxurySplashOverlay(warmOpen)
         rootLayout.addView(splashOverlay)
 
         rootLayout.fitsSystemWindows = true
@@ -789,10 +804,9 @@ class MainActivity : Activity() {
                 }
                 if (apkUrl.isEmpty()) return@Thread
 
-                val notes = json.optString("body", "")
                 runOnUiThread {
                     if (isFinishing || isDestroyed) return@runOnUiThread
-                    showLuxuryUpdateDialog(tag, apkUrl, notes)
+                    showLuxuryUpdateDialog(tag, apkUrl)
                 }
             } catch (_: Exception) {
                 // Silent background check — never disrupts UX
@@ -800,7 +814,7 @@ class MainActivity : Activity() {
         }.start()
     }
 
-    private fun showLuxuryUpdateDialog(tag: String, apkUrl: String, releaseNotes: String) {
+    private fun showLuxuryUpdateDialog(tag: String, apkUrl: String) {
         val dialog = Dialog(this)
         dialog.requestWindowFeature(Window.FEATURE_NO_TITLE)
         dialog.window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
@@ -883,17 +897,14 @@ class MainActivity : Activity() {
         }
         card.addView(msgTv)
 
-        // "What's new" — sanitized release notes from the GitHub release body
-        val cleanNotes = releaseNotes
-            .replace(Regex("!\\[(.*?)\\]\\(.*?\\)"), "$1")
-            .replace(Regex("\\[(.*?)\\]\\(.*?\\)"), "$1")
-            .replace(Regex("[#*_>`]"), "")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-            .take(240)
-        if (cleanNotes.isNotBlank()) {
+        // "What's new" — ONLY the admin-authored user-facing message from
+        // platform_settings. The technical GitHub release body (package id,
+        // signing, URLs) is never displayed to users.
+        val userNotes = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            .getString("lite_update_message_user", "") ?: ""
+        if (userNotes.isNotBlank()) {
             val notesTv = TextView(this).apply {
-                text = "✦ جديد هذا الإصدار\n$cleanNotes"
+                text = "\u2726 \u062c\u062f\u064a\u062f \u0647\u0630\u0627 \u0627\u0644\u0625\u0635\u062f\u0627\u0631\n$userNotes"
                 setTextColor(Color.parseColor("#F6DE9D"))
                 textSize = 12.5f
                 gravity = Gravity.START
@@ -1234,7 +1245,7 @@ class MainActivity : Activity() {
         return box
     }
 
-    private fun buildLuxurySplashOverlay(): FrameLayout {
+    private fun buildLuxurySplashOverlay(warm: Boolean = false): FrameLayout {
         val bg = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -1257,7 +1268,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        overlay.addView(auraView)
+        if (!warm) overlay.addView(auraView)
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1313,21 +1324,23 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(26))
         })
 
-        val ecgView = EcgPulseView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(240), dp(52))
-        }
-        ecgAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-            duration = 1600L
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = LinearInterpolator()
-            addUpdateListener {
-                val p = it.animatedValue as Float
-                ecgView.setPhase(p)
-                auraView.setPhase(p)
+        if (!warm) {
+            val ecgView = EcgPulseView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(240), dp(52))
             }
-            start()
+            ecgAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 1600L
+                repeatCount = ValueAnimator.INFINITE
+                interpolator = LinearInterpolator()
+                addUpdateListener {
+                    val p = it.animatedValue as Float
+                    ecgView.setPhase(p)
+                    auraView.setPhase(p)
+                }
+                start()
+            }
+            col.addView(ecgView)
         }
-        col.addView(ecgView)
 
         overlay.addView(col)
         return overlay
@@ -1511,22 +1524,27 @@ class MainActivity : Activity() {
     // Fixed: previously called webView.webChromeClient (API 26+) while minSdk=23,
     // which crashed Android 6/7 devices when pressing back during fullscreen video.
     //
-    // Back order (v7.3.2): 1) close fullscreen video, 2) if the Flutter web
-    // app reported navigator depth > 1, call the Dart-exported
-    // window.__lamhahPopRoute() which runs Navigator.maybePop in-app (respects
-    // PopScope exam guards; no reload, no exit card), 3) fall back to WebView
-    // server history, 4) only at the true home root show the luxury exit
-    // dialog. Both channels are the proven ones: Dart→JS via dart:js_interop
-    // externals, JS→Kotlin via @JavascriptInterface (onAppReady).
+    // Back order (v7.3.3 — deterministic): 1) close fullscreen video, 2) ask
+    // Dart on EVERY back press via window.__lamhahPopRoute(): "true" = Dart
+    // popped a route in-app (maybePop, honors PopScope exam guards) or
+    // navigated home from a deep-restored start — done. "false" = Flutter is
+    // at its home root → server history, else the luxury exit dialog.
+    // "nobridge" (function not exported yet) degrades to the exact old
+    // behavior, never worse. Every channel is production-proven: Dart→JS via
+    // dart:js_interop externals, JS→Kotlin via @JavascriptInterface,
+    // Kotlin→JS result via evaluateJavascript callback (syncPushToken).
     override fun onBackPressed() {
-        when {
-            fullscreenView != null -> hideFullscreenVideo()
-            flutterRouteDepth > 1 -> webView.evaluateJavascript(
-                "try{window.__lamhahPopRoute&&window.__lamhahPopRoute();}catch(e){}",
-                null
-            )
-            webView.canGoBack() -> webView.goBack()
-            else -> showLuxuryExitDialog()
+        if (fullscreenView != null) {
+            hideFullscreenVideo()
+            return
+        }
+        webView.evaluateJavascript(
+            "(function(){try{return (typeof window.__lamhahPopRoute==='function')?String(window.__lamhahPopRoute()):'nobridge';}catch(e){return 'nobridge';}})()"
+        ) { res ->
+            val handled = res?.trim()?.removeSurrounding("\"") == "true"
+            if (!handled) {
+                if (webView.canGoBack()) webView.goBack() else showLuxuryExitDialog()
+            }
         }
     }
 

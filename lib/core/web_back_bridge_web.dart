@@ -1,31 +1,44 @@
+import 'dart:html' as html;
 import 'dart:js_interop';
 
 import 'package:flutter/widgets.dart';
 
-/// Back-button bridge for the Android Lite WebView shell (v7.3.2 redesign).
+/// Deterministic back-button bridge for the Android Lite WebView shell
+/// (v7.3.3 redesign).
 ///
-/// v7.3.1 called the injected `window.LamhahLite` object via
-/// `dart:html ... .callMethod(...)`, which compiles to a raw JS property
-/// lookup that always threw (swallowed) — depth was never reported and back
-/// kept the old behavior. This version uses `dart:js_interop` externals
-/// (the same proven pattern as web_reload_helper_web.dart):
+/// v7.3.1 used dart:html dynamic callMethod (always threw in dart2js →
+/// depth never reached the shell). v7.3.2 added the js_interop depth call
+/// but gated the shell on a counter whose semantics were off by one (the
+/// initial route never fires NavigatorObserver.didPush), so the second back
+/// inside the app still hit the exit dialog.
 ///
-///  - Dart → Kotlin: `window.LamhahLite.setRouteDepth(n)` (a real compiled
-///    JS call; the @JavascriptInterface direction proven by onAppReady).
-///  - Kotlin → Dart: `window.__lamhahPopRoute()` — a Dart closure exported
-///    to the global scope, which pops the top Flutter route with
-///    Navigator.maybePop (respects PopScope/WillPopScope exam guards) or
-///    navigates home for a deep-restored start.
+/// v7.3.3 removes all counting from the decision path. The shell asks Dart
+/// on EVERY hardware back press and Dart answers with true/false:
 ///
-/// In a plain browser `window.LamhahLite` is undefined → the depth call
-/// throws and is swallowed; the exported pop function is inert there.
+///   Kotlin: webView.evaluateJavascript(
+///     "String(window.__lamhahPopRoute())") -> "true" | "false"
+///
+///   - "true"  → Dart popped a route in-app (maybePop — honors PopScope
+///               exam guards) or navigated home from a deep-restored start.
+///               The shell does nothing else.
+///   - "false" → Flutter is at its home root → the shell may show the exit
+///               dialog (or use server history).
+///
+/// Worst case degradation: if the bridge is absent/not yet exported, the JS
+/// probe returns "nobridge" and the shell falls back to exactly the old
+/// behavior — never worse than today.
+///
+/// Channels are the proven ones: Dart→JS via dart:js_interop externals (same
+/// idiom as web_reload_helper_web.dart), JS→Kotlin via @JavascriptInterface
+/// (proven by onAppReady), Kotlin→JS result via evaluateJavascript callback
+/// (proven by syncPushTokenWithSupabase).
 final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();
-
-@JS('window.LamhahLite.setRouteDepth')
-external void _nativeSetRouteDepth(JSNumber depth);
 
 @JS('window.__lamhahPopRoute')
 external set _exportPopRoute(JSFunction fn);
+
+@JS('window.LamhahLite.setRouteDepth')
+external void _nativeSetRouteDepth(JSNumber depth);
 
 bool _exported = false;
 
@@ -35,34 +48,46 @@ void _ensureExported() {
   try {
     _exportPopRoute(_popTopRoute.toJS);
   } catch (_) {
-    // Non-web runtime can never reach here; a plain browser just gets an
+    // Non-web runtimes never reach this file; a plain browser just gets an
     // inert global function.
   }
 }
 
-  void _popTopRoute() {
-    final nav = rootNavigatorKey.currentState;
-    if (nav == null) return;
-    if (nav.canPop()) {
-      // maybePop (NOT pop): honors PopScope/WillPopScope — the exam screen's
-      // "leave exam?" guard keeps working with the hardware back button.
-      nav.maybePop();
-    } else {
-      // Deep-restored start (last_url opened a deep page as the only route):
-      // go home instead of leaving the app.
-      nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
-    }
+/// Runs on every hardware back press while the web app is alive.
+bool _popTopRoute() {
+  final nav = rootNavigatorKey.currentState;
+  if (nav == null) return false;
+  if (nav.canPop()) {
+    // maybePop (NOT pop): PopScope/WillPopScope exam guards keep working.
+    nav.maybePop();
+    return true;
   }
+  // Single-route stack. Home start → let the shell exit. Deep-restored
+  // start (last_url / deep link landed on a content page) → go home first.
+  try {
+    final path = html.window.location.pathname ?? '/';
+    if (path != '/' && path.isNotEmpty) {
+      nav.pushNamedAndRemoveUntil('/', (Route<dynamic> r) => false);
+      return true;
+    }
+  } catch (_) {}
+  return false;
+}
 
 class _WebRouteDepthObserver extends NavigatorObserver {
   int _depth = 0;
 
-  void _report() {
+  _WebRouteDepthObserver() {
+    // Export immediately when MaterialApp builds — before any navigation —
+    // so the shell handshake works even from the very first back press.
     _ensureExported();
+  }
+
+  void _report() {
     try {
       _nativeSetRouteDepth(_depth.toJS);
     } catch (_) {
-      // Plain browser: no native shell attached — nothing to report to.
+      // Plain browser: no native shell attached — telemetry only.
     }
   }
 
