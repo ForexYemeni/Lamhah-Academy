@@ -52,6 +52,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="lamhaacademy.web.app" />
             </intent-filter>
+            <!-- Deep Links for the PRIMARY host https://lamhah-academy.vercel.app -->
+            <intent-filter android:autoVerify="false">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" android:host="lamhah-academy.vercel.app" />
+            </intent-filter>
         </activity>
     </application>
 </manifest>
