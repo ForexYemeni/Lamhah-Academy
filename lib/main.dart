@@ -9,6 +9,7 @@ import 'core/translation_and_settings_service.dart';
 import 'core/typography_service.dart';
 import 'core/app_download_page.dart';
 import 'core/splash_screen.dart';
+import 'core/web_back_bridge.dart';
 import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
 import 'features/auth/password_recovery.dart';
@@ -134,6 +135,7 @@ class LamhahApp extends StatelessWidget {
       valueListenable: LamhahTypographyService.instance.fontFamilyNotifier,
       builder: (context, activeFont, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
+        navigatorObservers: [routeDepthObserver],
         title: isEn ? 'Lamhah Medical Academy' : 'أكاديمية لمحة',
         locale: activeLocale,
         supportedLocales: const [Locale('ar'), Locale('en')],
