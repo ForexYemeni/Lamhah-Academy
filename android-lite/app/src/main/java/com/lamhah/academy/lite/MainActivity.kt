@@ -676,22 +676,17 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(offlineReadingBanner)
 
-        // Warm open (re-opened within 12h, or after backgrounding): NO splash
-        // at all — the WebView is visible immediately (owner requirement:
-        // instant 100% open, minSplash = 0). First open of the day keeps the
-        // full royal splash with the same academy logo.
+        // Always keep the luxury splash covering the WebView during cold start
+        // until Flutter paints its first real frame (`flutter-first-frame` →
+        // `LamhahLite.onAppReady()`), so a blank/black screen can NEVER appear.
+        // Returning from background (`moveTaskToBack` + `singleTask`) never
+        // calls `onCreate`, so reopening is genuinely instant (0ms).
         val nowMs = System.currentTimeMillis()
         val lastOpenMs = prefs.getLong("last_open_ms", 0L)
         val warmOpen = lastOpenMs > 0 && (nowMs - lastOpenMs) < (12L * 60 * 60 * 1000)
         prefs.edit().putLong("last_open_ms", nowMs).apply()
-        if (warmOpen) {
-            // splashDismissed=true turns every dismissal path into a no-op,
-            // so the splash overlay is simply never shown nor attached.
-            splashDismissed = true
-        } else {
-            splashOverlay = buildLuxurySplashOverlay(warm = false)
-        }
-        if (!warmOpen) rootLayout.addView(splashOverlay)
+        splashOverlay = buildLuxurySplashOverlay(warm = warmOpen)
+        rootLayout.addView(splashOverlay)
 
         rootLayout.fitsSystemWindows = true
         if (Build.VERSION.SDK_INT >= 35) {
@@ -721,7 +716,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 30_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 6_000L)
         }
 
         // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
