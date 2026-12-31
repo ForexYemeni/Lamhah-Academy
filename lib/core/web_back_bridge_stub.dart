@@ -6,3 +6,6 @@ import 'package:flutter/widgets.dart';
 class _NoOpRouteObserver extends NavigatorObserver {}
 
 final NavigatorObserver routeDepthObserver = _NoOpRouteObserver();
+
+/// Same API as the web bridge; on mobile MaterialApp can own it harmlessly.
+final GlobalKey<NavigatorState> rootNavigatorKey = GlobalKey<NavigatorState>();

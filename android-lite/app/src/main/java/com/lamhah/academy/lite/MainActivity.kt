@@ -1511,15 +1511,20 @@ class MainActivity : Activity() {
     // Fixed: previously called webView.webChromeClient (API 26+) while minSdk=23,
     // which crashed Android 6/7 devices when pressing back during fullscreen video.
     //
-    // Back order (v7.3.1): 1) close fullscreen video, 2) if Flutter navigator
-    // is deeper than the root, pop the top Flutter route in-app through
-    // history.back() (the web engine converts it into a normal Navigator pop —
-    // no reload, no exit card), 3) fall back to WebView server history,
-    // 4) only at the true home root show the luxury exit dialog.
+    // Back order (v7.3.2): 1) close fullscreen video, 2) if the Flutter web
+    // app reported navigator depth > 1, call the Dart-exported
+    // window.__lamhahPopRoute() which runs Navigator.maybePop in-app (respects
+    // PopScope exam guards; no reload, no exit card), 3) fall back to WebView
+    // server history, 4) only at the true home root show the luxury exit
+    // dialog. Both channels are the proven ones: Dart→JS via dart:js_interop
+    // externals, JS→Kotlin via @JavascriptInterface (onAppReady).
     override fun onBackPressed() {
         when {
             fullscreenView != null -> hideFullscreenVideo()
-            flutterRouteDepth > 1 -> webView.evaluateJavascript("window.history.back();", null)
+            flutterRouteDepth > 1 -> webView.evaluateJavascript(
+                "try{window.__lamhahPopRoute&&window.__lamhahPopRoute();}catch(e){}",
+                null
+            )
             webView.canGoBack() -> webView.goBack()
             else -> showLuxuryExitDialog()
         }

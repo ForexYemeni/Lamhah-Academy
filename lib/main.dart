@@ -135,6 +135,7 @@ class LamhahApp extends StatelessWidget {
       valueListenable: LamhahTypographyService.instance.fontFamilyNotifier,
       builder: (context, activeFont, _) => MaterialApp(
         debugShowCheckedModeBanner: false,
+        navigatorKey: rootNavigatorKey,
         navigatorObservers: [routeDepthObserver],
         title: isEn ? 'Lamhah Medical Academy' : 'أكاديمية لمحة',
         locale: activeLocale,
