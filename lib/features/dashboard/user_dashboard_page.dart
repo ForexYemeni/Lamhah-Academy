@@ -8,6 +8,7 @@ import '../../core/app_updater.dart';
 import '../../core/translation_and_settings_service.dart';
 import '../../core/perf_cache.dart';
 import '../../core/typography_service.dart';
+import '../../core/web_back_bridge.dart';
 import '../payments/student_my_requests_page.dart';
 import '../payments/admin_unified_payments_page.dart';
 import '../admin/admin_gift_access_page.dart';
@@ -172,6 +173,9 @@ class _UserDashboardState extends State<UserDashboard> {
   @override
   void initState() {
     super.initState();
+    // Back-button bridge: embedded in-page sections (admin details etc.)
+    // collapse back to the home view before the shell can offer exit.
+    registerBackHandler(_handleShellBack);
     _loadSectionsGridMode();
     loadProfile();
     _checkPendingAdminGift();
@@ -223,6 +227,7 @@ class _UserDashboardState extends State<UserDashboard> {
 
   @override
   void dispose() {
+    unregisterBackHandler(_handleShellBack);
     _statusCheckTimer?.cancel();
     if (_profileChannel != null) {
       try { supabase.removeChannel(_profileChannel!); } catch (_) {}
@@ -895,6 +900,17 @@ class _UserDashboardState extends State<UserDashboard> {
   void _closeAdminDetail() {
     setState(() => _adminDetail = null);
     loadProfile();
+  }
+
+  /// Owner-spec back step 2 for embedded dashboard sections: collapse the
+  /// open sub-section to the home view; at the true home root return false
+  /// so the shell shows the exit dialog.
+  bool _handleShellBack() {
+    if (_adminDetail != null) {
+      _closeAdminDetail();
+      return true;
+    }
+    return false;
   }
 
   @override

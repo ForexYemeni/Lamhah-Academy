@@ -676,16 +676,22 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(offlineReadingBanner)
 
-        // Warm open (re-opened within 12h): show the LIGHT splash — same
-        // academy logo, no aura/stars/ECG animation — so returning users are
-        // in almost immediately. First open of the day keeps the full royal
-        // splash. Dismissal logic is identical for both.
+        // Warm open (re-opened within 12h, or after backgrounding): NO splash
+        // at all — the WebView is visible immediately (owner requirement:
+        // instant 100% open, minSplash = 0). First open of the day keeps the
+        // full royal splash with the same academy logo.
         val nowMs = System.currentTimeMillis()
         val lastOpenMs = prefs.getLong("last_open_ms", 0L)
         val warmOpen = lastOpenMs > 0 && (nowMs - lastOpenMs) < (12L * 60 * 60 * 1000)
         prefs.edit().putLong("last_open_ms", nowMs).apply()
-        splashOverlay = buildLuxurySplashOverlay(warmOpen)
-        rootLayout.addView(splashOverlay)
+        if (warmOpen) {
+            // splashDismissed=true turns every dismissal path into a no-op,
+            // so the splash overlay is simply never shown nor attached.
+            splashDismissed = true
+        } else {
+            splashOverlay = buildLuxurySplashOverlay(warm = false)
+        }
+        if (!warmOpen) rootLayout.addView(splashOverlay)
 
         rootLayout.fitsSystemWindows = true
         if (Build.VERSION.SDK_INT >= 35) {
@@ -1483,7 +1489,11 @@ class MainActivity : Activity() {
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 dialog.dismiss()
-                finish()
+                // Owner requirement: exit = move to background, NOT destroy.
+                // The WebView (and the whole Flutter web app state) survives,
+                // so reopening from recents lands on the exact same page 100%
+                // instantly — no splash, no reload, no re-download.
+                moveTaskToBack(true)
             }
         }
 

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../core/app_core.dart';
 import '../../core/deferred_page_loader.dart';
 import '../../core/perf_cache.dart';
+import '../../core/web_back_bridge.dart';
 import '../clinical_cases/clinical_cases_simulator_page.dart' deferred as cc_sim_lib;
 import '../emergency_center/emergency_center_page.dart' deferred as er_lib;
 import '../icu_simulation/icu_simulation_center_page.dart' deferred as icu_lib;
@@ -43,6 +44,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this);
+    // Back-button bridge: while the hub is visible, a hardware back press
+    // first restores its home tab (الدورات العادية) before leaving the app.
+    registerBackHandler(_handleShellBack);
     final cacheKey = supabase.auth.currentUser?.id ?? 'guest';
     final cached = _hubCache[cacheKey];
     if (cached != null) {
@@ -109,8 +113,19 @@ class _CoursesHubPageState extends State<CoursesHubPage>
 
   @override
   void dispose() {
+    unregisterBackHandler(_handleShellBack);
     _tabCtrl.dispose();
     super.dispose();
+  }
+
+  /// Owner-spec back step 2: no pushed route above the hub → reveal its home
+  /// tab and consume the press; only the hub at its base lets the shell go on.
+  bool _handleShellBack() {
+    if (_tabCtrl.index != 0) {
+      _tabCtrl.animateTo(0);
+      return true;
+    }
+    return false;
   }
 
   Future<void> _loadInteractive() async {
