@@ -3,22 +3,23 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/app_core.dart';
+import '../../core/deferred_page_loader.dart';
 import '../../core/typography_service.dart';
 import '../admin/user_management_page.dart';
 import '../calculators/clinical_calculators_page.dart';
 import '../categories/categories_page.dart';
 import '../certificates/verify_certificate_page.dart';
-import '../clinical_cases/clinical_cases_simulator_page.dart';
+import '../clinical_cases/clinical_cases_simulator_page.dart' deferred as cc_sim_lib;
 import '../community/community_page.dart';
 import '../courses/courses_pages.dart';
 import '../drugs/drug_guide_page.dart';
-import '../emergency_center/emergency_center_page.dart';
-import '../icu_simulation/icu_simulation_center_page.dart';
+import '../emergency_center/emergency_center_page.dart' deferred as er_lib;
+import '../icu_simulation/icu_simulation_center_page.dart' deferred as icu_lib;
 import '../instructor_application/instructor_application_page.dart';
 import '../library/library_page.dart';
 import '../live/live_sessions_page.dart';
 import '../payments/admin_unified_payments_page.dart';
-import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
+import '../virtual_hospital/lamhah_virtual_hospital_page.dart' deferred as vh_lib;
 
 /// Real, database-backed Global Search across Lamhah Academy:
 /// - Everyone: Published Courses + Simulations + Drug Guide + Calculators + Services
@@ -67,7 +68,7 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         keywords: 'مستشفى محاكاة افتراضي سريري virtual hospital simulation',
         icon: Icons.local_hospital_rounded,
         color: const Color(0xFF0D9488),
-        builder: () => const LamhahVirtualHospitalPage(),
+        builder: () => deferredPage(vh_lib.loadLibrary, () => vh_lib.LamhahVirtualHospitalPage()),
       ),
       _QuickShortcut(
         title: 'مركز الطوارئ والإنعاش',
@@ -75,7 +76,7 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         keywords: 'طوارئ انعاش emergency er trauma',
         icon: Icons.emergency_rounded,
         color: const Color(0xFFDC2626),
-        builder: () => const LamhahEmergencyCenterPage(),
+        builder: () => deferredPage(er_lib.loadLibrary, () => er_lib.LamhahEmergencyCenterPage()),
       ),
       _QuickShortcut(
         title: 'محاكي العناية المركزة ICU',
@@ -83,7 +84,7 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         keywords: 'عناية مركزة icu ventilator',
         icon: Icons.monitor_heart_rounded,
         color: const Color(0xFF7C3AED),
-        builder: () => const LamhahIcuSimulationCenterPage(),
+        builder: () => deferredPage(icu_lib.loadLibrary, () => icu_lib.LamhahIcuSimulationCenterPage()),
       ),
       _QuickShortcut(
         title: 'محاكي الحالات السريرية',
@@ -91,7 +92,7 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         keywords: 'حالات سريرية تشخيص clinical cases',
         icon: Icons.medical_information_rounded,
         color: const Color(0xFF0284C7),
-        builder: () => const ClinicalCasesSimulatorPage(),
+        builder: () => deferredPage(cc_sim_lib.loadLibrary, () => cc_sim_lib.ClinicalCasesSimulatorPage()),
       ),
       _QuickShortcut(
         title: 'دليل الأدوية السريري',

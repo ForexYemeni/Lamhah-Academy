@@ -50,7 +50,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         '12 قسماً طبياً مترابطاً (ER, ICU, CCU, PICU, NICU, OR, التخدير، المختبر، الأشعة، التنويم، الصيدلية، الأمراض المعدية) مع رحلة انتقال المريض بين الأقسام.',
     scenariosCount: 64,
     difficulty: 'مبتدئ → خبير',
-    coverAsset: 'assets/images/course_covers/virtual_hospital.png',
+    coverAsset: 'assets/images/course_covers/virtual_hospital.webp',
     pageBuilder: (_) => const LamhahVirtualHospitalPage(),
   ),
   _SimMeta(
@@ -62,7 +62,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         'غرفة طوارئ وإنعاش تفاعلية بـ 14 حالة سريرية عبر 7 مجموعات، مراقبة حية مع ECG وGCS، مختبر تفاعلي، أشعة EFAST/CT/CXR، ومساعد LAMHAH CLINICAL AI.',
     scenariosCount: 14,
     difficulty: 'مبتدئ → خبير',
-    coverAsset: 'assets/images/course_covers/emergency_center.png',
+    coverAsset: 'assets/images/course_covers/emergency_center.webp',
     pageBuilder: (_) => const LamhahEmergencyCenterPage(),
   ),
   _SimMeta(
@@ -74,7 +74,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         'غرفة عناية مركزة تفاعلية بمريض حرج، جهاز مراقبة حي ECG، تقييم ABCDE، طلب فحوصات، و7 مراحل تفاعلية.',
     scenariosCount: 12,
     difficulty: 'متدرج (Basic → Mastery)',
-    coverAsset: 'assets/images/course_covers/er_icu_algorithms.png',
+    coverAsset: 'assets/images/course_covers/er_icu_algorithms.webp',
     pageBuilder: (_) => const LamhahIcuSimulationCenterPage(),
   ),
   _SimMeta(
@@ -86,7 +86,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         '50 حالة سريرية فريدة عبر 10 تخصصات طبية مع جهاز مراقبة حي ECG+Pleth، تشخيص تفريقي، وأدوية بالجرعات.',
     scenariosCount: 50,
     difficulty: 'متوسط — متقدم',
-    coverAsset: 'assets/images/course_covers/outpatient_mastery.png',
+    coverAsset: 'assets/images/course_covers/outpatient_mastery.webp',
     pageBuilder: (_) => const ClinicalCasesSimulatorPage(),
   ),
   _SimMeta(
@@ -98,7 +98,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         'تعديل أوضاع VC / PC / SIMV / PS وPEEP وFiO2 وVt مع منحنيات الضغط والحجم والتدفق وتنبيهات ARDS وCOPD.',
     scenariosCount: 3,
     difficulty: 'متوسط — متقدم',
-    coverAsset: 'assets/images/course_covers/radiology_mastery.png',
+    coverAsset: 'assets/images/course_covers/radiology_mastery.webp',
     pageBuilder: (_) => const _StandaloneToolScaffold(
       title: 'VENTILATOR SIMULATOR — محاكي التنفس الصناعي',
       child: VentilatorSimulatorView(),
@@ -113,7 +113,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         'تفسير تفاعلي لغازات الدم (pH, PaCO2, HCO3, PaO2, Lactate) مع تصحيح فوري وشرح علمي مفصل.',
     scenariosCount: 5,
     difficulty: 'أساسي — متوسط',
-    coverAsset: 'assets/images/course_covers/clinical_lab_mastery.png',
+    coverAsset: 'assets/images/course_covers/clinical_lab_mastery.webp',
     pageBuilder: (_) => const _StandaloneToolScaffold(
       title: 'ABG INTERACTIVE LAB — مختبر غازات الدم',
       child: AbgInteractiveLabView(),
@@ -128,7 +128,7 @@ final List<_SimMeta> _kRealSimsMeta = [
         'دليل الفئات الدوائية الـ 7 في العناية المركزة والطوارئ مع حاسبة معدل التسريب الوريدي (mL/hr) بخطوات الحساب.',
     scenariosCount: 7,
     difficulty: 'أساسي — متقدم',
-    coverAsset: 'assets/images/course_covers/clinical_pharmacy_mastery.png',
+    coverAsset: 'assets/images/course_covers/clinical_pharmacy_mastery.webp',
     pageBuilder: (_) => const _StandaloneToolScaffold(
       title: 'IV Drugs & Infusion Calculator — أدوية العناية',
       child: IcuIvDrugsAndCalculatorView(),

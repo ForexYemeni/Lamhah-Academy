@@ -26,32 +26,22 @@ class LamhahSmartPrefetcher {
     final uid = supabase.auth.currentUser?.id;
     await Future.wait<void>([
       _prefetchTable(
-        cacheKey: 'courses_list_v1',
-        uid: uid,
+        cacheKey: 'ic_hub_cats_v1',
+        uid: null, // global public list — shared across sessions
         loader: () => supabase
-            .from('courses')
-            .select('id, title, short_description, level, price, currency, is_free, cover_path, category_id, status, created_at')
-            .eq('status', 'published')
-            .order('created_at', ascending: false)
-            .limit(40),
+            .from('categories')
+            .select('id, name, slug')
+            .order('name', ascending: true),
       ),
       _prefetchTable(
-        cacheKey: 'career_tracks_v1',
-        uid: uid,
+        cacheKey: 'ic_hub_courses_v1',
+        uid: null, // global public list (light view — no heavy jsonb)
         loader: () => supabase
-            .from('career_tracks')
-            .select()
+            .from('interactive_courses_light')
+            .select('*')
             .eq('is_published', true)
-            .order('sort_order', ascending: true),
-      ),
-      _prefetchTable(
-        cacheKey: 'library_items_v1',
-        uid: uid,
-        loader: () => supabase
-            .from('library_items')
-            .select()
-            .order('created_at', ascending: false)
-            .limit(40),
+            .order('sort_order', ascending: true)
+            .order('created_at', ascending: true),
       ),
       _prefetchTable(
         cacheKey: 'ic_payment_methods_v1',
@@ -60,15 +50,6 @@ class LamhahSmartPrefetcher {
             .from('payment_methods')
             .select()
             .eq('is_active', true)
-            .order('created_at', ascending: true),
-      ),
-      _prefetchTable(
-        cacheKey: 'interactive_courses_list_v1',
-        uid: uid,
-        loader: () => supabase
-            .from('interactive_courses')
-            .select('id, slug, title, subtitle, category, is_paid, price_usd, pass_percentage, retake_fee_yer, is_published')
-            .eq('is_published', true)
             .order('created_at', ascending: true),
       ),
     ]);

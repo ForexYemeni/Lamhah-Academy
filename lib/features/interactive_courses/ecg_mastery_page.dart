@@ -631,7 +631,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           child: Stack(
             children: [
               Image.asset(
-                'assets/images/course_covers/ecg_mastery.png',
+                'assets/images/course_covers/ecg_mastery.webp',
                 height: 175,
                 width: double.infinity,
                 fit: BoxFit.cover,
