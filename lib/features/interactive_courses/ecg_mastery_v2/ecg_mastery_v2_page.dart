@@ -170,53 +170,122 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
           backgroundColor: _navy,
           foregroundColor: Colors.white,
           elevation: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  const Text(
-                    'ECG Mastery V2 — أكاديمية لمحة',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: Colors.white),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _gold.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _gold),
-                    ),
-                    child: const Text(
-                      'PREVIEW',
-                      style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                ],
+          titleSpacing: 12,
+          flexibleSpace: Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                colors: [Color(0xFF0A1628), Color(0xFF13294B), Color(0xFF0A1628)],
+                begin: Alignment.topRight,
+                end: Alignment.bottomLeft,
               ),
-              Text(
-                '12 وحدة • 60 درساً • 13 صورة • 40 حالة • 170 سؤالاً • Live Lab',
-                style: TextStyle(fontSize: 11, color: _gold.withValues(alpha: 0.92), fontWeight: FontWeight.w600),
+            ),
+          ),
+          title: Row(
+            children: [
+              // Golden medallion icon
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.35), width: 1),
+                  boxShadow: [
+                    BoxShadow(
+                      color: _gold.withValues(alpha: 0.45),
+                      blurRadius: 10,
+                      offset: const Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: const Icon(Icons.monitor_heart_rounded, color: _navy, size: 21),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Row(
+                      children: [
+                        const Flexible(
+                          child: Text(
+                            'ECG Mastery V2 — أكاديمية لمحة',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: Colors.white),
+                          ),
+                        ),
+                        const SizedBox(width: 7),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          decoration: BoxDecoration(
+                            gradient: const LinearGradient(colors: [Color(0xFFE8C766), _gold]),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: const Text(
+                            'PREVIEW',
+                            style: TextStyle(color: _navy, fontSize: 9, fontWeight: FontWeight.w900, letterSpacing: 0.5),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '12 وحدة  ◆  60 درساً  ◆  13 صورة  ◆  40 حالة  ◆  170 سؤالاً  ◆  Live Lab',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(fontSize: 10.5, color: _gold.withValues(alpha: 0.95), fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          bottom: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            indicatorColor: _gold,
-            indicatorWeight: 3,
-            labelColor: _gold,
-            unselectedLabelColor: Colors.white70,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
-            tabs: const [
-              Tab(text: 'المنهج (60 درساً)'),
-              Tab(text: 'أطلس ECG (13)'),
-              Tab(text: 'LIVE ECG LAB'),
-              Tab(text: 'الحالات (40)'),
-              Tab(text: 'البطاقات (40)'),
-              Tab(text: 'اختبارات الوحدات (120)'),
-              Tab(text: 'الامتحان والشهادة'),
-            ],
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(68),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TabBar(
+                  controller: _tabController,
+                  isScrollable: true,
+                  padding: const EdgeInsets.fromLTRB(10, 6, 10, 8),
+                  indicator: BoxDecoration(
+                    color: _gold,
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  indicatorSize: TabBarIndicatorSize.tab,
+                  dividerColor: Colors.transparent,
+                  labelColor: _navy,
+                  unselectedLabelColor: Colors.white70,
+                  labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 11.5),
+                  unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 11.5),
+                  tabs: const [
+                    Tab(icon: Icon(Icons.school_rounded, size: 17), text: 'المنهج (60 درساً)'),
+                    Tab(icon: Icon(Icons.photo_library_rounded, size: 17), text: 'أطلس ECG (13)'),
+                    Tab(icon: Icon(Icons.monitor_heart_rounded, size: 17), text: 'LIVE ECG LAB'),
+                    Tab(icon: Icon(Icons.medical_services_rounded, size: 17), text: 'الحالات (40)'),
+                    Tab(icon: Icon(Icons.style_rounded, size: 17), text: 'البطاقات (40)'),
+                    Tab(icon: Icon(Icons.quiz_rounded, size: 17), text: 'اختبارات الوحدات (120)'),
+                    Tab(icon: Icon(Icons.workspace_premium_rounded, size: 17), text: 'الامتحان والشهادة'),
+                  ],
+                ),
+                // Golden luxury divider
+                Container(
+                  height: 2,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [Colors.transparent, _gold, Colors.transparent],
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
         body: TabBarView(
