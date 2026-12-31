@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import '../../core/app_core.dart';
-import '../clinical_cases/clinical_cases_simulator_page.dart';
-import '../emergency_center/emergency_center_page.dart';
-import '../icu_simulation/icu_simulation_center_page.dart';
+import '../../core/deferred_page_loader.dart';
+import '../../core/perf_cache.dart';
+import '../clinical_cases/clinical_cases_simulator_page.dart' deferred as cc_sim_lib;
+import '../emergency_center/emergency_center_page.dart' deferred as er_lib;
+import '../icu_simulation/icu_simulation_center_page.dart' deferred as icu_lib;
 import '../interactive_courses/deferred_course_router.dart';
-import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../interactive_courses/admin_page_entry.dart';
 import '../career_tracks/career_tracks_pages.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../subscriptions/feature_subscriptions_page.dart';
-import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
+import '../virtual_hospital/lamhah_virtual_hospital_page.dart' deferred as vh_lib;
 import 'courses_pages.dart';
 
 /// Luxury 3-Tab Courses Hub:
@@ -115,6 +117,19 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     try {
       final uid = supabase.auth.currentUser?.id;
       final cacheKey = uid ?? 'guest';
+      // Stale-while-revalidate: paint instantly from the global public cache
+      // (warmed by the prefetcher or a previous load), then refresh silently.
+      final cachedCats = LamhahPerfCache.instance.get<List>('ic_hub_cats_v1');
+      final cachedCourses = LamhahPerfCache.instance.get<List>('ic_hub_courses_v1');
+      if (cachedCats != null && cachedCourses != null) {
+        try {
+          setState(() {
+            categories = List<Map<String, dynamic>>.from(cachedCats);
+            interactiveCourses = List<Map<String, dynamic>>.from(cachedCourses);
+            loadingInteractive = false;
+          });
+        } catch (_) {}
+      }
       final results = await Future.wait<dynamic>([
         FeatureAccessService.load(),
         supabase
@@ -122,8 +137,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
             .select('id, name, slug')
             .order('name', ascending: true),
         supabase
-            .from('interactive_courses')
-            .select('*, categories(name)')
+            .from('interactive_courses_light')
+            .select('*')
             .eq('is_published', true)
             .order('sort_order', ascending: true)
             .order('created_at', ascending: true),
@@ -154,10 +169,10 @@ class _CoursesHubPageState extends State<CoursesHubPage>
           'is_published': true,
           'is_paid': false,
           'price_usd': 0,
-          'categories': {'name': 'التمريض والعلوم السريرية'},
-          'modules_json': List.generate(24, (i) => {'id': i}),
-          'cases_json': List.generate(1200, (i) => {'id': i}),
-          'exam_json': List.generate(240, (i) => {'id': i}),
+          'category_name': 'التمريض والعلوم السريرية',
+          'modules_count': 24,
+          'cases_count': 1200,
+          'exam_count': 240,
         });
       }
 
@@ -172,6 +187,20 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         'courses': ic,
         'enrollStatus': enrollMap,
       };
+
+      // Keep the global public cache warm for the next session/tab.
+      LamhahPerfCache.instance.set('ic_hub_cats_v1', cats);
+      LamhahPerfCache.instance.set('ic_hub_courses_v1', ic);
+
+      // Pre-download the most-popular deferred course bundles in the
+      // background so tapping them later opens instantly (zero loader).
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        for (final c in ic) {
+          if (c['is_most_popular'] == true) {
+            preloadInteractiveCourse((c['built_in_key'] ?? '').toString());
+          }
+        }
+      });
 
       if (!mounted) return;
       setState(() {
@@ -203,9 +232,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
     final (arTitle, enTitle) = _splitBilingualTitle(rawTitle);
     final subtitle = (ic['subtitle'] ?? '').toString();
     final priceText = _priceLabel(ic);
-    final modulesCount = (ic['modules_json'] as List?)?.length ?? 0;
-    final casesCount = (ic['cases_json'] as List?)?.length ?? 0;
-    final examCount = (ic['exam_json'] as List?)?.length ?? 0;
+    final modulesCount = (ic['modules_count'] as num?)?.toInt() ?? 0;
+    final casesCount = (ic['cases_count'] as num?)?.toInt() ?? 0;
+    final examCount = (ic['exam_count'] as num?)?.toInt() ?? 0;
     final isPending = status == 'pending';
 
     showModalBottomSheet(
@@ -418,9 +447,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       Navigator.pop(ctx);
                       await Navigator.of(context).push(
                         MaterialPageRoute(
-                          builder: (_) => InteractiveCourseCheckoutPage(
-                            course: ic,
-                            initialStatus: status,
+                          builder: (_) => DeferredAdminPageLoader(
+                            factory: () => buildCheckoutPage(ic, status),
                           ),
                         ),
                       );
@@ -848,7 +876,9 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                       final subtitle = (ic['subtitle'] ?? '').toString();
                       final builtIn = (ic['built_in_key'] ?? '').toString();
                       final catName =
-                          ((ic['categories'] as Map?)?['name'] ?? 'تخصص طبي')
+                          ((ic['category_name'] ??
+                                      (ic['categories'] as Map?)?['name'] ??
+                                      'تخصص طبي'))
                               .toString();
                       final (courseIcon, accentLight, accentDeep) =
                           _courseVisualTheme(builtIn, rawTitle, catName);
@@ -1316,7 +1346,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         colors: [const Color(0xFF0B1120), const Color(0xFF0F292E), const Color(0xFF134E4A)],
         accent: const Color(0xFF10B981),
         btnColors: [const Color(0xFF10B981), const Color(0xFF06B6D4)],
-        page: const LamhahVirtualHospitalPage(),
+        page: () => deferredPage(vh_lib.loadLibrary,
+            () => vh_lib.LamhahVirtualHospitalPage()),
       ),
       (
         emoji: '🚑',
@@ -1328,7 +1359,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         colors: [const Color(0xFF0B1120), const Color(0xFF2B1224), const Color(0xFF4C1D3D)],
         accent: const Color(0xFFFB7185),
         btnColors: [const Color(0xFFF43F5E), const Color(0xFFFB923C)],
-        page: const LamhahEmergencyCenterPage(),
+        page: () => deferredPage(er_lib.loadLibrary,
+            () => er_lib.LamhahEmergencyCenterPage()),
       ),
       (
         emoji: '🫀',
@@ -1340,7 +1372,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         colors: [const Color(0xFF0B1120), const Color(0xFF0F1E3D), const Color(0xFF163A5F)],
         accent: const Color(0xFF22D3EE),
         btnColors: [const Color(0xFF0284C7), const Color(0xFF06B6D4)],
-        page: const LamhahIcuSimulationCenterPage(),
+        page: () => deferredPage(icu_lib.loadLibrary,
+            () => icu_lib.LamhahIcuSimulationCenterPage()),
       ),
       (
         emoji: '🧬',
@@ -1352,7 +1385,8 @@ class _CoursesHubPageState extends State<CoursesHubPage>
         colors: [const Color(0xFF0B1120), const Color(0xFF1E1B4B), const Color(0xFF312E81)],
         accent: const Color(0xFFA78BFA),
         btnColors: [const Color(0xFF4F46E5), const Color(0xFF7C3AED)],
-        page: const ClinicalCasesSimulatorPage(),
+        page: () => deferredPage(cc_sim_lib.loadLibrary,
+            () => cc_sim_lib.ClinicalCasesSimulatorPage()),
       ),
     ];
 
@@ -1610,7 +1644,7 @@ class _CoursesHubPageState extends State<CoursesHubPage>
                             return;
                           }
                           Navigator.of(context).push(
-                            MaterialPageRoute(builder: (_) => s.page),
+                            MaterialPageRoute(builder: (_) => s.page()),
                           );
                         },
                         child: const Padding(

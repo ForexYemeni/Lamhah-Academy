@@ -65,6 +65,12 @@
       var el = document.getElementById('lamhah-boot');
       if (el) el.remove();
     });
+    // Offline shell: custom service worker (Flutter no longer ships one).
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('/sw.js').catch(function () {});
+      });
+    }
   </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>

@@ -27,11 +27,9 @@ import '../certificates/admin_certificate_settings_page.dart';
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
 import '../calculators/clinical_calculators_page.dart';
-import '../interactive_courses/ecg_mastery_page.dart';
-import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../interactive_courses/admin_page_entry.dart';
 import '../career_tracks/career_tracks_pages.dart';
 import '../career_tracks/career_tracks_admin_page.dart';
-import '../simulations/lamhah_simulation_platform_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
 import '../portfolio/medical_portfolio_cv_page.dart';
@@ -179,6 +177,13 @@ class _UserDashboardState extends State<UserDashboard> {
     _checkPendingAdminGift();
     _checkForUpdate();
     _checkAltSystem();
+    // Perf: pre-download the deferred interactive-courses bundle (~4MB of
+    // built-in course data split out of main.dart.js) in the background right
+    // after login, so opening any interactive course / section / checkout
+    // later renders with zero loading screen.
+    Future<void>.delayed(const Duration(milliseconds: 2500), () {
+      warmUpAdminBundle();
+    });
     // Periodic check every 60 seconds for account status & Alt System
     // trial/lock. Account suspension is also pushed instantly via the
     // Realtime profile channel below, so 60s polling is plenty — and it

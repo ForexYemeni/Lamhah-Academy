@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../../core/app_core.dart';
 import 'web_reload_helper_stub.dart'
     if (dart.library.js_interop) 'web_reload_helper_web.dart' as web_reload;
 import 'anesthesia_pharmacology_mastery_page.dart' deferred as anesthesia_lib;
@@ -26,7 +28,7 @@ import 'yemeni_street_pharmacy_page.dart' deferred as yemeni_pharm_lib;
 import 'nursing_night_shift_page.dart' deferred as night_shift_lib;
 import 'rural_birth_rescue_page.dart' deferred as rural_birth_lib;
 import 'lab_diagnostic_mastery_page.dart' deferred as lab_diag_lib;
-import 'interactive_courses_admin_page.dart';
+import 'admin_page_entry.dart';
 
 /// Central lazy-loading router for all interactive courses.
 /// Keeps main.dart.js ultra-light by loading each course bundle only when opened.
@@ -170,8 +172,65 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
       builder: () => nursing_lib.NursingMasteryInteractivePage(course: ic),
     );
   }
-  return DynamicInteractiveCoursePage(course: ic);
+  // Dynamic viewer (custom admin-created courses): it needs the full row
+  // (modules_json / exam_json …) which the light hub list intentionally does
+  // not carry — fetch it on demand for just this course.
+  return DeferredAdminPageLoader(
+    factory: () async {
+      Map<String, dynamic> full = ic;
+      final cid = (ic['id'] ?? '').toString();
+      if (cid.isNotEmpty) {
+        try {
+          final row = await supabase
+              .from('interactive_courses')
+              .select('*')
+              .eq('id', cid)
+              .maybeSingle();
+          if (row != null) full = Map<String, dynamic>.from(row as Map);
+        } catch (_) {}
+      }
+      return buildDynamicCoursePage(full);
+    },
+  );
 }
+
+/// Fire-and-forget pre-downloading of a course's deferred bundle (called on
+/// intent signals like hover/popular-course warm-up) so opening the course
+/// later needs zero download time. Safe to call repeatedly — the deferred
+/// loader caches after the first call.
+void preloadInteractiveCourse(String builtIn) {
+  final loader = _courseBundlePreloaders[builtIn];
+  if (loader != null) {
+    loader().catchError((Object _) {});
+  }
+}
+
+final Map<String, Future<void> Function()> _courseBundlePreloaders = {
+  'lab_diagnostic_mastery': lab_diag_lib.loadLibrary,
+  'rural_birth_rescue_simulator': rural_birth_lib.loadLibrary,
+  'nursing_night_shift_simulator': night_shift_lib.loadLibrary,
+  'yemeni_street_pharmacy_simulator': yemeni_pharm_lib.loadLibrary,
+  'clinical_cases_encyclopedia': cases_enc_lib.loadLibrary,
+  'ecg_mastery': ecg_v1_lib.loadLibrary,
+  'ecg_mastery_v2': ecg_v2_lib.loadLibrary,
+  'ecg_mastery_v2_preview': ecg_v2_lib.loadLibrary,
+  'anesthesia_pharmacology_mastery': anesthesia_lib.loadLibrary,
+  'cpr_mastery': cpr_lib.loadLibrary,
+  'cpr_mastery_v2': cpr_v2_lib.loadLibrary,
+  'cpr_mastery_v2_preview': cpr_v2_lib.loadLibrary,
+  'antibiotics_mastery': antibiotics_lib.loadLibrary,
+  'nursing_daily_practice': nursing_daily_lib.loadLibrary,
+  'medication_administration': med_admin_lib.loadLibrary,
+  'iv_therapy_mastery': iv_therapy_lib.loadLibrary,
+  'patient_assessment': patient_assess_lib.loadLibrary,
+  'nursing_emergency_response': emergency_nurs_lib.loadLibrary,
+  'icu_nursing_monitoring_ventilation': icu_vent_lib.loadLibrary,
+  'clinical_midwifery_mastery': midwifery_lib.loadLibrary,
+  'clinical_infectious_diseases_mastery': infectious_lib.loadLibrary,
+  'clinical_drug_interactions_mastery': drug_interactions_lib.loadLibrary,
+  'clinical_toxicology_mastery': toxicology_lib.loadLibrary,
+  'community_pharmacy_mastery': community_pharm_lib.loadLibrary,
+};
 
 class _DeferredCourseLoader extends StatefulWidget {
   final Future<void> Function() loader;

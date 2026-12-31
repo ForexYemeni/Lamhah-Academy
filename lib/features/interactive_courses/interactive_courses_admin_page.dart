@@ -34,7 +34,7 @@ class _InteractiveCoursesSectionWidgetState
     'subtitle':
         'دورة شاملة 100%: 7 وحدات سريرية + محاكي مونيتور حي لـ 10 نظم قلبية + 5 حالات طوارئ + 10 بطاقات + اختبار نهائي من 15 سؤالاً',
     'category': 'القلب والطوارئ',
-    'cover_asset': 'assets/images/course_covers/ecg_mastery.png',
+    'cover_asset': 'assets/images/course_covers/ecg_mastery.webp',
     'is_paid': false,
     'price_usd': 0,
     'price_yer': 0,
