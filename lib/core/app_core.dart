@@ -1148,3 +1148,31 @@ Future<bool> confirmDeleteDialog(BuildContext context, String title, String desc
   );
   return ok == true;
 }
+
+/// Signs any Supabase Storage `receipts` reference (legacy public URL,
+/// authenticated URL, or raw object path) into a short-lived signed URL so
+/// private-bucket files keep rendering for their owner and for admins.
+/// Returns the original string untouched for external URLs, or null when the
+/// file cannot be signed (missing/forbidden).
+Future<String?> signReceiptsRef(String? urlOrPath, {int expiresInSeconds = 3600}) async {
+  if (urlOrPath == null) return null;
+  final s = urlOrPath.trim();
+  if (s.isEmpty) return null;
+  if (s.contains('/object/sign/')) return s; // already signed
+  const marker = '/receipts/';
+  String path;
+  final idx = s.indexOf(marker);
+  if (idx >= 0) {
+    path = Uri.decodeComponent(s.substring(idx + marker.length).split('?').first);
+  } else if (s.startsWith('http://') || s.startsWith('https://')) {
+    return s; // external URL — leave as-is
+  } else {
+    path = s.startsWith('/') ? s.substring(1) : s;
+  }
+  if (path.isEmpty) return null;
+  try {
+    final signed = await supabase.storage.from('receipts').createSignedUrl(path, expiresInSeconds);
+    if (signed.isNotEmpty) return signed;
+  } catch (_) {}
+  return null;
+}

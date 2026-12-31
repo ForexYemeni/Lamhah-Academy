@@ -721,12 +721,11 @@ class _ClinicalCasesCheckoutPageState extends State<ClinicalCasesCheckoutPage> {
             _bytes!,
             fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
           );
-      final url = supabase.storage.from('receipts').getPublicUrl(path);
       await supabase.from('clinical_cases_subscriptions').upsert({
         'user_id': uid,
         'amount_usd': widget.priceUsd,
         'payment_method_name': (_selected?['name'] ?? 'تحويل بنكي').toString(),
-        'receipt_url': url,
+        'receipt_url': path, // raw path — receipts bucket is private
         'status': 'pending',
         'created_at': DateTime.now().toIso8601String(),
       }, onConflict: 'user_id');
