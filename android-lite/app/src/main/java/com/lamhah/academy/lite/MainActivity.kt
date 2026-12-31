@@ -219,10 +219,13 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
+    // Fixed: was 8s — that hit Supabase REST up to 10,800 times/day per logged-in
+    // user (battery + DB load). 60s is plenty for token rotation and unread alerts.
     private val sessionWatcherRunnable = object : Runnable {
         override fun run() {
+            if (isFinishing || isDestroyed) return
             syncPushTokenWithSupabase()
-            mainHandler.postDelayed(this, 8000)
+            mainHandler.postDelayed(this, 60_000)
         }
     }
 
@@ -232,7 +235,7 @@ class MainActivity : Activity() {
     }
 
     private fun syncPushTokenWithSupabase() {
-        if (!::webView.isInitialized) return
+        if (!::webView.isInitialized || isFinishing || isDestroyed) return
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val fcmToken = prefs.getString(LamhahFirebaseMessagingService.KEY_FCM_TOKEN, null)
         val js = "(function(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('auth-token')!==-1){var v=JSON.parse(localStorage.getItem(k)||'{}');if(v&&v.access_token){return JSON.stringify({t:v.access_token,u:(v.user&&v.user.id)||''});}}}}catch(e){}return '';})()"
@@ -348,17 +351,6 @@ class MainActivity : Activity() {
                         val block = obj.optBoolean("block_screenshots", false)
                         val maint = obj.optBoolean("lite_maintenance_mode", false)
                         val maintMsg = obj.optString("lite_maintenance_message", "التطبيق في وضع الصيانة المؤقتة. نعود قريباً.")
-                        val latestCode = obj.optInt("lite_latest_version_code", 0)
-                        val updateUrl = obj.optString("lite_update_url", "")
-                        val updateMsg = obj.optString("lite_update_message", "يتوفر إصدار جديد من أكاديمية لمحة Lite مع تحسينات مهمة.")
-                        val currentCode = try {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                                packageManager.getPackageInfo(packageName, 0).longVersionCode.toInt()
-                            } else {
-                                @Suppress("DEPRECATION")
-                                packageManager.getPackageInfo(packageName, 0).versionCode
-                            }
-                        } catch (_: Exception) { 29 }
                         runOnUiThread {
                             applyScreenshotProtection(block)
                             if (maint) {
@@ -367,17 +359,6 @@ class MainActivity : Activity() {
                                     .setMessage(maintMsg)
                                     .setCancelable(false)
                                     .setPositiveButton("إعادة المحاولة") { _, _ -> syncCentralSettingsAsync() }
-                                    .show()
-                            } else if (latestCode > currentCode && updateUrl.startsWith("http")) {
-                                android.app.AlertDialog.Builder(this@MainActivity)
-                                    .setTitle("تحديث جديد متوفر")
-                                    .setMessage(updateMsg)
-                                    .setPositiveButton("تحديث الآن") { _, _ ->
-                                        try {
-                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl)))
-                                        } catch (_: Exception) {}
-                                    }
-                                    .setNegativeButton("لاحقاً", null)
                                     .show()
                             }
                         }
@@ -584,12 +565,7 @@ class MainActivity : Activity() {
                 }
 
                 override fun onHideCustomView() {
-                    fullscreenView?.let { rootLayout.removeView(it) }
-                    fullscreenView = null
-                    fullscreenCallback?.onCustomViewHidden()
-                    fullscreenCallback = null
-                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+                    hideFullscreenVideo()
                 }
 
                 // Feature #10: Camera + Gallery chooser for payment receipts & uploads
@@ -956,7 +932,7 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         val url = intent?.dataString
-        if (!url.isNullOrBlank() && url.startsWith(ACADEMY_URL)) {
+        if (!url.isNullOrBlank() && isAcademyUrl(url)) {
             webView.loadUrl(url)
         }
     }
@@ -1361,6 +1337,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacks(sessionWatcherRunnable)
         networkCallback?.let {
             try {
                 (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)
@@ -1377,12 +1354,29 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    // Fixed: previously called webView.webChromeClient (API 26+) while minSdk=23,
+    // which crashed Android 6/7 devices when pressing back during fullscreen video.
     override fun onBackPressed() {
         when {
-            fullscreenView != null -> webView.webChromeClient?.onHideCustomView()
+            fullscreenView != null -> hideFullscreenVideo()
             webView.canGoBack() -> webView.goBack()
             else -> showLuxuryExitDialog()
         }
+    }
+
+    private fun hideFullscreenVideo() {
+        fullscreenView?.let { rootLayout.removeView(it) }
+        fullscreenView = null
+        fullscreenCallback?.onCustomViewHidden()
+        fullscreenCallback = null
+        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
+        super.onPictureInPictureModeChanged(isInPictureInPictureMode)
+        // Leaving PiP must restore the normal portrait web view, not a stuck landscape video overlay.
+        if (!isInPictureInPictureMode && fullscreenView != null) hideFullscreenVideo()
     }
 
     @Deprecated("Deprecated in Java")
