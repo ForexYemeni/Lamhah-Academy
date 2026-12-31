@@ -30,8 +30,8 @@ class LamhahSmartPrefetcher {
         uid: uid,
         loader: () => supabase
             .from('courses')
-            .select('id, title, subtitle, category, level, price, price_usd, thumbnail_url, is_published, created_at')
-            .eq('is_published', true)
+            .select('id, title, short_description, level, price, currency, is_free, cover_path, category_id, status, created_at')
+            .eq('status', 'published')
             .order('created_at', ascending: false)
             .limit(40),
       ),

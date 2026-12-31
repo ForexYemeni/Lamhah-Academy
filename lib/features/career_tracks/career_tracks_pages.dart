@@ -1045,8 +1045,8 @@ class _CareerTrackDetailPageState extends State<CareerTrackDetailPage> {
                                     bytes,
                                     fileOptions: const FileOptions(contentType: 'image/jpeg', upsert: true),
                                   );
-                              final url = supabase.storage.from('receipts').getPublicUrl(fileName);
-                              setSheet(() => uploadedReceiptUrl = url);
+                              // Store the raw path — the receipts bucket is private.
+                              setSheet(() => uploadedReceiptUrl = fileName);
                             } catch (e) {
                               if (ctx.mounted) {
                                 ScaffoldMessenger.of(ctx).showSnackBar(
