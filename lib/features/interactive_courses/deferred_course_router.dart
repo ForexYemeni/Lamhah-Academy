@@ -4,6 +4,7 @@ import 'web_reload_helper_stub.dart'
     if (dart.library.js_interop) 'web_reload_helper_web.dart' as web_reload;
 import 'anesthesia_pharmacology_mastery_page.dart' deferred as anesthesia_lib;
 import 'cpr_mastery_page.dart' deferred as cpr_lib;
+import 'cpr_mastery_v2/cpr_mastery_v2_page.dart' deferred as cpr_v2_lib;
 import 'antibiotics_mastery_page.dart' deferred as antibiotics_lib;
 import 'nursing_mastery_page.dart' deferred as nursing_lib;
 import 'nursing_courses_data.dart';
@@ -83,6 +84,12 @@ Widget buildDeferredInteractiveCoursePage(Map<String, dynamic> ic) {
     return _DeferredCourseLoader(
       loader: cpr_lib.loadLibrary,
       builder: () => cpr_lib.CprMasteryInteractivePage(course: ic),
+    );
+  }
+  if (builtIn == 'cpr_mastery_v2' || builtIn == 'cpr_mastery_v2_preview') {
+    return _DeferredCourseLoader(
+      loader: cpr_v2_lib.loadLibrary,
+      builder: () => cpr_v2_lib.CprMasteryV2PreviewPage(course: ic),
     );
   }
   if (builtIn == 'antibiotics_mastery') {

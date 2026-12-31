@@ -162,77 +162,268 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
 
   @override
   Widget build(BuildContext context) {
+    final isCompact = MediaQuery.of(context).size.width < 430;
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
         backgroundColor: _bg,
-        appBar: AppBar(
-          backgroundColor: _navy,
-          foregroundColor: Colors.white,
-          elevation: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
+        body: Column(
+          children: [
+            // ==================== ROYAL RESPONSIVE HEADER (SafeArea) ====================
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFF0A1628), Color(0xFF13294B), Color(0xFF0A1628)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+              ),
+              child: SafeArea(
+                bottom: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 6, 12, 4),
+                      child: Row(
+                        children: [
+                          // Royal back button
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Colors.white.withValues(alpha: 0.07),
+                              border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+                            ),
+                            child: IconButton(
+                              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                              padding: EdgeInsets.zero,
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              icon: const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white, size: 15),
+                            ),
+                          ),
+                          const SizedBox(width: 9),
+                          // Royal golden medallion (double ring, responsive)
+                          Container(
+                            width: isCompact ? 40 : 46,
+                            height: isCompact ? 40 : 46,
+                            padding: const EdgeInsets.all(3),
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: _gold.withValues(alpha: 0.65), width: 1.5),
+                            ),
+                            child: Container(
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: const LinearGradient(
+                                  colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: _gold.withValues(alpha: 0.5),
+                                    blurRadius: 12,
+                                    offset: const Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                              child: Icon(
+                                Icons.monitor_heart_rounded,
+                                color: _navy,
+                                size: isCompact ? 17 : 20,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                ShaderMask(
+                                  shaderCallback: (bounds) => const LinearGradient(
+                                    colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                  ).createShader(bounds),
+                                  child: Text(
+                                    'إتقان تفسير تخطيط القلب السريري',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: isCompact ? 14.5 : 16,
+                                      fontWeight: FontWeight.w900,
+                                      color: Colors.white,
+                                      height: 1.2,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'ECG MASTERY V2',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: isCompact ? 9 : 10,
+                                    fontWeight: FontWeight.w800,
+                                    color: _gold,
+                                    letterSpacing: isCompact ? 1.2 : 1.6,
+                                    height: 1.2,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  '12 وحدة  ◆  60 درساً  ◆  13 صورة  ◆  40 حالة  ◆  170 سؤالاً  ◆  Live Lab',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: isCompact ? 9 : 10,
+                                    color: _gold.withValues(alpha: 0.9),
+                                    fontWeight: FontWeight.w600,
+                                    height: 1.2,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // ==================== GOLDEN PILL TABS (46px) ====================
+                    Container(
+                      height: 46,
+                      margin: const EdgeInsets.fromLTRB(10, 4, 10, 7),
+                      child: TabBar(
+                        controller: _tabController,
+                        isScrollable: true,
+                        labelPadding: const EdgeInsets.symmetric(horizontal: 13),
+                        indicator: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(23),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _gold.withValues(alpha: 0.45),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ],
+                        ),
+                        indicatorSize: TabBarIndicatorSize.tab,
+                        dividerColor: Colors.transparent,
+                        labelColor: _navy,
+                        unselectedLabelColor: Colors.white70,
+                        labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12),
+                        unselectedLabelStyle: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                        tabs: const [
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.school_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('المنهج'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.photo_library_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('أطلس ECG (13)'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.monitor_heart_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('LIVE ECG LAB'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.medical_services_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('الحالات (40)'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.style_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('البطاقات (40)'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.quiz_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('اختبارات الوحدات (120)'),
+                              ],
+                            ),
+                          ),
+                          Tab(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.workspace_premium_rounded, size: 15),
+                                SizedBox(width: 5),
+                                Text('الامتحان والشهادة'),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    // Golden luxury divider
+                    Container(
+                      height: 2,
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [Colors.transparent, _gold, Colors.transparent],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
                 children: [
-                  const Text(
-                    'ECG Mastery V2 — أكاديمية لمحة',
-                    style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w900, color: Colors.white),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: _gold.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: _gold),
-                    ),
-                    child: const Text(
-                      'PREVIEW',
-                      style: TextStyle(color: _gold, fontSize: 10, fontWeight: FontWeight.w900),
-                    ),
+                  _buildCurriculumTab(),
+                  _buildAtlasTab(),
+                  const LamhahLiveEcgLabWidget(),
+                  _buildCasesTab(),
+                  _buildFlashcardsTab(),
+                  _buildQuizTab(),
+                  InteractiveExamWidget(
+                    course: _courseData,
+                    exam: _officialFinalExam,
+                    certificateNote:
+                        'شهادة إتمام معتمدة في إتقان تفسير تخطيط القلب السريري (V2) — أكاديمية لمحة الطبية',
                   ),
                 ],
               ),
-              Text(
-                '12 وحدة • 60 درساً • 13 صورة • 40 حالة • 170 سؤالاً • Live Lab',
-                style: TextStyle(fontSize: 11, color: _gold.withValues(alpha: 0.92), fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
-          bottom: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            indicatorColor: _gold,
-            indicatorWeight: 3,
-            labelColor: _gold,
-            unselectedLabelColor: Colors.white70,
-            labelStyle: const TextStyle(fontWeight: FontWeight.w900, fontSize: 12.5),
-            tabs: const [
-              Tab(text: 'المنهج (60 درساً)'),
-              Tab(text: 'أطلس ECG (13)'),
-              Tab(text: 'LIVE ECG LAB'),
-              Tab(text: 'الحالات (40)'),
-              Tab(text: 'البطاقات (40)'),
-              Tab(text: 'اختبارات الوحدات (120)'),
-              Tab(text: 'الامتحان والشهادة'),
-            ],
-          ),
-        ),
-        body: TabBarView(
-          controller: _tabController,
-          children: [
-            _buildCurriculumTab(),
-            _buildAtlasTab(),
-            const LamhahLiveEcgLabWidget(),
-            _buildCasesTab(),
-            _buildFlashcardsTab(),
-            _buildQuizTab(),
-            InteractiveExamWidget(
-              course: _courseData,
-              exam: _officialFinalExam,
-              certificateNote:
-                  'شهادة إتمام معتمدة في إتقان تفسير تخطيط القلب السريري (V2) — أكاديمية لمحة الطبية',
             ),
           ],
         ),
@@ -248,6 +439,8 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
       itemCount: _modules.length + 1,
       itemBuilder: (context, index) {
         if (index == 0) {
+          final lessonsDone = _completedLessons.length;
+          final percent = totalLessons == 0 ? 0 : (lessonsDone * 100 / totalLessons).round();
           return Container(
             margin: const EdgeInsets.only(bottom: 14),
             padding: const EdgeInsets.all(16),
@@ -255,51 +448,191 @@ class _EcgMasteryV2PreviewPageState extends State<EcgMasteryV2PreviewPage>
               gradient: const LinearGradient(colors: [_navy, _navySoft]),
               borderRadius: BorderRadius.circular(18),
               border: Border.all(color: _gold.withValues(alpha: 0.5)),
+              boxShadow: [
+                BoxShadow(
+                  color: _navy.withValues(alpha: 0.35),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.school_rounded, color: _gold, size: 32),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'المنهج السريري الموسّع لإتقان تخطيط القلب',
-                        style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold, Color(0xFFB8962E)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _gold.withValues(alpha: 0.45),
+                            blurRadius: 10,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'أنجزت ${_completedLessons.length} من $totalLessons درساً سريرياً عبر ${_modules.length} وحدة معتمدة.',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
+                      child: const Icon(Icons.school_rounded, color: _navy, size: 21),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'المنهج السريري الموسّع لإتقان تخطيط القلب',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            'أنجزت $lessonsDone من $totalLessons درساً سريرياً عبر ${_modules.length} وحدة معتمدة.',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12.5),
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
+                    const SizedBox(width: 10),
+                    // Golden percentage medallion
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 7),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold]),
+                        borderRadius: BorderRadius.circular(13),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _gold.withValues(alpha: 0.4),
+                            blurRadius: 8,
+                            offset: const Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Text(
+                        '$percent%',
+                        style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 13),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 13),
+                // Golden gradient progress bar (fills RTL)
+                Container(
+                  height: 10,
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(99),
                   ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: FractionallySizedBox(
+                      widthFactor: ((percent / 100).clamp(0.0, 1.0)).toDouble(),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFB8962E), _gold, Color(0xFFE8C766), Color(0xFFF0D98C)],
+                          ),
+                          borderRadius: BorderRadius.circular(99),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _gold.withValues(alpha: 0.5),
+                              blurRadius: 7,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 7),
+                Row(
+                  children: [
+                    Text(
+                      '$percent% مكتمل',
+                      style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 11.5),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '$lessonsDone / $totalLessons درس',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontWeight: FontWeight.w700, fontSize: 11),
+                    ),
+                  ],
                 ),
               ],
             ),
           );
         }
         final module = _modules[index - 1];
+        final moduleDone = module.lessons.where((l) => _completedLessons.contains(l.lessonNumber)).length;
+        final moduleComplete = moduleDone == module.lessons.length;
         return Container(
           margin: const EdgeInsets.only(bottom: 12),
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _navy.withValues(alpha: 0.1)),
+            border: Border.all(
+              color: moduleComplete ? _gold.withValues(alpha: 0.55) : _navy.withValues(alpha: 0.1),
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: _navy.withValues(alpha: moduleComplete ? 0.18 : 0.1),
+                blurRadius: 14,
+                offset: const Offset(0, 5),
+              ),
+            ],
           ),
           child: ExpansionTile(
             tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
             leading: CircleAvatar(
-              backgroundColor: _navy,
+              backgroundColor: moduleComplete ? _gold : _navy,
               child: Text(
                 module.iconLabel,
-                style: const TextStyle(color: _gold, fontWeight: FontWeight.w900, fontSize: 13),
+                style: TextStyle(
+                  color: moduleComplete ? _navy : _gold,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 13,
+                ),
               ),
             ),
-            title: Text(
-              module.titleAr,
-              style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 14),
+            title: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    module.titleAr,
+                    style: const TextStyle(color: _navy, fontWeight: FontWeight.w900, fontSize: 14),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                // Achievement badge x/5
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    gradient: moduleComplete
+                        ? const LinearGradient(colors: [Color(0xFFF0D98C), Color(0xFFE8C766), _gold])
+                        : null,
+                    color: moduleComplete ? null : _navy.withValues(alpha: 0.06),
+                    borderRadius: BorderRadius.circular(11),
+                    border: Border.all(
+                      color: moduleComplete ? Colors.transparent : _gold.withValues(alpha: 0.35),
+                    ),
+                  ),
+                  child: Text(
+                    '$moduleDone/${module.lessons.length}',
+                    style: TextStyle(
+                      color: moduleComplete ? _navy : _navy.withValues(alpha: 0.8),
+                      fontWeight: FontWeight.w900,
+                      fontSize: 11,
+                    ),
+                  ),
+                ),
+              ],
             ),
             subtitle: Text(
               '${module.subtitleAr} (${module.lessons.length} دروس)',
