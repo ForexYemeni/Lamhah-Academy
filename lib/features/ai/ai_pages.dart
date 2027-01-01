@@ -9,6 +9,7 @@ import 'package:flutter_markdown/flutter_markdown.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../subscriptions/alt_system_page.dart';
 
 // ======================================================
 // LAMHAH AI — مساعد لمحة الذكي + لوحة إدارة الذكاء الاصطناعي
@@ -707,8 +708,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                                   final path = '$uid/ai_sub_$ts.$ext';
                                   final contentType = ext == 'png' ? 'image/png' : 'image/jpeg';
                                   await supabase.storage.from('payment-receipts').uploadBinary(path, file.bytes!, fileOptions: FileOptions(contentType: contentType));
-                                  final url = supabase.storage.from('payment-receipts').getPublicUrl(path);
-                                  setS(() { receiptUrl = url; uploadingReceipt = false; });
+                                  // Store relative storage path (never a public URL or expiring signed URL)
+                                  setS(() { receiptUrl = path; uploadingReceipt = false; });
                                 } catch(e) {
                                   setS(() => uploadingReceipt = false);
                                   if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
@@ -741,6 +742,25 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                   onPressed: (selectedMethod < 0 || receiptUrl == null) ? null : () async {
                     final pm = payMethods[selectedMethod];
                     try {
+                      final uid = supabase.auth.currentUser!.id;
+                      final existingAi = await supabase
+                          .from('payment_orders')
+                          .select('id')
+                          .eq('user_id', uid)
+                          .eq('order_type', 'ai_subscription')
+                          .eq('status', 'pending')
+                          .limit(1);
+                      if (existingAi.isNotEmpty) {
+                        if (mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('لديك بالفعل طلب اشتراك قيد المراجعة. يرجى انتظار موافقة الإدارة.'),
+                              backgroundColor: Colors.orange,
+                            ),
+                          );
+                        }
+                        return;
+                      }
                       await supabase.from('payment_orders').insert({
                         'order_type': 'ai_subscription',
                         'amount': plan['price_yer'] ?? plan['price_usd'] ?? 0,
@@ -801,7 +821,38 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
       endDrawer: _buildDrawer(),
       body: Column(
         children: [
-          if (disabled)
+          if (supabase.auth.currentUser == null)
+            Container(
+              margin: const EdgeInsets.all(14),
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                  begin: Alignment.topRight,
+                  end: Alignment.bottomLeft,
+                ),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: const Color(0xFFD4AF37), width: 1.4),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.auto_awesome_rounded, color: Color(0xFFFDE68A), size: 28),
+                  SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      'مساعد لمحة الطبي الذكي متاح مجاناً للأعضاء! يرجى الضغط على "دخول / حساب جديد" في الأعلى لإنشاء حسابك المجاني في ثوانٍ وبدء المحادثة فوراً.',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w700,
+                        height: 1.5,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            )
+          else if (disabled)
             Container(
               color: Colors.orange.shade50,
               padding: const EdgeInsets.all(12),

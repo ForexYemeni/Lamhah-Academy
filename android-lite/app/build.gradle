@@ -1,18 +1,33 @@
 plugins {
     id 'com.android.application'
     id 'org.jetbrains.kotlin.android'
+    id 'com.google.gms.google-services'
 }
 
 android {
     namespace 'com.lamhah.academy.lite'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.lamhah.academy.lite"
         minSdk 23
-        targetSdk 34
-        versionCode 4
-        versionName "1.8.2-lite"
+        targetSdk 35
+        versionCode 53
+        versionName "7.2.5-lite"
+    }
+
+    signingConfigs {
+        release {
+            def ksPropsFile = rootProject.file('keystore.properties')
+            if (ksPropsFile.exists()) {
+                def props = new Properties()
+                ksPropsFile.withInputStream { props.load(it) }
+                storeFile file(props['storeFile'])
+                storePassword props['storePassword']
+                keyAlias props['keyAlias']
+                keyPassword props['keyPassword']
+            }
+        }
     }
 
     buildTypes {
@@ -20,7 +35,7 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
-            signingConfig signingConfigs.debug
+            signingConfig rootProject.file('keystore.properties').exists() ? signingConfigs.release : signingConfigs.debug
         }
     }
 
@@ -28,12 +43,11 @@ android {
         sourceCompatibility JavaVersion.VERSION_17
         targetCompatibility JavaVersion.VERSION_17
     }
-
     kotlinOptions {
         jvmTarget = '17'
     }
 }
 
 dependencies {
-    // Pure Kotlin + Android SDK — ultra-lightweight, zero third-party bloat
+    implementation 'com.google.firebase:firebase-messaging:23.4.1'
 }

@@ -168,7 +168,7 @@ class _AppDownloadPageState extends State<AppDownloadPage> with TickerProviderSt
                       Row(mainAxisSize: MainAxisSize.min, children: [
                         Container(width: 28, height: 2, color: teal.withValues(alpha:0.6)),
                         const SizedBox(width: 10),
-                        const Text('تعلّم الطب… واصنع مستقبلاً صحياً', style: TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.w500)),
+                        const Text('كل معرفة تبدأ بـــ لمحة', style: TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.w500)),
                         const SizedBox(width: 10),
                         Container(width: 28, height: 2, color: teal.withValues(alpha:0.6)),
                       ]),

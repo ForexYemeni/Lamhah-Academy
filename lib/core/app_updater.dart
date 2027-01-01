@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
@@ -159,6 +160,7 @@ class AppUpdater {
   }
 
   static Future<bool> guardStartup(BuildContext context) async {
+    if (kIsWeb) return true;
     final (_, info) = await checkNeedsUpdate();
     if (info == null) return true;
     final pkg = await PackageInfo.fromPlatform();

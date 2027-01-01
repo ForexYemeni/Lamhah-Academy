@@ -1,11 +1,18 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/app_core.dart';
 import '../../core/app_updater.dart';
+import '../../core/web_entry.dart';
 import '../dashboard/user_dashboard_page.dart';
+import '../courses/courses_hub_page.dart';
+import '../guest_mode/guest_mode_service_and_ui.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../certificates/verify_certificate_page.dart';
+import 'password_recovery.dart';
+import 'password_recovery_page.dart';
 
 // ───── Medical ECG decorations ─────
 const _kTeal = Color(0xFF2DD4BF);
@@ -73,18 +80,23 @@ Widget _ecgBg(Widget child, AnimationController ecg) {
 }
 
 Widget _medicalLogo() => Container(
-  width: 100, height: 100,
-  decoration: BoxDecoration(shape: BoxShape.circle,
-    gradient: const LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [_kTeal, _kLifeGreen, Color(0xFF0D9488)]),
+  width: 126, height: 126,
+  decoration: BoxDecoration(
+    shape: BoxShape.circle,
+    border: Border.all(color: LamhahColors.gold, width: 3),
     boxShadow: [
-      BoxShadow(color: _kTeal.withValues(alpha:0.4), blurRadius: 40, offset: const Offset(0,14)),
-      BoxShadow(color: _kPulseRed.withValues(alpha:0.2), blurRadius: 50, offset: const Offset(0,6)),
-    ]),
-  child: Stack(alignment: Alignment.center, children: [
-    Container(width: 84, height: 84, decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: Colors.white.withValues(alpha:0.25), width: 1.5))),
-    const Icon(Icons.medical_services_rounded, color: Colors.white, size: 46),
-    const Positioned(bottom: 8, right: 10, child: Icon(Icons.favorite_rounded, color: _kPulseRed, size: 18)),
-  ]),
+      BoxShadow(color: LamhahColors.gold.withValues(alpha: 0.45), blurRadius: 32, spreadRadius: 2),
+      BoxShadow(color: LamhahColors.blue.withValues(alpha: 0.35), blurRadius: 48, offset: const Offset(0, 10)),
+    ],
+  ),
+  child: ClipOval(
+    child: Image.asset(
+      'assets/images/lamhah_logo.jpg',
+      fit: BoxFit.cover,
+      width: 126,
+      height: 126,
+    ),
+  ),
 );
 
 Widget _glassCard({required List<Widget> children}) => Container(
@@ -117,33 +129,242 @@ Widget _appTitle(String subtitle) => Column(children: [
 ]);
 
 class AuthGate extends StatefulWidget {
-  const AuthGate({super.key});
+  final PasswordRecoveryLink initialRecoveryLink;
+  const AuthGate({super.key, this.initialRecoveryLink = const PasswordRecoveryLink.none()});
 
   @override
   State<AuthGate> createState() => _AuthGateState();
 }
 
 class _AuthGateState extends State<AuthGate> {
+  StreamSubscription<AuthState>? _authSubscription;
+  Timer? _recoveryTimeout;
+  late PasswordRecoveryGateState _recovery;
+  Session? _session;
+
   @override
   void initState() {
     super.initState();
+    _recovery = PasswordRecoveryGateState.fromLink(widget.initialRecoveryLink);
+    _session = supabase.auth.currentSession;
+    _authSubscription = supabase.auth.onAuthStateChange.listen(
+      _handleAuthEvent,
+      onError: (Object _, StackTrace __) {
+        if (!mounted) return;
+        final next = _recovery.failed();
+        if (next != _recovery) {
+          _recoveryTimeout?.cancel();
+          setState(() => _recovery = next);
+        }
+      },
+    );
+    if (_recovery.status == PasswordRecoveryStatus.checking) {
+      // Supabase handles the initial URI before runApp and replays its latest
+      // auth state. A failed exchange is not replayed, so the captured URI is
+      // needed to show an actionable error instead of silently opening login.
+      _recoveryTimeout = Timer(const Duration(seconds: 2), () {
+        if (!mounted) return;
+        final next = _recovery.failed();
+        if (next != _recovery) setState(() => _recovery = next);
+      });
+    }
     // Run update check non-blocking in background so AuthGate renders immediately.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && !_recovery.isRecovery) AppUpdater.guardStartup(context);
+    });
+  }
+
+  void _handleAuthEvent(AuthState data) {
+    if (!mounted) return;
+    final current = supabase.auth.currentSession;
+    final hasSession = data.session != null && current != null &&
+        data.session!.user.id == current.user.id;
+    final next = _recovery.onAuthEvent(data.event,
+        hasSession: hasSession, fromBroadcast: data.fromBroadcast);
+    if (next.status != PasswordRecoveryStatus.checking) _recoveryTimeout?.cancel();
+    setState(() {
+      _recovery = next;
+      _session = current;
+    });
+  }
+
+  Future<void> _leaveRecovery() async {
+    final hadRecoverySession = _recovery.status == PasswordRecoveryStatus.ready;
+    _recoveryTimeout?.cancel();
+    clearPasswordRecoveryWebUrl();
+    if (!mounted) return;
+    setState(() => _recovery = _recovery.exit());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) AppUpdater.guardStartup(context);
     });
+    if (hadRecoverySession) {
+      try {
+        await supabase.auth.signOut();
+      } catch (_) {
+        // The SDK removes a local session before making the network request.
+      }
+    }
+  }
+
+  void _completeRecovery() {
+    _recoveryTimeout?.cancel();
+    setState(() => _recovery = _recovery.complete());
+    clearPasswordRecoveryWebUrl();
+    // The recovery session must not silently grant dashboard access after a
+    // password change. The success screen stays visible while the session ends.
+    unawaited(supabase.auth.signOut().catchError((Object _) {}));
+  }
+
+  @override
+  void dispose() {
+    _recoveryTimeout?.cancel();
+    _authSubscription?.cancel();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder(
-      stream: supabase.auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        final session = supabase.auth.currentSession;
-        if (session != null) {
-          return UserDashboard(key: ValueKey(session.user.id));
-        }
-        return const LoginPage();
-      },
+    if (_recovery.isRecovery) {
+      return PasswordRecoveryPage(
+        key: const ValueKey('password-recovery'),
+        status: _recovery.status,
+        onBack: _leaveRecovery,
+        onCompleted: _completeRecovery,
+        onRequestNewLink: () => showDialog<void>(
+          context: context,
+          builder: (_) => const ForgotPasswordDialog(initialEmail: ''),
+        ),
+      );
+    }
+    final session = _session;
+    if (session != null) {
+      unawaited(GuestModeService.instance.markConvertedIfNeeded());
+      return UserDashboard(key: ValueKey(session.user.id));
+    }
+    return const _GuestOrLoginRouter();
+  }
+}
+
+class _GuestOrLoginRouter extends StatefulWidget {
+  const _GuestOrLoginRouter();
+
+  @override
+  State<_GuestOrLoginRouter> createState() => _GuestOrLoginRouterState();
+}
+
+class _GuestOrLoginRouterState extends State<_GuestOrLoginRouter> {
+  bool _loading = true;
+  bool _guestEnabled = true;
+  bool _showLogin = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _init();
+  }
+
+  Future<void> _init() async {
+    final enabled = await GuestModeService.instance.fetchConfig();
+    if (enabled) {
+      unawaited(GuestModeService.instance.trackUniqueVisit());
+    }
+    if (!mounted) return;
+    setState(() {
+      _guestEnabled = enabled;
+      _loading = false;
+    });
+    if (enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        GuestModeService.instance.maybeShowLuxuryNudge(
+          context,
+          onOpenAuth: () {
+            if (mounted) setState(() => _showLogin = true);
+          },
+        );
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_loading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFF0A1931),
+        body: Center(
+          child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
+        ),
+      );
+    }
+    if (!_guestEnabled || _showLogin) {
+      return const LoginPage();
+    }
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        body: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [Color(0xFF0A1931), Color(0xFF163A6B)],
+                    begin: Alignment.centerRight,
+                    end: Alignment.centerLeft,
+                  ),
+                  border: Border(
+                    bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.2),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.explore_rounded,
+                        color: Color(0xFFFDE68A), size: 20),
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'تصفح حر كزائر — أكاديمية لمحة الطبية',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                    InkWell(
+                      onTap: () => setState(() => _showLogin = true),
+                      borderRadius: BorderRadius.circular(10),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFFF6D365), Color(0xFFD4AF37)],
+                          ),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Text(
+                          'دخول / حساب جديد',
+                          style: TextStyle(
+                            color: Color(0xFF0A1931),
+                            fontWeight: FontWeight.w900,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Expanded(child: UserDashboard()),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -476,7 +697,7 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
               child: Column(children: [
                 _medicalLogo(),
                 const SizedBox(height: 22),
-                _appTitle('تعلّم الطب… واصنع مستقبلاً صحياً'),
+                _appTitle('كل معرفة تبدأ بـــ لمحة'),
                 const SizedBox(height: 28),
                 _glassCard(children: [
                   Row(children: [
@@ -510,6 +731,102 @@ class _LoginPageState extends State<LoginPage> with TickerProviderStateMixin {
                   const SizedBox(height: 16),
                   OutlinedButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const RegisterPage())),
                     icon: const Icon(Icons.person_add_alt_1), label: const Text('إنشاء حساب طالب جديد')),
+                  const SizedBox(height: 10),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () async {
+                        final enabled = await GuestModeService.instance.fetchConfig(force: true);
+                        if (!mounted) return;
+                        if (!enabled) {
+                          await showDialog<void>(
+                            context: context,
+                            builder: (ctx) => Directionality(
+                              textDirection: TextDirection.rtl,
+                              child: Dialog(
+                                backgroundColor: Colors.transparent,
+                                child: Container(
+                                  padding: const EdgeInsets.all(22),
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                                      begin: Alignment.topRight,
+                                      end: Alignment.bottomLeft,
+                                    ),
+                                    borderRadius: BorderRadius.circular(22),
+                                    border: Border.all(color: const Color(0xFFD4AF37), width: 1.5),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(Icons.lock_clock_rounded, color: Color(0xFFFDE68A), size: 42),
+                                      const SizedBox(height: 12),
+                                      const Text(
+                                        'نظام الدخول كزائر مغلق حالياً',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                                      ),
+                                      const SizedBox(height: 8),
+                                      const Text(
+                                        'تم إغلاق التصفح كزائر مؤقتاً من قِبل إدارة أكاديمية لمحة. يرجى تسجيل الدخول أو إنشاء حساب مجاني للاستمتاع بجميع الدورات والمحاكيات.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(color: Color(0xFFCBD5E1), fontSize: 13, height: 1.55),
+                                      ),
+                                      const SizedBox(height: 18),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        child: ElevatedButton(
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor: const Color(0xFFD4AF37),
+                                            foregroundColor: const Color(0xFF0A1931),
+                                            padding: const EdgeInsets.symmetric(vertical: 12),
+                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                          ),
+                                          onPressed: () => Navigator.pop(ctx),
+                                          child: const Text('حسناً', style: TextStyle(fontWeight: FontWeight.w900)),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                          return;
+                        }
+                        unawaited(GuestModeService.instance.trackUniqueVisit());
+                        if (!mounted) return;
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(builder: (_) => const _GuestOrLoginRouter()),
+                        );
+                      },
+                      borderRadius: BorderRadius.circular(14),
+                      child: Ink(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 16),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF0F2544), Color(0xFF1D4E89)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: const Color(0xFFD4AF37), width: 1.3),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.explore_rounded, color: Color(0xFFFDE68A), size: 20),
+                            SizedBox(width: 8),
+                            Text(
+                              'الدخول كزائر (تصفح الأكاديمية مجاناً)',
+                              style: TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 13.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
                   const SizedBox(height: 6),
                   TextButton.icon(onPressed: handleInstructorJoinTap, icon: const Icon(Icons.workspace_premium_outlined), label: const Text('أريد الانضمام كمدرب')),
                   TextButton.icon(onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const VerifyCertificatePage())),
@@ -558,10 +875,11 @@ class _ForgotPasswordDialogState extends State<ForgotPasswordDialog> {
     }
     setState(() => sending = true);
     try {
-      await supabase.auth.resetPasswordForEmail(email, redirectTo: 'https://forexyemeni.github.io/Lamhah-Academy/');
+      await sendPasswordRecoveryEmail(email, projectUrl: supabaseUrl, publicKey: supabaseKey,
+          currentUri: webCurrentUri());
       if (!mounted) return;
       Navigator.pop(context);
-      showMessage(context, 'تم إرسال رابط استعادة كلمة المرور إلى بريدك الإلكتروني.');
+      showMessage(context, 'تم إرسال رابط الاستعادة إلى بريدك الإلكتروني. افتح الرابط لتغيير كلمة المرور.');
     } on AuthException catch (e) {
       if (mounted) showMessage(context, localizeAuthError(e.message), isError: true);
     } catch (_) {

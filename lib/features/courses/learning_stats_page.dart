@@ -255,7 +255,7 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
                         children: [
                           _statCard(Icons.school_rounded, 'الدورات النشطة', '${_summary['active_courses']}', LamhahColors.navy),
                           _statCard(Icons.emoji_events_rounded, 'الدورات المكتملة', '${_summary['completed_courses']}', Colors.green),
-                          _statCard(Icons.quiz_rounded, 'الاختبارات', '${_summary['passed_quizzes']}/${_summary['total_quizzes']}', LamhahColors.gold),
+                          _statCard(Icons.quiz_rounded, 'الاختبارات', '${_summary['passed_quizzes']}/${_summary['total_quizzes']}', Color(0xFF22D3EE)),
                           _statCard(Icons.bar_chart_rounded, 'متوسط النتائج', '${(_summary['avg_score'] as num).toStringAsFixed(0)}%', Colors.indigo),
                           _statCard(Icons.timer_outlined, 'وقت الاختبارات', _fmtMin(_summary['total_time_minutes'] as int), Colors.teal),
                           _statCard(Icons.warning_amber_rounded, 'دورات تحتاج متابعة', '${_summary['at_risk_courses']}', Colors.orange),
@@ -317,7 +317,7 @@ class _LearningStatsPageState extends State<LearningStatsPage> {
                                       minHeight: 8,
                                       backgroundColor: Colors.grey.shade200,
                                       valueColor: AlwaysStoppedAnimation<Color>(
-                                        c['completion_pct'] >= 100 ? Colors.green : LamhahColors.gold,
+                                        c['completion_pct'] >= 100 ? Colors.green : Color(0xFF22D3EE),
                                       ),
                                     ),
                                   ),

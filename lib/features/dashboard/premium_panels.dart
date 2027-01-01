@@ -7,6 +7,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/app_core.dart';
+import '../../core/translation_and_settings_service.dart';
 
 // ─── Data ─────────────────────────────────────────────────────────────
 
@@ -78,7 +79,7 @@ class PremiumSectionHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                title,
+                academyUi(title),
                 style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.bold,
@@ -88,7 +89,7 @@ class PremiumSectionHeader extends StatelessWidget {
               ),
               const SizedBox(height: 3),
               Text(
-                subtitle,
+                academyUi(subtitle),
                 style: const TextStyle(fontSize: 13, color: Colors.black54, height: 1.4),
               ),
             ],
@@ -203,7 +204,7 @@ class PremiumKpiStrip extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              k.value,
+                              academyUi(k.value),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -216,7 +217,7 @@ class PremiumKpiStrip extends StatelessWidget {
                             ),
                             const SizedBox(height: 1),
                             Text(
-                              k.label,
+                              academyUi(k.label),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
@@ -273,11 +274,13 @@ class PremiumKpiStrip extends StatelessWidget {
 class PremiumGroupShell extends StatelessWidget {
   final PremiumGroupData group;
   final void Function(PremiumSectionData section) onSectionTap;
+  final bool gridMode;
 
   const PremiumGroupShell({
     super.key,
     required this.group,
     required this.onSectionTap,
+    this.gridMode = false,
   });
 
   @override
@@ -327,7 +330,7 @@ class PremiumGroupShell extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      group.title,
+                      academyUi(group.title),
                       style: const TextStyle(
                         fontSize: 18.5,
                         fontWeight: FontWeight.bold,
@@ -336,7 +339,7 @@ class PremiumGroupShell extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      group.subtitle,
+                      academyUi(group.subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12.5, color: Colors.black54, height: 1.4),
@@ -352,7 +355,7 @@ class PremiumGroupShell extends StatelessWidget {
                   border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
                 ),
                 child: Text(
-                  '${group.sections.length} أقسام',
+                  academyUi('${group.sections.length} أقسام'),
                   style: const TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -363,14 +366,158 @@ class PremiumGroupShell extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 13),
-          for (final section in group.sections) ...[
-            PremiumSectionCard(
-              section: section,
-              onTap: () => onSectionTap(section),
-            ),
-            if (section != group.sections.last) const SizedBox(height: 11),
-          ],
+          if (gridMode)
+            LayoutBuilder(
+              builder: (context, constraints) {
+                final w = constraints.maxWidth;
+                final cols = w >= 980 ? 4 : (w >= 620 ? 3 : 2);
+                return GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  itemCount: group.sections.length,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    childAspectRatio: w >= 620 ? 1.02 : 0.94,
+                  ),
+                  itemBuilder: (_, idx) {
+                    final section = group.sections[idx];
+                    return PremiumLuxurySquareTile(
+                      section: section,
+                      onTap: () => onSectionTap(section),
+                    );
+                  },
+                );
+              },
+            )
+          else
+            for (final section in group.sections) ...[
+              PremiumSectionCard(
+                section: section,
+                onTap: () => onSectionTap(section),
+              ),
+              if (section != group.sections.last) const SizedBox(height: 11),
+            ],
         ],
+      ),
+    );
+  }
+}
+
+// ─── Luxury square grid tile ─────────────────────────────────────────
+
+class PremiumLuxurySquareTile extends StatelessWidget {
+  final PremiumSectionData section;
+  final VoidCallback onTap;
+
+  const PremiumLuxurySquareTile({
+    super.key,
+    required this.section,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final highlight = section.highlightColor != null;
+    final badgeColor = section.highlightColor ?? section.accent;
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Colors.white, Color(0xFFF8FAFE)],
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+        ),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(
+          color: highlight
+              ? section.highlightColor!.withValues(alpha: 0.45)
+              : LamhahColors.gold.withValues(alpha: 0.35),
+          width: highlight ? 1.4 : 1.1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF0C274C).withValues(alpha: 0.08),
+            blurRadius: 14,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(22),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(22),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(13),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                // Top luxury gradient icon emblem
+                Container(
+                  width: 54,
+                  height: 54,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        section.accent,
+                        const Color(0xFF0C274C),
+                      ],
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                    ),
+                    borderRadius: BorderRadius.circular(18),
+                    boxShadow: [
+                      BoxShadow(
+                        color: section.accent.withValues(alpha: 0.32),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
+                  child: Icon(section.icon, color: Colors.white, size: 26),
+                ),
+                const SizedBox(height: 8),
+                // Title
+                Text(
+                  academyUi(section.title),
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w800,
+                    color: Color(0xFF0C274C),
+                    height: 1.25,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                // Bottom count / status pill
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: badgeColor.withValues(alpha: 0.11),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: badgeColor.withValues(alpha: 0.25)),
+                  ),
+                  child: Text(
+                    academyUi(section.countLabel ?? section.statusText),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      color: badgeColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -446,7 +593,7 @@ class PremiumSectionCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      section.title,
+                      academyUi(section.title),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -457,7 +604,7 @@ class PremiumSectionCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 4),
                     Text(
-                      section.subtitle,
+                      academyUi(section.subtitle),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -470,7 +617,7 @@ class PremiumSectionCard extends StatelessWidget {
                     Row(
                       children: [
                         _statusPill(
-                          section.statusText,
+                          academyUi(section.statusText),
                           pillColor,
                           pillBg,
                         ),
@@ -484,7 +631,7 @@ class PremiumSectionCard extends StatelessWidget {
                               border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
                             ),
                             child: Text(
-                              section.countLabel!,
+                              academyUi(section.countLabel!),
                               style: const TextStyle(
                                   fontSize: 10.5,
                                   fontWeight: FontWeight.bold,
@@ -550,12 +697,12 @@ class PremiumSectionCard extends StatelessWidget {
           BoxShadow(color: Color(0x140C274C), blurRadius: 8, offset: Offset(0, 3)),
         ],
       ),
-      child: const Row(
+      child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text('ادخل', style: TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
-          SizedBox(width: 5),
-          Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
+          Text(academyUi('ادخل'), style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 5),
+          const Icon(Icons.chevron_left_rounded, color: Color(0xFFD4AF37), size: 17),
         ],
       ),
     );

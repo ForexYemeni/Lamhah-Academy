@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "286187217780",
+    "project_id": "lamhaacademy-c6c78",
+    "storage_bucket": "lamhaacademy-c6c78.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:286187217780:android:d749bdf1d9ae2cc1908221",
+        "android_client_info": {
+          "package_name": "com.lamhah.academy.lite"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC0_KVrrCSFVwyXMElCa9jXhAiSRG1yUjY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -9,7 +9,13 @@ import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 import '../../core/app_core.dart';
+import '../../core/telegram_media_service.dart';
+import '../subscriptions/alt_system_page.dart';
+import '../../core/perf_cache.dart';
 import '../certificates/certificate_view_page.dart';
+import '../lesson_questions/lesson_questions_feature.dart';
+import '../interactive_courses/ecg_mastery_page.dart';
+import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
@@ -89,7 +95,7 @@ Widget defaultCourseCoverBanner(String category) {
   return Container(
     decoration: const BoxDecoration(
       gradient: LinearGradient(
-        colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
+        colors: [Color(0xFF0B1120), LamhahColors.navy, LamhahColors.blue],
         begin: Alignment.topRight,
         end: Alignment.bottomLeft,
       ),
@@ -108,7 +114,7 @@ Widget defaultCourseCoverBanner(String category) {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: LamhahColors.gold.withValues(alpha: 0.22),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.22),
                 width: 14,
               ),
             ),
@@ -123,7 +129,7 @@ Widget defaultCourseCoverBanner(String category) {
             decoration: BoxDecoration(
               shape: BoxShape.circle,
               border: Border.all(
-                color: LamhahColors.gold.withValues(alpha: 0.16),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                 width: 18,
               ),
             ),
@@ -135,16 +141,16 @@ Widget defaultCourseCoverBanner(String category) {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: LamhahColors.gold.withValues(alpha: 0.16),
+                color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: LamhahColors.gold.withValues(alpha: 0.55),
+                  color: Color(0xFF22D3EE).withValues(alpha: 0.55),
                 ),
               ),
               child: const Icon(
                 Icons.school_rounded,
                 size: 34,
-                color: LamhahColors.gold,
+                color: Color(0xFF22D3EE),
               ),
             ),
             const SizedBox(height: 8),
@@ -160,7 +166,7 @@ Widget defaultCourseCoverBanner(String category) {
             const Text(
               'أكاديمية لمحة للتعليم والتدريب',
               style: TextStyle(
-                color: LamhahColors.gold,
+                color: Color(0xFF22D3EE),
                 fontSize: 10.5,
                 fontWeight: FontWeight.w600,
               ),
@@ -174,8 +180,13 @@ Widget defaultCourseCoverBanner(String category) {
 
 class CoursesCatalogPage extends StatefulWidget {
   final bool myLibraryOnly;
+  final bool embeddedInHub;
 
-  const CoursesCatalogPage({super.key, this.myLibraryOnly = false});
+  const CoursesCatalogPage({
+    super.key,
+    this.myLibraryOnly = false,
+    this.embeddedInHub = false,
+  });
 
   @override
   State<CoursesCatalogPage> createState() => _CoursesCatalogPageState();
@@ -204,91 +215,197 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
   }
 
   Future<void> loadCatalog() async {
-    setState(() => loading = true);
+    final user = supabase.auth.currentUser;
+    final uid = user?.id;
+    LamhahPerfCache.instance.ensureAuthBound(supabase);
+    final cacheKey = 'courses_catalog_${widget.myLibraryOnly}';
+    final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
+      cacheKey,
+      uid: uid,
+    );
+    if (cached != null) {
+      setState(() {
+        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+        courses = List<Map<String, dynamic>>.from(cached['courses'] as List);
+        enrolledCourseIds = Set<String>.from(cached['enrolled'] as Set);
+        favoriteIds = Set<String>.from(cached['favorites'] as Set);
+        instructorNames = Map<String, String>.from(cached['instructors'] as Map);
+        avgRatings = Map<String, double>.from(cached['avgRatings'] as Map);
+        reviewCounts = Map<String, int>.from(cached['reviewCounts'] as Map);
+        progressByCourse = Map<String, double>.from(cached['progress'] as Map);
+        totalLessonsByCourse = Map<String, int>.from(cached['totalLessons'] as Map);
+        loading = false;
+      });
+    } else {
+      setState(() => loading = true);
+    }
+
     try {
-      final user = supabase.auth.currentUser;
-      final uid = user?.id;
-
-      final catRows = await supabase
-          .from('categories')
-          .select('id, name')
-          .eq('is_active', true)
-          .order('sort_order', ascending: true);
-
+      List<dynamic> catRows = [];
       final enrolledSet = <String>{};
       final favSet = <String>{};
-
-      if (uid != null) {
-        final enrollRows = await supabase
-            .from('enrollments')
-            .select('course_id')
-            .eq('student_id', uid)
-            .not('course_id', 'is', null)
-            .inFilter('status', ['active', 'completed']);
-        for (final e in (enrollRows as List)) {
-          final cid = e['course_id']?.toString();
-          if (cid != null && cid.isNotEmpty && cid != 'null') {
-            enrolledSet.add(cid);
-          }
-        }
-
-        final favRows = await supabase
-            .from('course_favorites')
-            .select('course_id')
-            .eq('student_id', uid);
-        favSet.addAll(
-          (favRows as List).map((e) => e['course_id'].toString()),
-        );
-      }
-
       List<Map<String, dynamic>> courseList = [];
-      if (!widget.myLibraryOnly || enrolledSet.isNotEmpty) {
-        var query = supabase
+
+      // Batch 1: run core queries IN PARALLEL (1 round-trip instead of 4!)
+      await Future.wait([
+        () async {
+          catRows = await supabase
+              .from('categories')
+              .select('id, name')
+              .eq('is_active', true)
+              .order('sort_order', ascending: true);
+        }(),
+        if (uid != null)
+          () async {
+            final enrollRows = await supabase
+                .from('enrollments')
+                .select('course_id')
+                .eq('student_id', uid)
+                .not('course_id', 'is', null)
+                .inFilter('status', ['active', 'completed']);
+            for (final e in (enrollRows as List)) {
+              final cid = e['course_id']?.toString();
+              if (cid != null && cid.isNotEmpty && cid != 'null') {
+                enrolledSet.add(cid);
+              }
+            }
+          }(),
+        if (uid != null)
+          () async {
+            final favRows = await supabase
+                .from('course_favorites')
+                .select('course_id')
+                .eq('student_id', uid);
+            favSet.addAll(
+              (favRows as List).map((e) => e['course_id'].toString()),
+            );
+          }(),
+        if (!widget.myLibraryOnly)
+          () async {
+            final cRows = await supabase
+                .from('courses')
+                .select('id, instructor_id, category_id, title, slug, short_description, level, language, cover_path, price, currency, is_free, status, published_at, created_at, original_price, discount_label, categories(name)')
+                .eq('status', 'published')
+                .order('created_at', ascending: false);
+            courseList = List<Map<String, dynamic>>.from(cRows);
+          }(),
+      ]);
+
+      if (widget.myLibraryOnly && enrolledSet.isNotEmpty) {
+        final cRows = await supabase
             .from('courses')
-            .select('*, categories(name)')
-            .eq('status', 'published');
-        if (widget.myLibraryOnly) {
-          query = query.inFilter('id', enrolledSet.toList());
-        }
-        final cRows = await query.order('created_at', ascending: false);
+            .select('id, instructor_id, category_id, title, slug, short_description, level, language, cover_path, price, currency, is_free, status, published_at, created_at, original_price, discount_label, categories(name)')
+            .eq('status', 'published')
+            .inFilter('id', enrolledSet.toList())
+            .order('created_at', ascending: false);
         courseList = List<Map<String, dynamic>>.from(cRows);
       }
 
+      // Render courses IMMEDIATELY after Batch 1 — zero waiting for ratings/progress!
+      if (!mounted) return;
+      final catList = List<Map<String, dynamic>>.from(catRows);
+      setState(() {
+        categories = catList;
+        courses = courseList;
+        enrolledCourseIds = enrolledSet;
+        favoriteIds = favSet;
+        loading = false;
+      });
+
+      // Batch 2: enrich instructor names, ratings, and progress IN PARALLEL in the background
       final instIds = courseList
           .where((c) => c['instructor_id'] != null)
           .map((c) => c['instructor_id'].toString())
           .toSet()
           .toList();
       final instMap = <String, String>{};
-      if (instIds.isNotEmpty) {
-        final pRows = await supabase
-            .rpc('get_public_profiles', params: {'p_ids': instIds});
-        if (pRows is List) {
-          for (final p in pRows) {
-            instMap[p['id'].toString()] =
-                (p['full_name'] ?? 'مدرب الأكاديمية').toString();
-          }
-        }
-      }
-
       final ratingSum = <String, double>{};
       final ratingCount = <String, int>{};
-      if (courseList.isNotEmpty) {
-        try {
-          final cids = courseList.map((c) => c['id'].toString()).toList();
-          final rRows = await supabase
-              .from('course_reviews')
-              .select('course_id, rating')
-              .eq('is_visible', true)
-              .inFilter('course_id', cids);
-          for (final r in (rRows as List)) {
-            final cid = r['course_id'].toString();
-            final val = (num.tryParse(r['rating'].toString()) ?? 0).toDouble();
-            ratingSum[cid] = (ratingSum[cid] ?? 0) + val;
-            ratingCount[cid] = (ratingCount[cid] ?? 0) + 1;
-          }
-        } catch (_) {}
-      }
+      final progressMap = <String, double>{};
+      final lessonsCountMap = <String, int>{};
+
+      await Future.wait([
+        if (instIds.isNotEmpty)
+          () async {
+            try {
+              final pRows = await supabase
+                  .rpc('get_public_profiles', params: {'p_ids': instIds});
+              if (pRows is List) {
+                for (final p in pRows) {
+                  instMap[p['id'].toString()] =
+                      (p['full_name'] ?? 'مدرب الأكاديمية').toString();
+                }
+              }
+            } catch (_) {}
+          }(),
+        if (courseList.isNotEmpty)
+          () async {
+            try {
+              final cids = courseList.map((c) => c['id'].toString()).toList();
+              final rRows = await supabase
+                  .from('course_reviews')
+                  .select('course_id, rating')
+                  .eq('is_visible', true)
+                  .inFilter('course_id', cids);
+              for (final r in (rRows as List)) {
+                final cid = r['course_id'].toString();
+                final val = (num.tryParse(r['rating'].toString()) ?? 0).toDouble();
+                ratingSum[cid] = (ratingSum[cid] ?? 0) + val;
+                ratingCount[cid] = (ratingCount[cid] ?? 0) + 1;
+              }
+            } catch (_) {}
+          }(),
+        if (uid != null && enrolledSet.isNotEmpty)
+          () async {
+            try {
+              final secRows = await supabase
+                  .from('course_sections')
+                  .select('id, course_id')
+                  .inFilter('course_id', enrolledSet.toList())
+                  .order('sort_order', ascending: true);
+              final secToCourse = <String, String>{};
+              for (final s in (secRows as List)) {
+                secToCourse[s['id'].toString()] = s['course_id'].toString();
+              }
+              if (secToCourse.isNotEmpty) {
+                final lessonRows = await supabase
+                    .from('lessons')
+                    .select('id, section_id')
+                    .inFilter('section_id', secToCourse.keys.toList())
+                    .order('sort_order', ascending: true);
+                final lessonToCourse = <String, String>{};
+                for (final l in (lessonRows as List)) {
+                  final cid = secToCourse[l['section_id'].toString()];
+                  if (cid != null) {
+                    lessonToCourse[l['id'].toString()] = cid;
+                    lessonsCountMap[cid] = (lessonsCountMap[cid] ?? 0) + 1;
+                  }
+                }
+                if (lessonToCourse.isNotEmpty) {
+                  final progRows = await supabase
+                      .from('lesson_progress')
+                      .select('lesson_id')
+                      .eq('student_id', uid)
+                      .eq('completed', true)
+                      .inFilter('lesson_id', lessonToCourse.keys.toList());
+                  final donePerCourse = <String, int>{};
+                  for (final p in (progRows as List)) {
+                    final cid = lessonToCourse[p['lesson_id'].toString()];
+                    if (cid != null) {
+                      donePerCourse[cid] = (donePerCourse[cid] ?? 0) + 1;
+                    }
+                  }
+                  for (final cid in enrolledSet) {
+                    final total = lessonsCountMap[cid] ?? 0;
+                    final done = donePerCourse[cid] ?? 0;
+                    progressMap[cid] =
+                        total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
+                  }
+                }
+              }
+            } catch (_) {}
+          }(),
+      ]);
 
       final avgMap = <String, double>{};
       ratingSum.forEach((cid, sum) {
@@ -296,65 +413,24 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
         avgMap[cid] = sum / cnt;
       });
 
-      // Royal progress tracking for enrolled courses (my library)
-      final progressMap = <String, double>{};
-      final lessonsCountMap = <String, int>{};
-      if (uid != null && enrolledSet.isNotEmpty) {
-        try {
-          final secRows = await supabase
-              .from('course_sections')
-              .select('id, course_id')
-              .inFilter('course_id', enrolledSet.toList())
-              .order('sort_order', ascending: true);
-          final secToCourse = <String, String>{};
-          for (final s in (secRows as List)) {
-            secToCourse[s['id'].toString()] = s['course_id'].toString();
-          }
-          if (secToCourse.isNotEmpty) {
-            final lessonRows = await supabase
-                .from('lessons')
-                .select('id, section_id')
-                .inFilter('section_id', secToCourse.keys.toList())
-                .order('sort_order', ascending: true);
-            final lessonToCourse = <String, String>{};
-            for (final l in (lessonRows as List)) {
-              final cid = secToCourse[l['section_id'].toString()];
-              if (cid != null) {
-                lessonToCourse[l['id'].toString()] = cid;
-                lessonsCountMap[cid] = (lessonsCountMap[cid] ?? 0) + 1;
-              }
-            }
-            if (lessonToCourse.isNotEmpty) {
-              final progRows = await supabase
-                  .from('lesson_progress')
-                  .select('lesson_id')
-                  .eq('student_id', uid)
-                  .eq('completed', true)
-                  .inFilter('lesson_id', lessonToCourse.keys.toList());
-              final donePerCourse = <String, int>{};
-              for (final p in (progRows as List)) {
-                final cid = lessonToCourse[p['lesson_id'].toString()];
-                if (cid != null) {
-                  donePerCourse[cid] = (donePerCourse[cid] ?? 0) + 1;
-                }
-              }
-              for (final cid in enrolledSet) {
-                final total = lessonsCountMap[cid] ?? 0;
-                final done = donePerCourse[cid] ?? 0;
-                progressMap[cid] =
-                    total == 0 ? 0.0 : (done / total).clamp(0.0, 1.0);
-              }
-            }
-          }
-        } catch (_) {}
-      }
+      LamhahPerfCache.instance.set(
+        cacheKey,
+        {
+          'categories': catList,
+          'courses': courseList,
+          'enrolled': enrolledSet,
+          'favorites': favSet,
+          'instructors': instMap,
+          'avgRatings': avgMap,
+          'reviewCounts': ratingCount,
+          'progress': progressMap,
+          'totalLessons': lessonsCountMap,
+        },
+        uid: uid,
+      );
 
       if (!mounted) return;
       setState(() {
-        categories = List<Map<String, dynamic>>.from(catRows);
-        courses = courseList;
-        enrolledCourseIds = enrolledSet;
-        favoriteIds = favSet;
         instructorNames = instMap;
         avgRatings = avgMap;
         reviewCounts = ratingCount;
@@ -365,7 +441,9 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     } catch (_) {
       if (!mounted) return;
       setState(() => loading = false);
-      showMessage(context, 'تعذر تحميل الدورات', isError: true);
+      if (courses.isEmpty) {
+        showMessage(context, 'تعذر تحميل الدورات', isError: true);
+      }
     }
   }
 
@@ -434,15 +512,23 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             decoration: BoxDecoration(
                               borderRadius: BorderRadius.circular(24),
                               gradient: const LinearGradient(
-                                colors: [LamhahColors.navy, LamhahColors.blue],
+                                colors: [
+                                  Color(0xFF0B1120),
+                                  Color(0xFF1E1B4B),
+                                  Color(0xFF0F172A),
+                                ],
                                 begin: Alignment.topRight,
                                 end: Alignment.bottomLeft,
                               ),
+                              border: Border.all(
+                                color: const Color(0xFF06B6D4)
+                                    .withValues(alpha: 0.35),
+                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color:
-                                      LamhahColors.navy.withValues(alpha: 0.18),
-                                  blurRadius: 16,
+                                  color: const Color(0xFF0B1120)
+                                      .withValues(alpha: 0.25),
+                                  blurRadius: 18,
                                   offset: const Offset(0, 8),
                                 ),
                               ],
@@ -455,15 +541,19 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                     Container(
                                       padding: const EdgeInsets.all(10),
                                       decoration: BoxDecoration(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.14),
+                                        gradient: const LinearGradient(
+                                          colors: [
+                                            Color(0xFF4F46E5),
+                                            Color(0xFF06B6D4),
+                                          ],
+                                        ),
                                         borderRadius: BorderRadius.circular(14),
                                       ),
                                       child: Icon(
                                         widget.myLibraryOnly
                                             ? Icons.local_library_rounded
                                             : Icons.auto_awesome_rounded,
-                                        color: LamhahColors.gold,
+                                        color: Colors.white,
                                         size: 26,
                                       ),
                                     ),
@@ -529,6 +619,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               ],
                             ),
                           ),
+                          if (!widget.myLibraryOnly && !widget.embeddedInHub)
+                            const InteractiveCoursesSectionWidget(),
                           if (!widget.myLibraryOnly &&
                               categories.isNotEmpty) ...[
                             const SizedBox(height: 14),
@@ -642,16 +734,23 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
           decoration: BoxDecoration(
-            color: selected ? LamhahColors.navy : Colors.white,
+            gradient: selected
+                ? const LinearGradient(
+                    colors: [Color(0xFF4F46E5), Color(0xFF06B6D4)],
+                  )
+                : null,
+            color: selected ? null : Colors.white,
             borderRadius: BorderRadius.circular(20),
             border: Border.all(
-              color: selected ? LamhahColors.navy : Colors.black12,
+              color: selected
+                  ? const Color(0xFF06B6D4)
+                  : const Color(0xFFCBD5E1),
             ),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: selected ? Colors.white : LamhahColors.navy,
+              color: selected ? Colors.white : const Color(0xFF0F172A),
               fontWeight: FontWeight.bold,
               fontSize: 13,
             ),
@@ -666,9 +765,20 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     return Padding(
       padding: const EdgeInsets.only(left: 8),
       child: ChoiceChip(
-        label: Text(label, style: const TextStyle(fontSize: 12)),
+        label: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : const Color(0xFF1E293B),
+          ),
+        ),
         selected: selected,
-        selectedColor: LamhahColors.gold.withValues(alpha: 0.35),
+        backgroundColor: Colors.white,
+        selectedColor: const Color(0xFF0B1120),
+        side: BorderSide(
+          color: selected ? const Color(0xFF22D3EE) : Colors.black12,
+        ),
         onSelected: (_) => setState(() => selectedLevel = val),
       ),
     );
@@ -732,16 +842,16 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                     )
                   else
                     defaultCourseCoverBanner(catName),
-                  // Royal navy-gold gradient overlay
+                  // Modern Obsidian-Cyan gradient overlay
                   DecoratedBox(
                     decoration: BoxDecoration(
                       gradient: LinearGradient(
                         begin: Alignment.topCenter,
                         end: Alignment.bottomCenter,
                         colors: [
-                          LamhahColors.royalDark.withValues(alpha: 0.42),
+                          const Color(0xFF0B1120).withValues(alpha: 0.45),
                           Colors.transparent,
-                          LamhahColors.royalDark.withValues(alpha: 0.78),
+                          const Color(0xFF0B1120).withValues(alpha: 0.85),
                         ],
                       ),
                     ),
@@ -756,10 +866,10 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.black.withValues(alpha: 0.55),
+                        color: const Color(0xFF0B1120).withValues(alpha: 0.78),
                         borderRadius: BorderRadius.circular(14),
                         border: Border.all(
-                          color: LamhahColors.gold.withValues(alpha: 0.45),
+                          color: const Color(0xFF22D3EE).withValues(alpha: 0.55),
                         ),
                       ),
                       child: Text(
@@ -821,7 +931,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             ),
                           ],
                           border: Border.all(
-                            color: LamhahColors.gold.withValues(alpha: 0.65),
+                            color: Color(0xFF22D3EE).withValues(alpha: 0.65),
                           ),
                         ),
                         child: Column(
@@ -834,7 +944,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                 const Icon(
                                   Icons.local_offer_rounded,
                                   size: 14,
-                                  color: LamhahColors.gold,
+                                  color: Color(0xFF22D3EE),
                                 ),
                                 const SizedBox(width: 4),
                                 Text(
@@ -851,7 +961,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               Text(
                                 discountLabel,
                                 style: const TextStyle(
-                                  color: LamhahColors.gold,
+                                  color: Color(0xFF22D3EE),
                                   fontSize: 10,
                                   fontWeight: FontWeight.w600,
                                 ),
@@ -890,8 +1000,8 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                       )
                                     : const LinearGradient(
                                         colors: [
-                                          LamhahColors.gold,
-                                          Color(0xFFD4AF37),
+                                          Color(0xFF22D3EE),
+                                          Color(0xFF06B6D4),
                                         ],
                                       ),
                             borderRadius: BorderRadius.circular(13),
@@ -957,7 +1067,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                         Text(
                                           cfg.formatPriceUsd(price),
                                           style: const TextStyle(
-                                            color: LamhahColors.royalDark,
+                                            color: Color(0xFF0B1120),
                                             fontWeight: FontWeight.bold,
                                             fontSize: 13.5,
                                           ),
@@ -1036,12 +1146,12 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             decoration: BoxDecoration(
                               color: isCompleted
                                   ? Colors.green.withValues(alpha: 0.14)
-                                  : LamhahColors.gold.withValues(alpha: 0.2),
+                                  : Color(0xFF22D3EE).withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(10),
                               border: Border.all(
                                 color: isCompleted
                                     ? Colors.green.withValues(alpha: 0.4)
-                                    : LamhahColors.goldDeep
+                                    : Color(0xFF0891B2)
                                         .withValues(alpha: 0.5),
                               ),
                             ),
@@ -1054,7 +1164,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               style: TextStyle(
                                 color: isCompleted
                                     ? Colors.green.shade700
-                                    : LamhahColors.goldDeep,
+                                    : Color(0xFF0891B2),
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.bold,
                               ),
@@ -1071,7 +1181,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                                 valueColor: AlwaysStoppedAnimation<Color>(
                                   isCompleted
                                       ? Colors.green.shade600
-                                      : LamhahColors.goldDeep,
+                                      : Color(0xFF0891B2),
                                 ),
                               ),
                             ),
@@ -1101,7 +1211,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                               colors: [LamhahColors.navy, LamhahColors.blue],
                             ),
                             border: Border.all(
-                              color: LamhahColors.gold,
+                              color: Color(0xFF22D3EE),
                               width: 1.2,
                             ),
                           ),
@@ -1110,7 +1220,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.bold,
-                              color: LamhahColors.gold,
+                              color: Color(0xFF22D3EE),
                             ),
                           ),
                         ),
@@ -1193,7 +1303,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
                             size: 18,
                             color: enrolled
                                 ? Colors.white
-                                : LamhahColors.gold,
+                                : Color(0xFF22D3EE),
                           ),
                           const SizedBox(width: 6),
                           Text(
@@ -1272,8 +1382,9 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       bool admin = false;
       List<dynamic> secRows = [];
       dynamic outlineRows;
+      final fullById = <String, Map<String, dynamic>>{};
 
-      // Run independent queries in parallel so curriculum appears as fast as possible.
+      // Run ALL independent queries (including content bundle) IN PARALLEL so curriculum appears in 1 round-trip.
       await Future.wait([
         if (uid != null)
           () async {
@@ -1312,31 +1423,25 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
             params: {'p_course_id': cid},
           );
         }(),
+        () async {
+          try {
+            final bundleRes = await supabase.rpc(
+              'get_course_content_bundle',
+              params: {'p_course_id': cid},
+            );
+            if (bundleRes is Map) {
+              final bundleMap = Map<String, dynamic>.from(bundleRes);
+              for (final r in (bundleMap['lessons'] as List? ?? [])) {
+                final m = Map<String, dynamic>.from(r);
+                fullById[m['id'].toString()] = m;
+              }
+            }
+          } catch (_) {}
+        }(),
       ]);
 
       final secList = List<Map<String, dynamic>>.from(secRows);
       final secIds = secList.map((s) => s['id'].toString()).toList();
-
-      // Lamhah 2.0: lesson content (body/files/urls) is served through the
-      // content-bundle RPC — full fields for enrolled users, masked outline
-      // for visitors. Direct lessons.select('*') exposure is closed.
-      final fullById = <String, Map<String, dynamic>>{};
-      try {
-        final bundleRes = await supabase.rpc(
-          'get_course_content_bundle',
-          params: {'p_course_id': cid},
-        );
-        if (bundleRes is Map) {
-          final bundleMap = Map<String, dynamic>.from(bundleRes);
-          for (final r in (bundleMap['lessons'] as List? ?? [])) {
-            final m = Map<String, dynamic>.from(r);
-            fullById[m['id'].toString()] = m;
-          }
-        }
-      } catch (_) {
-        // Bundle RPC unavailable (migration not applied yet): fall back to
-        // the outline rows only — never to a wide client-side select.
-      }
 
       final lMap = <String, List<Map<String, dynamic>>>{};
       final orderedLessons = <Map<String, dynamic>>[];
@@ -1405,9 +1510,17 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         debugPrint('course lock settings unavailable: $e');
       }
 
+      bool finalEnrolled = enrolled;
+      if (!finalEnrolled) {
+        try {
+          final alt = await AltSystemService.checkAccess();
+          if (alt.grantsFullAccess) finalEnrolled = true;
+        } catch (_) {}
+      }
+
       if (!mounted) return;
       setState(() {
-        isEnrolled = enrolled;
+        isEnrolled = finalEnrolled;
         isAdmin = admin;
         sequentialLock = seqLock;
         preventSeek = prevSeek;
@@ -1606,10 +1719,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   begin: Alignment.topCenter,
                                   end: Alignment.bottomCenter,
                                   colors: [
-                                    LamhahColors.royalDark
+                                    Color(0xFF0B1120)
                                         .withValues(alpha: 0.35),
                                     Colors.transparent,
-                                    LamhahColors.royalDark
+                                    Color(0xFF0B1120)
                                         .withValues(alpha: 0.55),
                                   ],
                                 ),
@@ -1647,7 +1760,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                       ),
                                     ],
                                     border: Border.all(
-                                      color: LamhahColors.gold
+                                      color: Color(0xFF22D3EE)
                                           .withValues(alpha: 0.7),
                                     ),
                                   ),
@@ -1661,7 +1774,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                           const Icon(
                                             Icons.local_offer_rounded,
                                             size: 16,
-                                            color: LamhahColors.gold,
+                                            color: Color(0xFF22D3EE),
                                           ),
                                           const SizedBox(width: 5),
                                           Text(
@@ -1678,7 +1791,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                         Text(
                                           discountLabel,
                                           style: const TextStyle(
-                                            color: LamhahColors.gold,
+                                            color: Color(0xFF22D3EE),
                                             fontSize: 11,
                                             fontWeight: FontWeight.w600,
                                           ),
@@ -1700,7 +1813,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   color: Colors.black.withValues(alpha: 0.55),
                                   borderRadius: BorderRadius.circular(12),
                                   border: Border.all(
-                                    color: LamhahColors.gold
+                                    color: Color(0xFF22D3EE)
                                         .withValues(alpha: 0.45),
                                   ),
                                 ),
@@ -1710,7 +1823,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                     const Icon(
                                       Icons.person_rounded,
                                       size: 14,
-                                      color: LamhahColors.gold,
+                                      color: Color(0xFF22D3EE),
                                     ),
                                     const SizedBox(width: 5),
                                     Text(
@@ -1773,7 +1886,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                             Text(
                               'تقديم المدرب: ${widget.instructorName}',
                               style: const TextStyle(
-                                color: LamhahColors.gold,
+                                color: Color(0xFF22D3EE),
                                 fontWeight: FontWeight.w600,
                                 fontSize: 14,
                               ),
@@ -1839,11 +1952,11 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                           ),
                           borderRadius: BorderRadius.circular(20),
                           border: Border.all(
-                            color: LamhahColors.goldDeep.withValues(alpha: 0.45),
+                            color: Color(0xFF0891B2).withValues(alpha: 0.45),
                           ),
                           boxShadow: [
                             BoxShadow(
-                              color: LamhahColors.goldDeep
+                              color: Color(0xFF0891B2)
                                   .withValues(alpha: 0.14),
                               blurRadius: 12,
                               offset: const Offset(0, 5),
@@ -1858,13 +1971,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                 Container(
                                   padding: const EdgeInsets.all(9),
                                   decoration: BoxDecoration(
-                                    color: LamhahColors.gold
+                                    color: Color(0xFF22D3EE)
                                         .withValues(alpha: 0.25),
                                     borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Icon(
                                     Icons.payments_rounded,
-                                    color: LamhahColors.goldDeep,
+                                    color: Color(0xFF0891B2),
                                     size: 22,
                                   ),
                                 ),
@@ -1957,7 +2070,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                       ),
                                       borderRadius: BorderRadius.circular(12),
                                       border: Border.all(
-                                        color: LamhahColors.gold
+                                        color: Color(0xFF22D3EE)
                                             .withValues(alpha: 0.6),
                                       ),
                                     ),
@@ -2088,7 +2201,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                       },
                       icon: const Icon(
                         Icons.play_arrow_rounded,
-                        color: LamhahColors.gold,
+                        color: Color(0xFF22D3EE),
                       ),
                       label: Text(
                         doneCount == 0
@@ -2286,7 +2399,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                               '$sIndex',
                               style: const TextStyle(
                                 fontWeight: FontWeight.bold,
-                                color: LamhahColors.gold,
+                                color: Color(0xFF22D3EE),
                                 fontSize: 16,
                               ),
                             ),
@@ -2322,11 +2435,13 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
                                   final lid = lesson['id'].toString();
                                   final done = completedLessonIds.contains(lid);
                                   final preview = lesson['is_preview'] == true;
+                                  final isFreeCourse = widget.course['is_free'] == true;
                                   final isLocked = lockedLessonIds.contains(lid);
                                   final canOpen = (isEnrolled ||
                                       preview ||
+                                      isFreeCourse ||
                                       isOwner ||
-                                      isAdmin) && !isLocked;
+                                      isAdmin) && (!isLocked || preview || isFreeCourse);
                                   final cType =
                                       lesson['content_type']?.toString();
                                   final durText = formatDurationAr(
@@ -2587,7 +2702,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
               Icon(
                 icon,
                 size: 16,
-                color: selected ? LamhahColors.gold : Colors.black54,
+                color: selected ? Color(0xFF22D3EE) : Colors.black54,
               ),
               const SizedBox(width: 5),
               Flexible(
@@ -2726,6 +2841,8 @@ class LessonViewerPage extends StatefulWidget {
 }
 
 class _LessonViewerPageState extends State<LessonViewerPage> {
+  double _articleFontSize = 16.0;
+  int _articleTheme = 0; // 0 = Light, 1 = Warm Sepia, 2 = Luxury Dark Navy
   late int currentIndex;
   late Set<String> doneIds;
   bool savingProgress = false;
@@ -2823,6 +2940,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       pos = v.position.inSeconds;
       _currentPosition = pos;
       _currentDuration = dur;
+      pct = _realWatchPct;
+      _currentWatchPercent = pct;
+    } else if (cType == 'video') {
+      // YouTube / embedded video: ALWAYS compute from real accumulated playback seconds
+      // so _currentWatchPercent from a previous lesson can never leak 100% into a YouTube lesson.
       pct = _realWatchPct;
       _currentWatchPercent = pct;
     } else if (cType == 'audio') {
@@ -3131,6 +3253,16 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
   }
 
   void _disposeVideo() {
+    try {
+      final ctrl = _videoController;
+      final lid = lesson['id']?.toString();
+      if (ctrl != null && ctrl.value.isInitialized && lid != null) {
+        final pos = ctrl.value.position.inSeconds;
+        if (pos > 2) {
+          LamhahPerfCache.instance.set('video_pos_$lid', pos, uid: supabase.auth.currentUser?.id);
+        }
+      }
+    } catch (_) {}
     _videoController?.dispose();
     _videoController = null;
     _videoReady = false;
@@ -3441,7 +3573,11 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       showMessage(context, 'أكمل الدرس الحالي أولاً لفتح الدرس التالي', isError: true);
       return;
     }
-    setState(() => currentIndex = newIdx);
+    setState(() {
+      currentIndex = newIdx;
+      _currentWatchPercent = 0;
+      _watchedSeconds = 0;
+    });
     await _prepareLessonMedia();
   }
 
@@ -3561,7 +3697,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 borderRadius: BorderRadius.circular(22),
               ),
               child: const Center(
-                child: CircularProgressIndicator(color: LamhahColors.gold),
+                child: CircularProgressIndicator(color: Color(0xFF22D3EE)),
               ),
             )
           else if (cType == 'video' && resolvedMediaUrl != null)
@@ -3652,23 +3788,146 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                     ),
                   ],
                   if (body.isNotEmpty) ...[
-                    const Divider(height: 30),
-                    const Text(
-                      'الشرح والمادة العلمية:',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: LamhahColors.navy,
+                    const SizedBox(height: 18),
+                    // Luxury Reading Toolbar (Reading Time + Theme Switcher + Font Size)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF123B70), Color(0xFF0A2342)],
+                          begin: Alignment.topRight,
+                          end: Alignment.bottomLeft,
+                        ),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.45), width: 1),
+                        boxShadow: [
+                          BoxShadow(
+                            color: LamhahColors.navy.withValues(alpha: 0.14),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        alignment: WrapAlignment.spaceBetween,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(Icons.auto_stories_rounded, size: 17, color: Color(0xFF22D3EE)),
+                              const SizedBox(width: 6),
+                              const Text(
+                                'المادة العلمية',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 13.5,
+                                  color: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.14),
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Text(
+                                  '⏱ ${((body.trim().split(RegExp(r'\s+')).length) / 160).ceil().clamp(1, 99)} د قراءة',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.bold,
+                                    color: Color(0xFF22D3EE),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Theme pills: Light / Sepia / Dark
+                              for (final entry in const [
+                                (0, Color(0xFFFFFFFF), 'فاتح'),
+                                (1, Color(0xFFFBF5E6), 'دافئ'),
+                                (2, Color(0xFF0E1D33), 'ليلي'),
+                              ])
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 5),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(20),
+                                    onTap: () => setState(() => _articleTheme = entry.$1),
+                                    child: Container(
+                                      width: 24,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: entry.$2,
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: _articleTheme == entry.$1 ? Color(0xFF22D3EE) : Colors.white38,
+                                          width: _articleTheme == entry.$1 ? 2.4 : 1,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(() => _articleFontSize = (_articleFontSize - 1.5).clamp(13.5, 22.0)),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text('أ-', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                              InkWell(
+                                borderRadius: BorderRadius.circular(8),
+                                onTap: () => setState(() => _articleFontSize = (_articleFontSize + 1.5).clamp(13.5, 22.0)),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.14),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: const Text('أ+', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    SelectableText(
-                      body,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        height: 1.75,
-                        color: Colors.black87,
+                    const SizedBox(height: 12),
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 220),
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+                      decoration: BoxDecoration(
+                        color: _articleTheme == 2
+                            ? const Color(0xFF0E1D33)
+                            : (_articleTheme == 1 ? const Color(0xFFFBF5E6) : Colors.white),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: _articleTheme == 2
+                              ? Color(0xFF22D3EE).withValues(alpha: 0.35)
+                              : (_articleTheme == 1 ? const Color(0xFFE7D7B1) : const Color(0xFFE8EEF5)),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: _articleTheme == 2 ? 0.22 : 0.04),
+                            blurRadius: 16,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
                       ),
+                      child: _buildFormattedArticleBody(body),
                     ),
                   ],
                 ],
@@ -3697,7 +3956,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   value: (_watchProgressPct/100).clamp(0.0, 1.0),
                   minHeight: 8,
                   backgroundColor: Colors.white,
-                  valueColor: AlwaysStoppedAnimation<Color>(_watchProgressPct>=95 ? Colors.green : LamhahColors.gold),
+                  valueColor: AlwaysStoppedAnimation<Color>(_watchProgressPct>=95 ? Colors.green : Color(0xFF22D3EE)),
                 )),
                 if (!isDone && _watchProgressPct < 95)
                   Padding(padding: const EdgeInsets.only(top: 6), child: Text(
@@ -3729,7 +3988,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   value: (_textReadPercent/100).clamp(0.0, 1.0),
                   minHeight: 8,
                   backgroundColor: Colors.white,
-                  valueColor: AlwaysStoppedAnimation<Color>(_textReadPercent>=95 ? Colors.green : LamhahColors.gold),
+                  valueColor: AlwaysStoppedAnimation<Color>(_textReadPercent>=95 ? Colors.green : Color(0xFF22D3EE)),
                 )),
                 if (!isDone && _textReadPercent < 95)
                   const Padding(padding: EdgeInsets.only(top: 6), child: Text(
@@ -3740,72 +3999,231 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
             ),
             const SizedBox(height: 10),
           ],
-          // Mark Complete Button
+          // Mark Complete Button / Completed Achievement Banner
           if (widget.isEnrolled)
-            SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor:
-                      isDone ? Colors.green.shade700 : (!_canManuallyComplete && !isDone && _watchProgressPct < 95) ? Colors.grey : LamhahColors.navy,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
+            if (isDone)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFF0E4D3B), Color(0xFF157347)],
+                    begin: Alignment.topRight,
+                    end: Alignment.bottomLeft,
                   ),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Color(0xFF22D3EE).withValues(alpha: 0.65),
+                    width: 1.4,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF157347).withValues(alpha: 0.22),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ],
                 ),
-                onPressed: (savingProgress || (!_canManuallyComplete && !isDone && _watchProgressPct < 95)) ? null : toggleComplete,
-                icon: Icon(
-                  isDone
-                      ? Icons.check_circle_rounded
-                      : Icons.check_circle_outline_rounded,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Color(0xFF22D3EE).withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.verified_rounded,
+                        color: Color(0xFF22D3EE),
+                        size: 26,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'تم إكمال هذا الدرس بنجاح',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 15.5,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'تم توثيق إنجازك في سجل تقدمك الأكاديمي',
+                            style: TextStyle(
+                              color: Color(0xFFD8F3E6),
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
-                label: Text(
-                  isDone
-                      ? 'تم إكمال هذا الدرس بنجاح ✓'
-                      : (!_canManuallyComplete
-                          ? (cType == 'video' ? 'شاهد الفيديو للاكتمال تلقائياً' : 'استمع للمقطع للاكتمال تلقائياً')
-                          : 'تحديد هذا الدرس كمكتمل'),
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15.5,
+              )
+            else
+              SizedBox(
+                height: 52,
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: (!_canManuallyComplete && _watchProgressPct < 95)
+                        ? Colors.grey
+                        : LamhahColors.navy,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  onPressed: (savingProgress || (!_canManuallyComplete && _watchProgressPct < 95))
+                      ? null
+                      : toggleComplete,
+                  icon: const Icon(Icons.check_circle_outline_rounded),
+                  label: Text(
+                    !_canManuallyComplete
+                        ? (cType == 'video'
+                            ? 'شاهد الفيديو للاكتمال تلقائياً'
+                            : 'استمع للمقطع للاكتمال تلقائياً')
+                        : 'تحديد هذا الدرس كمكتمل',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 15.5,
+                    ),
                   ),
                 ),
               ),
-            ),
 
           const SizedBox(height: 14),
 
-          // Previous / Next Lesson Navigation Bar
-          Row(
-            children: [
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: currentIndex > 0
-                      ? () => _switchToIndex(currentIndex - 1)
-                      : null,
-                  icon: const Icon(Icons.arrow_back_rounded),
-                  label: const Text('الدرس السابق'),
+          LessonAskQuestionCard(
+            courseType: 'regular',
+            courseId: (widget.lessons[currentIndex]['course_id'] ?? '').toString(),
+            courseTitle: (widget.lessons[currentIndex]['course_title'] ?? 'دورة تدريبية').toString(),
+            lessonId: (widget.lessons[currentIndex]['id'] ?? 'lesson_$currentIndex').toString(),
+            lessonTitle: (widget.lessons[currentIndex]['title'] ?? 'الدرس ${currentIndex + 1}').toString(),
+            instructorId: null,
+          ),
+
+          // Premium Previous / Next Lesson Navigation Bar
+          Builder(
+            builder: (context) {
+              final bool hasPrev = currentIndex > 0;
+              final bool hasNextLesson = currentIndex < widget.lessons.length - 1;
+              final bool canShowNext = hasNextLesson &&
+                  _isIndexUnlocked(currentIndex + 1) &&
+                  (isDone || _watchProgressPct >= 95);
+
+              return Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: const Color(0xFFE3EAF4)),
+                  boxShadow: [
+                    BoxShadow(
+                      color: LamhahColors.navy.withValues(alpha: 0.05),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: LamhahColors.blue,
-                  ),
-                  onPressed: (currentIndex < widget.lessons.length - 1 &&
-                          _isIndexUnlocked(currentIndex + 1))
-                      ? () => _switchToIndex(currentIndex + 1)
-                      : null,
-                  icon: Icon(
-                    (currentIndex < widget.lessons.length - 1 &&
-                            !_isIndexUnlocked(currentIndex + 1))
-                        ? Icons.lock_outline_rounded
-                        : Icons.arrow_forward_rounded,
-                  ),
-                  label: const Text('الدرس التالي'),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: LamhahColors.navy,
+                          side: BorderSide(
+                            color: hasPrev
+                                ? LamhahColors.navy.withValues(alpha: 0.35)
+                                : Colors.grey.shade300,
+                          ),
+                          padding: const EdgeInsets.symmetric(vertical: 13),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(13),
+                          ),
+                        ),
+                        onPressed: hasPrev
+                            ? () => _switchToIndex(currentIndex - 1)
+                            : null,
+                        icon: const Icon(Icons.arrow_back_rounded, size: 19),
+                        label: const Text(
+                          'الدرس السابق',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                    if (canShowNext) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: LamhahColors.navy,
+                            foregroundColor: Colors.white,
+                            padding: const EdgeInsets.symmetric(vertical: 13),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(13),
+                            ),
+                          ),
+                          onPressed: () => _switchToIndex(currentIndex + 1),
+                          icon: const Icon(
+                            Icons.arrow_forward_rounded,
+                            size: 19,
+                            color: Color(0xFF22D3EE),
+                          ),
+                          label: const Text(
+                            'الدرس التالي',
+                            style: TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ] else if (hasNextLesson) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFF4F7FB),
+                            borderRadius: BorderRadius.circular(13),
+                            border: Border.all(color: const Color(0xFFE2E8F0)),
+                          ),
+                          child: const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Icon(
+                                Icons.lock_clock_rounded,
+                                size: 16,
+                                color: Color(0xFF64748B),
+                              ),
+                              SizedBox(width: 6),
+                              Flexible(
+                                child: Text(
+                                  'أكمل الدرس لفتح التالي',
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF64748B),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
-              ),
-            ],
+              );
+            },
           ),
         ],
       ),
@@ -3861,7 +4279,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                     ctrl,
                     allowScrubbing: true,
                     colors: const VideoProgressColors(
-                      playedColor: LamhahColors.gold,
+                      playedColor: Color(0xFF22D3EE),
                       bufferedColor: Colors.white38,
                       backgroundColor: Colors.white12,
                     ),
@@ -3946,7 +4364,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           Icon(
             _videoError != null ? Icons.error_outline_rounded : Icons.ondemand_video_rounded,
             size: 56,
-            color: LamhahColors.gold,
+            color: Color(0xFF22D3EE),
           ),
           const SizedBox(height: 10),
           Text(
@@ -4052,14 +4470,14 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       return Container(
         height: 220,
         decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+        child: const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
       );
     }
     if (!_webSafeAndroidReady()) {
       return Container(
         height: 220,
         decoration: BoxDecoration(color: Colors.black, borderRadius: BorderRadius.circular(22)),
-        child: const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+        child: const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
       );
     }
     if (_videoError != null) {
@@ -4092,23 +4510,127 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   HtmlElementView(viewType: _webYtHandle!.viewType)
                 else
                   WebViewWidget(controller: _ytController!),
-                if (!_videoReady)
-                  const CircularProgressIndicator(color: LamhahColors.gold, strokeWidth: 3),
-                if (_videoReady && !playing)
-                  IconButton(
-                    iconSize: 64,
-                    onPressed: () {
-                      if (kIsWeb) {
-                        web_media.ytPlay(_webYtHandle);
+                // Full transparent interaction shield: blocks ALL clicks on
+                // YouTube channel name, Share button, YouTube logo, and external links.
+                // Tapping anywhere on the video cleanly toggles Play / Pause.
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () {
+                      if (!_videoReady) return;
+                      if (playing) {
+                        if (kIsWeb) {
+                          web_media.ytPause(_webYtHandle);
+                        } else {
+                          _ytController?.runJavaScript(
+                              'if(player&&player.pauseVideo)player.pauseVideo();');
+                        }
                       } else {
-                        _ytController?.runJavaScript('if(typeof ytPlay==="function")ytPlay();');
+                        if (kIsWeb) {
+                          web_media.ytPlay(_webYtHandle);
+                        } else {
+                          _ytController?.runJavaScript(
+                              'if(typeof ytPlay==="function")ytPlay();');
+                        }
                       }
                     },
-                    icon: const Icon(
-                      Icons.play_circle_fill_rounded,
-                      color: Colors.white,
+                    child: AnimatedOpacity(
+                      duration: const Duration(milliseconds: 220),
+                      opacity: (!_videoReady || !playing) ? 1.0 : 0.0,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [Color(0xF507152E), Color(0xF50E2650)],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
+                          ),
+                        ),
+                        child: Center(
+                          child: !_videoReady
+                              ? const Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    CircularProgressIndicator(
+                                      color: Color(0xFF22D3EE),
+                                      strokeWidth: 3,
+                                    ),
+                                    SizedBox(height: 12),
+                                    Text(
+                                      'جاري تجهيز مشغّل أكاديمية لمحة...',
+                                      style: TextStyle(
+                                        color: Colors.white70,
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.all(3),
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        border: Border.all(
+                                          color: Color(0xFF22D3EE),
+                                          width: 2,
+                                        ),
+                                      ),
+                                      child: ClipOval(
+                                        child: Image.asset(
+                                          'assets/images/lamhah_logo.jpg',
+                                          width: 54,
+                                          height: 54,
+                                          fit: BoxFit.cover,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: 10),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 18, vertical: 9),
+                                      decoration: BoxDecoration(
+                                        color: Color(0xFF22D3EE),
+                                        borderRadius: BorderRadius.circular(24),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Color(0xFF22D3EE)
+                                                .withOpacity(0.35),
+                                            blurRadius: 14,
+                                            offset: const Offset(0, 4),
+                                          ),
+                                        ],
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          const Icon(
+                                            Icons.play_arrow_rounded,
+                                            color: Color(0xFF0A1D3D),
+                                            size: 22,
+                                          ),
+                                          const SizedBox(width: 6),
+                                          Text(
+                                            _currentPosition > 0
+                                                ? 'متابعة المشاهدة'
+                                                : 'تشغيل الدرس الآن',
+                                            style: const TextStyle(
+                                              color: Color(0xFF0A1D3D),
+                                              fontWeight: FontWeight.w800,
+                                              fontSize: 13.5,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                      ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -4123,7 +4645,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   value: (pct / 100).clamp(0.0, 1.0),
                   minHeight: 5,
                   backgroundColor: Colors.white12,
-                  valueColor: const AlwaysStoppedAnimation<Color>(LamhahColors.gold),
+                  valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF22D3EE)),
                 ),
                 Row(children: [
                   IconButton(
@@ -4173,7 +4695,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                   ),
                   Text(
                     '  مشاهدة فعلية ${pct.toStringAsFixed(0)}%',
-                    style: const TextStyle(color: LamhahColors.gold, fontSize: 11, fontWeight: FontWeight.bold),
+                    style: const TextStyle(color: Color(0xFF22D3EE), fontSize: 11, fontWeight: FontWeight.bold),
                   ),
                 ]),
               ],
@@ -4226,7 +4748,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
                 ),
                 child: const Icon(
                   Icons.headphones_rounded,
-                  color: LamhahColors.gold,
+                  color: Color(0xFF22D3EE),
                   size: 32,
                 ),
               ),
@@ -4257,7 +4779,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
               ),
               IconButton.filled(
                 style: IconButton.styleFrom(
-                  backgroundColor: LamhahColors.gold,
+                  backgroundColor: Color(0xFF22D3EE),
                   foregroundColor: LamhahColors.navy,
                 ),
                 iconSize: 32,
@@ -4289,7 +4811,7 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
           Slider(
             value: curSec,
             max: maxSec,
-            activeColor: LamhahColors.gold,
+            activeColor: Color(0xFF22D3EE),
             inactiveColor: Colors.white24,
             onChanged: (v) {
               // Anti-cheat: seeking is clamped when the course/lesson enables
@@ -4321,13 +4843,268 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     );
   }
 
+  Widget _buildFormattedArticleBody(String rawText) {
+    final lines = rawText.replaceAll('\r\n', '\n').split('\n');
+    final widgets = <Widget>[];
+
+    final isDark = _articleTheme == 2;
+    final textColor = isDark ? const Color(0xFFEAF1F8) : (_articleTheme == 1 ? const Color(0xFF3A2E1F) : Colors.black87);
+    final headingColor = isDark ? Color(0xFF22D3EE) : LamhahColors.navy;
+
+    TextSpan parseInlineBold(String text, TextStyle base) {
+      final parts = text.split('**');
+      if (parts.length < 3) return TextSpan(text: text, style: base);
+      final spans = <InlineSpan>[];
+      for (int i = 0; i < parts.length; i++) {
+        if (parts[i].isEmpty) continue;
+        spans.add(TextSpan(
+          text: parts[i],
+          style: i.isOdd ? base.copyWith(fontWeight: FontWeight.bold, color: headingColor) : base,
+        ));
+      }
+      return TextSpan(children: spans);
+    }
+
+    final baseStyle = TextStyle(
+      fontSize: _articleFontSize,
+      height: 1.85,
+      color: textColor,
+    );
+
+    for (final raw in lines) {
+      final line = raw.trim();
+      if (line.isEmpty) {
+        widgets.add(const SizedBox(height: 10));
+        continue;
+      }
+
+      // Headings (# / ## / ###)
+      if (line.startsWith('### ')) {
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 10, bottom: 4),
+          child: Text(
+            line.substring(4),
+            style: TextStyle(
+              fontSize: _articleFontSize + 1.5,
+              fontWeight: FontWeight.bold,
+              color: LamhahColors.navy,
+            ),
+          ),
+        ));
+      } else if (line.startsWith('## ') || line.startsWith('# ')) {
+        final clean = line.startsWith('## ') ? line.substring(3) : line.substring(2);
+        widgets.add(Padding(
+          padding: const EdgeInsets.only(top: 14, bottom: 6),
+          child: Container(
+            padding: const EdgeInsets.only(bottom: 4),
+            decoration: const BoxDecoration(
+              border: Border(bottom: BorderSide(color: Color(0xFF22D3EE), width: 2)),
+            ),
+            child: Text(
+              clean,
+              style: TextStyle(
+                fontSize: _articleFontSize + 3,
+                fontWeight: FontWeight.bold,
+                color: LamhahColors.navy,
+              ),
+            ),
+          ),
+        ));
+      } else if (line.startsWith('> ') ||
+          line.startsWith('ملاحظة:') ||
+          line.startsWith('تنبيه:') ||
+          line.startsWith('معلومة سريرية:')) {
+        final clean = line.startsWith('> ') ? line.substring(2) : line;
+        final isWarning = line.startsWith('تنبيه:');
+        widgets.add(Container(
+          width: double.infinity,
+          margin: const EdgeInsets.symmetric(vertical: 8),
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isWarning ? Colors.amber.withValues(alpha: 0.12) : LamhahColors.softBlue,
+            borderRadius: BorderRadius.circular(14),
+            border: Border(
+              right: BorderSide(
+                color: isWarning ? Colors.amber.shade700 : LamhahColors.navy,
+                width: 4,
+              ),
+            ),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                isWarning ? Icons.warning_amber_rounded : Icons.lightbulb_outline_rounded,
+                size: 20,
+                color: isWarning ? Colors.amber.shade800 : LamhahColors.navy,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: SelectableText.rich(parseInlineBold(clean, baseStyle.copyWith(fontSize: _articleFontSize - 0.5))),
+              ),
+            ],
+          ),
+        ));
+      } else if (line.startsWith('- ') || line.startsWith('* ') || line.startsWith('• ')) {
+        final clean = line.substring(2).trim();
+        widgets.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(top: 10, left: 10),
+                child: Container(
+                  width: 7,
+                  height: 7,
+                  decoration: const BoxDecoration(
+                    color: LamhahColors.navy,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+              Expanded(child: SelectableText.rich(parseInlineBold(clean, baseStyle))),
+            ],
+          ),
+        ));
+      } else if (RegExp(r'^\d+[\.\)]\s+').hasMatch(line)) {
+        final match = RegExp(r'^(\d+)[\.\)]\s+(.*)$').firstMatch(line);
+        final numStr = match?.group(1) ?? '1';
+        final clean = match?.group(2) ?? line;
+        widgets.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                margin: const EdgeInsets.only(top: 4, left: 10),
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: LamhahColors.navy.withValues(alpha: 0.1),
+                  shape: BoxShape.circle,
+                ),
+                child: Text(
+                  numStr,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: LamhahColors.navy,
+                  ),
+                ),
+              ),
+              Expanded(child: SelectableText.rich(parseInlineBold(clean, baseStyle))),
+            ],
+          ),
+        ));
+      } else {
+        widgets.add(Padding(
+          padding: const EdgeInsets.symmetric(vertical: 3),
+          child: SelectableText.rich(parseInlineBold(line, baseStyle)),
+        ));
+      }
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: widgets,
+    );
+  }
+
+  void _openFullscreenImage(String url) {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black,
+            iconTheme: const IconThemeData(color: Colors.white),
+            title: const Text('معاينة الصورة بالتكبير', style: TextStyle(color: Colors.white, fontSize: 15)),
+          ),
+          body: Center(
+            child: InteractiveViewer(
+              minScale: 0.8,
+              maxScale: 5.0,
+              child: Image.network(
+                url,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined, color: Colors.white54, size: 64),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildImageStage(String url) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: Image.network(
-        url,
-        fit: BoxFit.contain,
-        errorBuilder: (_, __, ___) => _buildExternalStage(url),
+    return Container(
+      decoration: BoxDecoration(
+        color: const Color(0xFF0A1424),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: LamhahColors.navy.withValues(alpha: 0.2)),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 220, maxHeight: 460),
+            child: Center(
+              child: InteractiveViewer(
+                minScale: 1.0,
+                maxScale: 4.0,
+                child: Image.network(
+                  url,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, __, ___) => _buildExternalStage(url),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: 12,
+            left: 12,
+            child: Material(
+              color: Colors.black.withValues(alpha: 0.65),
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => _openFullscreenImage(url),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.fullscreen_rounded, color: Colors.white, size: 18),
+                      SizedBox(width: 5),
+                      Text('ملء الشاشة', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            bottom: 10,
+            right: 12,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.55),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.zoom_in_rounded, color: Colors.white70, size: 14),
+                  SizedBox(width: 4),
+                  Text('يمكنك تكبير الصورة بإصبعين', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -4360,7 +5137,7 @@ class _FullscreenVideoPlayerState extends State<_FullscreenVideoPlayer> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        backgroundColor: LamhahColors.gold,
+        backgroundColor: Color(0xFF22D3EE),
         foregroundColor: LamhahColors.navy,
         onPressed: () => setState(() => c.value.isPlaying ? c.pause() : c.play()),
         child: Icon(c.value.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded),
@@ -4446,7 +5223,7 @@ class _InlinePdfViewerState extends State<_InlinePdfViewer> {
           else if (_ctrl != null && !_error)
             WebViewWidget(controller: _ctrl!),
           if (_loading && (kIsWeb ? _webHandle == null : _ctrl != null))
-            const Center(child: CircularProgressIndicator(color: LamhahColors.gold)),
+            const Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))),
           if (_error)
             Center(child: Padding(
               padding: const EdgeInsets.all(24),
@@ -4492,7 +5269,7 @@ class _InlineWebViewer extends StatelessWidget {
       openExternalLink(context, url);
       Navigator.pop(context);
     });
-    return const Scaffold(body: Center(child: CircularProgressIndicator(color: LamhahColors.gold)));
+    return const Scaffold(body: Center(child: CircularProgressIndicator(color: Color(0xFF22D3EE))));
   }
 }
 
@@ -4529,7 +5306,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
       final catRows =
           await supabase.from('categories').select('id, name').order('name');
 
-      var query = supabase.from('courses').select('*, categories(name)');
+      var query = supabase.from('courses').select('id, instructor_id, category_id, title, slug, short_description, level, language, cover_path, price, currency, is_free, status, published_at, created_at, original_price, discount_label, categories(name)');
       if (!widget.isAdmin) {
         query = query.eq('instructor_id', uid);
       }
@@ -4685,7 +5462,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
                         colors: [
-                          LamhahColors.royalDark,
+                          Color(0xFF0B1120),
                           LamhahColors.navy,
                           LamhahColors.blue
                         ],
@@ -4696,7 +5473,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                       boxShadow: [
                         BoxShadow(
                           color:
-                              LamhahColors.royalDark.withValues(alpha: 0.2),
+                              Color(0xFF0B1120).withValues(alpha: 0.2),
                           blurRadius: 14,
                           offset: const Offset(0, 6),
                         ),
@@ -4754,7 +5531,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
               color: Colors.white.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(12),
             ),
-            child: Icon(icon, color: LamhahColors.gold, size: 20),
+            child: Icon(icon, color: Color(0xFF22D3EE), size: 20),
           ),
           const SizedBox(height: 6),
           Text(
@@ -4823,9 +5600,9 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                       begin: Alignment.topCenter,
                       end: Alignment.bottomCenter,
                       colors: [
-                        LamhahColors.royalDark.withValues(alpha: 0.35),
+                        Color(0xFF0B1120).withValues(alpha: 0.35),
                         Colors.transparent,
-                        LamhahColors.royalDark.withValues(alpha: 0.82),
+                        Color(0xFF0B1120).withValues(alpha: 0.82),
                       ],
                     ),
                   ),
@@ -4873,7 +5650,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                           bottomRight: Radius.circular(12),
                         ),
                         border: Border.all(
-                          color: LamhahColors.gold.withValues(alpha: 0.65),
+                          color: Color(0xFF22D3EE).withValues(alpha: 0.65),
                         ),
                       ),
                       child: Row(
@@ -4882,7 +5659,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                           const Icon(
                             Icons.local_offer_rounded,
                             size: 13,
-                            color: LamhahColors.gold,
+                            color: Color(0xFF22D3EE),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -4974,16 +5751,16 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: LamhahColors.gold.withValues(alpha: 0.16),
+                        color: Color(0xFF22D3EE).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(11),
                         border: Border.all(
-                          color: LamhahColors.goldDeep.withValues(alpha: 0.4),
+                          color: Color(0xFF0891B2).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Text(
                         'حصة المدرب ${PlatformConfig.instance.formatNumberSmart(instructorRate.toDouble())}% • الأكاديمية ${PlatformConfig.instance.formatNumberSmart(academyRate)}%',
                         style: const TextStyle(
-                          color: LamhahColors.goldDeep,
+                          color: Color(0xFF0891B2),
                           fontSize: 10.5,
                           fontWeight: FontWeight.bold,
                         ),
@@ -5159,7 +5936,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
     return Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          colors: [LamhahColors.royalDark, LamhahColors.navy, LamhahColors.blue],
+          colors: [Color(0xFF0B1120), LamhahColors.navy, LamhahColors.blue],
           begin: Alignment.topRight,
           end: Alignment.bottomLeft,
         ),
@@ -5171,7 +5948,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
           const Icon(
             Icons.school_rounded,
             size: 26,
-            color: LamhahColors.gold,
+            color: Color(0xFF22D3EE),
           ),
           const SizedBox(width: 8),
           Text(
@@ -5393,7 +6170,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                       decoration: BoxDecoration(
                         color: LamhahColors.softBlue.withValues(alpha: 0.35),
                         borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: LamhahColors.gold.withValues(alpha: 0.4)),
+                        border: Border.all(color: Color(0xFF22D3EE).withValues(alpha: 0.4)),
                       ),
                       child: Column(children: [
                         SwitchListTile(
@@ -5401,7 +6178,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                           title: const Text('القفل التسلسلي للدروس', style: TextStyle(fontWeight: FontWeight.bold)),
                           subtitle: const Text('الطالب يجب أن يكمل كل درس مطلوب لفتح ما بعده — مفروضة من الخادم', style: TextStyle(fontSize: 11.5)),
                           value: sequentialLock,
-                          activeColor: LamhahColors.gold,
+                          activeColor: Color(0xFF22D3EE),
                           onChanged: (v) => setState(() => sequentialLock = v),
                         ),
                         SwitchListTile(
@@ -5409,7 +6186,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                           title: const Text('منع التخطي في الفيديو والصوت', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
                           subtitle: const Text('يمنع سحب شريط التقدم إلى ما بعد آخر موضع تمت مشاهدته فعلاً', style: TextStyle(fontSize: 11.5)),
                           value: preventSeek,
-                          activeColor: LamhahColors.gold,
+                          activeColor: Color(0xFF22D3EE),
                           onChanged: (v) => setState(() => preventSeek = v),
                         ),
                       ]),
@@ -5475,7 +6252,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                         ),
                         borderRadius: BorderRadius.circular(18),
                         border: Border.all(
-                          color: LamhahColors.goldDeep.withValues(alpha: 0.4),
+                          color: Color(0xFF0891B2).withValues(alpha: 0.4),
                         ),
                       ),
                       child: Column(
@@ -5485,7 +6262,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                             children: [
                               Icon(
                                 Icons.local_offer_rounded,
-                                color: LamhahColors.goldDeep,
+                                color: Color(0xFF0891B2),
                                 size: 20,
                               ),
                               SizedBox(width: 8),
@@ -5532,7 +6309,7 @@ class _CourseEditorPageState extends State<CourseEditorPage> {
                               color: Colors.white.withValues(alpha: 0.75),
                               borderRadius: BorderRadius.circular(14),
                               border: Border.all(
-                                color: LamhahColors.goldDeep
+                                color: Color(0xFF0891B2)
                                     .withValues(alpha: 0.3),
                               ),
                             ),
@@ -6257,6 +7034,8 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
   bool isPreview = false;
   PlatformFile? selectedFile;
   bool saving = false;
+  double uploadProgress = 0.0;
+  String uploadStatus = '';
 
   // Lamhah 2.0: periodic in-video quiz settings (previously columns existed
   // with no instructor UI to configure them).
@@ -6426,19 +7205,40 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
           return;
         }
         final ext = (selectedFile!.extension ?? 'bin').toLowerCase();
-        final objectPath =
-            '${widget.courseId}/${DateTime.now().millisecondsSinceEpoch}.$ext';
+        if (['video', 'audio', 'pdf'].contains(contentType)) {
+          final streamUrl = await TelegramMediaService.uploadMedia(
+            bytes: selectedFile!.bytes!,
+            fileName: selectedFile!.name,
+            mimeType: _guessMime(ext),
+            mediaKind: contentType,
+            lessonTitle: title,
+            courseId: widget.courseId,
+            sectionId: widget.sectionId,
+            onProgress: (p, status) {
+              if (!mounted) return;
+              setState(() {
+                uploadProgress = p;
+                uploadStatus = status;
+              });
+            },
+          );
+          storagePath = null;
+          extUrl = streamUrl;
+        } else {
+          final objectPath =
+              '${widget.courseId}/${DateTime.now().millisecondsSinceEpoch}.$ext';
 
-        await supabase.storage.from('lesson-content').uploadBinary(
-              objectPath,
-              selectedFile!.bytes!,
-              fileOptions: FileOptions(
-                upsert: true,
-                contentType: _guessMime(ext),
-              ),
-            );
-        storagePath = objectPath;
-        extUrl = null;
+          await supabase.storage.from('lesson-content').uploadBinary(
+                objectPath,
+                selectedFile!.bytes!,
+                fileOptions: FileOptions(
+                  upsert: true,
+                  contentType: _guessMime(ext),
+                ),
+              );
+          storagePath = objectPath;
+          extUrl = null;
+        }
       } else if (!useDirectUpload) {
         storagePath = null;
       }
@@ -6496,8 +7296,18 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
       if (mounted) {
         showMessage(context, 'تعذر حفظ الدرس: ${e.message}', isError: true);
       }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'تعذر رفع الملف: $e', isError: true);
+      }
     } finally {
-      if (mounted) setState(() => saving = false);
+      if (mounted) {
+        setState(() {
+          saving = false;
+          uploadProgress = 0.0;
+          uploadStatus = '';
+        });
+      }
     }
   }
 
@@ -6743,6 +7553,69 @@ class _LessonEditorPageState extends State<LessonEditorPage> {
                       ),
                     ),
                     const SizedBox(height: 16),
+                    if (saving) ...[
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        margin: const EdgeInsets.only(bottom: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF0F4FF),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: LamhahColors.navy.withOpacity(0.22),
+                          ),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    uploadStatus.isEmpty
+                                        ? 'جاري رفع وحفظ الدرس...'
+                                        : uploadStatus,
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13,
+                                      color: LamhahColors.navy,
+                                    ),
+                                  ),
+                                ),
+                                Text(
+                                  '${(uploadProgress * 100).round()}%',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13,
+                                    color: LamhahColors.blue,
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: LinearProgressIndicator(
+                                value: uploadProgress > 0 ? uploadProgress : null,
+                                minHeight: 8,
+                                backgroundColor: Colors.white,
+                                valueColor: const AlwaysStoppedAnimation<Color>(
+                                  LamhahColors.blue,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            const Text(
+                              'يستمر الرفع والحفظ تلقائياً في الخلفية حتى لو خرجت من هذه الشاشة.',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                     SizedBox(
                       height: 52,
                       child: FilledButton.icon(

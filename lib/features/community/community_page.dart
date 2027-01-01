@@ -19,6 +19,8 @@ class CommunityPage extends StatefulWidget {
 }
 
 class _CommunityPageState extends State<CommunityPage> {
+  static final Map<String, Map<String, dynamic>> _communityCache = {};
+
   bool loading = true;
   List<Map<String, dynamic>> posts = [];
   List<Map<String, dynamic>> categories = [];
@@ -31,14 +33,44 @@ class _CommunityPageState extends State<CommunityPage> {
   bool isAdmin = false;
   bool canPost = true;
 
+  String _cacheKey() =>
+      '${supabase.auth.currentUser?.id ?? 'guest'}:${selectedCategoryId ?? 'all'}:$sortMode';
+
   @override
   void initState() {
     super.initState();
-    loadCommunity();
+    final cached = _communityCache[_cacheKey()];
+    if (cached != null) {
+      posts = List<Map<String, dynamic>>.from(cached['posts'] as List);
+      categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+      authorNames = Map<String, String>.from(cached['authorNames'] as Map);
+      likedPostIds = Set<String>.from(cached['liked'] as Set);
+      repostedPostIds = Set<String>.from(cached['reposted'] as Set);
+      isAdmin = cached['isAdmin'] == true;
+      canPost = cached['canPost'] != false;
+      loading = false;
+    }
+    loadCommunity(silent: cached != null);
   }
 
-  Future<void> loadCommunity() async {
-    setState(() => loading = true);
+  Future<void> loadCommunity({bool silent = false}) async {
+    final key = _cacheKey();
+    final cached = _communityCache[key];
+    if (!silent && cached != null && mounted) {
+      setState(() {
+        posts = List<Map<String, dynamic>>.from(cached['posts'] as List);
+        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
+        authorNames = Map<String, String>.from(cached['authorNames'] as Map);
+        likedPostIds = Set<String>.from(cached['liked'] as Set);
+        repostedPostIds = Set<String>.from(cached['reposted'] as Set);
+        isAdmin = cached['isAdmin'] == true;
+        canPost = cached['canPost'] != false;
+        loading = false;
+      });
+      silent = true;
+    } else if (!silent && mounted) {
+      setState(() => loading = true);
+    }
     try {
       final uid = supabase.auth.currentUser?.id;
       final prof = uid != null
@@ -127,6 +159,16 @@ class _CommunityPageState extends State<CommunityPage> {
           reposted.addAll((repostRows as List).map((e) => e['post_id'].toString()));
         } catch (_) {}
       }
+
+      _communityCache[key] = {
+        'posts': list,
+        'categories': categories,
+        'authorNames': names,
+        'liked': liked,
+        'reposted': reposted,
+        'isAdmin': isAdmin,
+        'canPost': canPost,
+      };
 
       if (!mounted) return;
       setState(() {
