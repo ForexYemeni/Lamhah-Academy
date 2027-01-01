@@ -9,7 +9,8 @@ import '../../core/translation_and_settings_service.dart';
 import '../../core/perf_cache.dart';
 import '../../core/typography_service.dart';
 import '../payments/student_my_requests_page.dart';
-import '../payments/admin_unified_payments_page.dart';
+import '../../core/deferred_page_loader.dart';
+import '../payments/admin_unified_payments_page.dart' deferred as admin_payments_lib;
 import '../admin/admin_gift_access_page.dart';
 import '../admin/admin_education_unified_hub_page.dart';
 import '../admin/course_categories_admin_page.dart';
@@ -22,7 +23,7 @@ import '../support/support_chat_feature.dart';
 import '../academic_curricula/academic_curricula_feature.dart';
 import 'global_search_page.dart';
 import '../categories/categories_page.dart';
-import '../staff/staff_pages.dart' show StaffDashboardPage, StaffAdminPage;
+import '../staff/staff_pages.dart' deferred as staff_pages_lib show StaffDashboardPage, StaffAdminPage;
 import '../certificates/admin_certificate_settings_page.dart';
 import '../certificates/verify_certificate_page.dart';
 import '../courses/courses_pages.dart';
@@ -34,7 +35,7 @@ import '../career_tracks/career_tracks_admin_page.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
 import '../drugs/drug_guide_page.dart';
 import '../subscriptions/alt_system_page.dart';
-import '../portfolio/medical_portfolio_cv_page.dart';
+import '../portfolio/medical_portfolio_cv_page.dart' deferred as portfolio_cv_lib;
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
@@ -1854,12 +1855,20 @@ class _UserDashboardState extends State<UserDashboard> {
                 RoyalHubTab(
                   label: 'الموظفون',
                   icon: Icons.badge_rounded,
-                  page: StaffAdminPage(embedded: true, initialTab: 0),
+                  page: DeferredPageLoader(
+                    title: 'جاري تحميل إدارة الطاقم...',
+                    loadLibrary: staff_pages_lib.loadLibrary,
+                    builder: () => staff_pages_lib.StaffAdminPage(embedded: true, initialTab: 0),
+                  ),
                 ),
                 RoyalHubTab(
                   label: 'الصلاحيات والأدوار',
                   icon: Icons.shield_rounded,
-                  page: StaffAdminPage(embedded: true, initialTab: 1),
+                  page: DeferredPageLoader(
+                    title: 'جاري تحميل إدارة الصلاحيات...',
+                    loadLibrary: staff_pages_lib.loadLibrary,
+                    builder: () => staff_pages_lib.StaffAdminPage(embedded: true, initialTab: 1),
+                  ),
                 ),
               ],
             ),
@@ -2010,7 +2019,11 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF059669),
             pendingCount: pendingPays + pendingPayouts,
             pendingLabel: 'طلب معلّق',
-            pageWidget: const AdminUnifiedPaymentsHubPage(initialTab: 0),
+            pageWidget: DeferredPageLoader(
+              title: 'جاري تحميل مركز المدفوعات...',
+              loadLibrary: admin_payments_lib.loadLibrary,
+              builder: () => admin_payments_lib.AdminUnifiedPaymentsHubPage(initialTab: 0),
+            ),
           ),
           _AdminSection(
             id: 'admin_gifts',
@@ -3237,7 +3250,13 @@ class _UserDashboardState extends State<UserDashboard> {
             subtitle: 'أنشئ سيرتك الذاتية الطبية الفاخرة وملفك الموثّق بشهادات لمحة ونزّلها PDF مع QR',
             icon: Icons.badge_rounded,
             accent: const Color(0xFF0F766E),
-            onTap: () => _openAndRefreshSync(const MedicalPortfolioCvHubPage()),
+            onTap: () => _openAndRefreshSync(
+              DeferredPageLoader(
+                title: 'جاري تحميل السيرة الذاتية والملف الطبي...',
+                loadLibrary: portfolio_cv_lib.loadLibrary,
+                builder: () => portfolio_cv_lib.MedicalPortfolioCvHubPage(),
+              ),
+            ),
           ),
           if (_altAccess != null && _altAccess!.status != 'disabled')
             PremiumSectionData(
@@ -3592,7 +3611,11 @@ class _StaffDashboardCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         onTap: () {
           Navigator.push(context, MaterialPageRoute(
-            builder: (_) => const StaffDashboardPage(),
+            builder: (_) => DeferredPageLoader(
+              title: 'جاري تحميل لوحة الطاقم...',
+              loadLibrary: staff_pages_lib.loadLibrary,
+              builder: () => staff_pages_lib.StaffDashboardPage(),
+            ),
           ));
         },
         child: Container(

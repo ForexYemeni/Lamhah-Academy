@@ -17,7 +17,8 @@ import '../icu_simulation/icu_simulation_center_page.dart';
 import '../instructor_application/instructor_application_page.dart';
 import '../library/library_page.dart';
 import '../live/live_sessions_page.dart';
-import '../payments/admin_unified_payments_page.dart';
+import '../../core/deferred_page_loader.dart';
+import '../payments/admin_unified_payments_page.dart' deferred as admin_payments_lib;
 import '../virtual_hospital/lamhah_virtual_hospital_page.dart';
 
 /// Real, database-backed Global Search across Lamhah Academy:
@@ -149,7 +150,11 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
           icon: Icons.payments_rounded,
           color: const Color(0xFF059669),
           isAdminOnly: true,
-          builder: () => const AdminUnifiedPaymentsHubPage(),
+          builder: () => DeferredPageLoader(
+            title: 'جاري تحميل مركز المدفوعات...',
+            loadLibrary: admin_payments_lib.loadLibrary,
+            builder: () => admin_payments_lib.AdminUnifiedPaymentsHubPage(),
+          ),
         ),
         _QuickShortcut(
           title: 'إدارة المستخدمين والمدربين',
