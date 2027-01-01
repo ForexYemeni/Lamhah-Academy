@@ -506,36 +506,27 @@ class MainActivity : Activity() {
 
             Thread {
                 try {
-                    var currentUrl = updateUrl
-                    var conn: HttpURLConnection
-                    var redirects = 0
-                    while (true) {
-                        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                            instanceFollowRedirects = true
-                            connectTimeout = 15000
-                            readTimeout = 30000
-                        }
-                        val code = conn.responseCode
-                        if (code in 301..308 && redirects < 5) {
-                            currentUrl = conn.getHeaderField("Location") ?: break
-                            conn.disconnect()
-                            redirects++
-                        } else {
-                            break
-                        }
+                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    val req = DownloadManager.Request(Uri.parse(updateUrl)).apply {
+                        setTitle("تحديث أكاديمية لمحة الطبية")
+                        setDescription("جاري تحميل الإصدار الجديد...")
+                        setMimeType("application/vnd.android.package-archive")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                        setDestinationInExternalFilesDir(
+                            this@MainActivity,
+                            Environment.DIRECTORY_DOWNLOADS,
+                            "lamhah-update-${System.currentTimeMillis()}.apk"
+                        )
                     }
-
-                    val total = conn.contentLengthLong
-                    val outDir = File(cacheDir, "updates").apply { mkdirs() }
-                    val apkFile = File(outDir, "lamhah-update.apk")
-                    conn.inputStream.use { input ->
-                        apkFile.outputStream().use { output ->
-                            val buf = ByteArray(16384)
-                            var downloaded = 0L
-                            var n: Int
-                            while (input.read(buf).also { n = it } != -1) {
-                                output.write(buf, 0, n)
-                                downloaded += n
+                    val downloadId = dm.enqueue(req)
+                    var finished = false
+                    while (!finished) {
+                        val q = DownloadManager.Query().setFilterById(downloadId)
+                        dm.query(q)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                                val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
                                 if (total > 0) {
                                     val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
                                     runOnUiThread {
@@ -543,29 +534,35 @@ class MainActivity : Activity() {
                                         statusView.text = "جاري التحميل داخل التطبيق... $pct%"
                                     }
                                 }
+                                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                    finished = true
+                                    val apkUri = dm.getUriForDownloadedFile(downloadId)
+                                    runOnUiThread {
+                                        statusView.text = "اكتمل التحميل! جاري فتح المثبّت..."
+                                        dialog.dismiss()
+                                        try {
+                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            startActivity(installIntent)
+                                        } catch (_: Exception) {
+                                            Toast.makeText(this@MainActivity, "يرجى السماح بتثبيت التطبيقات من هذا المصدر", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                } else if (status == DownloadManager.STATUS_FAILED) {
+                                    finished = true
+                                    runOnUiThread {
+                                        updateBtn.isEnabled = true
+                                        laterBtn.visibility = View.VISIBLE
+                                        updateBtn.text = "إعادة المحاولة"
+                                        statusView.text = "تعذّر التحميل، يرجى التحقق من الإنترنت والمحاولة مجدداً."
+                                    }
+                                }
                             }
                         }
-                    }
-                    conn.disconnect()
-
-                    runOnUiThread {
-                        statusView.text = "اكتمل التحميل! جاري فتح المثبّت..."
-                        dialog.dismiss()
-                        try {
-                            val apkUri = androidx.core.content.FileProvider.getUriForFile(
-                                this@MainActivity,
-                                "${packageName}.fileprovider",
-                                apkFile
-                            )
-                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
-                                setDataAndType(apkUri, "application/vnd.android.package-archive")
-                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                            }
-                            startActivity(installIntent)
-                        } catch (_: Exception) {
-                            Toast.makeText(this@MainActivity, "يرجى السماح بتثبيت التطبيقات من هذا المصدر", Toast.LENGTH_LONG).show()
-                        }
+                        if (!finished) Thread.sleep(300)
                     }
                 } catch (_: Exception) {
                     runOnUiThread {
