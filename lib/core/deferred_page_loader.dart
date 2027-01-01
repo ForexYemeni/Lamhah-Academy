@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'theme.dart';
+import 'app_core.dart';
 
 /// Luxury reusable loader for Flutter deferred-loaded heavy pages.
 /// Prevents blank screens, preserves role/navigation flows, and provides
