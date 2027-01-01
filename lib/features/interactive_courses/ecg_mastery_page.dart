@@ -631,7 +631,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
           child: Stack(
             children: [
               Image.asset(
-                'assets/images/course_covers/ecg_mastery.png',
+                'assets/images/course_covers/ecg_mastery.webp',
                 height: 175,
                 width: double.infinity,
                 fit: BoxFit.cover,
@@ -710,7 +710,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
               ClipRRect(
                 borderRadius: BorderRadius.circular(12),
                 child: Image.asset(
-                  'assets/images/ecg/ecg_waveform_guide.png',
+                  'assets/images/ecg/ecg_waveform_guide.webp',
                   width: double.infinity,
                   fit: BoxFit.cover,
                 ),
@@ -1116,7 +1116,7 @@ class _EcgMasteryInteractivePageState extends State<EcgMasteryInteractivePage>
               const SizedBox(height: 8),
               ClipRRect(
                 borderRadius: BorderRadius.circular(10),
-                child: Image.asset('assets/images/ecg/ecg_rhythms_chart.png', width: double.infinity, fit: BoxFit.cover),
+                child: Image.asset('assets/images/ecg/ecg_rhythms_chart.webp', width: double.infinity, fit: BoxFit.cover),
               ),
             ],
           ),
