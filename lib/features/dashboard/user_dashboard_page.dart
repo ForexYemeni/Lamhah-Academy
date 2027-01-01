@@ -2079,7 +2079,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.workspace_premium_rounded,
             accent: const Color(0xFFB7791F),
             countLabel: '3 أنظمة موحدة',
-            pageWidget: const RoyalLuxuryTabbedHubPage(
+            pageWidget: RoyalLuxuryTabbedHubPage(
               title: 'إدارة الباقات والميزات والوصول الشامل',
               subtitle: 'تحكم كلي بالميزات والباقات والحاسبات والوصول الشامل',
               tabs: [
@@ -2101,7 +2101,11 @@ class _UserDashboardState extends State<UserDashboard> {
                 RoyalHubTab(
                   label: 'قوالب الـ CV والملفات المهنية',
                   icon: Icons.badge_rounded,
-                  page: AdminCvTemplatesAndPortfoliosPage(),
+                  page: DeferredPageLoader(
+                    title: 'جاري تحميل قوالب السيرة الذاتية...',
+                    loadLibrary: portfolio_cv_lib.loadLibrary,
+                    builder: () => portfolio_cv_lib.AdminCvTemplatesAndPortfoliosPage(),
+                  ),
                 ),
               ],
             ),

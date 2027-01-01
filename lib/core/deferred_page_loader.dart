@@ -45,7 +45,7 @@ class _DeferredPageLoaderState extends State<DeferredPageLoader> {
             return Directionality(
               textDirection: TextDirection.rtl,
               child: Scaffold(
-                backgroundColor: LamhahColors.cream,
+                backgroundColor: const Color(0xFFFDFBF7),
                 body: Center(
                   child: Padding(
                     padding: const EdgeInsets.all(24),
@@ -98,7 +98,7 @@ class _DeferredPageLoaderState extends State<DeferredPageLoader> {
         return Directionality(
           textDirection: TextDirection.rtl,
           child: Scaffold(
-            backgroundColor: LamhahColors.cream,
+            backgroundColor: const Color(0xFFFDFBF7),
             body: Center(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
