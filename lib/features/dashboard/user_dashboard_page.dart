@@ -688,7 +688,15 @@ class _UserDashboardState extends State<UserDashboard> {
             catRows = await supabase.from('categories').select('id, name').eq('is_active', true).order('sort_order', ascending: true);
           }(),
           () async {
-            cRows = await supabase.from('courses').select('*, categories(name)').eq('status', 'published').order('created_at', ascending: false);
+            cRows = await supabase
+                .from('courses')
+                .select(
+                  'id, instructor_id, category_id, title, slug, short_description, level, '
+                  'language, cover_path, price, currency, is_free, status, published_at, '
+                  'created_at, original_price, discount_label, categories(name)',
+                )
+                .eq('status', 'published')
+                .order('created_at', ascending: false);
           }(),
           () async {
             final enrollRows = await supabase.from('enrollments').select('course_id').eq('student_id', uid).not('course_id', 'is', null).inFilter('status', ['active', 'completed']);

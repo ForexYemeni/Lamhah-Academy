@@ -241,7 +241,11 @@ class _LamhahGlobalSearchPageState extends State<LamhahGlobalSearchPage> {
         try {
           var req = supabase
               .from('courses')
-              .select('*')
+              .select(
+                'id, instructor_id, category_id, title, slug, short_description, level, '
+                'language, cover_path, price, currency, is_free, status, created_at, '
+                'original_price, discount_label',
+              )
               .or('title.ilike.%$safe%,description.ilike.%$safe%');
           if (!widget.isAdmin) {
             req = req.eq('status', 'published');
