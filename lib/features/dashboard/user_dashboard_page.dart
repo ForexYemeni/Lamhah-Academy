@@ -2172,7 +2172,11 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.menu_book_rounded,
             accent: const Color(0xFF7C3AED),
             countLabel: '$libraryItems مادة',
-            pageWidget: const LibraryAdminPage(),
+            pageWidget: DeferredPageLoader(
+              loadLibrary: library_lib.loadLibrary,
+              builder: () => library_lib.LibraryAdminPage(),
+              title: 'جاري تحميل إدارة المكتبة...',
+            ),
           ),
           _AdminSection(
             id: 'live',
