@@ -318,7 +318,12 @@ def build_seo_and_sitemap(
             continue
         active_course_files.add(filename)
         out_file = courses_dir / filename
-        out_file.write_text(render_course_html(c, base_url=base_url), encoding="utf-8")
+        try:
+            out_file.write_text(render_course_html(c, base_url=base_url), encoding="utf-8")
+        except OSError:
+            continue
+        if not (out_file.exists() and out_file.stat().st_size > 0):
+            continue
         lastmod = safe_date(c.get("updated_at") or c.get("created_at"), fallback=today)
         add_url(f"{base_url}/courses/{filename}", lastmod, "weekly", "0.9")
         generated_courses += 1
