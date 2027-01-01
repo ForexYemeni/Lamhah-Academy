@@ -26,50 +26,68 @@ class LamhahSmartPrefetcher {
     final uid = supabase.auth.currentUser?.id;
     await Future.wait<void>([
       _prefetchTable(
-        cacheKey: 'courses_list_v1',
+        cacheKey: LamhahCacheKeys.coursesList,
         uid: uid,
         loader: () => supabase
             .from('courses')
-            .select('id, title, subtitle, category, level, price, price_usd, thumbnail_url, is_published, created_at')
-            .eq('is_published', true)
+            .select(
+              'id, instructor_id, category_id, title, slug, short_description, '
+              'level, language, cover_path, price, currency, is_free, status, '
+              'published_at, created_at, original_price, discount_label, categories(name)',
+            )
+            .eq('status', 'published')
             .order('created_at', ascending: false)
             .limit(40),
       ),
       _prefetchTable(
-        cacheKey: 'career_tracks_v1',
+        cacheKey: LamhahCacheKeys.careerTracks,
         uid: uid,
         loader: () => supabase
             .from('career_tracks')
-            .select()
+            .select(
+              'id, slug, title, subtitle, badge_label, price_usd, price_yer, '
+              'original_price_yer, discount_label, hours_count, accent_hex, '
+              'sort_order, is_featured, is_published',
+            )
             .eq('is_published', true)
             .order('sort_order', ascending: true),
       ),
       _prefetchTable(
-        cacheKey: 'library_items_v1',
+        cacheKey: LamhahCacheKeys.libraryItems,
         uid: uid,
         loader: () => supabase
             .from('library_items')
-            .select()
+            .select(
+              'id, title, author, publisher, category_id, item_type, '
+              'cover_path, is_free, price, currency, access_type, status, '
+              'created_at, specialty',
+            )
+            .eq('status', 'published')
             .order('created_at', ascending: false)
             .limit(40),
       ),
       _prefetchTable(
-        cacheKey: 'ic_payment_methods_v1',
+        cacheKey: LamhahCacheKeys.paymentMethods,
         uid: uid,
         loader: () => supabase
             .from('payment_methods')
-            .select()
+            .select('id, name, instructions, account_details, currency, is_active, sort_order')
             .eq('is_active', true)
-            .order('created_at', ascending: true),
+            .order('sort_order', ascending: true),
       ),
       _prefetchTable(
-        cacheKey: 'interactive_courses_list_v1',
+        cacheKey: LamhahCacheKeys.interactiveCoursesList,
         uid: uid,
         loader: () => supabase
             .from('interactive_courses')
-            .select('id, slug, title, subtitle, category, is_paid, price_usd, pass_percentage, retake_fee_yer, is_published')
+            .select(
+              'id, slug, title, subtitle, category, cover_asset, is_paid, '
+              'price_usd, price_yer, pass_percentage, retake_fee_yer, '
+              'is_published, sort_order, original_price_yer, discount_label, '
+              'is_most_popular',
+            )
             .eq('is_published', true)
-            .order('created_at', ascending: true),
+            .order('sort_order', ascending: true),
       ),
     ]);
   }
