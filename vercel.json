@@ -1,4 +1,5 @@
 {
+  "buildCommand": "python3 ci/generate_seo.py && ./flutter/bin/flutter build web --release --base-href / --pwa-strategy none",
   "headers": [
     {
       "source": "/index.html",
