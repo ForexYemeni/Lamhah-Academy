@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>أكاديمية لمحة الطبية — الدورات التفاعلية، المحاكاة السريرية والتمريض | Lamhah Academy</title>
+  <meta name="description" content="أكاديمية لمحة الطبية: منصة التعليم الطبي والتمريضي التفاعلي — دورات طبية وتمريضية شاملة، محاكاة سريرية حية للطوارئ والعناية المركزة وتخطيط القلب والمضادات الحيوية، وحالات سريرية واقعية.">
+  <meta name="keywords" content="أكاديمية لمحة, Lamhah Academy, دورات طبية, دورات تمريض, محاكاة سريرية, تخطيط القلب ECG, إنعاش قلبي CPR, المضادات الحيوية, تمريض الطوارئ, العناية المركزة">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://lamhah-academy.vercel.app/">
+
+  <!-- Official Lamhah Academy Icons -->
+  <link rel="icon" type="image/png" sizes="64x64" href="favicon.png">
+  <link rel="shortcut icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" sizes="192x192" href="icons/Icon-192.png">
+  <meta name="theme-color" content="#061326">
+
+  <!-- Open Graph / Social Sharing -->
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="ar_AR">
+  <meta property="og:site_name" content="أكاديمية لمحة الطبية">
+  <meta property="og:title" content="أكاديمية لمحة الطبية — الدورات التفاعلية والمحاكاة السريرية">
+  <meta property="og:description" content="كل معرفة تبدأ بـــ لمحة. دورات طبية وتمريضية تفاعلية، محاكاة سريرية حية، ومستشفى افتراضي متكامل.">
+  <meta property="og:url" content="https://lamhah-academy.vercel.app/">
+  <meta property="og:image" content="https://lamhah-academy.vercel.app/lamhah_logo.jpg">
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="أكاديمية لمحة الطبية — الدورات التفاعلية والمحاكاة السريرية">
+  <meta name="twitter:description" content="منصة التعليم الطبي والتمريضي التفاعلي والمحاكاة السريرية الحية.">
+  <meta name="twitter:image" content="https://lamhah-academy.vercel.app/lamhah_logo.jpg">
+
+  <!-- Structured Data for Google Search Logo & Brand -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "EducationalOrganization",
+    "name": "أكاديمية لمحة الطبية — Lamhah Academy",
+    "alternateName": "أكاديمية لمحة",
+    "url": "https://lamhah-academy.vercel.app/",
+    "logo": "https://lamhah-academy.vercel.app/icons/Icon-512.png",
+    "image": "https://lamhah-academy.vercel.app/lamhah_logo.jpg",
+    "description": "منصة تعليمية طبية وتمريضية تفاعلية تضم دورات تفاعلية، مراكز محاكاة سريرية، ودورات طبية شاملة."
+  }
+  </script>
+
+  <!-- iOS meta tags & icons -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="أكاديمية لمحة">
+
+  <link rel="manifest" href="manifest.json">
+
+  <style>
+    #lamhah-boot {
+      display: flex;
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background:
+        radial-gradient(circle at 50% 35%, rgba(212, 175, 55, 0.14) 0%, rgba(16, 40, 74, 0.55) 38%, rgba(6, 19, 38, 0.98) 78%),
+        linear-gradient(160deg, #040B16 0%, #0A1B35 50%, #050E1D 100%);
+      color: #F8FAFC;
+      font-family: 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
+      transition: opacity 420ms cubic-bezier(0.22, 1, 0.36, 1), transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    #lamhah-boot.is-hiding {
+      opacity: 0;
+      transform: scale(1.03);
+      pointer-events: none;
+    }
+    .lm-grid {
+      position: absolute;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(212, 175, 55, 0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(212, 175, 55, 0.04) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mask-image: radial-gradient(circle at 50% 45%, rgba(0,0,0,0.8) 0%, transparent 72%);
+      -webkit-mask-image: radial-gradient(circle at 50% 45%, rgba(0,0,0,0.8) 0%, transparent 72%);
+      pointer-events: none;
+    }
+    .lm-aura {
+      position: absolute;
+      width: 340px;
+      height: 340px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(212, 175, 55, 0.22) 0%, rgba(212, 175, 55, 0.05) 45%, transparent 70%);
+      filter: blur(18px);
+      animation: lmAuraPulse 3.6s ease-in-out infinite;
+      pointer-events: none;
+    }
+    .lm-content {
+      position: relative;
+      z-index: 2;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      padding: 24px;
+    }
+    .lm-crest {
+      position: relative;
+      width: 158px;
+      height: 158px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .lm-ring-outer {
+      position: absolute;
+      inset: 0;
+      border-radius: 50%;
+      border: 1.5px solid rgba(212, 175, 55, 0.22);
+      border-top-color: #E8C96D;
+      border-right-color: rgba(212, 175, 55, 0.65);
+      animation: lmSpin 6.5s linear infinite;
+      box-shadow: 0 0 24px rgba(212, 175, 55, 0.14);
+    }
+    .lm-ring-inner {
+      position: absolute;
+      inset: 11px;
+      border-radius: 50%;
+      border: 1px dashed rgba(212, 175, 55, 0.35);
+      border-bottom-color: #D4AF37;
+      animation: lmSpinReverse 10s linear infinite;
+    }
+    .lm-logo-wrap {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      border-radius: 28px;
+      padding: 3px;
+      background: linear-gradient(135deg, #F5E09B 0%, #D4AF37 45%, #8C6A1B 100%);
+      box-shadow: 0 18px 42px rgba(0, 0, 0, 0.6), 0 0 32px rgba(212, 175, 55, 0.28);
+      animation: lmFloat 3.4s ease-in-out infinite;
+      overflow: hidden;
+    }
+    .lm-logo-wrap img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 25px;
+      object-fit: cover;
+    }
+    .lm-logo-wrap::after {
+      content: "";
+      position: absolute;
+      inset: -40%;
+      background: linear-gradient(115deg, transparent 35%, rgba(255, 255, 255, 0.38) 50%, transparent 65%);
+      transform: translateX(-120%);
+      animation: lmSheen 3.2s ease-in-out infinite;
+    }
+    .lm-badge {
+      margin-top: 22px;
+      padding: 5px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(212, 175, 55, 0.35);
+      background: rgba(212, 175, 55, 0.08);
+      color: #E8C96D;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2.2px;
+      text-transform: uppercase;
+    }
+    .lm-title {
+      margin-top: 14px;
+      font-size: clamp(22px, 4.5vw, 30px);
+      font-weight: 800;
+      letter-spacing: 0.2px;
+      background: linear-gradient(180deg, #FFFFFF 0%, #E7EEF8 65%, #D4AF37 140%);
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      text-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+    }
+    .lm-subtitle {
+      margin-top: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      color: rgba(232, 201, 109, 0.92);
+      letter-spacing: 0.3px;
+    }
+    .lm-ecg-box {
+      margin-top: 22px;
+      width: min(260px, 72vw);
+      height: 36px;
+      position: relative;
+      overflow: hidden;
+    }
+    .lm-ecg-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .lm-ecg-line {
+      fill: none;
+      stroke: #E8C96D;
+      stroke-width: 2.2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+      stroke-dasharray: 340;
+      stroke-dashoffset: 340;
+      filter: drop-shadow(0 0 6px rgba(212, 175, 55, 0.75));
+      animation: lmEcgDraw 2.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+    .lm-ecg-base {
+      fill: none;
+      stroke: rgba(212, 175, 55, 0.14);
+      stroke-width: 1.4;
+    }
+    .lm-progress-track {
+      margin-top: 16px;
+      width: min(210px, 60vw);
+      height: 3px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.1);
+      overflow: hidden;
+      position: relative;
+    }
+    .lm-progress-fill {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 45%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, transparent, #D4AF37, #FFF1C1, #D4AF37, transparent);
+      animation: lmProgress 1.65s ease-in-out infinite;
+    }
+    .lm-status {
+      margin-top: 12px;
+      font-size: 12px;
+      color: rgba(203, 213, 225, 0.72);
+      font-weight: 500;
+    }
+    @keyframes lmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    @keyframes lmSpinReverse { from { transform: rotate(360deg); } to { transform: rotate(0deg); } }
+    @keyframes lmFloat { 0%, 100% { transform: translateY(0px); } 50% { transform: translateY(-5px); } }
+    @keyframes lmAuraPulse { 0%, 100% { transform: scale(0.94); opacity: 0.75; } 50% { transform: scale(1.08); opacity: 1; } }
+    @keyframes lmSheen { 0%, 55% { transform: translateX(-130%); } 100% { transform: translateX(130%); } }
+    @keyframes lmEcgDraw { 0% { stroke-dashoffset: 340; opacity: 0.25; } 20% { opacity: 1; } 75% { stroke-dashoffset: 0; opacity: 1; } 100% { stroke-dashoffset: -340; opacity: 0.15; } }
+    @keyframes lmProgress { 0% { left: -45%; } 100% { left: 100%; } }
+  </style>
+</head>
+<body style="margin:0;background:#061326;">
+  <div id="lamhah-boot" aria-label="جاري تحميل أكاديمية لمحة الطبية">
+    <div class="lm-grid"></div>
+    <div class="lm-aura"></div>
+    <div class="lm-content">
+      <div class="lm-crest">
+        <div class="lm-ring-outer"></div>
+        <div class="lm-ring-inner"></div>
+        <div class="lm-logo-wrap">
+          <img src="lamhah_logo.jpg" alt="شعار أكاديمية لمحة الطبية">
+        </div>
+      </div>
+      <div class="lm-badge">LAMHAH MEDICAL ACADEMY</div>
+      <div class="lm-title">أكاديمية لمحة الطبية</div>
+      <div class="lm-subtitle">كل معرفة تبدأ بـ لمحة</div>
+      <div class="lm-ecg-box" aria-hidden="true">
+        <svg class="lm-ecg-svg" viewBox="0 0 260 36" preserveAspectRatio="none">
+          <path class="lm-ecg-base" d="M0 20 L65 20 L78 20 L86 12 L94 20 L106 20 L114 25 L124 4 L134 32 L143 16 L151 20 L170 20 L182 14 L194 20 L260 20"/>
+          <path class="lm-ecg-line" d="M0 20 L65 20 L78 20 L86 12 L94 20 L106 20 L114 25 L124 4 L134 32 L143 16 L151 20 L170 20 L182 14 L194 20 L260 20"/>
+        </svg>
+      </div>
+      <div class="lm-progress-track" aria-hidden="true">
+        <div class="lm-progress-fill"></div>
+      </div>
+      <div class="lm-status">جاري تجهيز المنصة الطبية التفاعلية...</div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      var boot = document.getElementById('lamhah-boot');
+      var done = false;
+      function hideBoot() {
+        if (done) return;
+        done = true;
+        requestAnimationFrame(function () {
+          requestAnimationFrame(function () {
+            try { if (window.LamhahLite && window.LamhahLite.onAppReady) window.LamhahLite.onAppReady(); } catch (e) {}
+            if (boot) {
+              boot.classList.add('is-hiding');
+              setTimeout(function () { if (boot && boot.parentNode) boot.parentNode.removeChild(boot); }, 440);
+            }
+          });
+        });
+      }
+      window.addEventListener('flutter-first-frame', hideBoot, { once: true });
+    })();
+  </script>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>
