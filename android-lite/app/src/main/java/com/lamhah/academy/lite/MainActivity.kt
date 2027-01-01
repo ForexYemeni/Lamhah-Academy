@@ -370,16 +370,7 @@ class MainActivity : Activity() {
                                     .setPositiveButton("إعادة المحاولة") { _, _ -> syncCentralSettingsAsync() }
                                     .show()
                             } else if (latestCode > currentCode && updateUrl.startsWith("http")) {
-                                android.app.AlertDialog.Builder(this@MainActivity)
-                                    .setTitle("تحديث جديد متوفر")
-                                    .setMessage(updateMsg)
-                                    .setPositiveButton("تحديث الآن") { _, _ ->
-                                        try {
-                                            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(updateUrl)))
-                                        } catch (_: Exception) {}
-                                    }
-                                    .setNegativeButton("لاحقاً", null)
-                                    .show()
+                                showLuxuryInAppUpdateDialog(updateMsg, updateUrl)
                             }
                         }
                     }
@@ -388,6 +379,213 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
             }
         }.start()
+    }
+
+    private fun showLuxuryInAppUpdateDialog(updateMsg: String, updateUrl: String) {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(24), dp(22), dp(20))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#0A1A36"), Color.parseColor("#061022"))
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1) + 1, Color.parseColor("#D4AF37"))
+            }
+        }
+
+        val badge = TextView(this).apply {
+            text = "✨ تحديث رسمي جديد"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#071326"))
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.parseColor("#E8C868"))
+            }
+        }
+        card.addView(badge)
+
+        val titleView = TextView(this).apply {
+            text = "أكاديمية لمحة الطبية"
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(8))
+        }
+        card.addView(titleView)
+
+        val msgView = TextView(this).apply {
+            text = updateMsg
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#CBD5E1"))
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(4).toFloat(), 1.0f)
+            setPadding(dp(4), 0, dp(4), dp(16))
+        }
+        card.addView(msgView)
+
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply {
+                bottomMargin = dp(8)
+            }
+            progressDrawable.setColorFilter(Color.parseColor("#D4AF37"), android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+        card.addView(progressBar)
+
+        val statusView = TextView(this).apply {
+            text = ""
+            textSize = 12f
+            setTextColor(Color.parseColor("#E8C868"))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(12))
+        }
+        card.addView(statusView)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val laterBtn = TextView(this).apply {
+            text = "لاحقاً"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#162542"))
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+
+        val updateBtn = TextView(this).apply {
+            text = "تحديث الآن"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#071326"))
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#D4AF37"), Color.parseColor("#F3DA82"))
+            ).apply {
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+
+        updateBtn.setOnClickListener {
+            updateBtn.isEnabled = false
+            laterBtn.visibility = View.GONE
+            updateBtn.text = "جاري التحميل..."
+            progressBar.visibility = View.VISIBLE
+            statusView.visibility = View.VISIBLE
+            statusView.text = "جاري الاتصال بالخادم..."
+
+            Thread {
+                try {
+                    var currentUrl = updateUrl
+                    var conn: HttpURLConnection
+                    var redirects = 0
+                    while (true) {
+                        conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
+                            instanceFollowRedirects = true
+                            connectTimeout = 15000
+                            readTimeout = 30000
+                        }
+                        val code = conn.responseCode
+                        if (code in 301..308 && redirects < 5) {
+                            currentUrl = conn.getHeaderField("Location") ?: break
+                            conn.disconnect()
+                            redirects++
+                        } else {
+                            break
+                        }
+                    }
+
+                    val total = conn.contentLengthLong
+                    val outDir = File(cacheDir, "updates").apply { mkdirs() }
+                    val apkFile = File(outDir, "lamhah-update.apk")
+                    conn.inputStream.use { input ->
+                        apkFile.outputStream().use { output ->
+                            val buf = ByteArray(16384)
+                            var downloaded = 0L
+                            var n: Int
+                            while (input.read(buf).also { n = it } != -1) {
+                                output.write(buf, 0, n)
+                                downloaded += n
+                                if (total > 0) {
+                                    val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                    runOnUiThread {
+                                        progressBar.progress = pct
+                                        statusView.text = "جاري التحميل داخل التطبيق... $pct%"
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    conn.disconnect()
+
+                    runOnUiThread {
+                        statusView.text = "اكتمل التحميل! جاري فتح المثبّت..."
+                        dialog.dismiss()
+                        try {
+                            val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                                this@MainActivity,
+                                "${packageName}.fileprovider",
+                                apkFile
+                            )
+                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(installIntent)
+                        } catch (_: Exception) {
+                            Toast.makeText(this@MainActivity, "يرجى السماح بتثبيت التطبيقات من هذا المصدر", Toast.LENGTH_LONG).show()
+                        }
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        updateBtn.isEnabled = true
+                        laterBtn.visibility = View.VISIBLE
+                        updateBtn.text = "إعادة المحاولة"
+                        statusView.text = "تعذّر التحميل، يرجى التحقق من الإنترنت والمحاولة مجدداً."
+                    }
+                }
+            }.start()
+        }
+
+        btnRow.addView(laterBtn)
+        btnRow.addView(updateBtn)
+        card.addView(btnRow)
+
+        dialog.setContentView(card)
+        val width = (resources.displayMetrics.widthPixels * 0.88).toInt()
+        dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
@@ -680,6 +878,7 @@ class MainActivity : Activity() {
         rootLayout.addView(offlineReadingBanner)
 
         splashOverlay = buildLuxurySplashOverlay()
+        splashOverlay.visibility = View.GONE
         rootLayout.addView(splashOverlay)
 
         rootLayout.fitsSystemWindows = true
