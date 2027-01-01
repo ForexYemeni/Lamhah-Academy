@@ -3,19 +3,20 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/app_core.dart';
+import 'core/deferred_page_loader.dart';
 import 'core/luxury_shimmer_and_prefetch.dart';
 import 'core/perf_cache.dart';
 import 'core/translation_and_settings_service.dart';
 import 'core/typography_service.dart';
-import 'core/app_download_page.dart';
+import 'core/app_download_page.dart' deferred as app_download_lib;
 import 'core/splash_screen.dart';
 import 'core/web_entry.dart';
 import 'features/auth/auth_pages.dart';
 import 'features/auth/password_recovery.dart';
-import 'features/certificates/verify_certificate_page.dart';
-import 'features/courses/course_deep_link_page.dart';
-import 'features/drugs/drug_guide_page.dart';
-import 'features/portfolio/public_portfolio_page.dart';
+import 'features/certificates/verify_certificate_page.dart' deferred as verify_cert_lib;
+import 'features/courses/course_deep_link_page.dart' deferred as course_deep_link_lib;
+import 'features/drugs/drug_guide_page.dart' deferred as drug_guide_lib;
+import 'features/portfolio/public_portfolio_page.dart' deferred as public_portfolio_lib;
 
 /// Extracts <slug> from a `/p/<slug>` public portfolio deep link (path or hash form).
 String? _extractPortfolioSlug(String name) {
@@ -186,40 +187,63 @@ class LamhahApp extends StatelessWidget {
           if (supabase.auth.currentSession == null) {
             return MaterialPageRoute(builder: (_) => const AuthGate(), settings: settings);
           }
-          return MaterialPageRoute(builder: (_) => const AppDownloadPage(), settings: settings);
+          return MaterialPageRoute(
+            builder: (_) => DeferredPageLoader(
+              loadLibrary: app_download_lib.loadLibrary,
+              builder: () => app_download_lib.AppDownloadPage(),
+              title: 'جاري تحميل صفحة التطبيق...',
+            ),
+            settings: settings,
+          );
         }
         // Lamhah 2.0: public certificate verification deep link —
-        // https://lamhaacademy.web.app/verify?code=LMH-... (no login needed).
+        // https://lamhah-academy.vercel.app/verify?code=LMH-... (no login needed).
         final verifyCode = _extractVerifyCode(name);
         if (verifyCode != null && verifyCode.isNotEmpty) {
           return MaterialPageRoute(
-            builder: (_) => VerifyCertificatePage(initialCode: verifyCode),
+            builder: (_) => DeferredPageLoader(
+              loadLibrary: verify_cert_lib.loadLibrary,
+              builder: () => verify_cert_lib.VerifyCertificatePage(initialCode: verifyCode),
+              title: 'جاري تحميل التحقق من الشهادة...',
+            ),
             settings: settings,
           );
         }
         // Public Clinical Drug Guide (Arabic Supabase DB + OpenFDA +10,000 drugs) —
-        // https://lamhaacademy.web.app/drugs
+        // https://lamhah-academy.vercel.app/drugs
         if (name == '/drugs' || name.endsWith('/drugs') || name.contains('#/drugs')) {
           return MaterialPageRoute(
-            builder: (_) => const DrugGuidePage(),
+            builder: (_) => DeferredPageLoader(
+              loadLibrary: drug_guide_lib.loadLibrary,
+              builder: () => drug_guide_lib.DrugGuidePage(),
+              title: 'جاري تحميل دليل الأدوية...',
+            ),
             settings: settings,
           );
         }
         // Public Medical Portfolio / CV deep link —
-        // https://lamhaacademy.web.app/#/p/<slug> or /p/<slug> (no login needed).
+        // https://lamhah-academy.vercel.app/#/p/<slug> or /p/<slug> (no login needed).
         final portfolioSlug = _extractPortfolioSlug(name);
         if (portfolioSlug != null && portfolioSlug.isNotEmpty) {
           return MaterialPageRoute(
-            builder: (_) => PublicMedicalPortfolioPage(slug: portfolioSlug),
+            builder: (_) => DeferredPageLoader(
+              loadLibrary: public_portfolio_lib.loadLibrary,
+              builder: () => public_portfolio_lib.PublicMedicalPortfolioPage(slug: portfolioSlug),
+              title: 'جاري تحميل الملف الطبي...',
+            ),
             settings: settings,
           );
         }
         // Public course deep link for Google Search & sharing —
-        // https://lamhaacademy.web.app/course/<slug>
+        // https://lamhah-academy.vercel.app/course/<slug>
         final courseSlug = _extractCourseSlug(name);
         if (courseSlug != null && courseSlug.isNotEmpty) {
           return MaterialPageRoute(
-            builder: (_) => CourseDeepLinkPage(slugOrId: courseSlug),
+            builder: (_) => DeferredPageLoader(
+              loadLibrary: course_deep_link_lib.loadLibrary,
+              builder: () => course_deep_link_lib.CourseDeepLinkPage(slugOrId: courseSlug),
+              title: 'جاري تحميل تفاصيل الدورة...',
+            ),
             settings: settings,
           );
         }
