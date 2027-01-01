@@ -1,7 +1,30 @@
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Unified, canonical cache keys shared across [LamhahSmartPrefetcher] and UI
+/// pages so prefetched datasets always hit the exact same cache entries.
+class LamhahCacheKeys {
+  LamhahCacheKeys._();
+
+  static const String dashboardBundle = 'dashboard_bundle';
+  static const String coursesList = 'courses_list_v1';
+  static const String careerTracks = 'career_tracks_v1';
+  static const String libraryItems = 'library_items_v1';
+  static const String paymentMethods = 'ic_payment_methods_v1';
+  static const String interactiveCoursesList = 'interactive_courses_list_v1';
+
+  static String coursesCatalog(bool myLibraryOnly) =>
+      'courses_catalog_$myLibraryOnly';
+
+  static String courseDetail(String courseId) =>
+      'course_detail_v1_$courseId';
+
+  static String lessonContent(String lessonId) =>
+      'lesson_content_v1_$lessonId';
+}
 
 /// User-scoped hybrid (Memory + Persistent Disk/LocalStorage) Stale-While-Revalidate
 /// (SWR) cache for Lamhah Academy.
@@ -94,6 +117,30 @@ class LamhahPerfCache {
     return null;
   }
 
+  /// Recursively normalizes Dart collections (especially [Set], which
+  /// `jsonEncode` cannot serialize natively) into JSON-encodable primitives
+  /// so disk persistence never fails silently.
+  static dynamic normalizeForJson(dynamic value) {
+    if (value == null || value is num || value is String || value is bool) {
+      return value;
+    }
+    if (value is DateTime) {
+      return value.toIso8601String();
+    }
+    if (value is Set) {
+      return value.map(normalizeForJson).toList();
+    }
+    if (value is List) {
+      return value.map(normalizeForJson).toList();
+    }
+    if (value is Map) {
+      return value.map(
+        (k, v) => MapEntry(k.toString(), normalizeForJson(v)),
+      );
+    }
+    return value.toString();
+  }
+
   void set(String key, dynamic value, {String? uid}) {
     final sk = _scopedKey(key, uid);
     final now = DateTime.now();
@@ -105,13 +152,20 @@ class LamhahPerfCache {
       try {
         final encoded = jsonEncode({
           't': now.millisecondsSinceEpoch,
-          'v': value,
+          'v': normalizeForJson(value),
         });
         if (encoded.length <= 250000) {
           unawaited(prefs.setString('$_diskPrefix$sk', encoded));
         }
       } catch (_) {}
     }
+  }
+
+  /// Clears only the in-memory store (leaving persistent disk cache intact).
+  /// Used in automated tests to simulate a full browser refresh / cold restart.
+  @visibleForTesting
+  void clearMemoryOnlyForTest() {
+    _store.clear();
   }
 
   void invalidate(String key, {String? uid}) {

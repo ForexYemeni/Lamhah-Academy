@@ -218,24 +218,58 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
     final user = supabase.auth.currentUser;
     final uid = user?.id;
     LamhahPerfCache.instance.ensureAuthBound(supabase);
-    final cacheKey = 'courses_catalog_${widget.myLibraryOnly}';
+    final cacheKey = LamhahCacheKeys.coursesCatalog(widget.myLibraryOnly);
     final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
       cacheKey,
       uid: uid,
     );
     if (cached != null) {
       setState(() {
-        categories = List<Map<String, dynamic>>.from(cached['categories'] as List);
-        courses = List<Map<String, dynamic>>.from(cached['courses'] as List);
-        enrolledCourseIds = Set<String>.from(cached['enrolled'] as Set);
-        favoriteIds = Set<String>.from(cached['favorites'] as Set);
-        instructorNames = Map<String, String>.from(cached['instructors'] as Map);
-        avgRatings = Map<String, double>.from(cached['avgRatings'] as Map);
-        reviewCounts = Map<String, int>.from(cached['reviewCounts'] as Map);
-        progressByCourse = Map<String, double>.from(cached['progress'] as Map);
-        totalLessonsByCourse = Map<String, int>.from(cached['totalLessons'] as Map);
+        categories = (cached['categories'] as List? ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        courses = (cached['courses'] as List? ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        enrolledCourseIds = Set<String>.from(
+          (cached['enrolled'] as Iterable? ?? const []).map((e) => e.toString()),
+        );
+        favoriteIds = Set<String>.from(
+          (cached['favorites'] as Iterable? ?? const []).map((e) => e.toString()),
+        );
+        instructorNames = (cached['instructors'] as Map? ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), v.toString()),
+        );
+        avgRatings = (cached['avgRatings'] as Map? ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), (v as num).toDouble()),
+        );
+        reviewCounts = (cached['reviewCounts'] as Map? ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+        );
+        progressByCourse = (cached['progress'] as Map? ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), (v as num).toDouble()),
+        );
+        totalLessonsByCourse = (cached['totalLessons'] as Map? ?? const {}).map(
+          (k, v) => MapEntry(k.toString(), (v as num).toInt()),
+        );
         loading = false;
       });
+    } else if (!widget.myLibraryOnly) {
+      // Fall back to LamhahSmartPrefetcher's warmed courses_list_v1 for 0ms first visit
+      final prefetched = LamhahPerfCache.instance.get<List>(
+        LamhahCacheKeys.coursesList,
+        uid: uid,
+      );
+      if (prefetched != null && prefetched.isNotEmpty) {
+        setState(() {
+          courses = prefetched
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          loading = false;
+        });
+      } else {
+        setState(() => loading = true);
+      }
     } else {
       setState(() => loading = true);
     }
@@ -1377,14 +1411,71 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
       final user = supabase.auth.currentUser;
       final uid = user?.id;
       final cid = widget.course['id'].toString();
+      LamhahPerfCache.instance.ensureAuthBound(supabase);
+
+      // Instant SWR render from user-scoped cache (0ms on repeat visits)
+      final detailCacheKey = LamhahCacheKeys.courseDetail(cid);
+      final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
+        detailCacheKey,
+        uid: uid,
+        maxAge: const Duration(minutes: 10),
+      );
+      if (cached != null && mounted) {
+        final cachedSec = (cached['sections'] as List? ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        final cachedFlat = (cached['flatLessons'] as List? ?? const [])
+            .map((e) => Map<String, dynamic>.from(e as Map))
+            .toList();
+        final cachedLMap = <String, List<Map<String, dynamic>>>{};
+        for (final l in cachedFlat) {
+          final sid = l['section_id']?.toString() ?? '';
+          cachedLMap.putIfAbsent(sid, () => []).add(l);
+        }
+        final cachedProg = <String, Map<String, dynamic>>{};
+        final rawProg = cached['lessonProgressMap'] as Map?;
+        if (rawProg != null) {
+          rawProg.forEach((k, v) {
+            if (v is Map) {
+              cachedProg[k.toString()] = Map<String, dynamic>.from(v);
+            }
+          });
+        }
+        setState(() {
+          isEnrolled = cached['isEnrolled'] == true;
+          isAdmin = cached['isAdmin'] == true;
+          sequentialLock = cached['sequentialLock'] == true;
+          preventSeek = cached['preventSeek'] == true;
+          sections = cachedSec;
+          lessonsBySection = cachedLMap;
+          flatLessons = cachedFlat;
+          completedLessonIds = Set<String>.from(
+            (cached['completedLessonIds'] as Iterable? ?? const [])
+                .map((e) => e.toString()),
+          );
+          lockedLessonIds = Set<String>.from(
+            (cached['lockedLessonIds'] as Iterable? ?? const [])
+                .map((e) => e.toString()),
+          );
+          lessonProgressMap = cachedProg;
+          reviews = (cached['reviews'] as List? ?? const [])
+              .map((e) => Map<String, dynamic>.from(e as Map))
+              .toList();
+          loading = false;
+        });
+      }
 
       bool enrolled = false;
       bool admin = false;
+      bool seqLock = false;
+      bool prevSeek = false;
       List<dynamic> secRows = [];
       dynamic outlineRows;
-      final fullById = <String, Map<String, dynamic>>{};
+      List<dynamic> revRows = [];
 
-      // Run ALL independent queries (including content bundle) IN PARALLEL so curriculum appears in 1 round-trip.
+      // Wave 1: run ALL independent queries in PARALLEL (1 round-trip instead of 5).
+      // Lesson content is intentionally NOT prefetched here — it loads on demand
+      // when the student opens a specific lesson in LessonViewerPage.
       await Future.wait([
         if (uid != null)
           () async {
@@ -1413,7 +1504,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         () async {
           secRows = await supabase
               .from('course_sections')
-              .select('*')
+              .select('id, course_id, title, sort_order')
               .eq('course_id', cid)
               .order('sort_order', ascending: true);
         }(),
@@ -1425,98 +1516,117 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         }(),
         () async {
           try {
-            final bundleRes = await supabase.rpc(
-              'get_course_content_bundle',
-              params: {'p_course_id': cid},
-            );
-            if (bundleRes is Map) {
-              final bundleMap = Map<String, dynamic>.from(bundleRes);
-              for (final r in (bundleMap['lessons'] as List? ?? [])) {
-                final m = Map<String, dynamic>.from(r);
-                fullById[m['id'].toString()] = m;
-              }
-            }
+            revRows = await supabase
+                .from('course_reviews')
+                .select('id, course_id, student_id, rating, comment, created_at')
+                .eq('course_id', cid)
+                .eq('is_visible', true)
+                .order('created_at', ascending: false)
+                .limit(50);
           } catch (_) {}
+        }(),
+        () async {
+          try {
+            final courseMeta = await supabase
+                .from('courses')
+                .select('sequential_lock, prevent_seek')
+                .eq('id', cid)
+                .maybeSingle();
+            seqLock = courseMeta?['sequential_lock'] == true;
+            prevSeek = courseMeta?['prevent_seek'] == true;
+          } catch (e) {
+            debugPrint('course lock settings unavailable: $e');
+          }
         }(),
       ]);
 
       final secList = List<Map<String, dynamic>>.from(secRows);
-      final secIds = secList.map((s) => s['id'].toString()).toList();
-
       final lMap = <String, List<Map<String, dynamic>>>{};
       final orderedLessons = <Map<String, dynamic>>[];
 
       if (outlineRows is List) {
         for (final row in outlineRows) {
           final outlineMap = Map<String, dynamic>.from(row);
-          final lid = outlineMap['id'].toString();
-          final merged = fullById[lid] ?? outlineMap;
-          final sid = merged['section_id'].toString();
-          lMap.putIfAbsent(sid, () => []).add(merged);
-          orderedLessons.add(merged);
+          final sid = outlineMap['section_id'].toString();
+          lMap.putIfAbsent(sid, () => []).add(outlineMap);
+          orderedLessons.add(outlineMap);
         }
       }
 
       final doneSet = <String>{};
       final progressMap = <String, Map<String, dynamic>>{};
-      if (enrolled && uid != null && orderedLessons.isNotEmpty) {
-        final progRows = await supabase
-            .from('lesson_progress')
-            .select('lesson_id, completed, watch_percent, last_position_seconds, total_duration_seconds')
-            .eq('student_id', uid)
-            .inFilter(
-              'lesson_id',
-              orderedLessons.map((l) => l['id'].toString()).toList(),
-            );
-        for (final p in (progRows as List)) {
-          final pm = Map<String, dynamic>.from(p);
-          final lid = p['lesson_id'].toString();
-          progressMap[lid] = pm;
-          if (p['completed'] == true) doneSet.add(lid);
-        }
-      }
-
-      final revRows = await supabase
-          .from('course_reviews')
-          .select('*')
-          .eq('course_id', cid)
-          .eq('is_visible', true)
-          .order('created_at', ascending: false);
-
-      // Fetch course lock settings
-      bool seqLock = false;
-      bool prevSeek = false;
       final lockSet = <String>{};
-      try {
-        final courseMeta = await supabase.from('courses').select('sequential_lock,prevent_seek').eq('id', cid).maybeSingle();
-        seqLock = courseMeta?['sequential_lock'] == true;
-        prevSeek = courseMeta?['prevent_seek'] == true;
-        if (enrolled && uid != null && seqLock) {
-          try {
-            final ls = await supabase.rpc('get_course_lesson_state', params: {'p_course_id': cid});
-            if (ls is Map && ls['lessons'] is List) {
-              for (final l in (ls['lessons'] as List)) {
-                final lm = Map<String, dynamic>.from(l as Map);
-                if (lm['is_locked'] == true) {
-                  lockSet.add(lm['lesson_id'].toString());
+      bool finalEnrolled = enrolled;
+
+      // Wave 2: run dependent student-only queries IN PARALLEL (at most 1 extra round-trip).
+      await Future.wait([
+        if (enrolled && uid != null && orderedLessons.isNotEmpty)
+          () async {
+            try {
+              final progRows = await supabase
+                  .from('lesson_progress')
+                  .select(
+                    'lesson_id, completed, watch_percent, last_position_seconds, total_duration_seconds',
+                  )
+                  .eq('student_id', uid)
+                  .inFilter(
+                    'lesson_id',
+                    orderedLessons.map((l) => l['id'].toString()).toList(),
+                  );
+              for (final p in (progRows as List)) {
+                final pm = Map<String, dynamic>.from(p);
+                final lid = p['lesson_id'].toString();
+                progressMap[lid] = pm;
+                if (p['completed'] == true) doneSet.add(lid);
+              }
+            } catch (_) {}
+          }(),
+        if (enrolled && uid != null && seqLock)
+          () async {
+            try {
+              final ls = await supabase.rpc(
+                'get_course_lesson_state',
+                params: {'p_course_id': cid},
+              );
+              if (ls is Map && ls['lessons'] is List) {
+                for (final l in (ls['lessons'] as List)) {
+                  final lm = Map<String, dynamic>.from(l as Map);
+                  if (lm['is_locked'] == true) {
+                    lockSet.add(lm['lesson_id'].toString());
+                  }
                 }
               }
+            } catch (e) {
+              debugPrint('lesson state RPC unavailable: $e');
             }
-          } catch (e) {
-            debugPrint('lesson state RPC unavailable: $e');
-          }
-        }
-      } catch (e) {
-        debugPrint('course lock settings unavailable: $e');
-      }
+          }(),
+        if (!finalEnrolled)
+          () async {
+            try {
+              final alt = await AltSystemService.checkAccess();
+              if (alt.grantsFullAccess) finalEnrolled = true;
+            } catch (_) {}
+          }(),
+      ]);
 
-      bool finalEnrolled = enrolled;
-      if (!finalEnrolled) {
-        try {
-          final alt = await AltSystemService.checkAccess();
-          if (alt.grantsFullAccess) finalEnrolled = true;
-        } catch (_) {}
-      }
+      final reviewsList = List<Map<String, dynamic>>.from(revRows);
+
+      LamhahPerfCache.instance.set(
+        detailCacheKey,
+        {
+          'isEnrolled': finalEnrolled,
+          'isAdmin': admin,
+          'sequentialLock': seqLock,
+          'preventSeek': prevSeek,
+          'sections': secList,
+          'flatLessons': orderedLessons,
+          'completedLessonIds': doneSet.toList(),
+          'lockedLessonIds': lockSet.toList(),
+          'lessonProgressMap': progressMap,
+          'reviews': reviewsList,
+        },
+        uid: uid,
+      );
 
       if (!mounted) return;
       setState(() {
@@ -1530,7 +1640,7 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         completedLessonIds = doneSet;
         lockedLessonIds = lockSet;
         lessonProgressMap = progressMap;
-        reviews = List<Map<String, dynamic>>.from(revRows);
+        reviews = reviewsList;
         loading = false;
       });
     } catch (_) {
@@ -1552,6 +1662,10 @@ class _CourseDetailPageState extends State<CourseDetailPage> {
         'course_id': widget.course['id'].toString(),
         'status': 'active',
       });
+      LamhahPerfCache.instance.invalidate(
+        LamhahCacheKeys.courseDetail(widget.course['id'].toString()),
+        uid: uid,
+      );
       if (!mounted) return;
       showMessage(context, 'تم الاشتراك في الدورة المجانية بنجاح!');
       await loadDetails();
@@ -2916,7 +3030,66 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
     return pct.clamp(0.0, 100.0).toDouble();
   }
 
-  Map<String, dynamic> get lesson => widget.lessons[currentIndex];
+  /// On-demand loaded full lesson payloads keyed by lesson id so we never
+  /// download all lessons' bodies/URLs when opening CourseDetailPage.
+  final Map<String, Map<String, dynamic>> _loadedLessonContents = {};
+
+  Map<String, dynamic> get lesson {
+    final base = widget.lessons[currentIndex];
+    final lid = base['id']?.toString();
+    if (lid != null && _loadedLessonContents.containsKey(lid)) {
+      return {...base, ..._loadedLessonContents[lid]!};
+    }
+    return base;
+  }
+
+  /// Ensures the currently selected lesson has its full content fields
+  /// (`storage_path`, `external_url`, `body`, `periodic_quiz_*`) loaded on
+  /// demand, backed by user-scoped [LamhahPerfCache].
+  Future<void> _ensureCurrentLessonContentLoaded() async {
+    final base = widget.lessons[currentIndex];
+    final lid = base['id']?.toString();
+    if (lid == null || lid.isEmpty) return;
+
+    // Already merged in memory or already passed with full content
+    if (_loadedLessonContents.containsKey(lid) ||
+        base.containsKey('storage_path') ||
+        base.containsKey('external_url') ||
+        base.containsKey('body')) {
+      return;
+    }
+
+    final uid = supabase.auth.currentUser?.id;
+    final cacheKey = LamhahCacheKeys.lessonContent(lid);
+    final cached = LamhahPerfCache.instance.get<Map<String, dynamic>>(
+      cacheKey,
+      uid: uid,
+      maxAge: const Duration(minutes: 30),
+    );
+    if (cached != null) {
+      _loadedLessonContents[lid] = Map<String, dynamic>.from(cached);
+      return;
+    }
+
+    try {
+      final row = await supabase
+          .from('lessons')
+          .select(
+            'id, description, storage_path, external_url, body, '
+            'duration_seconds, periodic_quiz_question_id, '
+            'periodic_quiz_interval_seconds',
+          )
+          .eq('id', lid)
+          .maybeSingle();
+      if (row != null) {
+        final full = Map<String, dynamic>.from(row);
+        _loadedLessonContents[lid] = full;
+        LamhahPerfCache.instance.set(cacheKey, full, uid: uid);
+      }
+    } catch (e) {
+      debugPrint('On-demand lesson content load error: $e');
+    }
+  }
 
   /// Send progress to server (throttled to every 10 seconds)
   Future<void> _saveWatchProgress({bool force = false}) async {
@@ -3319,6 +3492,9 @@ class _LessonViewerPageState extends State<LessonViewerPage> {
       _pdfOpened = false;
       _linkOpened = false;
     });
+
+    await _ensureCurrentLessonContentLoaded();
+    if (!mounted) return;
 
     final storagePath = (lesson['storage_path'] ?? '').toString();
     final extUrl = (lesson['external_url'] ?? '').toString();
