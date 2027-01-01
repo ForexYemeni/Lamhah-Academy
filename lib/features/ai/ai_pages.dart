@@ -708,8 +708,8 @@ class _AiAssistantPageState extends State<AiAssistantPage> {
                                   final path = '$uid/ai_sub_$ts.$ext';
                                   final contentType = ext == 'png' ? 'image/png' : 'image/jpeg';
                                   await supabase.storage.from('payment-receipts').uploadBinary(path, file.bytes!, fileOptions: FileOptions(contentType: contentType));
-                                  final url = supabase.storage.from('payment-receipts').getPublicUrl(path);
-                                  setS(() { receiptUrl = url; uploadingReceipt = false; });
+                                  // Store relative storage path (never a public URL or expiring signed URL)
+                                  setS(() { receiptUrl = path; uploadingReceipt = false; });
                                 } catch(e) {
                                   setS(() => uploadingReceipt = false);
                                   if (ctx.mounted) ScaffoldMessenger.of(ctx).showSnackBar(SnackBar(content: Text('خطأ: $e'), backgroundColor: Colors.red));
