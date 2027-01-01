@@ -33,21 +33,21 @@ import '../interactive_courses/interactive_courses_admin_page.dart';
 import '../career_tracks/career_tracks_pages.dart';
 import '../career_tracks/career_tracks_admin_page.dart';
 import '../simulations/lamhah_simulation_platform_page.dart';
-import '../drugs/drug_guide_page.dart';
+import '../drugs/drug_guide_page.dart' deferred as drug_guide_lib;
 import '../subscriptions/alt_system_page.dart';
 import '../portfolio/medical_portfolio_cv_page.dart' deferred as portfolio_cv_lib;
 import '../subscriptions/feature_subscriptions_page.dart';
 import '../courses/learning_stats_page.dart';
 import '../admin/super_admin_page.dart'
     show AdminOverviewTab, SystemTogglesTab, GeneralSettingsTab, AndroidLiteSettingsTab, AuditLogTab, SiteManagementTab;
-import '../admin/user_management_page.dart' show UserManagementPage;
+import '../admin/user_management_page.dart' deferred as user_mgmt_lib show UserManagementPage;
 import '../community/community_page.dart';
 import '../instructor_application/instructor_application_page.dart';
-import '../library/library_page.dart';
+import '../library/library_page.dart' deferred as library_lib;
 import '../live/live_sessions_page.dart';
 import '../ai/ai_pages.dart';
-import '../medical/medical_atlas_page.dart';
-import '../medical/medical_cases_page.dart';
+import '../medical/medical_atlas_page.dart' deferred as medical_atlas_lib;
+import '../medical/medical_cases_page.dart' deferred as medical_cases_lib;
 import '../notifications/notifications_and_profile_page.dart';
 import '../payments/payments_and_wallet_page.dart';
 import '../quizzes/quizzes_and_assignments_page.dart';
@@ -1839,7 +1839,11 @@ class _UserDashboardState extends State<UserDashboard> {
             accent: const Color(0xFF1D4ED8),
             embedded: true,
             countLabel: '$totalUsers مستخدم',
-            pageWidget: const UserManagementPage(),
+            pageWidget: DeferredPageLoader(
+              loadLibrary: user_mgmt_lib.loadLibrary,
+              builder: () => user_mgmt_lib.UserManagementPage(),
+              title: 'جاري تحميل إدارة المستخدمين...',
+            ),
           ),
           _AdminSection(
             id: 'staff_and_roles',
@@ -2117,24 +2121,36 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.medical_services_rounded,
             accent: const Color(0xFF0F766E),
             countLabel: '3 مراجع طبية',
-            pageWidget: const RoyalLuxuryTabbedHubPage(
+            pageWidget: RoyalLuxuryTabbedHubPage(
               title: 'إدارة المحتوى الطبي الشامل',
               subtitle: 'موسوعة الأدوية • الحالات السريرية • الأطلس الطبي',
               tabs: [
                 RoyalHubTab(
                   label: 'دليل الأدوية',
                   icon: Icons.medication_rounded,
-                  page: DrugGuidePage(adminMode: true),
+                  page: DeferredPageLoader(
+                    loadLibrary: drug_guide_lib.loadLibrary,
+                    builder: () => drug_guide_lib.DrugGuidePage(adminMode: true),
+                    title: 'جاري تحميل دليل الأدوية...',
+                  ),
                 ),
                 RoyalHubTab(
                   label: 'الحالات الطبية',
                   icon: Icons.medical_services_rounded,
-                  page: MedicalCasesAdminPage(),
+                  page: DeferredPageLoader(
+                    loadLibrary: medical_cases_lib.loadLibrary,
+                    builder: () => medical_cases_lib.MedicalCasesAdminPage(),
+                    title: 'جاري تحميل الحالات الطبية...',
+                  ),
                 ),
                 RoyalHubTab(
                   label: 'الأطلس الطبي',
                   icon: Icons.personal_injury_rounded,
-                  page: MedicalAtlasPage(),
+                  page: DeferredPageLoader(
+                    loadLibrary: medical_atlas_lib.loadLibrary,
+                    builder: () => medical_atlas_lib.MedicalAtlasPage(),
+                    title: 'جاري تحميل الأطلس الطبي...',
+                  ),
                 ),
               ],
             ),
@@ -2156,7 +2172,11 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.menu_book_rounded,
             accent: const Color(0xFF7C3AED),
             countLabel: '$libraryItems مادة',
-            pageWidget: const LibraryAdminPage(),
+            pageWidget: DeferredPageLoader(
+              loadLibrary: library_lib.loadLibrary,
+              builder: () => library_lib.LibraryAdminPage(),
+              title: 'جاري تحميل إدارة المكتبة...',
+            ),
           ),
           _AdminSection(
             id: 'live',
@@ -3290,7 +3310,13 @@ class _UserDashboardState extends State<UserDashboard> {
             subtitle: 'ابحث عن أي دواء علمي أو تجاري — الاستخدام والجرعات والموانع والأضرار (+10,000 دواء)',
             icon: Icons.medication_rounded,
             accent: const Color(0xFF0A224E),
-            onTap: () => _openAndRefreshSync(const DrugGuidePage()),
+            onTap: () => _openAndRefreshSync(
+              DeferredPageLoader(
+                loadLibrary: drug_guide_lib.loadLibrary,
+                builder: () => drug_guide_lib.DrugGuidePage(),
+                title: 'جاري تحميل دليل الأدوية...',
+              ),
+            ),
           ),
           PremiumSectionData(
             id: 'clinical_calculators',
@@ -3307,7 +3333,13 @@ class _UserDashboardState extends State<UserDashboard> {
               subtitle: 'حالات سريرية تعليمية لاختبار مهاراتك التشخيصية',
               icon: Icons.medical_information_rounded,
               accent: const Color(0xFF0F766E),
-              onTap: () => _openAndRefreshSync(const MedicalCasesPage()),
+              onTap: () => _openAndRefreshSync(
+                DeferredPageLoader(
+                  loadLibrary: medical_cases_lib.loadLibrary,
+                  builder: () => medical_cases_lib.MedicalCasesPage(),
+                  title: 'جاري تحميل الحالات السريرية...',
+                ),
+              ),
             ),
           if (PlatformConfig.instance.isSystemEnabled('library_enabled'))
             PremiumSectionData(
@@ -3316,7 +3348,13 @@ class _UserDashboardState extends State<UserDashboard> {
               subtitle: 'كتب ومراجع طبية وأدلة مجانية ومدفوعة',
               icon: Icons.menu_book_rounded,
               accent: const Color(0xFF7C3AED),
-              onTap: () => _openAndRefreshSync(const LibraryPage()),
+              onTap: () => _openAndRefreshSync(
+                DeferredPageLoader(
+                  loadLibrary: library_lib.loadLibrary,
+                  builder: () => library_lib.LibraryPage(),
+                  title: 'جاري تحميل المكتبة الطبية...',
+                ),
+              ),
             ),
           if (PlatformConfig.instance.isSystemEnabled('atlas_enabled'))
             PremiumSectionData(
@@ -3325,7 +3363,13 @@ class _UserDashboardState extends State<UserDashboard> {
               subtitle: 'مرجع تشريحي تعليمي شامل',
               icon: Icons.personal_injury_rounded,
               accent: const Color(0xFF4F46E5),
-              onTap: () => _openAndRefreshSync(const MedicalAtlasPage()),
+              onTap: () => _openAndRefreshSync(
+                DeferredPageLoader(
+                  loadLibrary: medical_atlas_lib.loadLibrary,
+                  builder: () => medical_atlas_lib.MedicalAtlasPage(),
+                  title: 'جاري تحميل الأطلس الطبي...',
+                ),
+              ),
             ),
           if (PlatformConfig.instance.isSystemEnabled('live_enabled'))
             PremiumSectionData(
