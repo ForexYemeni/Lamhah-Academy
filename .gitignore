@@ -13,14 +13,11 @@ android/local.properties
 .github/supabase-live.flag
 LAMHAH_ACADEMY_ULTIMATE_DELIVERY/
 ci/upload-keystore.p12
-android-lite/keystore.properties
-android-lite/app/release-keystore.jks
 ci/key.properties
 android/key.properties
 android/app/upload-keystore.p12
 node_modules/
 web/*
-!web/sw.js
 !web/yt_player.html
 !web/pdf_viewer.html
 !web/robots.txt

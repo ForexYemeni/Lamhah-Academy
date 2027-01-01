@@ -291,7 +291,7 @@ class _LamhahVirtualHospitalPageState extends State<LamhahVirtualHospitalPage>
                               borderRadius: const BorderRadius.vertical(
                                   top: Radius.circular(18)),
                               child: Image.asset(
-                                'assets/images/course_covers/virtual_hospital.webp',
+                                'assets/images/course_covers/virtual_hospital.png',
                                 height: 130,
                                 width: double.infinity,
                                 fit: BoxFit.cover,

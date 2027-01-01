@@ -41,7 +41,6 @@ flutter:
     - assets/images/course_covers/
     - assets/images/ecg/
     - assets/images/ecg_v2/
-    - assets/images/cpr_v2/
     - assets/atlas/
     - assets/atlas/organs/
     - assets/fonts/

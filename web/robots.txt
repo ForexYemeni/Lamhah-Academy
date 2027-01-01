@@ -2,4 +2,4 @@ User-agent: *
 Allow: /
 Disallow: /download
 
-Sitemap: https://lamhaacademy.web.app/sitemap.xml
+Sitemap: https://lamhah-academy.vercel.app/sitemap.xml

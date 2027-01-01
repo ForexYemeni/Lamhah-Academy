@@ -34,7 +34,7 @@ class _InteractiveCoursesSectionWidgetState
     'subtitle':
         'دورة شاملة 100%: 7 وحدات سريرية + محاكي مونيتور حي لـ 10 نظم قلبية + 5 حالات طوارئ + 10 بطاقات + اختبار نهائي من 15 سؤالاً',
     'category': 'القلب والطوارئ',
-    'cover_asset': 'assets/images/course_covers/ecg_mastery.webp',
+    'cover_asset': 'assets/images/course_covers/ecg_mastery.png',
     'is_paid': false,
     'price_usd': 0,
     'price_yer': 0,
@@ -1253,26 +1253,10 @@ class _AdminInteractiveCoursesManagerPageState
                       Expanded(
                         child: ElevatedButton.icon(
                           onPressed: () async {
-                            try {
-                              await supabase.from('interactive_course_enrollments').update({
-                                'status': 'approved',
-                                'reviewed_at': DateTime.now().toIso8601String(),
-                              }).eq('id', r['id']);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('✅ تم تفعيل اشتراك الطالب في الدورة'),
-                                    backgroundColor: Color(0xFF0F766E),
-                                  ),
-                                );
-                              }
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('تعذر تنفيذ الموافقة: $e'), backgroundColor: const Color(0xFFB91C1C)),
-                                );
-                              }
-                            }
+                            await supabase.from('interactive_course_enrollments').update({
+                              'status': 'approved',
+                              'reviewed_at': DateTime.now().toIso8601String(),
+                            }).eq('id', r['id']);
                             _loadAll();
                           },
                           style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF0F766E), foregroundColor: Colors.white),
@@ -1284,18 +1268,10 @@ class _AdminInteractiveCoursesManagerPageState
                       Expanded(
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            try {
-                              await supabase.from('interactive_course_enrollments').update({
-                                'status': 'rejected',
-                                'reviewed_at': DateTime.now().toIso8601String(),
-                              }).eq('id', r['id']);
-                            } catch (e) {
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('تعذر تنفيذ الرفض: $e'), backgroundColor: const Color(0xFFB91C1C)),
-                                );
-                              }
-                            }
+                            await supabase.from('interactive_course_enrollments').update({
+                              'status': 'rejected',
+                              'reviewed_at': DateTime.now().toIso8601String(),
+                            }).eq('id', r['id']);
                             _loadAll();
                           },
                           style: OutlinedButton.styleFrom(foregroundColor: Colors.red.shade700),
@@ -2683,6 +2659,7 @@ class _InteractiveCourseCheckoutPageState
             _receiptBytes!,
             fileOptions: const FileOptions(upsert: true, contentType: 'image/jpeg'),
           );
+      final publicUrl = supabase.storage.from('receipts').getPublicUrl(path);
       final usd = double.tryParse('${widget.course['price_usd'] ?? 0}') ?? 0;
 
       await supabase.from('interactive_course_enrollments').upsert({
@@ -2690,7 +2667,7 @@ class _InteractiveCourseCheckoutPageState
         'course_id': cid,
         'amount_usd': usd,
         'payment_method_name': (_selectedMethod?['name'] ?? _selectedMethod?['title'] ?? 'تحويل بنكي').toString(),
-        'receipt_url': path, // raw path — receipts bucket is private
+        'receipt_url': publicUrl,
         'status': 'pending',
         'created_at': DateTime.now().toIso8601String(),
       }, onConflict: 'user_id,course_id');

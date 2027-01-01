@@ -104,15 +104,24 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
   }
 
   Future<void> _startStrictExam() async {
+    final uid = supabase.auth.currentUser?.id;
     _prepareShuffledExam(startTimer: true);
     String? insertedId;
-    if (_courseId.isNotEmpty) {
+    if (uid != null && _courseId.isNotEmpty) {
       try {
-        final res = await supabase.rpc(
-          'ic_start_exam',
-          params: {'p_course_id': _courseId},
-        );
-        insertedId = res?.toString();
+        final row = await supabase
+            .from('interactive_exam_attempts')
+            .insert({
+              'user_id': uid,
+              'course_id': _courseId,
+              'score_pct': 0,
+              'passed': false,
+              'locked': false,
+              'status': 'in_progress',
+            })
+            .select('id')
+            .single();
+        insertedId = row['id']?.toString();
       } catch (_) {}
     }
     if (!mounted) return;
@@ -129,25 +138,43 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     if (_handlingViolation || _submitted || _passedPersisted) return;
     _handlingViolation = true;
     _examTimer?.cancel();
+    final uid = supabase.auth.currentUser?.id;
     final shouldLock = _retakeFeeYer > 0;
     try {
-      if (_courseId.isNotEmpty) {
-        if (_approvedRequestId != null) {
-          try {
-            await supabase.rpc(
-              'ic_use_retake',
-              params: {'p_course_id': _courseId},
-            );
-          } catch (_) {}
+      if (uid != null && _courseId.isNotEmpty) {
+        if (_activeAttemptId != null) {
+          await supabase
+              .from('interactive_exam_attempts')
+              .update({
+                'score_pct': 0,
+                'passed': false,
+                'locked': shouldLock,
+                'status': 'cheating_violation',
+                'failure_reason': reason,
+              })
+              .eq('id', _activeAttemptId!);
+        } else {
+          final row = await supabase
+              .from('interactive_exam_attempts')
+              .insert({
+                'user_id': uid,
+                'course_id': _courseId,
+                'score_pct': 0,
+                'passed': false,
+                'locked': shouldLock,
+                'status': 'cheating_violation',
+                'failure_reason': reason,
+              })
+              .select('id')
+              .single();
+          _latestAttemptId = row['id']?.toString();
         }
-        await supabase.rpc(
-          'ic_abandon_exam',
-          params: {
-            'p_attempt_id': _activeAttemptId,
-            'p_course_id': _courseId,
-            'p_reason': reason,
-          },
-        );
+        if (_approvedRequestId != null) {
+          await supabase
+              .from('interactive_exam_retake_requests')
+              .update({'used': true})
+              .eq('id', _approvedRequestId!);
+        }
       }
     } catch (_) {}
     if (!mounted) return;
@@ -166,8 +193,7 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
   void _prepareShuffledExam({bool startTimer = false}) {
     final rng = Random();
-    final copy = widget.exam.asMap().entries.map((entry) {
-      final q = entry.value;
+    final copy = widget.exam.map((q) {
       final opts = List<String>.from((q['options'] as List?) ?? const []);
       final qText = (q['question'] ?? q['q'] ?? q['prompt'] ?? q['stem'] ?? q['title'] ?? '').toString().trim();
       final origCorrect = ((q['correct_index'] ?? q['correct'] ?? q['correctIndex'] ?? q['answer'] ?? 0) as num).toInt();
@@ -176,7 +202,6 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
       final newCorrect = indexed.indexWhere((e) => e.key == origCorrect);
       return {
         ...q,
-        '_oi': entry.key,
         'question': qText,
         'options': newOpts,
         'correct_index': newCorrect >= 0 ? newCorrect : 0,
@@ -237,14 +262,16 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
         const reason = 'إغلاق أو تحديث صفحة الاختبار أثناء الحل (محاولة غش)';
         final shouldLock = _retakeFeeYer > 0;
         try {
-          await supabase.rpc(
-            'ic_abandon_exam',
-            params: {
-              'p_attempt_id': abandonedId,
-              'p_course_id': _courseId,
-              'p_reason': reason,
-            },
-          );
+          await supabase
+              .from('interactive_exam_attempts')
+              .update({
+                'score_pct': 0,
+                'passed': false,
+                'locked': shouldLock,
+                'status': 'cheating_violation',
+                'failure_reason': reason,
+              })
+              .eq('id', abandonedId);
           attList[0]['score_pct'] = 0;
           attList[0]['passed'] = false;
           attList[0]['locked'] = shouldLock;
@@ -314,77 +341,63 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
     }
 
     _examTimer?.cancel();
-
-    // Server-authoritative grading:
-    // p_answers  -> answers mapped back to the ORIGINAL question/option order
-    //               (used by integer-key courses),
-    // p_details  -> {q, a, o} per displayed question (used by object-key and
-    //               semester pseudo-courses). The client never writes attempts.
-    final origAnswers = List<int>.filled(widget.exam.length, -1);
-    final details = <Map<String, dynamic>>[];
+    var correctCount = 0;
     for (var i = 0; i < activeExam.length; i++) {
       final ans = _answers[i];
-      final opts = List<String>.from((activeExam[i]['options'] as List?) ?? const []);
-      details.add({
-        'q': (activeExam[i]['question'] ?? activeExam[i]['q'] ?? '').toString(),
-        'a': ans ?? -1,
-        'o': opts,
-      });
-      final oi = (activeExam[i]['_oi'] as num?)?.toInt() ?? -1;
-      if (ans == null || oi < 0 || oi >= origAnswers.length) continue;
-      if (ans < 0 || ans >= opts.length) continue;
-      final origOpts = List<String>.from((widget.exam[oi]['options'] as List?) ?? const []);
-      final chosen = opts[ans];
-      var j = origOpts.indexWhere((e) => e.trim() == chosen.trim());
-      if (j < 0) j = ans;
-      origAnswers[oi] = j;
+      final corr = (activeExam[i]['correct_index'] as num?)?.toInt() ?? 0;
+      if (ans != null && ans == corr) correctCount++;
     }
+    final pct = activeExam.isEmpty
+        ? 0
+        : ((correctCount / activeExam.length) * 100).round();
+    final passed = pct >= _passPct;
+    final shouldLock = !passed && _retakeFeeYer > 0;
+    final code = passed
+        ? 'LMH-${DateTime.now().millisecondsSinceEpoch.toString().substring(6)}'
+        : null;
 
-    Map<String, dynamic>? serverRes;
-    try {
-      final res = await supabase.rpc(
-        'ic_submit_exam',
-        params: {
-          'p_course_id': _courseId,
-          'p_answers': origAnswers,
-          'p_details': details,
-          'p_attempt_id': _activeAttemptId,
-          'p_mode': forceTimeout ? 'timeout' : 'completed',
-        },
-      );
-      if (res is Map) serverRes = Map<String, dynamic>.from(res);
-    } catch (e) {
-      debugPrint('ic_submit_exam error: $e');
-    }
-
-    if (!mounted) return;
-    if (serverRes == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('تعذر تسليم الاختبار — تحقق من الاتصال ثم أعد المحاولة'),
-          backgroundColor: Color(0xFFB91C1C),
-        ),
-      );
-      setState(() {
-        _remainingSeconds = _remainingSeconds > 0 ? _remainingSeconds : 60;
-      });
-      return;
-    }
-
-    final pct = (serverRes['score_pct'] as num?)?.toInt() ?? 0;
-    final passed = serverRes['passed'] == true;
-    final shouldLock = serverRes['locked'] == true;
-    final rawCode = (serverRes['certificate_code'] ?? '').toString().trim();
-    final code = rawCode.isEmpty ? null : rawCode;
+    final uid = supabase.auth.currentUser?.id;
     final failReason = passed
         ? null
-        : (serverRes['failure_reason']?.toString().isNotEmpty == true
-            ? serverRes['failure_reason'].toString()
-            : (forceTimeout
-                ? 'انتهاء الوقت المحدد للاختبار'
-                : 'درجة أقل من شرط النجاح ($_passPct%)'));
-    final attId = serverRes['attempt_id']?.toString();
-    if (attId != null && attId.isNotEmpty) _latestAttemptId = attId;
+        : (forceTimeout
+            ? 'انتهاء الوقت المحدد للاختبار'
+            : 'درجة أقل من شرط النجاح ($_passPct%)');
+    if (uid != null && _courseId.isNotEmpty) {
+      try {
+        if (_activeAttemptId != null) {
+          await supabase
+              .from('interactive_exam_attempts')
+              .update({
+                'score_pct': pct,
+                'passed': passed,
+                'locked': shouldLock,
+                'certificate_code': code,
+                'status': passed ? 'passed' : 'failed',
+                'failure_reason': failReason,
+              })
+              .eq('id', _activeAttemptId!);
+          _latestAttemptId = _activeAttemptId;
+        } else {
+          final inserted = await supabase
+              .from('interactive_exam_attempts')
+              .insert({
+                'user_id': uid,
+                'course_id': _courseId,
+                'score_pct': pct,
+                'passed': passed,
+                'locked': shouldLock,
+                'certificate_code': code,
+                'status': passed ? 'passed' : 'failed',
+                'failure_reason': failReason,
+              })
+              .select('id')
+              .single();
+          _latestAttemptId = inserted['id'].toString();
+        }
+      } catch (e) {
+        debugPrint('interactive_exam_attempts save error: $e');
+      }
+    }
 
     if (passed) {
       widget.onExamPassed?.call(pct);
@@ -658,7 +671,9 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
                                         contentType: 'image/jpeg',
                                       ),
                                     );
-                                receiptUrl = path; // raw path — receipts bucket is private
+                                receiptUrl = supabase.storage
+                                    .from('receipts')
+                                    .getPublicUrl(path);
                               }
                               await supabase
                                   .from('interactive_exam_retake_requests')
@@ -714,11 +729,17 @@ class _InteractiveExamWidgetState extends State<InteractiveExamWidget>
 
   Future<void> _consumeApprovedRetakeAndUnlock() async {
     try {
-      if (_courseId.isNotEmpty) {
-        await supabase.rpc(
-          'ic_use_retake',
-          params: {'p_course_id': _courseId},
-        );
+      if (_approvedRequestId != null) {
+        await supabase
+            .from('interactive_exam_retake_requests')
+            .update({'used': true})
+            .eq('id', _approvedRequestId!);
+      }
+      if (_latestAttemptId != null) {
+        await supabase
+            .from('interactive_exam_attempts')
+            .update({'locked': false})
+            .eq('id', _latestAttemptId!);
       }
     } catch (_) {}
     if (!mounted) return;

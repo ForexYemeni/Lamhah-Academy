@@ -9,14 +9,12 @@ import android.app.DownloadManager
 import android.app.KeyguardManager
 import android.app.PictureInPictureParams
 import android.content.ContentValues
-import android.content.res.ColorStateList
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Base64
 import android.webkit.JavascriptInterface
 import com.google.firebase.messaging.FirebaseMessaging
 import android.content.Intent
-import android.database.Cursor
 import android.content.pm.ActivityInfo
 import android.graphics.*
 import android.graphics.drawable.ColorDrawable
@@ -72,11 +70,6 @@ class MainActivity : Activity() {
     @Volatile
     private var activeBaseUrl: String = PRIMARY_URL
     private var hasTriedFailover: Boolean = false
-    // Flutter navigator depth reported by the web back bridge (1 = home root).
-    @Volatile
-    private var flutterRouteDepth: Int = 0
-    @Volatile
-    private var updateDownloadPollingActive = false
 
     companion object {
         private const val PRIMARY_URL = "https://lamhah-academy.vercel.app/"
@@ -227,13 +220,10 @@ class MainActivity : Activity() {
         } catch (_: Exception) {}
     }
 
-    // Fixed: was 8s — that hit Supabase REST up to 10,800 times/day per logged-in
-    // user (battery + DB load). 60s is plenty for token rotation and unread alerts.
     private val sessionWatcherRunnable = object : Runnable {
         override fun run() {
-            if (isFinishing || isDestroyed) return
             syncPushTokenWithSupabase()
-            mainHandler.postDelayed(this, 60_000)
+            mainHandler.postDelayed(this, 8000)
         }
     }
 
@@ -243,7 +233,7 @@ class MainActivity : Activity() {
     }
 
     private fun syncPushTokenWithSupabase() {
-        if (!::webView.isInitialized || isFinishing || isDestroyed) return
+        if (!::webView.isInitialized) return
         val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         val fcmToken = prefs.getString(LamhahFirebaseMessagingService.KEY_FCM_TOKEN, null)
         val js = "(function(){try{for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(k&&k.indexOf('auth-token')!==-1){var v=JSON.parse(localStorage.getItem(k)||'{}');if(v&&v.access_token){return JSON.stringify({t:v.access_token,u:(v.user&&v.user.id)||''});}}}}catch(e){}return '';})()"
@@ -305,7 +295,8 @@ class MainActivity : Activity() {
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val keyLastNotif = "last_alerted_notif_${uid.ifEmpty { "default" }}"
             val lastAlertedId = prefs.getString(keyLastNotif, "") ?: ""
-            val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/notifications?is_read=eq.false&order=created_at.desc&limit=5&select=id,title,body")
+            val uidFilter = if (uid.isNotEmpty()) "&recipient_id=eq.$uid" else ""
+            val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/notifications?is_read=eq.false$uidFilter&order=created_at.desc&limit=5&select=id,title,body")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
@@ -359,13 +350,17 @@ class MainActivity : Activity() {
                         val block = obj.optBoolean("block_screenshots", false)
                         val maint = obj.optBoolean("lite_maintenance_mode", false)
                         val maintMsg = obj.optString("lite_maintenance_message", "التطبيق في وضع الصيانة المؤقتة. نعود قريباً.")
-                        // Admin-authored, user-facing update note (NEVER the
-                        // technical GitHub release body).
-                        val userMsg = obj.optString("lite_update_message", "")
-                        if (userMsg.isNotBlank()) {
-                            getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-                                .edit().putString("lite_update_message_user", userMsg).apply()
-                        }
+                        val latestCode = obj.optInt("lite_latest_version_code", 0)
+                        val updateUrl = obj.optString("lite_update_url", "")
+                        val updateMsg = obj.optString("lite_update_message", "يتوفر إصدار جديد من أكاديمية لمحة Lite مع تحسينات مهمة.")
+                        val currentCode = try {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                                packageManager.getPackageInfo(packageName, 0).longVersionCode.toInt()
+                            } else {
+                                @Suppress("DEPRECATION")
+                                packageManager.getPackageInfo(packageName, 0).versionCode
+                            }
+                        } catch (_: Exception) { 29 }
                         runOnUiThread {
                             applyScreenshotProtection(block)
                             if (maint) {
@@ -375,6 +370,8 @@ class MainActivity : Activity() {
                                     .setCancelable(false)
                                     .setPositiveButton("إعادة المحاولة") { _, _ -> syncCentralSettingsAsync() }
                                     .show()
+                            } else if (latestCode > currentCode && updateUrl.startsWith("http")) {
+                                showLuxuryInAppUpdateDialog(updateMsg, updateUrl)
                             }
                         }
                     }
@@ -383,6 +380,210 @@ class MainActivity : Activity() {
             } catch (_: Exception) {
             }
         }.start()
+    }
+
+    private fun showLuxuryInAppUpdateDialog(updateMsg: String, updateUrl: String) {
+        val density = resources.displayMetrics.density
+        fun dp(v: Int) = (v * density).toInt()
+
+        val dialog = android.app.Dialog(this)
+        dialog.requestWindowFeature(android.view.Window.FEATURE_NO_TITLE)
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+
+        val card = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER_HORIZONTAL
+            setPadding(dp(22), dp(24), dp(22), dp(20))
+            layoutDirection = View.LAYOUT_DIRECTION_RTL
+            background = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#0A1A36"), Color.parseColor("#061022"))
+            ).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1) + 1, Color.parseColor("#D4AF37"))
+            }
+        }
+
+        val badge = TextView(this).apply {
+            text = "✨ تحديث رسمي جديد"
+            textSize = 12f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#071326"))
+            setPadding(dp(14), dp(5), dp(14), dp(5))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.parseColor("#E8C868"))
+            }
+        }
+        card.addView(badge)
+
+        val titleView = TextView(this).apply {
+            text = "أكاديمية لمحة الطبية"
+            textSize = 19f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            setPadding(0, dp(14), 0, dp(8))
+        }
+        card.addView(titleView)
+
+        val msgView = TextView(this).apply {
+            text = updateMsg
+            textSize = 13.5f
+            setTextColor(Color.parseColor("#CBD5E1"))
+            gravity = Gravity.CENTER
+            setLineSpacing(dp(4).toFloat(), 1.0f)
+            setPadding(dp(4), 0, dp(4), dp(16))
+        }
+        card.addView(msgView)
+
+        val progressBar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(10)).apply {
+                bottomMargin = dp(8)
+            }
+            progressDrawable.setColorFilter(Color.parseColor("#D4AF37"), android.graphics.PorterDuff.Mode.SRC_IN)
+        }
+        card.addView(progressBar)
+
+        val statusView = TextView(this).apply {
+            text = ""
+            textSize = 12f
+            setTextColor(Color.parseColor("#E8C868"))
+            gravity = Gravity.CENTER
+            visibility = View.GONE
+            setPadding(0, 0, 0, dp(12))
+        }
+        card.addView(statusView)
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+
+        val laterBtn = TextView(this).apply {
+            text = "لاحقاً"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#94A3B8"))
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginEnd = dp(8)
+            }
+            background = GradientDrawable().apply {
+                cornerRadius = dp(12).toFloat()
+                setColor(Color.parseColor("#162542"))
+            }
+            setOnClickListener { dialog.dismiss() }
+        }
+
+        val updateBtn = TextView(this).apply {
+            text = "تحديث الآن"
+            textSize = 14f
+            setTypeface(null, Typeface.BOLD)
+            setTextColor(Color.parseColor("#071326"))
+            gravity = Gravity.CENTER
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+            layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.5f)
+            background = GradientDrawable(
+                GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#D4AF37"), Color.parseColor("#F3DA82"))
+            ).apply {
+                cornerRadius = dp(12).toFloat()
+            }
+        }
+
+        updateBtn.setOnClickListener {
+            updateBtn.isEnabled = false
+            laterBtn.visibility = View.GONE
+            updateBtn.text = "جاري التحميل..."
+            progressBar.visibility = View.VISIBLE
+            statusView.visibility = View.VISIBLE
+            statusView.text = "جاري الاتصال بالخادم..."
+
+            Thread {
+                try {
+                    val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                    val req = DownloadManager.Request(Uri.parse(updateUrl)).apply {
+                        setTitle("تحديث أكاديمية لمحة الطبية")
+                        setDescription("جاري تحميل الإصدار الجديد...")
+                        setMimeType("application/vnd.android.package-archive")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE)
+                        setDestinationInExternalFilesDir(
+                            this@MainActivity,
+                            Environment.DIRECTORY_DOWNLOADS,
+                            "lamhah-update-${System.currentTimeMillis()}.apk"
+                        )
+                    }
+                    val downloadId = dm.enqueue(req)
+                    var finished = false
+                    while (!finished) {
+                        val q = DownloadManager.Query().setFilterById(downloadId)
+                        dm.query(q)?.use { cursor ->
+                            if (cursor.moveToFirst()) {
+                                val status = cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                                val downloaded = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
+                                val total = cursor.getLong(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
+                                if (total > 0) {
+                                    val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                                    runOnUiThread {
+                                        progressBar.progress = pct
+                                        statusView.text = "جاري التحميل داخل التطبيق... $pct%"
+                                    }
+                                }
+                                if (status == DownloadManager.STATUS_SUCCESSFUL) {
+                                    finished = true
+                                    val apkUri = dm.getUriForDownloadedFile(downloadId)
+                                    runOnUiThread {
+                                        statusView.text = "اكتمل التحميل! جاري فتح المثبّت..."
+                                        dialog.dismiss()
+                                        try {
+                                            val installIntent = Intent(Intent.ACTION_VIEW).apply {
+                                                setDataAndType(apkUri, "application/vnd.android.package-archive")
+                                                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                            }
+                                            startActivity(installIntent)
+                                        } catch (_: Exception) {
+                                            Toast.makeText(this@MainActivity, "يرجى السماح بتثبيت التطبيقات من هذا المصدر", Toast.LENGTH_LONG).show()
+                                        }
+                                    }
+                                } else if (status == DownloadManager.STATUS_FAILED) {
+                                    finished = true
+                                    runOnUiThread {
+                                        updateBtn.isEnabled = true
+                                        laterBtn.visibility = View.VISIBLE
+                                        updateBtn.text = "إعادة المحاولة"
+                                        statusView.text = "تعذّر التحميل، يرجى التحقق من الإنترنت والمحاولة مجدداً."
+                                    }
+                                }
+                            }
+                        }
+                        if (!finished) Thread.sleep(300)
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        updateBtn.isEnabled = true
+                        laterBtn.visibility = View.VISIBLE
+                        updateBtn.text = "إعادة المحاولة"
+                        statusView.text = "تعذّر التحميل، يرجى التحقق من الإنترنت والمحاولة مجدداً."
+                    }
+                }
+            }.start()
+        }
+
+        btnRow.addView(laterBtn)
+        btnRow.addView(updateBtn)
+        card.addView(btnRow)
+
+        dialog.setContentView(card)
+        val width = (resources.displayMetrics.widthPixels * 0.88).toInt()
+        dialog.window?.setLayout(width, ViewGroup.LayoutParams.WRAP_CONTENT)
+        dialog.show()
     }
 
     @SuppressLint("SetJavaScriptEnabled", "ClickableViewAccessibility")
@@ -420,17 +621,10 @@ class MainActivity : Activity() {
             }, "LamhahBlobDownloader")
 
             // Feature #24: Exact First-Frame Bridge (keeps Royal Splash smoothly visible until Flutter paints its first real frame)
-            // + Back bridge: Flutter reports navigator depth so hardware back
-            //   pops Flutter routes in-app (exit dialog only at the root).
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun onAppReady() {
                     runOnUiThread { dismissSplashSmoothly() }
-                }
-
-                @JavascriptInterface
-                fun setRouteDepth(depth: Int) {
-                    flutterRouteDepth = depth
                 }
             }, "LamhahLite")
 
@@ -587,7 +781,12 @@ class MainActivity : Activity() {
                 }
 
                 override fun onHideCustomView() {
-                    hideFullscreenVideo()
+                    fullscreenView?.let { rootLayout.removeView(it) }
+                    fullscreenView = null
+                    fullscreenCallback?.onCustomViewHidden()
+                    fullscreenCallback = null
+                    window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
                 }
 
                 // Feature #10: Camera + Gallery chooser for payment receipts & uploads
@@ -676,16 +875,8 @@ class MainActivity : Activity() {
         }
         rootLayout.addView(offlineReadingBanner)
 
-        // Always keep the luxury splash covering the WebView during cold start
-        // until Flutter paints its first real frame (`flutter-first-frame` →
-        // `LamhahLite.onAppReady()`), so a blank/black screen can NEVER appear.
-        // Returning from background (`moveTaskToBack` + `singleTask`) never
-        // calls `onCreate`, so reopening is genuinely instant (0ms).
-        val nowMs = System.currentTimeMillis()
-        val lastOpenMs = prefs.getLong("last_open_ms", 0L)
-        val warmOpen = lastOpenMs > 0 && (nowMs - lastOpenMs) < (12L * 60 * 60 * 1000)
-        prefs.edit().putLong("last_open_ms", nowMs).apply()
-        splashOverlay = buildLuxurySplashOverlay(warm = warmOpen)
+        splashOverlay = buildLuxurySplashOverlay()
+        splashOverlay.visibility = View.GONE
         rootLayout.addView(splashOverlay)
 
         rootLayout.fitsSystemWindows = true
@@ -716,7 +907,7 @@ class MainActivity : Activity() {
             dismissSplashSmoothly()
         } else {
             webView.loadUrl(startUrl)
-            mainHandler.postDelayed({ dismissSplashSmoothly() }, 6_000L)
+            mainHandler.postDelayed({ dismissSplashSmoothly() }, 30_000L)
         }
 
         // Feature #20: Silent In-App Auto-Updater (checks GitHub Releases 4s after boot)
@@ -898,32 +1089,6 @@ class MainActivity : Activity() {
         }
         card.addView(msgTv)
 
-        // "What's new" — ONLY the admin-authored user-facing message from
-        // platform_settings. The technical GitHub release body (package id,
-        // signing, URLs) is never displayed to users.
-        val userNotes = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            .getString("lite_update_message_user", "") ?: ""
-        if (userNotes.isNotBlank()) {
-            val notesTv = TextView(this).apply {
-                text = "\u2726 \u062c\u062f\u064a\u062f \u0647\u0630\u0627 \u0627\u0644\u0625\u0635\u062f\u0627\u0631\n$userNotes"
-                setTextColor(Color.parseColor("#F6DE9D"))
-                textSize = 12.5f
-                gravity = Gravity.START
-                setLineSpacing(dp(3).toFloat(), 1f)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor("#0A1D38"))
-                    cornerRadius = dp(14).toFloat()
-                    setStroke(dp(1), Color.parseColor("#2A4166"))
-                }
-                setPadding(dp(14), dp(10), dp(14), dp(10))
-                layoutParams = LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(16) }
-            }
-            card.addView(notesTv)
-        }
-
         // Primary 24K Gold Button
         val updateBtn = TextView(this).apply {
             text = "تحديث الآن"
@@ -943,7 +1108,19 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(10) }
             setOnClickListener {
-                startLuxuryInAppDownload(dialog, card, tag, apkUrl)
+                dialog.dismiss()
+                try {
+                    val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
+                        setTitle("تحديث أكاديمية لمحة Lite ($tag)")
+                        setDescription("جاري تنزيل أحدث إصدار...")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "lamhah-academy-lite-$tag.apk")
+                    }
+                    (getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(req)
+                    Toast.makeText(this@MainActivity, "جاري تنزيل التحديث... افتحه من الإشعارات بعد الاكتمال", Toast.LENGTH_LONG).show()
+                } catch (_: Exception) {
+                    startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl)))
+                }
             }
         }
         card.addView(updateBtn)
@@ -974,131 +1151,10 @@ class MainActivity : Activity() {
         dialog.show()
     }
 
-    // Luxury in-app updater: downloads the signed APK with a live gold
-    // progress bar inside the update card, then opens the Android installer
-    // automatically. DownloadManager keeps the notification as a fallback,
-    // so a dismissed card never loses the download.
-    private fun startLuxuryInAppDownload(dialog: Dialog, card: LinearLayout, tag: String, apkUrl: String) {
-        val dm = getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-        val downloadId: Long = try {
-            val req = DownloadManager.Request(Uri.parse(apkUrl)).apply {
-                setTitle("تحديث أكاديمية لمحة Lite ($tag)")
-                setDescription("جاري تنزيل أحدث إصدار...")
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "lamhah-academy-lite-$tag.apk")
-            }
-            dm.enqueue(req)
-        } catch (_: Exception) {
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(apkUrl))) } catch (_: Exception) {}
-            dialog.dismiss()
-            return
-        }
-
-        card.removeAllViews()
-        card.addView(TextView(this).apply {
-            text = "✨ الإصدار $tag"
-            setTextColor(Color.parseColor("#F5D76E"))
-            textSize = 14f
-            setTypeface(null, Typeface.BOLD)
-            gravity = Gravity.CENTER
-            setPadding(0, dp(4), 0, dp(10))
-        })
-        val bar = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
-            max = 100
-            progressTintList = ColorStateList.valueOf(Color.parseColor("#F5D76E"))
-            progressBackgroundTintList = ColorStateList.valueOf(Color.parseColor("#132D57"))
-            layoutParams = LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
-        }
-        card.addView(bar)
-        val statusTv = TextView(this).apply {
-            text = "جاري التنزيل داخل التطبيق… 0%"
-            setTextColor(Color.parseColor("#CBD5E1"))
-            textSize = 12.5f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(6))
-        }
-        card.addView(statusTv)
-        card.addView(TextView(this).apply {
-            text = "يمكنك مواصلة تصفح الأكاديمية — سيفتح المثبّت تلقائياً عند اكتمال التنزيل"
-            setTextColor(Color.parseColor("#94A3B8"))
-            textSize = 11f
-            gravity = Gravity.CENTER
-            setPadding(0, 0, 0, dp(14))
-        })
-        val hideBtn = TextView(this).apply {
-            text = "إخفاء (التنزيل مستمر)"
-            setTextColor(Color.parseColor("#93C5FD"))
-            textSize = 12.5f
-            gravity = Gravity.CENTER
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            setOnClickListener { dialog.dismiss() }
-        }
-        card.addView(hideBtn)
-
-        updateDownloadPollingActive = true
-        dialog.setOnDismissListener { updateDownloadPollingActive = false }
-
-        fun pollDownload() {
-            if (!updateDownloadPollingActive || isFinishing || isDestroyed) return
-            try {
-                val q = DownloadManager.Query().setFilterById(downloadId)
-                val c: Cursor? = dm.query(q)
-                var done = false
-                var failed = false
-                var percent = 0
-                c?.use { cur ->
-                    if (cur.moveToFirst()) {
-                        val status = cur.getInt(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
-                        when (status) {
-                            DownloadManager.STATUS_SUCCESSFUL -> done = true
-                            DownloadManager.STATUS_FAILED -> failed = true
-                            DownloadManager.STATUS_RUNNING -> {
-                                val got = cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR))
-                                val total = cur.getLong(cur.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES))
-                                if (total > 0) percent = ((got * 100) / total).toInt().coerceIn(0, 100)
-                            }
-                        }
-                    }
-                }
-                if (done) {
-                    updateDownloadPollingActive = false
-                    bar.progress = 100
-                    statusTv.text = "اكتمل التنزيل ✓ — جاري فتح المثبّت…"
-                    try {
-                        val uri = dm.getUriForDownloadedFile(downloadId)
-                        val install = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(install)
-                    } catch (_: Exception) {
-                        Toast.makeText(this@MainActivity, "اكتمل التنزيل — افتح الملف من الإشعارات لتثبيت التحديث", Toast.LENGTH_LONG).show()
-                    }
-                    dialog.dismiss()
-                    return
-                }
-                if (failed) {
-                    updateDownloadPollingActive = false
-                    Toast.makeText(this@MainActivity, "تعذر إكمال التنزيل — أعد المحاولة من الإشعارات", Toast.LENGTH_LONG).show()
-                    dialog.dismiss()
-                    return
-                }
-                bar.progress = percent
-                statusTv.text = "جاري التنزيل داخل التطبيق… $percent%"
-            } catch (_: Exception) {
-            }
-            mainHandler.postDelayed({ pollDownload() }, 400L)
-        }
-        mainHandler.postDelayed({ pollDownload() }, 400L)
-    }
-
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         val url = intent?.dataString
-        if (!url.isNullOrBlank() && isAcademyUrl(url)) {
+        if (!url.isNullOrBlank() && url.startsWith(ACADEMY_URL)) {
             webView.loadUrl(url)
         }
     }
@@ -1168,9 +1224,9 @@ class MainActivity : Activity() {
             "(function(){try{var fv=document.querySelector('flutter-view,flt-glass-pane');if(!fv||fv.getBoundingClientRect().height<100)return false;var sr=fv.shadowRoot;var c=(sr&&sr.querySelector('canvas'))||document.querySelector('flutter-view canvas,flt-scene-host canvas');return !!(c&&c.width>100&&c.height>100);}catch(e){return false;}})();"
         ) { res ->
             if (res == "true") {
-                dismissSplashSmoothly()
+                mainHandler.postDelayed({ dismissSplashSmoothly() }, 250L)
             } else {
-                mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 80L)
+                mainHandler.postDelayed({ pollUntilFlutterPainted(attempt + 1) }, 350L)
             }
         }
     }
@@ -1246,7 +1302,7 @@ class MainActivity : Activity() {
         return box
     }
 
-    private fun buildLuxurySplashOverlay(warm: Boolean = false): FrameLayout {
+    private fun buildLuxurySplashOverlay(): FrameLayout {
         val bg = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
             intArrayOf(
@@ -1269,7 +1325,7 @@ class MainActivity : Activity() {
                 ViewGroup.LayoutParams.MATCH_PARENT
             )
         }
-        if (!warm) overlay.addView(auraView)
+        overlay.addView(auraView)
 
         val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1325,23 +1381,21 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(26))
         })
 
-        if (!warm) {
-            val ecgView = EcgPulseView(this).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(240), dp(52))
-            }
-            ecgAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
-                duration = 1600L
-                repeatCount = ValueAnimator.INFINITE
-                interpolator = LinearInterpolator()
-                addUpdateListener {
-                    val p = it.animatedValue as Float
-                    ecgView.setPhase(p)
-                    auraView.setPhase(p)
-                }
-                start()
-            }
-            col.addView(ecgView)
+        val ecgView = EcgPulseView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(240), dp(52))
         }
+        ecgAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 1600L
+            repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
+            addUpdateListener {
+                val p = it.animatedValue as Float
+                ecgView.setPhase(p)
+                auraView.setPhase(p)
+            }
+            start()
+        }
+        col.addView(ecgView)
 
         overlay.addView(col)
         return overlay
@@ -1484,11 +1538,7 @@ class MainActivity : Activity() {
             setOnClickListener {
                 it.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
                 dialog.dismiss()
-                // Owner requirement: exit = move to background, NOT destroy.
-                // The WebView (and the whole Flutter web app state) survives,
-                // so reopening from recents lands on the exact same page 100%
-                // instantly — no splash, no reload, no re-download.
-                moveTaskToBack(true)
+                finish()
             }
         }
 
@@ -1509,7 +1559,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        mainHandler.removeCallbacks(sessionWatcherRunnable)
         networkCallback?.let {
             try {
                 (getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager).unregisterNetworkCallback(it)
@@ -1526,46 +1575,12 @@ class MainActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
-    // Fixed: previously called webView.webChromeClient (API 26+) while minSdk=23,
-    // which crashed Android 6/7 devices when pressing back during fullscreen video.
-    //
-    // Back order (v7.3.3 — deterministic): 1) close fullscreen video, 2) ask
-    // Dart on EVERY back press via window.__lamhahPopRoute(): "true" = Dart
-    // popped a route in-app (maybePop, honors PopScope exam guards) or
-    // navigated home from a deep-restored start — done. "false" = Flutter is
-    // at its home root → server history, else the luxury exit dialog.
-    // "nobridge" (function not exported yet) degrades to the exact old
-    // behavior, never worse. Every channel is production-proven: Dart→JS via
-    // dart:js_interop externals, JS→Kotlin via @JavascriptInterface,
-    // Kotlin→JS result via evaluateJavascript callback (syncPushToken).
     override fun onBackPressed() {
-        if (fullscreenView != null) {
-            hideFullscreenVideo()
-            return
+        when {
+            fullscreenView != null -> webView.webChromeClient?.onHideCustomView()
+            webView.canGoBack() -> webView.goBack()
+            else -> showLuxuryExitDialog()
         }
-        webView.evaluateJavascript(
-            "(function(){try{return (typeof window.__lamhahPopRoute==='function')?String(window.__lamhahPopRoute()):'nobridge';}catch(e){return 'nobridge';}})()"
-        ) { res ->
-            val handled = res?.trim()?.removeSurrounding("\"") == "true"
-            if (!handled) {
-                if (webView.canGoBack()) webView.goBack() else showLuxuryExitDialog()
-            }
-        }
-    }
-
-    private fun hideFullscreenVideo() {
-        fullscreenView?.let { rootLayout.removeView(it) }
-        fullscreenView = null
-        fullscreenCallback?.onCustomViewHidden()
-        fullscreenCallback = null
-        window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-    }
-
-    override fun onPictureInPictureModeChanged(isInPictureInPictureMode: Boolean) {
-        super.onPictureInPictureModeChanged(isInPictureInPictureMode)
-        // Leaving PiP must restore the normal portrait web view, not a stuck landscape video overlay.
-        if (!isInPictureInPictureMode && fullscreenView != null) hideFullscreenVideo()
     }
 
     @Deprecated("Deprecated in Java")

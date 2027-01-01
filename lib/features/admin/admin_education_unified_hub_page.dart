@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import '../courses/courses_pages.dart';
-import '../interactive_courses/admin_page_entry.dart';
-import '../simulations/lamhah_simulation_platform_page.dart' deferred as sim_admin_lib;
+import '../interactive_courses/interactive_courses_admin_page.dart';
+import '../simulations/lamhah_simulation_platform_page.dart';
 import '../career_tracks/career_tracks_admin_page.dart';
 
 /// Royal Luxury Unified Education Command Center for Admin:
@@ -28,16 +28,6 @@ class _AdminEducationUnifiedHubPageState
   static const _goldLight = Color(0xFFF5D76E);
 
   late final TabController _tabCtrl;
-
-  // Perf: the simulation-management admin tab (and its whole page chain) is
-  // downloaded as a deferred chunk only when an admin opens that tab.
-  Future<Widget>? _simAdminTabFuture;
-  Future<Widget> _ensureSimAdminTab() {
-    return _simAdminTabFuture ??= () async {
-      await sim_admin_lib.loadLibrary();
-      return sim_admin_lib.LamhahSimulationManagementPage(embedded: true);
-    }();
-  }
 
   @override
   void initState() {
@@ -170,20 +160,10 @@ class _AdminEducationUnifiedHubPageState
         ),
         body: TabBarView(
           controller: _tabCtrl,
-          children: [
+          children: const [
             ManageCoursesPage(isAdmin: true),
-            DeferredAdminPageLoader(factory: buildManagerPage),
-            FutureBuilder<Widget>(
-              future: _ensureSimAdminTab(),
-              builder: (ctx, snap) => snap.hasData
-                  ? snap.data!
-                  : const SizedBox(
-                      height: 320,
-                      child: Center(
-                        child: CircularProgressIndicator(color: Color(0xFFD4AF37)),
-                      ),
-                    ),
-            ),
+            AdminInteractiveCoursesManagerPage(),
+            LamhahSimulationManagementPage(embedded: true),
             CareerTracksAdminPage(embedded: true),
           ],
         ),

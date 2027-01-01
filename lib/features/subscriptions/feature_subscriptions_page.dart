@@ -65,20 +65,15 @@ class FeatureAccessService {
     bool hasPdfSub = false;
     bool isAdmin = false;
 
-    // Perf: ALT access check, global feature controls and per-user lookups
-    // used to run sequentially (3+ round trips). Fire them in parallel.
-    final altF = () async {
-      try {
-        final alt = await AltSystemService.checkAccess();
-        if (alt.grantsFullAccess && alt.includesDrugGuide) {
-          hasDrugSub = true;
-          hasPdfSub = true;
-        }
-      } catch (_) {}
-    }();
+    try {
+      final alt = await AltSystemService.checkAccess();
+      if (alt.grantsFullAccess && alt.includesDrugGuide) {
+        hasDrugSub = true;
+        hasPdfSub = true;
+      }
+    } catch (_) {}
 
-    final mainF = () async {
-      try {
+    try {
       final ctrl = await supabase
           .from('academy_feature_controls')
           .select()
@@ -158,9 +153,6 @@ class FeatureAccessService {
         }
       }
     } catch (_) {}
-    }();
-
-    await Future.wait<void>([altF, mainF]);
 
     return FeatureAccessState(
       drugGuideEnabled: drugEnabled,

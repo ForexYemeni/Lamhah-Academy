@@ -811,15 +811,13 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
       if (bytes == null || bytes.isEmpty) return;
       setState(() => _uploadingAvatar = true);
       final ext = (file.extension ?? 'jpg').toLowerCase();
-      final path = '${user.id}/${DateTime.now().millisecondsSinceEpoch}.$ext';
-      // Public portfolio avatars live in the public `avatars` bucket so any
-      // visitor can render them; receipts stay fully private.
-      await supabase.storage.from('avatars').uploadBinary(
+      final path = 'cv_avatars/${user.id}_${DateTime.now().millisecondsSinceEpoch}.$ext';
+      await supabase.storage.from('receipts').uploadBinary(
             path,
             bytes,
             fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'),
           );
-      final url = supabase.storage.from('avatars').getPublicUrl(path);
+      final url = supabase.storage.from('receipts').getPublicUrl(path);
       if (!mounted) return;
       setState(() {
         _avatarUrl = url;
@@ -1166,7 +1164,7 @@ class _MedicalPortfolioCvHubPageState extends State<MedicalPortfolioCvHubPage>
                                 receiptBytes!,
                                 fileOptions: FileOptions(upsert: true, contentType: 'image/$ext'),
                               );
-                          final receiptUrl = storagePath; // raw path — receipts bucket is private
+                          final receiptUrl = supabase.storage.from('receipts').getPublicUrl(storagePath);
                           final studentName = _nameCtrl.text.trim().isNotEmpty
                               ? _nameCtrl.text.trim()
                               : (user.email ?? 'طالب أكاديمية لمحة');

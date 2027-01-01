@@ -685,10 +685,10 @@ class _AdminUnifiedPaymentsHubPageState
       try {
         final signed = await supabase.storage
             .from(bucket)
-            .createSignedUrl(objectPath, 3600);
+            .createSignedUrl(objectPath, 900);
         if (signed.isNotEmpty) return signed;
       } catch (_) {}
-      return trimmed;
+      return '';
     }
 
     // 2) If it's already a full http/https URL (external), return as-is.
@@ -708,11 +708,11 @@ class _AdminUnifiedPaymentsHubPageState
       try {
         final signed = await supabase.storage
             .from(bucket)
-            .createSignedUrl(cleanPath, 3600);
+            .createSignedUrl(cleanPath, 900);
         if (signed.isNotEmpty) return signed;
       } catch (_) {}
     }
-    return supabase.storage.from('payment-receipts').getPublicUrl(cleanPath);
+    return '';
   }
 
   void _showReceiptPreview(String url) {

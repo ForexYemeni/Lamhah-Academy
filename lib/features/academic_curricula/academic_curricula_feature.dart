@@ -707,7 +707,11 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
       if (slug.isNotEmpty) {
         final c = await Supabase.instance.client
             .from('interactive_courses')
-            .select()
+            .select(
+              'id, slug, title, subtitle, category, cover_asset, is_paid, price_usd, price_yer, '
+              'is_published, built_in_key, category_id, pass_percentage, retake_fee_yer, '
+              'exam_duration_minutes',
+            )
             .eq('slug', slug)
             .maybeSingle();
         if (c != null) course = Map<String, dynamic>.from(c);

@@ -68,10 +68,6 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         _translatedCourseEn = cached['course_en']?.toString();
         loading = false;
         if (mounted) setState(() {});
-        // Re-sign cached signature URLs (signed links expire).
-        _directorSigUrl = await signReceiptsRef(_directorSigUrl) ?? _directorSigUrl;
-        _instructorSigUrl = await signReceiptsRef(_instructorSigUrl) ?? _instructorSigUrl;
-        if (mounted) setState(() {});
       }
     } else {
       setState(() => loading = true);
@@ -218,9 +214,9 @@ class _CertificateViewPageState extends State<CertificateViewPage> {
         final iName = (sigRes['instructor_name'] ?? '').toString().trim();
         final iSig = (sigRes['instructor_signature_url'] ?? '').toString().trim();
         if (dName.isNotEmpty) _directorName = dName;
-        if (dSig.isNotEmpty) _directorSigUrl = await signReceiptsRef(dSig) ?? dSig;
+        if (dSig.isNotEmpty) _directorSigUrl = dSig;
         if (iName.isNotEmpty) _instructorName = iName;
-        if (iSig.isNotEmpty) _instructorSigUrl = await signReceiptsRef(iSig) ?? iSig;
+        if (iSig.isNotEmpty) _instructorSigUrl = iSig;
       }
     } catch (_) {}
 

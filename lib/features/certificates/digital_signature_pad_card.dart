@@ -43,14 +43,6 @@ class _DigitalSignaturePadCardState extends State<DigitalSignaturePadCard> {
     _savedUrl = widget.initialSignatureUrl;
     _editing = (_savedUrl == null || _savedUrl!.trim().isEmpty);
     _loadLiveSignature();
-    if (_savedUrl != null && _savedUrl!.trim().isNotEmpty) {
-      // Legacy rows may hold public URLs; private bucket needs signed links.
-      signReceiptsRef(_savedUrl).then((signed) {
-        if (signed != null && signed.isNotEmpty && mounted) {
-          setState(() => _savedUrl = signed);
-        }
-      });
-    }
   }
 
   Future<void> _loadLiveSignature() async {
@@ -65,10 +57,8 @@ class _DigitalSignaturePadCardState extends State<DigitalSignaturePadCard> {
       final url = (row?['signature_url'] ?? '').toString().trim();
       if (!mounted) return;
       if (url.isNotEmpty) {
-        final signed = await signReceiptsRef(url);
-        if (!mounted) return;
         setState(() {
-          _savedUrl = signed ?? url;
+          _savedUrl = url;
           _editing = false;
         });
       }
@@ -118,21 +108,18 @@ class _DigitalSignaturePadCardState extends State<DigitalSignaturePadCard> {
               upsert: true,
             ),
           );
+      final publicUrl = supabase.storage.from('receipts').getPublicUrl(path);
 
-      // Store the raw storage path; display/certificate rendering signs it
-      // on demand (the receipts bucket is private).
       await supabase
           .from('profiles')
-          .update({'signature_url': path}).eq('id', uid);
-
-      final signedUrl = await signReceiptsRef(path);
+          .update({'signature_url': publicUrl}).eq('id', uid);
 
       if (!mounted) return;
       setState(() {
-        _savedUrl = signedUrl ?? path;
+        _savedUrl = publicUrl;
         _editing = false;
       });
-      widget.onSaved?.call(_savedUrl);
+      widget.onSaved?.call(publicUrl);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('✅ تم حفظ توقيعك الرسمي وسيظهر تلقائياً على جميع الشهادات'),
