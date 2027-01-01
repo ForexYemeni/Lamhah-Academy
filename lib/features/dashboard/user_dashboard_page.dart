@@ -1848,7 +1848,7 @@ class _UserDashboardState extends State<UserDashboard> {
             icon: Icons.badge_rounded,
             accent: const Color(0xFF0D9488),
             countLabel: '$staffCount موظف',
-            pageWidget: const RoyalLuxuryTabbedHubPage(
+            pageWidget: RoyalLuxuryTabbedHubPage(
               title: 'الموظفون والصلاحيات والأدوار',
               subtitle: 'إدارة فريق العمل والأدوار الوظيفية بصلاحيات دقيقة',
               tabs: [
