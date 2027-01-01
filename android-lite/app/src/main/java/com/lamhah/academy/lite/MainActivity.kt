@@ -294,7 +294,8 @@ class MainActivity : Activity() {
             val prefs = getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
             val keyLastNotif = "last_alerted_notif_${uid.ifEmpty { "default" }}"
             val lastAlertedId = prefs.getString(keyLastNotif, "") ?: ""
-            val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/notifications?is_read=eq.false&order=created_at.desc&limit=5&select=id,title,body")
+            val uidFilter = if (uid.isNotEmpty()) "&recipient_id=eq.$uid" else ""
+            val url = URL("https://ebsnhvrdabbvtcmzenqo.supabase.co/rest/v1/notifications?is_read=eq.false$uidFilter&order=created_at.desc&limit=5&select=id,title,body")
             val conn = (url.openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 5000
