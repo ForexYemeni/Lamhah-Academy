@@ -284,7 +284,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
           () async {
             final cRows = await supabase
                 .from('courses')
-                .select('*, categories(name)')
+                .select('id, instructor_id, category_id, title, slug, short_description, level, language, cover_path, price, currency, is_free, status, published_at, created_at, original_price, discount_label, categories(name)')
                 .eq('status', 'published')
                 .order('created_at', ascending: false);
             courseList = List<Map<String, dynamic>>.from(cRows);
@@ -294,7 +294,7 @@ class _CoursesCatalogPageState extends State<CoursesCatalogPage> {
       if (widget.myLibraryOnly && enrolledSet.isNotEmpty) {
         final cRows = await supabase
             .from('courses')
-            .select('*, categories(name)')
+            .select('id, instructor_id, category_id, title, slug, short_description, level, language, cover_path, price, currency, is_free, status, published_at, created_at, original_price, discount_label, categories(name)')
             .eq('status', 'published')
             .inFilter('id', enrolledSet.toList())
             .order('created_at', ascending: false);
@@ -5306,7 +5306,7 @@ class _ManageCoursesPageState extends State<ManageCoursesPage> {
       final catRows =
           await supabase.from('categories').select('id, name').order('name');
 
-      var query = supabase.from('courses').select('*, categories(name)');
+      var query = supabase.from('courses').select('id, instructor_id, category_id, title, slug, short_description, level, language, cover_path, price, currency, is_free, status, published_at, created_at, original_price, discount_label, categories(name)');
       if (!widget.isAdmin) {
         query = query.eq('instructor_id', uid);
       }
