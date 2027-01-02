@@ -1131,19 +1131,6 @@ class _UserDashboardState extends State<UserDashboard> {
                 child: Image.asset(
                   'assets/images/lamhah_logo.jpg',
                   fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => Image.network(
-                    '/lamhah_logo.jpg',
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, __, ___) => Container(
-                      color: const Color(0xFF0A1D37),
-                      alignment: Alignment.center,
-                      child: const Icon(
-                        Icons.local_hospital_rounded,
-                        color: Color(0xFFD4AF37),
-                        size: 22,
-                      ),
-                    ),
-                  ),
                 ),
               ),
             ),
@@ -1154,7 +1141,7 @@ class _UserDashboardState extends State<UserDashboard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    academyUi('أكاديمية لمحة الطبية'),
+                    academyUi('أكاديمية لمحة'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1164,7 +1151,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     ),
                   ),
                   const Text(
-                    'LAMHAH MEDICAL ACADEMY',
+                    'LAMHAH ACADEMY',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -1978,7 +1965,7 @@ class _UserDashboardState extends State<UserDashboard> {
           ),
           _AdminSection(
             id: 'admin_academic_curricula',
-            title: 'إدارة كلية لمحة الطبية 🏛️',
+            title: 'إدارة المناهج الجامعية 🎓',
             subtitle: 'إدارة التخصصات والمستويات والأترام والمواد الجامعية وإضافة المحاضرات والملخصات',
             icon: Icons.account_balance_rounded,
             accent: const Color(0xFF1D4ED8),
@@ -3264,11 +3251,11 @@ class _UserDashboardState extends State<UserDashboard> {
           ),
           PremiumSectionData(
             id: 'academic_curricula_portal',
-            title: 'كلية لمحة الطبية 🏛️',
-            subtitle: 'سجّل في تخصصك الطبي واجتز اختبار القبول واحصل على بطاقتك الجامعية — المستوى الأول مجاني 100%',
+            title: 'المناهج الجامعية (صنعاء) 🎓',
+            subtitle: 'تخصصات كليات ومعاهد صنعاء (دبلوم وبكالوريوس) مرتبة بالمستويات والأترام ومربوطة بالدورات التفاعلية',
             icon: Icons.account_balance_rounded,
             accent: const Color(0xFF1D4ED8),
-            countLabel: '5 تخصصات طبية',
+            countLabel: '45 مادة تمريض',
             onTap: () => _openAndRefreshSync(const AcademicCurriculaPortalPage()),
           ),
         ],
