@@ -45,31 +45,49 @@ class _LamhahAcademicTranscriptPageState
       setState(() => _loading = false);
       return;
     }
+    final client = Supabase.instance.client;
+    int completed = 0;
+    int notes = 0;
+    List<Map<String, dynamic>> certs = [];
+
     try {
-      final client = Supabase.instance.client;
       final progRows = await client
           .from('academic_student_unit_progress')
           .select('id')
           .eq('user_id', uid);
+      completed = (progRows as List).length;
+    } catch (_) {}
+
+    try {
       final noteRows = await client
           .from('academic_student_notes')
           .select('id')
           .eq('user_id', uid);
+      notes = (noteRows as List).length;
+    } catch (_) {}
+
+    try {
       final certRows = await client
-          .from('academic_college_certificates')
-          .select()
+          .from('academic_semester_exam_attempts')
+          .select(
+              'id, certificate_code, certificate_title, score_pct, level_number, semester_number, created_at')
           .eq('user_id', uid)
-          .order('issued_at', ascending: false);
-      if (mounted) {
-        setState(() {
-          _completedUnits = (progRows as List).length;
-          _notesCount = (noteRows as List).length;
-          _certificates = List<Map<String, dynamic>>.from(certRows as List);
-        });
-      }
-    } catch (_) {
-    } finally {
-      if (mounted) setState(() => _loading = false);
+          .eq('passed', true)
+          .not('certificate_code', 'is', null)
+          .order('created_at', ascending: false);
+      certs = List<Map<String, dynamic>>.from(certRows as List)
+          .where((r) =>
+              (r['certificate_code'] ?? '').toString().trim().isNotEmpty)
+          .toList();
+    } catch (_) {}
+
+    if (mounted) {
+      setState(() {
+        _completedUnits = completed;
+        _notesCount = notes;
+        _certificates = certs;
+        _loading = false;
+      });
     }
   }
 
