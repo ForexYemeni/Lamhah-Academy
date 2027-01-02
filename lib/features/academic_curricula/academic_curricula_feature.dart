@@ -25,6 +25,7 @@ class _AcademicCurriculaPortalPageState
   int _level = 1;
   int _semester = 1;
   List<Map<String, dynamic>> _subjects = [];
+  Map<String, int> _unitCounts = {};
   Map<String, dynamic>? _currentPricing;
   bool _semesterUnlocked = true;
   bool _hasPendingEnrollment = false;
@@ -110,24 +111,71 @@ class _AcademicCurriculaPortalPageState
         }
       }
 
-      final rows = await client
-          .from('academic_subjects')
-          .select()
-          .eq('specialty_id', spec['id'])
-          .eq('level_number', _level)
-          .eq('semester_number', _semester)
-          .order('sort_order', ascending: true);
-      final list = List<Map<String, dynamic>>.from(rows as List).where((s) {
-        if (s['is_active'] == false) return false;
-        final dt = (s['degree_track'] ?? 'both').toString();
-        return dt == 'both' || dt == _track;
-      }).toList();
+      List<Map<String, dynamic>> list = [];
+      try {
+        final bridgeRows = await client
+            .from('academic_specialty_subjects')
+            .select(
+                'id, specialty_id, subject_id, degree_track, level_number, semester_number, credit_hours, sort_order, is_active, academic_subjects(*)')
+            .eq('specialty_id', spec['id'])
+            .eq('level_number', _level)
+            .eq('semester_number', _semester)
+            .order('sort_order', ascending: true);
+        for (final row in (bridgeRows as List)) {
+          if (row['is_active'] == false) continue;
+          final subObj = row['academic_subjects'];
+          if (subObj is! Map) continue;
+          final merged = Map<String, dynamic>.from(subObj);
+          if (merged['is_active'] == false) continue;
+          merged['level_number'] = row['level_number'] ?? merged['level_number'];
+          merged['semester_number'] =
+              row['semester_number'] ?? merged['semester_number'];
+          merged['degree_track'] = row['degree_track'] ?? merged['degree_track'];
+          if (row['credit_hours'] != null) {
+            merged['credit_hours'] = row['credit_hours'];
+          }
+          final dt = (merged['degree_track'] ?? 'both').toString();
+          if (dt == 'both' || dt == _track) {
+            list.add(merged);
+          }
+        }
+      } catch (_) {}
+
+      if (list.isEmpty) {
+        final rows = await client
+            .from('academic_subjects')
+            .select()
+            .eq('specialty_id', spec['id'])
+            .eq('level_number', _level)
+            .eq('semester_number', _semester)
+            .order('sort_order', ascending: true);
+        list = List<Map<String, dynamic>>.from(rows as List).where((s) {
+          if (s['is_active'] == false) return false;
+          final dt = (s['degree_track'] ?? 'both').toString();
+          return dt == 'both' || dt == _track;
+        }).toList();
+      }
+
+      final counts = <String, int>{};
+      if (list.isNotEmpty) {
+        final ids = list.map((e) => e['id'].toString()).toList();
+        final uRows = await client
+            .from('academic_subject_units')
+            .select('subject_id')
+            .inFilter('subject_id', ids);
+        for (final u in (uRows as List)) {
+          final sid = (u['subject_id'] ?? '').toString();
+          counts[sid] = (counts[sid] ?? 0) + 1;
+        }
+      }
+
       if (mounted) {
         setState(() {
           _currentPricing = pricingRow;
           _semesterUnlocked = unlocked;
           _hasPendingEnrollment = pending;
           _subjects = list;
+          _unitCounts = counts;
         });
       }
     } catch (_) {}
@@ -200,13 +248,26 @@ class _AcademicCurriculaPortalPageState
                 children: [
                   Container(
                     width: double.infinity,
-                    padding: const EdgeInsets.fromLTRB(14, 14, 14, 16),
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xFF0A1931), Color(0xFF173B6C)],
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 18),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF071327), Color(0xFF0F294D), Color(0xFF173B6C)],
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
                       ),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(26),
+                      ),
+                      border: const Border(
+                        bottom: BorderSide(color: Color(0xFFD4AF37), width: 1.8),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: const Color(0xFF0A1931).withValues(alpha: 0.22),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
@@ -562,6 +623,11 @@ class _AcademicCurriculaPortalPageState
                                                   const Color(0xFFEFF6FF),
                                                   const Color(0xFF1D4ED8),
                                                 ),
+                                                _badge(
+                                                  '📚 ${_unitCounts[sub['id'].toString()] ?? 0} محاضرة جامعية',
+                                                  const Color(0xFFECFDF5),
+                                                  const Color(0xFF047857),
+                                                ),
                                                 if (hasCourse)
                                                   _badge(
                                                     '✨ مرتبط بدورة تفاعلية/محاكي',
@@ -573,10 +639,20 @@ class _AcademicCurriculaPortalPageState
                                           ],
                                         ),
                                       ),
-                                      const Icon(
-                                        Icons.arrow_forward_ios_rounded,
-                                        size: 16,
-                                        color: Color(0xFF94A3B8),
+                                      Container(
+                                        width: 32,
+                                        height: 32,
+                                        alignment: Alignment.center,
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFF0A1931)
+                                              .withValues(alpha: 0.06),
+                                          shape: BoxShape.circle,
+                                        ),
+                                        child: const Icon(
+                                          Icons.arrow_forward_ios_rounded,
+                                          size: 14,
+                                          color: Color(0xFF0A1931),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -1629,6 +1705,8 @@ class _AdminAcademicCurriculaPageState
   bool _loading = true;
   bool _systemEnabled = true;
   List<Map<String, dynamic>> _specialties = [];
+  List<Map<String, dynamic>> _allMasterSubjects = [];
+  List<Map<String, dynamic>> _bridgeLinks = [];
   String? _selectedSpecialtyId;
   int _filterLevel = 0; // 0 = all
   int _filterSemester = 0; // 0 = all
@@ -1663,6 +1741,33 @@ class _AdminAcademicCurriculaPageState
           .order('sort_order', ascending: true);
       final unitsRows =
           await client.from('academic_subject_units').select('subject_id');
+      List<Map<String, dynamic>> bridgeList = [];
+      try {
+        final bRows = await client
+            .from('academic_specialty_subjects')
+            .select(
+                'id, specialty_id, subject_id, degree_track, level_number, semester_number, credit_hours, sort_order, is_active, academic_subjects(*)')
+            .order('level_number', ascending: true)
+            .order('semester_number', ascending: true)
+            .order('sort_order', ascending: true);
+        for (final row in (bRows as List)) {
+          final subObj = row['academic_subjects'];
+          if (subObj is! Map) continue;
+          final merged = Map<String, dynamic>.from(subObj);
+          merged['bridge_id'] = row['id'];
+          merged['specialty_id'] = row['specialty_id'];
+          merged['level_number'] = row['level_number'] ?? merged['level_number'];
+          merged['semester_number'] =
+              row['semester_number'] ?? merged['semester_number'];
+          merged['degree_track'] = row['degree_track'] ?? merged['degree_track'];
+          if (row['credit_hours'] != null) {
+            merged['credit_hours'] = row['credit_hours'];
+          }
+          merged['is_active'] =
+              row['is_active'] != false && merged['is_active'] != false;
+          bridgeList.add(merged);
+        }
+      } catch (_) {}
 
       final counts = <String, int>{};
       for (final u in (unitsRows as List)) {
@@ -1670,13 +1775,16 @@ class _AdminAcademicCurriculaPageState
         counts[sid] = (counts[sid] ?? 0) + 1;
       }
       final specs = List<Map<String, dynamic>>.from(specsRows as List);
+      final masterSubs = List<Map<String, dynamic>>.from(subsRows as List);
       if (mounted) {
         setState(() {
           _systemEnabled = settingsRow?['curricula_enabled'] != false;
           _specialties = specs;
           _selectedSpecialtyId ??=
               specs.isNotEmpty ? specs.first['id'].toString() : null;
-          _subjects = List<Map<String, dynamic>>.from(subsRows as List);
+          _allMasterSubjects = masterSubs;
+          _bridgeLinks = bridgeList;
+          _subjects = bridgeList.isNotEmpty ? bridgeList : masterSubs;
           _unitCounts = counts;
         });
       }
@@ -1724,14 +1832,178 @@ class _AdminAcademicCurriculaPageState
 
   Future<void> _toggleSubject(Map<String, dynamic> sub, bool val) async {
     try {
-      await Supabase.instance.client
-          .from('academic_subjects')
-          .update({'is_active': val}).eq('id', sub['id']);
+      if (sub['bridge_id'] != null) {
+        await Supabase.instance.client
+            .from('academic_specialty_subjects')
+            .update({'is_active': val}).eq('id', sub['bridge_id']);
+      } else {
+        await Supabase.instance.client
+            .from('academic_subjects')
+            .update({'is_active': val}).eq('id', sub['id']);
+      }
       await _load();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context)
             .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
+  Future<void> _linkSharedSubjectDialog() async {
+    if (_selectedSpecialtyId == null || _allMasterSubjects.isEmpty) return;
+    String? pickedSubId = _allMasterSubjects.first['id'].toString();
+    int lvl = _filterLevel > 0 ? _filterLevel : 1;
+    int sem = _filterSemester > 0 ? _filterSemester : 1;
+    String track = 'bachelor';
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: AlertDialog(
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Row(
+              children: [
+                Icon(Icons.link_rounded, color: _navyDark),
+                SizedBox(width: 8),
+                Text('ربط مادة مشتركة بالتخصص',
+                    style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        color: _navyDark)),
+              ],
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text(
+                    'اربط أي مادة موجودة بنفس محاضراتها واختباراتها مباشرة دون تكرارها:',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF475569)),
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    value: pickedSubId,
+                    isExpanded: true,
+                    decoration: InputDecoration(
+                      labelText: 'اختر المادة المرجعية',
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    items: _allMasterSubjects
+                        .map((m) => DropdownMenuItem<String>(
+                              value: m['id'].toString(),
+                              child: Text(
+                                '${m['name_ar']} (م${m['level_number']} • ت${m['semester_number']})',
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 13),
+                              ),
+                            ))
+                        .toList(),
+                    onChanged: (v) => setD(() => pickedSubId = v),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          value: lvl,
+                          decoration: InputDecoration(
+                            labelText: 'المستوى',
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                          items: [1, 2, 3, 4]
+                              .map((e) => DropdownMenuItem(
+                                  value: e, child: Text('مستوى $e')))
+                              .toList(),
+                          onChanged: (v) => setD(() => lvl = v ?? 1),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: DropdownButtonFormField<int>(
+                          value: sem,
+                          decoration: InputDecoration(
+                            labelText: 'الترم',
+                            border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                          items: [1, 2]
+                              .map((e) => DropdownMenuItem(
+                                  value: e, child: Text('ترم $e')))
+                              .toList(),
+                          onChanged: (v) => setD(() => sem = v ?? 1),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    value: track,
+                    decoration: InputDecoration(
+                      labelText: 'المسار الدراسي',
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(12)),
+                    ),
+                    items: const [
+                      DropdownMenuItem(
+                          value: 'bachelor', child: Text('بكالوريوس')),
+                      DropdownMenuItem(value: 'diploma', child: Text('دبلوم')),
+                      DropdownMenuItem(
+                          value: 'both', child: Text('بكالوريوس ودبلوم معاً')),
+                    ],
+                    onChanged: (v) => setD(() => track = v ?? 'bachelor'),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('إلغاء')),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(
+                    backgroundColor: _navyDark, foregroundColor: _goldSoft),
+                onPressed: () => Navigator.pop(ctx, true),
+                icon: const Icon(Icons.link_rounded, size: 18),
+                label: const Text('ربط الآن',
+                    style: TextStyle(fontWeight: FontWeight.w900)),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if (ok != true || pickedSubId == null) return;
+    try {
+      await Supabase.instance.client.from('academic_specialty_subjects').upsert(
+        {
+          'specialty_id': _selectedSpecialtyId,
+          'subject_id': pickedSubId,
+          'degree_track': track,
+          'level_number': lvl,
+          'semester_number': sem,
+          'is_active': true,
+        },
+        onConflict: 'specialty_id,subject_id,degree_track',
+      );
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: _emerald,
+            content: Text('تم ربط المادة المشتركة بالتخصص بنجاح دون تكرار!'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ أثناء الربط: $e')));
       }
     }
   }
@@ -1977,6 +2249,11 @@ class _AdminAcademicCurriculaPageState
               ),
             ),
             IconButton(
+              icon: const Icon(Icons.link_rounded, color: _goldSoft),
+              tooltip: 'ربط مادة مشتركة بالتخصص',
+              onPressed: _linkSharedSubjectDialog,
+            ),
+            IconButton(
               icon: const Icon(Icons.add_circle_outline_rounded, color: _goldSoft),
               tooltip: 'إضافة منهج جديد',
               onPressed: _addSubjectDialog,
@@ -2043,6 +2320,39 @@ class _AdminAcademicCurriculaPageState
                         ),
                       ],
                     ),
+                  ),
+                  const SizedBox(height: 12),
+
+                  // 1.5 Luxury Executive Stats Row
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _adminStatCard(
+                          'التخصصات',
+                          '${_specialties.length}',
+                          Icons.school_rounded,
+                          _navyDark,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _adminStatCard(
+                          'مواد التخصص',
+                          '${filtered.length}',
+                          Icons.menu_book_rounded,
+                          _emerald,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: _adminStatCard(
+                          'إجمالي المحاضرات',
+                          '${_unitCounts.values.fold<int>(0, (a, b) => a + b)}',
+                          Icons.auto_stories_rounded,
+                          const Color(0xFFB45309),
+                        ),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 14),
 
@@ -2272,6 +2582,49 @@ class _AdminAcademicCurriculaPageState
                   }),
                 ],
               ),
+      ),
+    );
+  }
+
+  Widget _adminStatCard(
+      String label, String value, IconData icon, Color accent) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _gold.withValues(alpha: 0.35)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.03),
+            blurRadius: 8,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          Icon(icon, color: accent, size: 20),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              fontWeight: FontWeight.w900,
+              fontSize: 16,
+              color: accent,
+            ),
+          ),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF64748B),
+            ),
+          ),
+        ],
       ),
     );
   }
