@@ -26,7 +26,11 @@ class RichMedicalLessonRenderer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final blocks = rawContent
+    final cleaned = rawContent
+        .replaceAll('**', '')
+        .replaceAll('\r\n', '\n')
+        .replaceAll(RegExp(r'\n{3,}'), '\n\n');
+    final blocks = cleaned
         .split(RegExp(r'\n\s*\n'))
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
@@ -49,15 +53,64 @@ class RichMedicalLessonRenderer extends StatelessWidget {
     );
   }
 
+  static final _arabicOrdinalRe = RegExp(
+    r'^(أولاً|ثانياً|ثالثاً|رابعاً|خامساً|سادساً|سابعاً|ثامناً|تاسعاً|عاشراً|الحادي عشر|الثاني عشر|الثالث عشر|الرابع عشر|الخامس عشر|السادس عشر|السابع عشر|الثامن عشر|التاسع عشر|العشرون)\s*:',
+  );
+
   Widget _buildBlock(String block) {
     final firstLine = block.split('\n').first.trim();
 
-    // 1. Red Flags / Critical Warnings Box
+    // 0. Royal Arabic Ordinal Section Banner (أولاً: ... السابع عشر: ...)
+    if (_arabicOrdinalRe.hasMatch(firstLine) && block.split('\n').length <= 2) {
+      return Container(
+        margin: const EdgeInsets.only(top: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [_navy, Color(0xFF173B6C)],
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+          ),
+          borderRadius: BorderRadius.circular(14),
+          border: const Border(
+            right: BorderSide(color: _gold, width: 4),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: _navy.withValues(alpha: 0.14),
+              blurRadius: 8,
+              offset: const Offset(0, 3),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.auto_stories_rounded,
+                color: Color(0xFFF3E5AB), size: 20),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                block,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w900,
+                  fontSize: 14.5,
+                  height: 1.4,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    // 1. Red Flags / Critical Warnings / Common Mistakes Box
     if (firstLine.contains('🚨') ||
         firstLine.contains('تحذير') ||
         firstLine.contains('علامات الخطر') ||
         firstLine.contains('Red Flags') ||
-        firstLine.contains('الأخطاء القاتلة')) {
+        firstLine.contains('الأخطاء القاتلة') ||
+        firstLine.contains('أخطاء شائعة')) {
       return _calloutBox(
         block: block,
         bg: const Color(0xFFFEF2F2),
@@ -67,11 +120,13 @@ class RichMedicalLessonRenderer extends StatelessWidget {
       );
     }
 
-    // 2. Clinical Pearls Gold Box
+    // 2. Clinical Pearls & Lecture Summary Gold Box
     if (firstLine.contains('💎') ||
         firstLine.contains('النقاط الذهبية') ||
         firstLine.contains('القاعدة الذهبية') ||
-        firstLine.contains('Clinical Pearls')) {
+        firstLine.contains('Clinical Pearls') ||
+        firstLine.contains('ملخص المحاضرة') ||
+        firstLine.startsWith('الحالة ')) {
       return _calloutBox(
         block: block,
         bg: const Color(0xFFFFFBEB),
@@ -81,11 +136,14 @@ class RichMedicalLessonRenderer extends StatelessWidget {
       );
     }
 
-    // 3. Nursing / Clinical Responsibilities Emerald Checklist
+    // 3. Nursing / Clinical Responsibilities & Applications Emerald Box
     if (firstLine.contains('👩‍⚕️') ||
         firstLine.contains('مسؤوليات الممرض') ||
         firstLine.contains('المسؤولية المهنية') ||
-        firstLine.contains('التدخلات التمريضية')) {
+        firstLine.contains('التدخلات التمريضية') ||
+        firstLine.contains('التطبيق التمريضي') ||
+        firstLine.contains('التطبيق السريري') ||
+        firstLine.contains('الأهمية التمريضية')) {
       return _calloutBox(
         block: block,
         bg: const Color(0xFFECFDF5),
@@ -106,8 +164,11 @@ class RichMedicalLessonRenderer extends StatelessWidget {
       );
     }
 
-    // 5. Quick Check Interactive Card
-    if (firstLine.contains('✅') || firstLine.contains('سؤال التحقق')) {
+    // 5. Quick Check / Self-Assessment Quiz Card
+    if (firstLine.contains('✅') ||
+        firstLine.contains('سؤال التحقق') ||
+        firstLine.startsWith('السؤال ') ||
+        firstLine.contains('الاختبار التقويمي')) {
       return _calloutBox(
         block: block,
         bg: const Color(0xFFEEF2FF),
@@ -118,7 +179,10 @@ class RichMedicalLessonRenderer extends StatelessWidget {
     }
 
     // 6. Academic Reference Pill
-    if (firstLine.startsWith('المرجع') || firstLine.startsWith('تنبيه تعليمي')) {
+    if (firstLine.startsWith('المرجع') ||
+        firstLine.startsWith('المراجع') ||
+        firstLine.startsWith('المعيار الأكاديمي') ||
+        firstLine.startsWith('تنبيه تعليمي')) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
         decoration: BoxDecoration(

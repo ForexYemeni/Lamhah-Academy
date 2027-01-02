@@ -632,6 +632,26 @@ class _AdminUnitEditorPageState extends State<AdminUnitEditorPage> {
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
           ),
           actions: [
+            if (!_previewMode)
+              IconButton(
+                tooltip: 'تنسيق ذكي وتنظيف النص تلقائياً',
+                icon: const Icon(Icons.auto_fix_high_rounded, color: _goldSoft),
+                onPressed: () {
+                  final cleaned = _contentCtrl.text
+                      .replaceAll('**', '')
+                      .replaceAll('\r\n', '\n')
+                      .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+                      .replaceAll(RegExp(r'(?m)^-\s+'), '• ')
+                      .trim();
+                  setState(() => _contentCtrl.text = cleaned);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      backgroundColor: _emerald,
+                      content: Text('تم تنسيق وتنظيف النص تلقائياً ✨'),
+                    ),
+                  );
+                },
+              ),
             TextButton.icon(
               onPressed: () => setState(() => _previewMode = !_previewMode),
               icon: Icon(
