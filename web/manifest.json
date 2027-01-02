@@ -1,11 +1,11 @@
 {
-  "name": "أكاديمية لمحة الطبية — Lamhah Academy",
-  "short_name": "أكاديمية لمحة",
+  "name": "أكاديمية لمحة الطبية — Lamhah Medical Academy (LMA)",
+  "short_name": "أكاديمية لمحة الطبية",
   "start_url": ".",
   "display": "standalone",
   "background_color": "#061326",
   "theme_color": "#061326",
-  "description": "منصة أكاديمية لمحة للتعليم الطبي والتمريضي التفاعلي والمحاكاة السريرية الحية.",
+  "description": "أكاديمية لمحة الطبية (Lamhah Medical Academy — LMA): كل معرفة تبدأ بـ لمحة. منصة التعليم الطبي والتمريضي التفاعلي والمحاكاة السريرية الحية.",
   "orientation": "portrait-primary",
   "prefer_related_applications": false,
   "icons": [

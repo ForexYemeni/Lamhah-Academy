@@ -193,9 +193,11 @@ def render_course_html(course: dict, base_url: str = BASE_URL) -> str:
         "inLanguage": "ar",
         "url": app_url,
         "provider": {
-            "@type": "Organization",
-            "name": "أكاديمية لمحة — Lamhah Academy",
-            "sameAs": base_url,
+            "@type": "EducationalOrganization",
+            "@id": f"{base_url}/#organization",
+            "name": "أكاديمية لمحة الطبية",
+            "alternateName": ["Lamhah Medical Academy", "LMA"],
+            "url": f"{base_url}/",
         },
     }
 
@@ -204,14 +206,14 @@ def render_course_html(course: dict, base_url: str = BASE_URL) -> str:
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>{html.escape(title)} | أكاديمية لمحة</title>
+  <title>{html.escape(title)} | أكاديمية لمحة الطبية (LMA)</title>
   <meta name="description" content="{html.escape(short_desc)}">
   <meta name="robots" content="index, follow">
   <link rel="canonical" href="{page_url}">
 
   <meta property="og:type" content="website">
   <meta property="og:locale" content="ar_AR">
-  <meta property="og:site_name" content="أكاديمية لمحة">
+  <meta property="og:site_name" content="أكاديمية لمحة الطبية">
   <meta property="og:title" content="{html.escape(title)}">
   <meta property="og:description" content="{html.escape(short_desc)}">
   <meta property="og:url" content="{page_url}">
@@ -244,8 +246,8 @@ def render_course_html(course: dict, base_url: str = BASE_URL) -> str:
   <main class="wrap">
     <article class="card">
       <div class="brand">
-        <img src="{base_url}/lamhah_logo.jpg" alt="شعار أكاديمية لمحة">
-        <span>أكاديمية لمحة — تعلّم اليوم… واصنع مستقبلك</span>
+        <img src="{base_url}/lamhah_logo.jpg" alt="شعار أكاديمية لمحة الطبية">
+        <span>أكاديمية لمحة الطبية — كل معرفة تبدأ بـ لمحة</span>
       </div>
       <h1>{html.escape(title)}</h1>
       <div class="badges">
