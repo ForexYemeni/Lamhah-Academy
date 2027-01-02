@@ -2,4 +2,20 @@ User-agent: *
 Allow: /
 Disallow: /download
 
+# AI Search & Answer Engines (ChatGPT, Gemini, Perplexity, Claude)
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
 Sitemap: https://lamhah-academy.vercel.app/sitemap.xml
