@@ -269,143 +269,182 @@ class _AcademicCurriculaPortalPageState
                         ),
                       ],
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        // Specialties horizontal strip
-                        SizedBox(
-                          height: 40,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
-                            itemCount: _specialties.length,
-                            separatorBuilder: (_, __) =>
-                                const SizedBox(width: 8),
-                            itemBuilder: (_, i) {
-                              final s = _specialties[i];
-                              final active = s['is_active'] == true;
-                              final selected =
-                                  _selectedSpecialty?['id'] == s['id'];
-                              return InkWell(
-                                onTap: () {
-                                  if (!active) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'منهج ${s['name_ar']} قيد الإعداد الرسمي وسيُضاف قريباً!',
-                                        ),
-                                      ),
-                                    );
-                                    return;
-                                  }
-                                  setState(() => _selectedSpecialty = s);
-                                  _loadSubjects();
-                                },
-                                borderRadius: BorderRadius.circular(12),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 14),
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? const Color(0xFFD4AF37)
-                                        : Colors.white.withValues(alpha: 0.12),
-                                    borderRadius: BorderRadius.circular(12),
-                                  ),
-                                  child: Text(
-                                    active
-                                        ? (s['name_ar'] ?? '').toString()
-                                        : '${s['name_ar']} (قريباً)',
-                                    style: TextStyle(
-                                      color: selected
-                                          ? const Color(0xFF0A1931)
-                                          : Colors.white.withValues(
-                                              alpha: active ? 1 : 0.65),
-                                      fontWeight: FontWeight.w900,
-                                      fontSize: 12.5,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            },
+                    child: InkWell(
+                      onTap: _openAcademicPathSheet,
+                      borderRadius: BorderRadius.circular(20),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(
+                            color: const Color(0xFFD4AF37).withValues(alpha: 0.45),
+                            width: 1.2,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        // Diploma vs Bachelor track
-                        Row(
+                        child: Column(
                           children: [
-                            Expanded(
-                              child: _trackBtn(
-                                'diploma',
-                                'دبلوم (3 مستويات • 6 أترام)',
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _trackBtn(
-                                'bachelor',
-                                'بكالوريوس (4 مستويات • 8 أترام)',
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        // Level selector
-                        Row(
-                          children: List.generate(maxLevel, (idx) {
-                            final lvl = idx + 1;
-                            final sel = _level == lvl;
-                            return Expanded(
-                              child: Padding(
-                                padding: EdgeInsets.only(
-                                    left: idx == maxLevel - 1 ? 0 : 6),
-                                child: InkWell(
-                                  onTap: () {
-                                    setState(() => _level = lvl);
-                                    _loadSubjects();
-                                  },
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: Container(
-                                    padding:
-                                        const EdgeInsets.symmetric(vertical: 8),
-                                    alignment: Alignment.center,
-                                    decoration: BoxDecoration(
-                                      color: sel
-                                          ? Colors.white
-                                          : Colors.white
-                                              .withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(10),
+                            Row(
+                              children: [
+                                Container(
+                                  width: 46,
+                                  height: 46,
+                                  decoration: BoxDecoration(
+                                    gradient: const LinearGradient(
+                                      colors: [
+                                        Color(0xFFD4AF37),
+                                        Color(0xFFF3E5AB)
+                                      ],
                                     ),
-                                    child: Text(
-                                      'مستوى $lvl',
-                                      style: TextStyle(
-                                        color: sel
-                                            ? const Color(0xFF0A1931)
-                                            : Colors.white,
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 12,
-                                      ),
-                                    ),
+                                    borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: Icon(
+                                    _specialtyIcon((_selectedSpecialty?['slug'] ?? '')
+                                        .toString()),
+                                    color: const Color(0xFF0A1931),
+                                    size: 24,
                                   ),
                                 ),
-                              ),
-                            );
-                          }),
-                        ),
-                        const SizedBox(height: 10),
-                        // Semester selector
-                        Row(
-                          children: [
-                            Expanded(
-                              child: _semBtn(1, 'الفصل الدراسي الأول (الترم 1)'),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Row(
+                                        children: [
+                                          Flexible(
+                                            child: Text(
+                                              (_selectedSpecialty?['name_ar'] ??
+                                                      'اختر التخصص')
+                                                  .toString(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 16,
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Container(
+                                            padding: const EdgeInsets.symmetric(
+                                                horizontal: 8, vertical: 3),
+                                            decoration: BoxDecoration(
+                                              color: const Color(0xFF10B981)
+                                                  .withValues(alpha: 0.22),
+                                              borderRadius:
+                                                  BorderRadius.circular(8),
+                                              border: Border.all(
+                                                color: const Color(0xFF34D399)
+                                                    .withValues(alpha: 0.5),
+                                              ),
+                                            ),
+                                            child: Text(
+                                              _track == 'diploma'
+                                                  ? 'دبلوم'
+                                                  : 'بكالوريوس',
+                                              style: const TextStyle(
+                                                color: Color(0xFFA7F3D0),
+                                                fontWeight: FontWeight.w800,
+                                                fontSize: 11,
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'المستوى $_level • ${_semester == 1 ? 'الفصل الدراسي الأول' : 'الفصل الدراسي الثاني'}',
+                                        style: const TextStyle(
+                                          color: Color(0xFFF3E5AB),
+                                          fontWeight: FontWeight.w700,
+                                          fontSize: 12.5,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 11, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFD4AF37),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'تغيير',
+                                        style: TextStyle(
+                                          color: Color(0xFF0A1931),
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 12,
+                                        ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(
+                                        Icons.tune_rounded,
+                                        color: Color(0xFF0A1931),
+                                        size: 16,
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child:
-                                  _semBtn(2, 'الفصل الدراسي الثاني (الترم 2)'),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                _quickStepBtn(
+                                  icon: Icons.chevron_right_rounded,
+                                  label: 'الترم السابق',
+                                  enabled: !(_level == 1 && _semester == 1),
+                                  onTap: () {
+                                    setState(() {
+                                      if (_semester == 2) {
+                                        _semester = 1;
+                                      } else if (_level > 1) {
+                                        _level--;
+                                        _semester = 2;
+                                      }
+                                    });
+                                    _loadSubjects();
+                                  },
+                                ),
+                                const Spacer(),
+                                Text(
+                                  '${_subjects.length} مواد في هذا الترم',
+                                  style: TextStyle(
+                                    color: Colors.white.withValues(alpha: 0.78),
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const Spacer(),
+                                _quickStepBtn(
+                                  icon: Icons.chevron_left_rounded,
+                                  label: 'الترم التالي',
+                                  enabled:
+                                      !(_level == maxLevel && _semester == 2),
+                                  onTap: () {
+                                    setState(() {
+                                      if (_semester == 1) {
+                                        _semester = 2;
+                                      } else if (_level < maxLevel) {
+                                        _level++;
+                                        _semester = 1;
+                                      }
+                                    });
+                                    _loadSubjects();
+                                  },
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                      ],
+                      ),
                     ),
                   ),
                   Expanded(
@@ -663,6 +702,451 @@ class _AcademicCurriculaPortalPageState
                   ),
                 ],
               ),
+      ),
+    );
+  }
+
+  IconData _specialtyIcon(String slug) {
+    switch (slug) {
+      case 'nursing':
+        return Icons.local_hospital_rounded;
+      case 'midwifery':
+        return Icons.pregnant_woman_rounded;
+      case 'pharmacy':
+        return Icons.medication_rounded;
+      case 'medical-labs':
+        return Icons.biotech_rounded;
+      case 'anesthesia':
+        return Icons.monitor_heart_rounded;
+      default:
+        return Icons.school_rounded;
+    }
+  }
+
+  Widget _quickStepBtn({
+    required IconData icon,
+    required String label,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: enabled ? onTap : null,
+      borderRadius: BorderRadius.circular(10),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: enabled ? 0.12 : 0.04),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon,
+                size: 16,
+                color: enabled
+                    ? const Color(0xFFF3E5AB)
+                    : Colors.white.withValues(alpha: 0.25)),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: enabled
+                    ? Colors.white
+                    : Colors.white.withValues(alpha: 0.3),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openAcademicPathSheet() async {
+    Map<String, dynamic>? tempSpec = _selectedSpecialty;
+    String tempTrack = _track;
+    int tempLevel = _level;
+    int tempSem = _semester;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) {
+          final maxLvl = tempTrack == 'diploma' ? 3 : 4;
+          if (tempLevel > maxLvl) tempLevel = maxLvl;
+          return Directionality(
+            textDirection: TextDirection.rtl,
+            child: Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(ctx).size.height * 0.86,
+              ),
+              decoration: const BoxDecoration(
+                color: Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 44,
+                    height: 4.5,
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFCBD5E1),
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(8),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF0A1931),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: const Icon(Icons.auto_awesome_rounded,
+                              color: Color(0xFFD4AF37), size: 20),
+                        ),
+                        const SizedBox(width: 10),
+                        const Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'اختيار المسار الأكاديمي',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 16,
+                                  color: Color(0xFF0A1931),
+                                ),
+                              ),
+                              Text(
+                                'اختر التخصص والدرجة والمستوى والترم بسهولة',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF64748B),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          icon: const Icon(Icons.close_rounded),
+                          onPressed: () => Navigator.pop(ctx),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(18),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('1. التخصص الجامعي',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                  color: Color(0xFF0A1931))),
+                          const SizedBox(height: 10),
+                          GridView.builder(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            gridDelegate:
+                                const SliverGridDelegateWithFixedCrossAxisCount(
+                              crossAxisCount: 2,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 2.5,
+                            ),
+                            itemCount: _specialties.length,
+                            itemBuilder: (_, i) {
+                              final sp = _specialties[i];
+                              final active = sp['is_active'] == true;
+                              final sel = tempSpec?['id'] == sp['id'];
+                              return InkWell(
+                                onTap: () {
+                                  if (!active) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'منهج ${sp['name_ar']} قيد الإعداد الرسمي وسيُضاف قريباً!',
+                                        ),
+                                      ),
+                                    );
+                                    return;
+                                  }
+                                  setS(() => tempSpec = sp);
+                                },
+                                borderRadius: BorderRadius.circular(14),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 10, vertical: 8),
+                                  decoration: BoxDecoration(
+                                    color: sel
+                                        ? const Color(0xFF0A1931)
+                                        : Colors.white,
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: sel
+                                          ? const Color(0xFFD4AF37)
+                                          : const Color(0xFFE2E8F0),
+                                      width: sel ? 1.8 : 1,
+                                    ),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Icon(
+                                        _specialtyIcon(
+                                            (sp['slug'] ?? '').toString()),
+                                        size: 20,
+                                        color: sel
+                                            ? const Color(0xFFD4AF37)
+                                            : (active
+                                                ? const Color(0xFF0A1931)
+                                                : const Color(0xFF94A3B8)),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              (sp['name_ar'] ?? '').toString(),
+                                              maxLines: 1,
+                                              overflow: TextOverflow.ellipsis,
+                                              style: TextStyle(
+                                                fontWeight: FontWeight.w900,
+                                                fontSize: 12.5,
+                                                color: sel
+                                                    ? Colors.white
+                                                    : (active
+                                                        ? const Color(
+                                                            0xFF0F172A)
+                                                        : const Color(
+                                                            0xFF94A3B8)),
+                                              ),
+                                            ),
+                                            if (!active)
+                                              const Text(
+                                                'قريباً',
+                                                style: TextStyle(
+                                                  fontSize: 10,
+                                                  color: Color(0xFFD97706),
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(height: 18),
+                          const Text('2. الدرجة العلمية',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                  color: Color(0xFF0A1931))),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _sheetOptionCard(
+                                  title: 'دبلوم',
+                                  subtitle: '3 مستويات • 6 أترام',
+                                  selected: tempTrack == 'diploma',
+                                  onTap: () => setS(() => tempTrack = 'diploma'),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _sheetOptionCard(
+                                  title: 'بكالوريوس',
+                                  subtitle: '4 مستويات • 8 أترام',
+                                  selected: tempTrack == 'bachelor',
+                                  onTap: () =>
+                                      setS(() => tempTrack = 'bachelor'),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 18),
+                          const Text('3. المستوى الدراسي',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                  color: Color(0xFF0A1931))),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: List.generate(maxLvl, (idx) {
+                              final lvl = idx + 1;
+                              final sel = tempLevel == lvl;
+                              return Expanded(
+                                child: Padding(
+                                  padding: EdgeInsets.only(
+                                      left: idx == maxLvl - 1 ? 0 : 8),
+                                  child: InkWell(
+                                    onTap: () => setS(() => tempLevel = lvl),
+                                    borderRadius: BorderRadius.circular(14),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          vertical: 12),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: sel
+                                            ? const Color(0xFF0A1931)
+                                            : Colors.white,
+                                        borderRadius: BorderRadius.circular(14),
+                                        border: Border.all(
+                                          color: sel
+                                              ? const Color(0xFFD4AF37)
+                                              : const Color(0xFFE2E8F0),
+                                          width: sel ? 1.8 : 1,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'مستوى $lvl',
+                                        style: TextStyle(
+                                          color: sel
+                                              ? const Color(0xFFF3E5AB)
+                                              : const Color(0xFF0F172A),
+                                          fontWeight: FontWeight.w900,
+                                          fontSize: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }),
+                          ),
+                          const SizedBox(height: 18),
+                          const Text('4. الفصل الدراسي',
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 13.5,
+                                  color: Color(0xFF0A1931))),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _sheetOptionCard(
+                                  title: 'الفصل الأول',
+                                  subtitle: 'الترم 1',
+                                  selected: tempSem == 1,
+                                  onTap: () => setS(() => tempSem = 1),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _sheetOptionCard(
+                                  title: 'الفصل الثاني',
+                                  subtitle: 'الترم 2',
+                                  selected: tempSem == 2,
+                                  onTap: () => setS(() => tempSem = 2),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 22),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF0A1931),
+                                foregroundColor: const Color(0xFFF3E5AB),
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 14),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              onPressed: () {
+                                Navigator.pop(ctx);
+                                setState(() {
+                                  _selectedSpecialty = tempSpec;
+                                  _track = tempTrack;
+                                  _level = tempLevel;
+                                  _semester = tempSem;
+                                });
+                                _loadSubjects();
+                              },
+                              icon: const Icon(Icons.check_circle_rounded),
+                              label: const Text(
+                                'عرض المنهج المختار',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900, fontSize: 15),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _sheetOptionCard({
+    required String title,
+    required String subtitle,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF0A1931) : Colors.white,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color:
+                selected ? const Color(0xFFD4AF37) : const Color(0xFFE2E8F0),
+            width: selected ? 1.8 : 1,
+          ),
+        ),
+        child: Column(
+          children: [
+            Text(
+              title,
+              style: TextStyle(
+                color: selected ? Colors.white : const Color(0xFF0F172A),
+                fontWeight: FontWeight.w900,
+                fontSize: 13.5,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: selected
+                    ? const Color(0xFFF3E5AB)
+                    : const Color(0xFF64748B),
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2356,82 +2840,138 @@ class _AdminAcademicCurriculaPageState
                   ),
                   const SizedBox(height: 14),
 
-                  // 2. Specialties Luxury Strip with ON/OFF Switch
-                  const Text('التخصصات الجامعية (تشغيل / إيقاف)',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w900,
-                          color: _navyDark,
-                          fontSize: 14)),
-                  const SizedBox(height: 8),
-                  SizedBox(
-                    height: 92,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: _specialties.length,
-                      separatorBuilder: (_, __) => const SizedBox(width: 10),
-                      itemBuilder: (_, i) {
-                        final sp = _specialties[i];
-                        final isSel =
-                            sp['id'].toString() == _selectedSpecialtyId;
-                        final active = sp['is_active'] != false;
-                        return GestureDetector(
-                          onTap: () => setState(() =>
-                              _selectedSpecialtyId = sp['id'].toString()),
-                          child: Container(
-                            width: 210,
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: isSel ? _navyDark : Colors.white,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                  color: isSel ? _gold : Colors.grey.shade300,
-                                  width: isSel ? 1.6 : 1),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  (sp['name_ar'] ?? '').toString(),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 13,
-                                    color: isSel ? _goldSoft : _navyDark,
-                                  ),
-                                ),
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(
-                                      active ? 'مفعّل' : 'متوقف',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w800,
-                                        color: active ? _emerald : _crimson,
-                                      ),
-                                    ),
-                                    Switch(
-                                      value: active,
-                                      activeColor: _gold,
-                                      materialTapTargetSize:
-                                          MaterialTapTargetSize.shrinkWrap,
-                                      onChanged: (v) => _toggleSpecialty(sp, v),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
+                  // 2. Luxury Executive Specialty & Filter Control Card
+                  Builder(builder: (_) {
+                    final selSp = _specialties.firstWhere(
+                      (s) => s['id'].toString() == _selectedSpecialtyId,
+                      orElse: () => _specialties.isNotEmpty
+                          ? _specialties.first
+                          : <String, dynamic>{},
+                    );
+                    final spActive = selSp['is_active'] != false;
+                    return InkWell(
+                      onTap: _openAdminFilterSheet,
+                      borderRadius: BorderRadius.circular(18),
+                      child: Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [_navyDark, _navy],
+                            begin: Alignment.topRight,
+                            end: Alignment.bottomLeft,
                           ),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: 12),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                              color: _gold.withValues(alpha: 0.65), width: 1.3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: _navyDark.withValues(alpha: 0.14),
+                              blurRadius: 12,
+                              offset: const Offset(0, 5),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: _gold.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                    color: _gold.withValues(alpha: 0.5)),
+                              ),
+                              child: const Icon(Icons.school_rounded,
+                                  color: _goldSoft, size: 22),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          (selSp['name_ar'] ?? 'اختر التخصص')
+                                              .toString(),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            color: Colors.white,
+                                            fontWeight: FontWeight.w900,
+                                            fontSize: 15,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: (spActive ? _emerald : _crimson)
+                                              .withValues(alpha: 0.22),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          spActive ? 'مفعّل' : 'متوقف',
+                                          style: TextStyle(
+                                            color: spActive
+                                                ? const Color(0xFF6EE7B7)
+                                                : const Color(0xFFFCA5A5),
+                                            fontSize: 10.5,
+                                            fontWeight: FontWeight.w800,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${_filterLevel == 0 ? 'كل المستويات' : 'المستوى $_filterLevel'} • ${_filterSemester == 0 ? 'كل الأترام' : 'الترم $_filterSemester'}',
+                                    style: const TextStyle(
+                                      color: _goldSoft,
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 11, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: _gold,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'تصفية',
+                                    style: TextStyle(
+                                      color: _navyDark,
+                                      fontWeight: FontWeight.w900,
+                                      fontSize: 12,
+                                    ),
+                                  ),
+                                  SizedBox(width: 3),
+                                  Icon(Icons.tune_rounded,
+                                      color: _navyDark, size: 15),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
+                  const SizedBox(height: 10),
 
-                  // 3. Search + Level/Semester Filter
+                  // 3. Search Bar
                   TextField(
                     onChanged: (v) => setState(() => _search = v),
                     decoration: InputDecoration(
@@ -2441,49 +2981,9 @@ class _AdminAcademicCurriculaPageState
                       fillColor: Colors.white,
                       isDense: true,
                       border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12)),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (int lvl = 0; lvl <= 4; lvl++)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: ChoiceChip(
-                              label: Text(lvl == 0 ? 'كل المستويات' : 'مستوى $lvl'),
-                              selected: _filterLevel == lvl,
-                              selectedColor: _navyDark,
-                              labelStyle: TextStyle(
-                                color: _filterLevel == lvl
-                                    ? _goldSoft
-                                    : _navyDark,
-                                fontWeight: FontWeight.w700,
-                                fontSize: 12,
-                              ),
-                              onSelected: (_) =>
-                                  setState(() => _filterLevel = lvl),
-                            ),
-                          ),
-                        const SizedBox(width: 8),
-                        for (int sem = 0; sem <= 2; sem++)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: ChoiceChip(
-                              label: Text(sem == 0 ? 'كل الأترام' : 'ترم $sem'),
-                              selected: _filterSemester == sem,
-                              selectedColor: _gold,
-                              labelStyle: const TextStyle(
-                                  color: _navyDark,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 12),
-                              onSelected: (_) =>
-                                  setState(() => _filterSemester = sem),
-                            ),
-                          ),
-                      ],
+                          borderRadius: BorderRadius.circular(14),
+                          borderSide:
+                              BorderSide(color: Colors.grey.shade300)),
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -2582,6 +3082,204 @@ class _AdminAcademicCurriculaPageState
                   }),
                 ],
               ),
+      ),
+    );
+  }
+
+  Future<void> _openAdminFilterSheet() async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => Directionality(
+          textDirection: TextDirection.rtl,
+          child: Container(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.of(ctx).size.height * 0.85,
+            ),
+            decoration: const BoxDecoration(
+              color: Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox(height: 10),
+                Container(
+                  width: 44,
+                  height: 4.5,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFCBD5E1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 8),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.tune_rounded, color: _navyDark),
+                      const SizedBox(width: 8),
+                      const Expanded(
+                        child: Text(
+                          'إدارة التخصصات والتصفية',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: _navyDark,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close_rounded),
+                        onPressed: () => Navigator.pop(ctx),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(18),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('التخصصات الجامعية (اختر أو فعّل/أوقف)',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                                color: _navyDark)),
+                        const SizedBox(height: 10),
+                        ..._specialties.map((sp) {
+                          final isSel =
+                              sp['id'].toString() == _selectedSpecialtyId;
+                          final active = sp['is_active'] != false;
+                          return Container(
+                            margin: const EdgeInsets.only(bottom: 8),
+                            decoration: BoxDecoration(
+                              color: isSel ? _navyDark : Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isSel ? _gold : const Color(0xFFE2E8F0),
+                                width: isSel ? 1.8 : 1,
+                              ),
+                            ),
+                            child: ListTile(
+                              onTap: () {
+                                setState(() =>
+                                    _selectedSpecialtyId = sp['id'].toString());
+                                setS(() {});
+                              },
+                              title: Text(
+                                (sp['name_ar'] ?? '').toString(),
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14,
+                                  color: isSel ? _goldSoft : _navyDark,
+                                ),
+                              ),
+                              subtitle: Text(
+                                active ? 'مفعّل للطلاب' : 'متوقف (قريباً)',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: active ? _emerald : _crimson,
+                                ),
+                              ),
+                              trailing: Switch(
+                                value: active,
+                                activeColor: _gold,
+                                onChanged: (v) async {
+                                  await _toggleSpecialty(sp, v);
+                                  setS(() {});
+                                },
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 14),
+                        const Text('تصفية حسب المستوى',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                                color: _navyDark)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (int lvl = 0; lvl <= 4; lvl++)
+                              ChoiceChip(
+                                label: Text(
+                                    lvl == 0 ? 'كل المستويات' : 'مستوى $lvl'),
+                                selected: _filterLevel == lvl,
+                                selectedColor: _navyDark,
+                                labelStyle: TextStyle(
+                                  color: _filterLevel == lvl
+                                      ? _goldSoft
+                                      : _navyDark,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                                onSelected: (_) {
+                                  setState(() => _filterLevel = lvl);
+                                  setS(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        const Text('تصفية حسب الترم',
+                            style: TextStyle(
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13.5,
+                                color: _navyDark)),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          children: [
+                            for (int sem = 0; sem <= 2; sem++)
+                              ChoiceChip(
+                                label:
+                                    Text(sem == 0 ? 'كل الأترام' : 'ترم $sem'),
+                                selected: _filterSemester == sem,
+                                selectedColor: _gold,
+                                labelStyle: const TextStyle(
+                                  color: _navyDark,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                                onSelected: (_) {
+                                  setState(() => _filterSemester = sem);
+                                  setS(() {});
+                                },
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 20),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: _navyDark,
+                              foregroundColor: _goldSoft,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                            ),
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('تم — عرض المواد',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900, fontSize: 14)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
