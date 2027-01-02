@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../interactive_courses/deferred_course_router.dart';
 import '../interactive_courses/rich_medical_lesson_renderer.dart';
 import '../lesson_questions/lesson_questions_feature.dart';
+import 'admin_subject_units_manager.dart';
 import 'lamhah_medical_college_admission.dart';
 import 'semester_exam_and_pricing_widgets.dart';
 
@@ -2938,8 +2939,17 @@ class _AdminAcademicCurriculaPageState
             ),
             IconButton(
               icon: const Icon(Icons.add_circle_outline_rounded, color: _goldSoft),
-              tooltip: 'إضافة منهج جديد',
-              onPressed: _addSubjectDialog,
+              tooltip: 'إضافة مادة جامعية جديدة',
+              onPressed: () async {
+                final changed = await showAdminAddOrEditSubjectDialog(
+                  context: context,
+                  specialties: _specialties,
+                  defaultSpecialtyId: _selectedSpecialtyId,
+                  defaultLevel: _filterLevel > 0 ? _filterLevel : 1,
+                  defaultSemester: _filterSemester > 0 ? _filterSemester : 1,
+                );
+                if (changed) await _load();
+              },
             ),
             IconButton(
               icon: const Icon(Icons.refresh_rounded),
@@ -3284,8 +3294,17 @@ class _AdminAcademicCurriculaPageState
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(14),
                                 ),
-                                onSelected: (action) {
-                                  if (action == 'toggle') {
+                                onSelected: (action) async {
+                                  if (action == 'edit') {
+                                    final changed =
+                                        await showAdminAddOrEditSubjectDialog(
+                                      context: context,
+                                      specialties: _specialties,
+                                      defaultSpecialtyId: _selectedSpecialtyId,
+                                      existingSubject: s,
+                                    );
+                                    if (changed) await _load();
+                                  } else if (action == 'toggle') {
                                     _toggleSubject(s, !active);
                                   } else if (action == 'unlink') {
                                     _unlinkSubjectFromSpecialty(s);
@@ -3294,6 +3313,17 @@ class _AdminAcademicCurriculaPageState
                                   }
                                 },
                                 itemBuilder: (_) => [
+                                  const PopupMenuItem(
+                                    value: 'edit',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.edit_rounded,
+                                            size: 18, color: _navyDark),
+                                        SizedBox(width: 8),
+                                        Text('تعديل بيانات المادة'),
+                                      ],
+                                    ),
+                                  ),
                                   PopupMenuItem(
                                     value: 'toggle',
                                     child: Row(
@@ -3354,12 +3384,24 @@ class _AdminAcademicCurriculaPageState
                                 shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12)),
                               ),
-                              onPressed: () => _addLectureDialog(s),
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: const Text('إضافة محاضرة جامعية',
+                              onPressed: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        AdminSubjectUnitsManagerPage(
+                                            subject: s),
+                                  ),
+                                );
+                                await _load();
+                              },
+                              icon: const Icon(Icons.menu_book_rounded,
+                                  size: 18),
+                              label: const Text(
+                                  'إدارة الوحدات والمحاضرات (إضافة / تعديل / حذف)',
                                   style: TextStyle(
                                       fontWeight: FontWeight.w800,
-                                      fontSize: 13)),
+                                      fontSize: 12.5)),
                             ),
                           ),
                         ],
