@@ -5,6 +5,7 @@ import '../interactive_courses/deferred_course_router.dart';
 import '../interactive_courses/rich_medical_lesson_renderer.dart';
 import '../lesson_questions/lesson_questions_feature.dart';
 import 'admin_subject_units_manager.dart';
+import 'college_luxury_extras.dart';
 import 'lamhah_medical_college_admission.dart';
 import 'semester_exam_and_pricing_widgets.dart';
 import 'smart_lecture_tools.dart';
@@ -259,6 +260,38 @@ class _AcademicCurriculaPortalPageState
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
           actions: [
+            IconButton(
+              icon: const Icon(Icons.emoji_events_rounded,
+                  color: Color(0xFFF3E5AB)),
+              tooltip: 'لوحة الشرف وأوائل الكلية',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => LamhahHonorRollPage(
+                    specialtyId: _selectedSpecialty?['id']?.toString(),
+                    specialtyName:
+                        (_selectedSpecialty?['name_ar'] ?? 'كلية لمحة الطبية')
+                            .toString(),
+                  ),
+                ),
+              ),
+            ),
+            IconButton(
+              icon: const Icon(Icons.receipt_long_rounded,
+                  color: Color(0xFFF3E5AB)),
+              tooltip: 'السجل الأكاديمي وكشف الدرجات',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => LamhahAcademicTranscriptPage(
+                    studentProfile: _studentProfile,
+                    specialtyName:
+                        (_selectedSpecialty?['name_ar'] ?? 'كلية لمحة الطبية')
+                            .toString(),
+                  ),
+                ),
+              ),
+            ),
             if (_studentProfile != null)
               IconButton(
                 icon: const Icon(Icons.badge_rounded, color: Color(0xFFF3E5AB)),
@@ -554,6 +587,9 @@ class _AcademicCurriculaPortalPageState
                         ),
                       ),
                     ),
+                  ),
+                  DeanAnnouncementBanner(
+                    specialtyId: _selectedSpecialty?['id']?.toString(),
                   ),
                   Expanded(
                     child: _subjects.isEmpty
@@ -1548,6 +1584,22 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
             nameAr,
             style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5),
           ),
+          actions: [
+            if (_units.isNotEmpty)
+              IconButton(
+                icon: const Icon(Icons.bolt_rounded, color: Color(0xFFF3E5AB)),
+                tooltip: 'المراجعة المركزة ليلة الاختبار',
+                onPressed: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => ExamNightRapidReviewPage(
+                      subjectName: nameAr,
+                      units: _units,
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -2925,6 +2977,12 @@ class _AdminAcademicCurriculaPageState
           backgroundColor: _navyDark,
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.campaign_rounded, color: _goldSoft),
+              tooltip: 'إعلانات عمادة الكلية',
+              onPressed: () =>
+                  showAdminDeanAnnouncementsSheet(context, _specialties),
+            ),
             IconButton(
               icon: const Icon(Icons.groups_rounded, color: _goldSoft),
               tooltip: 'طلاب كلية لمحة الطبية',
