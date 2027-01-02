@@ -705,7 +705,7 @@ class _AdminUnitEditorPageState extends State<AdminUnitEditorPage> {
                     ),
                     const SizedBox(height: 14),
                     RichMedicalLessonRenderer(
-                      content: _contentCtrl.text.trim(),
+                      rawContent: _contentCtrl.text.trim(),
                     ),
                   ],
                 ),
