@@ -1009,142 +1009,174 @@ class _AcademicCurriculaPortalPageState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Text('1. التخصص الجامعي',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13.5,
-                                  color: Color(0xFF0A1931))),
-                          const SizedBox(height: 10),
-                          GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            gridDelegate:
-                                const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              mainAxisSpacing: 10,
-                              crossAxisSpacing: 10,
-                              childAspectRatio: 2.5,
-                            ),
-                            itemCount: _specialties.length,
-                            itemBuilder: (_, i) {
-                              final sp = _specialties[i];
-                              final active = sp['is_active'] == true;
-                              final sel = tempSpec?['id'] == sp['id'];
-                              return InkWell(
-                                onTap: () {
-                                  if (!active) {
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          'منهج ${sp['name_ar']} قيد الإعداد الرسمي وسيُضاف قريباً!',
-                                        ),
-                                      ),
-                                    );
-                                    return;
-                                  }
-                                  setS(() => tempSpec = sp);
-                                },
+                          if (isLockedToCollege) ...[
+                            Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFF0A1931),
                                 borderRadius: BorderRadius.circular(14),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 10, vertical: 8),
-                                  decoration: BoxDecoration(
-                                    color: sel
-                                        ? const Color(0xFF0A1931)
-                                        : Colors.white,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(
-                                      color: sel
-                                          ? const Color(0xFFD4AF37)
-                                          : const Color(0xFFE2E8F0),
-                                      width: sel ? 1.8 : 1,
+                                border: Border.all(
+                                    color: const Color(0xFFD4AF37)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.verified_rounded,
+                                      color: Color(0xFFD4AF37), size: 20),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      'قسمك المعتمد: ${_selectedSpecialty?['name_ar'] ?? ''} • ${_track == 'diploma' ? 'دبلوم' : 'بكالوريوس'}',
+                                      style: const TextStyle(
+                                        color: Color(0xFFF3E5AB),
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13,
+                                      ),
                                     ),
                                   ),
-                                  child: Row(
-                                    children: [
-                                      Icon(
-                                        _specialtyIcon(
-                                            (sp['slug'] ?? '').toString()),
-                                        size: 20,
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                          ] else ...[
+                            const Text('1. التخصص الجامعي',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13.5,
+                                    color: Color(0xFF0A1931))),
+                            const SizedBox(height: 10),
+                            GridView.builder(
+                              shrinkWrap: true,
+                              physics: const NeverScrollableScrollPhysics(),
+                              gridDelegate:
+                                  const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 2,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                childAspectRatio: 2.5,
+                              ),
+                              itemCount: _specialties.length,
+                              itemBuilder: (_, i) {
+                                final sp = _specialties[i];
+                                final active = sp['is_active'] == true;
+                                final sel = tempSpec?['id'] == sp['id'];
+                                return InkWell(
+                                  onTap: () {
+                                    if (!active) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'منهج ${sp['name_ar']} قيد الإعداد الرسمي وسيُضاف قريباً!',
+                                          ),
+                                        ),
+                                      );
+                                      return;
+                                    }
+                                    setS(() => tempSpec = sp);
+                                  },
+                                  borderRadius: BorderRadius.circular(14),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 8),
+                                    decoration: BoxDecoration(
+                                      color: sel
+                                          ? const Color(0xFF0A1931)
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
                                         color: sel
                                             ? const Color(0xFFD4AF37)
-                                            : (active
-                                                ? const Color(0xFF0A1931)
-                                                : const Color(0xFF94A3B8)),
+                                            : const Color(0xFFE2E8F0),
+                                        width: sel ? 1.8 : 1,
                                       ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Column(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              (sp['name_ar'] ?? '').toString(),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontWeight: FontWeight.w900,
-                                                fontSize: 12.5,
-                                                color: sel
-                                                    ? Colors.white
-                                                    : (active
-                                                        ? const Color(
-                                                            0xFF0F172A)
-                                                        : const Color(
-                                                            0xFF94A3B8)),
-                                              ),
-                                            ),
-                                            if (!active)
-                                              const Text(
-                                                'قريباً',
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          _specialtyIcon(
+                                              (sp['slug'] ?? '').toString()),
+                                          size: 20,
+                                          color: sel
+                                              ? const Color(0xFFD4AF37)
+                                              : (active
+                                                  ? const Color(0xFF0A1931)
+                                                  : const Color(0xFF94A3B8)),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Column(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.center,
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              Text(
+                                                (sp['name_ar'] ?? '').toString(),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
                                                 style: TextStyle(
-                                                  fontSize: 10,
-                                                  color: Color(0xFFD97706),
-                                                  fontWeight: FontWeight.w700,
+                                                  fontWeight: FontWeight.w900,
+                                                  fontSize: 12.5,
+                                                  color: sel
+                                                      ? Colors.white
+                                                      : (active
+                                                          ? const Color(
+                                                              0xFF0F172A)
+                                                          : const Color(
+                                                              0xFF94A3B8)),
                                                 ),
                                               ),
-                                          ],
+                                              if (!active)
+                                                const Text(
+                                                  'قريباً',
+                                                  style: TextStyle(
+                                                    fontSize: 10,
+                                                    color: Color(0xFFD97706),
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                    ],
+                                      ],
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(height: 18),
+                            const Text('2. الدرجة العلمية',
+                                style: TextStyle(
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 13.5,
+                                    color: Color(0xFF0A1931))),
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _sheetOptionCard(
+                                    title: 'دبلوم',
+                                    subtitle: '3 مستويات • 6 أترام',
+                                    selected: tempTrack == 'diploma',
+                                    onTap: () =>
+                                        setS(() => tempTrack = 'diploma'),
                                   ),
                                 ),
-                              );
-                            },
-                          ),
-                          const SizedBox(height: 18),
-                          const Text('2. الدرجة العلمية',
-                              style: TextStyle(
-                                  fontWeight: FontWeight.w900,
-                                  fontSize: 13.5,
-                                  color: Color(0xFF0A1931))),
-                          const SizedBox(height: 10),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _sheetOptionCard(
-                                  title: 'دبلوم',
-                                  subtitle: '3 مستويات • 6 أترام',
-                                  selected: tempTrack == 'diploma',
-                                  onTap: () => setS(() => tempTrack = 'diploma'),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: _sheetOptionCard(
+                                    title: 'بكالوريوس',
+                                    subtitle: '4 مستويات • 8 أترام',
+                                    selected: tempTrack == 'bachelor',
+                                    onTap: () =>
+                                        setS(() => tempTrack = 'bachelor'),
+                                  ),
                                 ),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: _sheetOptionCard(
-                                  title: 'بكالوريوس',
-                                  subtitle: '4 مستويات • 8 أترام',
-                                  selected: tempTrack == 'bachelor',
-                                  onTap: () =>
-                                      setS(() => tempTrack = 'bachelor'),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 18),
-                          const Text('3. المستوى الدراسي',
+                              ],
+                            ),
+                            const SizedBox(height: 18),
+                          ],
+                          const Text('المستوى الدراسي',
                               style: TextStyle(
                                   fontWeight: FontWeight.w900,
                                   fontSize: 13.5,
