@@ -248,11 +248,33 @@ class _SmartLectureActionBarState extends State<SmartLectureActionBar> {
   void initState() {
     super.initState();
     _completed = widget.initiallyCompleted;
+    _loadCompletionState();
+  }
+
+  Future<void> _loadCompletionState() async {
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) return;
+    try {
+      final row = await Supabase.instance.client
+          .from('academic_student_unit_progress')
+          .select('id')
+          .eq('user_id', uid)
+          .eq('unit_id', widget.unitId)
+          .maybeSingle();
+      if (mounted && row != null) {
+        setState(() => _completed = true);
+      }
+    } catch (_) {}
   }
 
   Future<void> _toggleComplete() async {
     final uid = Supabase.instance.client.auth.currentUser?.id;
-    if (uid == null) return;
+    if (uid == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('يرجى تسجيل الدخول لحفظ تقدمك')),
+      );
+      return;
+    }
     setState(() => _saving = true);
     try {
       final client = Supabase.instance.client;
@@ -275,7 +297,24 @@ class _SmartLectureActionBarState extends State<SmartLectureActionBar> {
         _completed = true;
       }
       widget.onCompletionChanged?.call(_completed);
-    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: _completed
+                ? const Color(0xFF059669)
+                : const Color(0xFF475569),
+            content: Text(_completed
+                ? 'تم تسجيل إتمام الوحدة في سجلك الأكاديمي ✅'
+                : 'تم إلغاء تحديد الوحدة كمكتملة'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('تعذر حفظ حالة الوحدة: $e')),
+        );
+      }
     } finally {
       if (mounted) setState(() => _saving = false);
     }

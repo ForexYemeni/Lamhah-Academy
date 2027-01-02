@@ -261,6 +261,15 @@ class _AcademicCurriculaPortalPageState
           ),
           actions: [
             IconButton(
+              icon: const Icon(Icons.edit_note_rounded,
+                  color: Color(0xFFF3E5AB)),
+              tooltip: 'مفكرتي — جميع ملاحظاتي',
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LamhahMyNotesPage()),
+              ),
+            ),
+            IconButton(
               icon: const Icon(Icons.emoji_events_rounded,
                   color: Color(0xFFF3E5AB)),
               tooltip: 'لوحة الشرف وأوائل الكلية',
