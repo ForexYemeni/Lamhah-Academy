@@ -510,7 +510,7 @@ class ExamNightRapidReviewPage extends StatelessWidget {
         .map((e) => e.trim())
         .where((e) => e.isNotEmpty)
         .toList();
-    return blocks.where((b) {
+    final matched = blocks.where((b) {
       final f = b.split('\n').first;
       return f.contains('ملخص') ||
           f.contains('أخطاء شائعة') ||
@@ -520,8 +520,12 @@ class ExamNightRapidReviewPage extends StatelessWidget {
           f.contains('التطبيق السريري') ||
           f.contains('النقاط الذهبية') ||
           f.contains('القاعدة الذهبية') ||
+          f.contains('الأهداف التعليمية') ||
           (f.contains('المصطلح') && f.contains('المعنى'));
     }).toList();
+    if (matched.isNotEmpty) return matched;
+    // Fallback: include the first 2 foundational blocks so every unit is covered 100%
+    return blocks.take(2).toList();
   }
 
   @override
@@ -562,6 +566,171 @@ class ExamNightRapidReviewPage extends StatelessWidget {
                   rawContent: extracted.join('\n\n'),
                 ),
               ),
+      ),
+    );
+  }
+}
+
+/// Dedicated "My Notes" Page (مفكرتي — جميع ملاحظاتي المحفوظة).
+class LamhahMyNotesPage extends StatefulWidget {
+  const LamhahMyNotesPage({super.key});
+
+  @override
+  State<LamhahMyNotesPage> createState() => _LamhahMyNotesPageState();
+}
+
+class _LamhahMyNotesPageState extends State<LamhahMyNotesPage> {
+  static const _navyDark = Color(0xFF071327);
+  static const _gold = Color(0xFFD4AF37);
+  static const _crimson = Color(0xFFDC2626);
+
+  bool _loading = true;
+  List<Map<String, dynamic>> _notes = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loading = true);
+    final uid = Supabase.instance.client.auth.currentUser?.id;
+    if (uid == null) {
+      setState(() => _loading = false);
+      return;
+    }
+    try {
+      final rows = await Supabase.instance.client
+          .from('academic_student_notes')
+          .select(
+              'id, subject_id, unit_id, note_text, updated_at, academic_subjects(name_ar), academic_subject_units(title)')
+          .eq('user_id', uid)
+          .order('updated_at', ascending: false);
+      if (mounted) {
+        setState(() {
+          _notes = List<Map<String, dynamic>>.from(rows as List)
+              .where((n) => (n['note_text'] ?? '').toString().trim().isNotEmpty)
+              .toList();
+        });
+      }
+    } catch (_) {
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Directionality(
+      textDirection: TextDirection.rtl,
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF3F6FB),
+        appBar: AppBar(
+          backgroundColor: _navyDark,
+          foregroundColor: Colors.white,
+          title: const Text('✍️ مفكرتي — جميع ملاحظاتي',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15.5)),
+        ),
+        body: _loading
+            ? const Center(child: CircularProgressIndicator())
+            : _notes.isEmpty
+                ? const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'لم تدوّن أي ملاحظات بعد. افتح أي وحدة واضغط على «ملاحظاتي ✍️» لحفظ ملخصاتك الخاصة هنا!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                            color: Color(0xFF64748B),
+                            fontWeight: FontWeight.w700,
+                            height: 1.5),
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.all(14),
+                    itemCount: _notes.length,
+                    separatorBuilder: (_, __) => const SizedBox(height: 10),
+                    itemBuilder: (_, i) {
+                      final n = _notes[i];
+                      final subName =
+                          (n['academic_subjects']?['name_ar'] ?? 'مادة جامعية')
+                              .toString();
+                      final unitTitle =
+                          (n['academic_subject_units']?['title'] ?? 'وحدة')
+                              .toString();
+                      return Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(16),
+                          border:
+                              Border.all(color: _gold.withValues(alpha: 0.45)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(subName,
+                                          style: const TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 13.5,
+                                              color: _navyDark)),
+                                      Text(unitTitle,
+                                          style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: Color(0xFF64748B),
+                                              fontWeight: FontWeight.w700)),
+                                    ],
+                                  ),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.edit_rounded,
+                                      size: 20, color: _navyDark),
+                                  onPressed: () async {
+                                    await showUnitPersonalNoteDialog(
+                                      context: context,
+                                      subjectId: n['subject_id'].toString(),
+                                      unitId: n['unit_id'].toString(),
+                                      unitTitle: unitTitle,
+                                    );
+                                    await _load();
+                                  },
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.delete_outline_rounded,
+                                      size: 20, color: _crimson),
+                                  onPressed: () async {
+                                    await Supabase.instance.client
+                                        .from('academic_student_notes')
+                                        .delete()
+                                        .eq('id', n['id']);
+                                    await _load();
+                                  },
+                                ),
+                              ],
+                            ),
+                            const Divider(height: 14),
+                            Text(
+                              (n['note_text'] ?? '').toString(),
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: Color(0xFF1E293B),
+                                height: 1.6,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
       ),
     );
   }
