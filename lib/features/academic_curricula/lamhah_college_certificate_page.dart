@@ -144,17 +144,30 @@ class LamhahCollegeCertificateViewPage extends StatelessWidget {
                 ),
                 child: Column(
                   children: [
-                    // Official Crest
+                    // Official Lamhah Academy Logo Crest
                     Container(
-                      width: 68,
-                      height: 68,
+                      width: 84,
+                      height: 84,
+                      padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
-                        color: _gold.withValues(alpha: 0.14),
                         shape: BoxShape.circle,
-                        border: Border.all(color: _gold, width: 2),
+                        gradient: const LinearGradient(
+                          colors: [_gold, _goldSoft, _gold],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _gold.withValues(alpha: 0.35),
+                            blurRadius: 14,
+                          ),
+                        ],
                       ),
-                      child: const Icon(Icons.school_rounded,
-                          color: _goldSoft, size: 34),
+                      child: ClipOval(
+                        child: Image.asset(
+                          'assets/images/lamhah_logo.jpg',
+                          fit: BoxFit.cover,
+                          filterQuality: FilterQuality.high,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     const Text(

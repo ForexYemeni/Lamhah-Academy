@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import '../../core/app_core.dart';
 import '../../core/translation_and_settings_service.dart';
 import 'certificate_view_page.dart';
+import '../academic_curricula/lamhah_college_certificate_page.dart';
 
 class VerifyCertificatePage extends StatefulWidget {
   final String? initialCode;
@@ -636,8 +637,13 @@ class _StudentCertificatesPageState extends State<StudentCertificatesPage> {
                                 onPressed: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) => CertificateViewPage(
-                                        code: verifCode),
+                                    builder: (_) => cert['is_college_cert'] == true &&
+                                            cert['college_cert_data'] is Map
+                                        ? LamhahCollegeCertificateViewPage(
+                                            certificate: Map<String, dynamic>.from(
+                                                cert['college_cert_data'] as Map),
+                                          )
+                                        : CertificateViewPage(code: verifCode),
                                   ),
                                 ),
                                 icon: const Icon(Icons.workspace_premium_rounded),
