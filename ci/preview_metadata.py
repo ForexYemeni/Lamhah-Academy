@@ -8,8 +8,16 @@ from pathlib import Path
 import re
 
 
-OFFICIAL_ORIGIN = "https://lamhaacademy.web.app"
+OFFICIAL_ORIGIN = "https://lamhah-academy.vercel.app"
+LEGACY_OFFICIAL_ORIGIN = "https://lamhaacademy.web.app"
+OFFICIAL_ORIGINS = (OFFICIAL_ORIGIN, LEGACY_OFFICIAL_ORIGIN)
 PREVIEW_ORIGIN = "https://lamhaacademy--preview-ci-xrh7s5cx.web.app"
+
+
+def _replace_official_origins(text: str) -> str:
+    for origin in OFFICIAL_ORIGINS:
+        text = text.replace(origin, PREVIEW_ORIGIN)
+    return text
 
 
 def preview_metadata(html: str) -> str:
@@ -20,7 +28,7 @@ def preview_metadata(html: str) -> str:
             tag,
             re.I,
         ):
-            return tag.replace(OFFICIAL_ORIGIN, PREVIEW_ORIGIN)
+            return _replace_official_origins(tag)
         if re.search(r'\bname=["\']robots["\']', tag, re.I):
             return re.sub(r'(\bcontent=["\'])[^"\']*', r'\1noindex, nofollow', tag, flags=re.I)
         return tag
@@ -28,7 +36,7 @@ def preview_metadata(html: str) -> str:
     html = re.sub(r'<(?:link|meta)\b[^>]*>', patch_tag, html, flags=re.I)
     html = re.sub(
         r'(<script\b(?=[^>]*type=["\']application/ld\+json["\'])[^>]*>)(.*?)(</script>)',
-        lambda match: match.group(1) + match.group(2).replace(OFFICIAL_ORIGIN, PREVIEW_ORIGIN) + match.group(3),
+        lambda match: match.group(1) + _replace_official_origins(match.group(2)) + match.group(3),
         html,
         flags=re.I | re.S,
     )
