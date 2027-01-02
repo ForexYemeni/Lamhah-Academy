@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../interactive_courses/rich_medical_lesson_renderer.dart';
+import 'lamhah_college_certificate_page.dart';
 
 /// 1) Official Academic Transcript & GPA Page (كشف الدرجات والسجل الأكاديمي).
 class LamhahAcademicTranscriptPage extends StatefulWidget {
@@ -29,6 +30,7 @@ class _LamhahAcademicTranscriptPageState
   bool _loading = true;
   int _completedUnits = 0;
   int _notesCount = 0;
+  List<Map<String, dynamic>> _certificates = [];
 
   @override
   void initState() {
@@ -52,10 +54,16 @@ class _LamhahAcademicTranscriptPageState
           .from('academic_student_notes')
           .select('id')
           .eq('user_id', uid);
+      final certRows = await client
+          .from('academic_college_certificates')
+          .select()
+          .eq('user_id', uid)
+          .order('issued_at', ascending: false);
       if (mounted) {
         setState(() {
           _completedUnits = (progRows as List).length;
           _notesCount = (noteRows as List).length;
+          _certificates = List<Map<String, dynamic>>.from(certRows as List);
         });
       }
     } catch (_) {
@@ -178,6 +186,94 @@ class _LamhahAcademicTranscriptPageState
                       ),
                     ],
                   ),
+                  const SizedBox(height: 18),
+                  const Text(
+                    '🎓 شهاداتي المعتمدة من كلية لمحة الطبية',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w900,
+                      fontSize: 15,
+                      color: _navyDark,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  if (_certificates.isEmpty)
+                    Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: const Text(
+                        'اجتز الاختبار الشامل للترم بنسبة 60% فأكثر لتصدر شهادتك المعتمدة تلقائياً وتظهر هنا مع رمز التحقق QR!',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF64748B),
+                            height: 1.5),
+                      ),
+                    )
+                  else
+                    ..._certificates.map((cert) => Container(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(16),
+                            border: Border.all(color: _gold, width: 1.3),
+                          ),
+                          child: Row(
+                            children: [
+                              const CircleAvatar(
+                                backgroundColor: _navyDark,
+                                child: Icon(Icons.workspace_premium_rounded,
+                                    color: _goldSoft),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      'المستوى ${cert['level_number']} • الترم ${cert['semester_number']} (${cert['specialty_name']})',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.w900,
+                                        fontSize: 13.5,
+                                        color: _navyDark,
+                                      ),
+                                    ),
+                                    Text(
+                                      '${cert['certificate_number']} • النسبة: ${cert['score_percent']}% (${cert['grade_label']})',
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        color: _emerald,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: _navyDark,
+                                  foregroundColor: _goldSoft,
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 12, vertical: 8),
+                                ),
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) =>
+                                        LamhahCollegeCertificateViewPage(
+                                            certificate: cert),
+                                  ),
+                                ),
+                                child: const Text('عرض',
+                                    style:
+                                        TextStyle(fontWeight: FontWeight.w900)),
+                              ),
+                            ],
+                          ),
+                        )),
                 ],
               ),
       ),
