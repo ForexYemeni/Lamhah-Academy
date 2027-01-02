@@ -4,9 +4,10 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../interactive_courses/deferred_course_router.dart';
 import '../interactive_courses/rich_medical_lesson_renderer.dart';
 import '../lesson_questions/lesson_questions_feature.dart';
+import 'lamhah_medical_college_admission.dart';
 import 'semester_exam_and_pricing_widgets.dart';
 
-/// Luxury University Curricula Portal ("بوابة المناهج الجامعية — صنعاء").
+/// Luxury Medical College Portal ("كلية لمحة الطبية").
 class AcademicCurriculaPortalPage extends StatefulWidget {
   const AcademicCurriculaPortalPage({super.key});
 
@@ -19,6 +20,8 @@ class _AcademicCurriculaPortalPageState
     extends State<AcademicCurriculaPortalPage> {
   bool _loading = true;
   bool _systemEnabled = true;
+  Map<String, dynamic>? _studentProfile;
+  bool _needsAdmission = false;
   List<Map<String, dynamic>> _specialties = [];
   Map<String, dynamic>? _selectedSpecialty;
   String _track = 'bachelor'; // 'diploma' | 'bachelor'
@@ -62,14 +65,47 @@ class _AcademicCurriculaPortalPageState
           .eq('is_active', true)
           .order('sort_order', ascending: true);
       final list = List<Map<String, dynamic>>.from(rows as List);
+
+      Map<String, dynamic>? profile;
+      bool needsAdmission = false;
+      final uid = client.auth.currentUser?.id;
+      if (uid != null) {
+        try {
+          profile = await client
+              .from('academic_student_profiles')
+              .select()
+              .eq('user_id', uid)
+              .maybeSingle();
+          needsAdmission = profile == null || profile['entrance_exam_passed'] != true;
+        } catch (_) {
+          needsAdmission = false;
+        }
+      }
+
+      Map<String, dynamic>? pickedSpec = list.isNotEmpty ? list.first : null;
+      String pickedTrack = _track;
+      if (profile != null) {
+        final pid = profile['specialty_id']?.toString();
+        pickedSpec = list.firstWhere(
+          (s) => s['id']?.toString() == pid,
+          orElse: () => pickedSpec ?? <String, dynamic>{},
+        );
+        pickedTrack = (profile['degree_track'] ?? 'bachelor').toString();
+      }
+
       if (mounted) {
         setState(() {
           _systemEnabled = true;
           _specialties = list;
-          _selectedSpecialty = list.isNotEmpty ? list.first : null;
+          _studentProfile = profile;
+          _needsAdmission = needsAdmission;
+          _selectedSpecialty = pickedSpec;
+          _track = pickedTrack;
         });
       }
-      await _loadSubjects();
+      if (!needsAdmission) {
+        await _loadSubjects();
+      }
     } catch (_) {
     } finally {
       if (mounted) setState(() => _loading = false);
@@ -186,6 +222,27 @@ class _AcademicCurriculaPortalPageState
     final maxLevel = _track == 'diploma' ? 3 : 4;
     if (_level > maxLevel) _level = maxLevel;
 
+    if (!_loading && _systemEnabled && _needsAdmission && _specialties.isNotEmpty) {
+      return LamhahCollegeAdmissionWizard(
+        specialties: _specialties,
+        onAdmitted: (profile) {
+          final pid = profile['specialty_id']?.toString();
+          final spec = _specialties.firstWhere(
+            (s) => s['id']?.toString() == pid,
+            orElse: () => _specialties.first,
+          );
+          setState(() {
+            _studentProfile = profile;
+            _needsAdmission = false;
+            _selectedSpecialty = spec;
+            _track = (profile['degree_track'] ?? 'bachelor').toString();
+            _level = 1;
+            _semester = 1;
+          });
+          _loadSubjects();
+        },
+      );
+    }
     return Directionality(
       textDirection: TextDirection.rtl,
       child: Scaffold(
@@ -193,10 +250,58 @@ class _AcademicCurriculaPortalPageState
         appBar: AppBar(
           backgroundColor: const Color(0xFF0A1931),
           foregroundColor: Colors.white,
+          centerTitle: true,
           title: const Text(
-            '🎓 المناهج الجامعية (صنعاء)',
+            '🏛️ كلية لمحة الطبية',
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
+          actions: [
+            if (_studentProfile != null)
+              IconButton(
+                icon: const Icon(Icons.badge_rounded, color: Color(0xFFF3E5AB)),
+                tooltip: 'بطاقتي الجامعية',
+                onPressed: () {
+                  final p = _studentProfile!;
+                  showDialog<void>(
+                    context: context,
+                    builder: (ctx) => Directionality(
+                      textDirection: TextDirection.rtl,
+                      child: Dialog(
+                        backgroundColor: Colors.transparent,
+                        insetPadding: const EdgeInsets.all(16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            LamhahStudentIdCardWidget(
+                              studentName: (p['full_name'] ?? '').toString(),
+                              academicId:
+                                  (p['student_academic_id'] ?? '').toString(),
+                              specialtyName:
+                                  (_selectedSpecialty?['name_ar'] ?? '')
+                                      .toString(),
+                              degreeTrack: _track,
+                              entranceScore:
+                                  (p['entrance_exam_score'] as num?)?.toInt() ??
+                                      100,
+                            ),
+                            const SizedBox(height: 12),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: const Color(0xFF0A1931),
+                              ),
+                              onPressed: () => Navigator.pop(ctx),
+                              child: const Text('إغلاق',
+                                  style: TextStyle(fontWeight: FontWeight.w900)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+          ],
         ),
         body: _loading
             ? const Center(child: CircularProgressIndicator())
@@ -2770,12 +2875,18 @@ class _AdminAcademicCurriculaPageState
         backgroundColor: const Color(0xFFF2F6FB),
         appBar: AppBar(
           title: const Text(
-            '🎓 مركز إدارة المناهج الجامعية',
+            '🏛️ إدارة كلية لمحة الطبية',
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
           ),
           backgroundColor: _navyDark,
           foregroundColor: Colors.white,
           actions: [
+            IconButton(
+              icon: const Icon(Icons.groups_rounded, color: _goldSoft),
+              tooltip: 'طلاب كلية لمحة الطبية',
+              onPressed: () =>
+                  showAdminCollegeStudentsSheet(context, _specialties),
+            ),
             IconButton(
               icon: const Icon(Icons.monetization_on_rounded, color: _goldSoft),
               tooltip: 'التسعير والعروض والطلبات',
