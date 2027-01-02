@@ -234,7 +234,9 @@ class _LamhahAcademicTranscriptPageState
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      'المستوى ${cert['level_number']} • الترم ${cert['semester_number']} (${cert['specialty_name']})',
+                                      (cert['certificate_title'] ??
+                                              'المستوى ${cert['level_number']} • الترم ${cert['semester_number']}')
+                                          .toString(),
                                       style: const TextStyle(
                                         fontWeight: FontWeight.w900,
                                         fontSize: 13.5,
@@ -242,7 +244,7 @@ class _LamhahAcademicTranscriptPageState
                                       ),
                                     ),
                                     Text(
-                                      '${cert['certificate_number']} • النسبة: ${cert['score_percent']}% (${cert['grade_label']})',
+                                      '${cert['certificate_code']} • النسبة: ${cert['score_pct'] ?? 0}%',
                                       style: const TextStyle(
                                         fontSize: 11.5,
                                         color: _emerald,
@@ -262,12 +264,13 @@ class _LamhahAcademicTranscriptPageState
                                 onPressed: () => Navigator.push(
                                   context,
                                   MaterialPageRoute(
-                                    builder: (_) =>
-                                        LamhahCollegeCertificateViewPage(
-                                            certificate: cert),
+                                    builder: (_) => CertificateViewPage(
+                                      code: (cert['certificate_code'] ?? '')
+                                          .toString(),
+                                    ),
                                   ),
                                 ),
-                                child: const Text('عرض',
+                                child: const Text('PDF / عرض',
                                     style:
                                         TextStyle(fontWeight: FontWeight.w900)),
                               ),
