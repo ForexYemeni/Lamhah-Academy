@@ -1009,7 +1009,7 @@ class _AcademicCurriculaPortalPageState
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          if (isLockedToCollege) ...[
+                          if (_studentProfile != null) ...[
                             Container(
                               width: double.infinity,
                               padding: const EdgeInsets.all(12),
