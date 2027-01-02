@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'college_luxury_extras.dart';
+
 /// Extracts Arabic ordinal section headings (أولاً..العشرون) from lecture text.
 List<String> extractLectureHeadings(String raw) {
   final re = RegExp(
@@ -347,6 +349,22 @@ class _SmartLectureActionBarState extends State<SmartLectureActionBar> {
               flashcards,
             ),
           ),
+        ActionChip(
+          avatar: const Icon(Icons.edit_note_rounded,
+              size: 16, color: Color(0xFF1D4ED8)),
+          label: const Text('ملاحظاتي',
+              style: TextStyle(
+                  fontWeight: FontWeight.w900,
+                  fontSize: 11.5,
+                  color: Color(0xFF1D4ED8))),
+          backgroundColor: const Color(0xFFEFF6FF),
+          onPressed: () => showUnitPersonalNoteDialog(
+            context: context,
+            subjectId: widget.subjectId,
+            unitId: widget.unitId,
+            unitTitle: widget.unitTitle,
+          ),
+        ),
         ActionChip(
           avatar: _saving
               ? const SizedBox(
