@@ -55,6 +55,216 @@ List<Map<String, String>> extractMedicalFlashcards(String raw) {
   return results;
 }
 
+/// Automatically extracts embedded MCQ questions (`1. ... A. ... B. ... C. ... D. ...`)
+/// from pasted lecture text into interactive quiz items!
+List<Map<String, dynamic>> extractEmbeddedMcqs(String raw) {
+  final cleaned = raw.replaceAll('**', '').replaceAll('\r\n', '\n');
+  final results = <Map<String, dynamic>>[];
+  final qRe = RegExp(
+    r'(?:^|\n)\s*(\d+)\.\s*([^\n]+)\n+\s*A\.\s*([^\n]+)\n\s*B\.\s*([^\n]+)\n\s*C\.\s*([^\n]+)\n\s*D\.\s*([^\n]+)',
+  );
+  for (final m in qRe.allMatches(cleaned)) {
+    final qText = m.group(2)!.trim();
+    final opts = [
+      m.group(3)!.trim(),
+      m.group(4)!.trim(),
+      m.group(5)!.trim(),
+      m.group(6)!.trim(),
+    ];
+    results.add({'question': qText, 'options': opts});
+  }
+  return results;
+}
+
+/// Interactive Embedded Self-Assessment Quiz Dialog for pasted lecture MCQs.
+Future<void> showEmbeddedQuizDialog(
+  BuildContext context,
+  String unitTitle,
+  List<Map<String, dynamic>> questions,
+) async {
+  if (questions.isEmpty) return;
+  int idx = 0;
+  final answers = <int, int>{};
+  bool finished = false;
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setS) {
+        final q = questions[idx];
+        final opts = (q['options'] as List).cast<String>();
+        final picked = answers[idx];
+
+        return Directionality(
+          textDirection: TextDirection.rtl,
+          child: Dialog(
+            backgroundColor: Colors.transparent,
+            insetPadding: const EdgeInsets.all(16),
+            child: Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(22),
+                border: Border.all(color: const Color(0xFFD4AF37), width: 1.6),
+              ),
+              child: finished
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.verified_rounded,
+                            color: Color(0xFF059669), size: 52),
+                        const SizedBox(height: 10),
+                        const Text(
+                          'أحسنت! أتممت الاختبار التقويمي للوحدة',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 16,
+                            color: Color(0xFF071327),
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'أجبت على ${answers.length} من ${questions.length} سؤالاً تفاعلياً من نص المحاضرة.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                              fontSize: 12.5, color: Color(0xFF475569)),
+                        ),
+                        const SizedBox(height: 16),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF071327),
+                              foregroundColor: const Color(0xFFF3E5AB),
+                            ),
+                            onPressed: () => Navigator.pop(ctx),
+                            child: const Text('إغلاق',
+                                style: TextStyle(fontWeight: FontWeight.w900)),
+                          ),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Icon(Icons.quiz_rounded,
+                                color: Color(0xFF071327)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'الاختبار التقويمي (${idx + 1} / ${questions.length})',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w900,
+                                  fontSize: 14.5,
+                                  color: Color(0xFF071327),
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close_rounded),
+                              onPressed: () => Navigator.pop(ctx),
+                            ),
+                          ],
+                        ),
+                        LinearProgressIndicator(
+                          value: (idx + 1) / questions.length,
+                          backgroundColor: const Color(0xFFE2E8F0),
+                          color: const Color(0xFFD4AF37),
+                          minHeight: 5,
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        const SizedBox(height: 14),
+                        Text(
+                          q['question'].toString(),
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w900,
+                            fontSize: 14.5,
+                            color: Color(0xFF071327),
+                            height: 1.5,
+                          ),
+                        ),
+                        const SizedBox(height: 12),
+                        ...List.generate(opts.length, (i) {
+                          final sel = picked == i;
+                          return InkWell(
+                            onTap: () => setS(() => answers[idx] = i),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Container(
+                              width: double.infinity,
+                              margin: const EdgeInsets.only(bottom: 8),
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: sel
+                                    ? const Color(0xFF071327)
+                                    : Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: sel
+                                      ? const Color(0xFFD4AF37)
+                                      : const Color(0xFFE2E8F0),
+                                  width: sel ? 1.6 : 1,
+                                ),
+                              ),
+                              child: Text(
+                                opts[i],
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 13,
+                                  color: sel
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                          );
+                        }),
+                        const SizedBox(height: 10),
+                        Row(
+                          children: [
+                            if (idx > 0)
+                              OutlinedButton(
+                                onPressed: () => setS(() => idx--),
+                                child: const Text('السابق'),
+                              ),
+                            const Spacer(),
+                            ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF071327),
+                                foregroundColor: const Color(0xFFF3E5AB),
+                              ),
+                              onPressed: picked == null
+                                  ? null
+                                  : () {
+                                      if (idx < questions.length - 1) {
+                                        setS(() => idx++);
+                                      } else {
+                                        setS(() => finished = true);
+                                      }
+                                    },
+                              child: Text(
+                                idx < questions.length - 1
+                                    ? 'السؤال التالي'
+                                    : 'إنهاء الاختبار',
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.w900),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+}
+
 /// Interactive Royal Medical Flashcards Deck Dialog.
 Future<void> showMedicalFlashcardsDialog(
   BuildContext context,
@@ -324,11 +534,28 @@ class _SmartLectureActionBarState extends State<SmartLectureActionBar> {
   Widget build(BuildContext context) {
     final headings = extractLectureHeadings(widget.rawContent);
     final flashcards = extractMedicalFlashcards(widget.rawContent);
+    final embeddedMcqs = extractEmbeddedMcqs(widget.rawContent);
 
     return Wrap(
       spacing: 8,
       runSpacing: 8,
       children: [
+        if (embeddedMcqs.isNotEmpty)
+          ActionChip(
+            avatar: const Icon(Icons.quiz_rounded,
+                size: 16, color: Color(0xFF312E81)),
+            label: Text('اختبر نفسك (${embeddedMcqs.length} سؤال)',
+                style: const TextStyle(
+                    fontWeight: FontWeight.w900,
+                    fontSize: 11.5,
+                    color: Color(0xFF312E81))),
+            backgroundColor: const Color(0xFFEEF2FF),
+            onPressed: () => showEmbeddedQuizDialog(
+              context,
+              widget.unitTitle,
+              embeddedMcqs,
+            ),
+          ),
         if (headings.isNotEmpty)
           ActionChip(
             avatar: const Icon(Icons.list_alt_rounded,
