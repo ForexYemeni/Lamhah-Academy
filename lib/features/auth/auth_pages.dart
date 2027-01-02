@@ -95,6 +95,23 @@ Widget _medicalLogo() => Container(
       fit: BoxFit.cover,
       width: 126,
       height: 126,
+      errorBuilder: (_, __, ___) => Image.network(
+        '/lamhah_logo.jpg',
+        fit: BoxFit.cover,
+        width: 126,
+        height: 126,
+        errorBuilder: (_, __, ___) => Container(
+          width: 126,
+          height: 126,
+          color: const Color(0xFF0A1D37),
+          alignment: Alignment.center,
+          child: const Icon(
+            Icons.local_hospital_rounded,
+            color: Color(0xFFD4AF37),
+            size: 54,
+          ),
+        ),
+      ),
     ),
   ),
 );
