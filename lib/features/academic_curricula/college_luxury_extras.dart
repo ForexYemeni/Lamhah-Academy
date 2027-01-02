@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../certificates/certificate_view_page.dart';
 import '../interactive_courses/rich_medical_lesson_renderer.dart';
 import 'lamhah_college_certificate_page.dart';
 
