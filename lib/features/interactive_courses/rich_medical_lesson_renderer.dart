@@ -104,6 +104,20 @@ class RichMedicalLessonRenderer extends StatelessWidget {
       );
     }
 
+    // 0.5 Auto-Table Parser for inline English-Arabic terminology tables
+    if (firstLine.contains('المصطلح') && firstLine.contains('المعنى')) {
+      final pairRe = RegExp(
+        r'([A-Z][a-zA-Z]+(?:\s+[A-Z][a-zA-Z]+)?)\s+([\u0600-\u06FF][\u0600-\u06FF\s]{1,32}?)(?=\s+[A-Z][a-zA-Z]+|\n|$)',
+      );
+      final pairs = pairRe
+          .allMatches(block)
+          .map((m) => {'المصطلح الإنجليزي': m.group(1)!.trim(), 'المعنى العربي': m.group(2)!.trim()})
+          .toList();
+      if (pairs.length >= 2) {
+        return _buildJsonTable(pairs);
+      }
+    }
+
     // 1. Red Flags / Critical Warnings / Common Mistakes Box
     if (firstLine.contains('🚨') ||
         firstLine.contains('تحذير') ||
