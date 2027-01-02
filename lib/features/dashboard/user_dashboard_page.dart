@@ -1131,6 +1131,19 @@ class _UserDashboardState extends State<UserDashboard> {
                 child: Image.asset(
                   'assets/images/lamhah_logo.jpg',
                   fit: BoxFit.cover,
+                  errorBuilder: (_, __, ___) => Image.network(
+                    '/lamhah_logo.jpg',
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => Container(
+                      color: const Color(0xFF0A1D37),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        Icons.local_hospital_rounded,
+                        color: Color(0xFFD4AF37),
+                        size: 22,
+                      ),
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -1141,7 +1154,7 @@ class _UserDashboardState extends State<UserDashboard> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    academyUi('أكاديمية لمحة'),
+                    academyUi('أكاديمية لمحة الطبية'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -1151,7 +1164,7 @@ class _UserDashboardState extends State<UserDashboard> {
                     ),
                   ),
                   const Text(
-                    'LAMHAH ACADEMY',
+                    'LAMHAH MEDICAL ACADEMY',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(

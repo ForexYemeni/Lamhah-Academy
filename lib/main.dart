@@ -164,7 +164,16 @@ class LamhahApp extends StatelessWidget {
         return Directionality(
           textDirection: isEn ? TextDirection.ltr : TextDirection.rtl,
           child: DefaultTextStyle.merge(
-            style: TextStyle(fontFamily: activeFont),
+            style: TextStyle(
+              fontFamily: activeFont,
+              fontFamilyFallback: const [
+                'Cairo',
+                'Tajawal',
+                'IBMPlexSansArabic',
+                'Almarai',
+                'sans-serif',
+              ],
+            ),
             child: child ?? const SizedBox.shrink(),
           ),
         );
