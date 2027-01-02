@@ -7,6 +7,7 @@ import '../lesson_questions/lesson_questions_feature.dart';
 import 'admin_subject_units_manager.dart';
 import 'lamhah_medical_college_admission.dart';
 import 'semester_exam_and_pricing_widgets.dart';
+import 'smart_lecture_tools.dart';
 
 /// Luxury Medical College Portal ("كلية لمحة الطبية").
 class AcademicCurriculaPortalPage extends StatefulWidget {
@@ -1932,6 +1933,15 @@ class _AcademicSubjectDetailPageState extends State<AcademicSubjectDetailPage> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.stretch,
                                   children: [
+                                    SmartLectureActionBar(
+                                      subjectId:
+                                          widget.subject['id'].toString(),
+                                      unitId: u['id'].toString(),
+                                      unitTitle: (u['title'] ?? '').toString(),
+                                      rawContent:
+                                          (u['content'] ?? '').toString(),
+                                    ),
+                                    const SizedBox(height: 10),
                                     RichMedicalLessonRenderer(
                                       rawContent: (u['content'] ?? '').toString(),
                                       accentColor: const Color(0xFF0A1931),
