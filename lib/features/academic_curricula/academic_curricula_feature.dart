@@ -415,11 +415,11 @@ class _AcademicCurriculaPortalPageState
                                 ),
                                 const Spacer(),
                                 Text(
-                                  '${_subjects.length} مواد في هذا الترم',
+                                  '${_subjects.length} مواد • ${_subjects.fold<int>(0, (sum, s) => sum + (_unitCounts[s['id'].toString()] ?? 0))} محاضرة',
                                   style: TextStyle(
-                                    color: Colors.white.withValues(alpha: 0.78),
+                                    color: Colors.white.withValues(alpha: 0.85),
                                     fontSize: 11.5,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const Spacer(),
@@ -605,8 +605,8 @@ class _AcademicCurriculaPortalPageState
                                   child: Row(
                                     children: [
                                       Container(
-                                        width: 44,
-                                        height: 44,
+                                        width: 50,
+                                        height: 50,
                                         alignment: Alignment.center,
                                         decoration: BoxDecoration(
                                           gradient: const LinearGradient(
@@ -614,17 +614,31 @@ class _AcademicCurriculaPortalPageState
                                               Color(0xFF0A1931),
                                               Color(0xFF1D4E89)
                                             ],
+                                            begin: Alignment.topRight,
+                                            end: Alignment.bottomLeft,
                                           ),
                                           borderRadius:
-                                              BorderRadius.circular(12),
-                                        ),
-                                        child: Text(
-                                          '${i + 1}',
-                                          style: const TextStyle(
-                                            color: Color(0xFFFDE68A),
-                                            fontWeight: FontWeight.w900,
-                                            fontSize: 16,
+                                              BorderRadius.circular(15),
+                                          border: Border.all(
+                                            color: const Color(0xFFD4AF37)
+                                                .withValues(alpha: 0.65),
+                                            width: 1.2,
                                           ),
+                                          boxShadow: [
+                                            BoxShadow(
+                                              color: const Color(0xFF0A1931)
+                                                  .withValues(alpha: 0.16),
+                                              blurRadius: 8,
+                                              offset: const Offset(0, 3),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Icon(
+                                          _subjectIcon(
+                                            (sub['name_ar'] ?? '').toString(),
+                                          ),
+                                          color: const Color(0xFFFDE68A),
+                                          size: 24,
                                         ),
                                       ),
                                       const SizedBox(width: 12),
@@ -704,6 +718,47 @@ class _AcademicCurriculaPortalPageState
               ),
       ),
     );
+  }
+
+  IconData _subjectIcon(String nameAr) {
+    final t = nameAr.trim();
+    if (t.contains('تشريح')) return Icons.accessibility_new_rounded;
+    if (t.contains('وظائف') || t.contains('فسيولوج')) {
+      return Icons.monitor_heart_rounded;
+    }
+    if (t.contains('أدوية') || t.contains('صيدل')) {
+      return Icons.medication_rounded;
+    }
+    if (t.contains('أحياء') || t.contains('ميكروب') || t.contains('مختبر')) {
+      return Icons.biotech_rounded;
+    }
+    if (t.contains('أطفال') || t.contains('وليد')) {
+      return Icons.child_care_rounded;
+    }
+    if (t.contains('ولادة') || t.contains('نساء') || t.contains('قبالة') || t.contains('أمومة')) {
+      return Icons.pregnant_woman_rounded;
+    }
+    if (t.contains('جراح') || t.contains('طوارئ') || t.contains('عناية') || t.contains('حرج')) {
+      return Icons.emergency_rounded;
+    }
+    if (t.contains('نفس') || t.contains('عقلي')) {
+      return Icons.psychology_rounded;
+    }
+    if (t.contains('تغذية')) return Icons.restaurant_rounded;
+    if (t.contains('بحث') || t.contains('إحصاء')) {
+      return Icons.analytics_rounded;
+    }
+    if (t.contains('إدارة') || t.contains('قيادة')) {
+      return Icons.admin_panel_settings_rounded;
+    }
+    if (t.contains('إنجليزي') || t.contains('مصطلح')) {
+      return Icons.translate_rounded;
+    }
+    if (t.contains('حاسوب')) return Icons.computer_rounded;
+    if (t.contains('باطن') || t.contains('تمريض')) {
+      return Icons.local_hospital_rounded;
+    }
+    return Icons.menu_book_rounded;
   }
 
   IconData _specialtyIcon(String slug) {
@@ -2988,93 +3043,180 @@ class _AdminAcademicCurriculaPageState
                   ),
                   const SizedBox(height: 12),
 
-                  // 4. Luxury Subject Cards (Toggle ON/OFF, Add Lecture, Delete Subject)
+                  // 4. Executive Luxury Subject Cards (Clean Hierarchy + Shared Badge + PopupMenu)
                   ...filtered.map((s) {
                     final active = s['is_active'] != false;
-                    final count = _unitCounts[s['id'].toString()] ?? 0;
+                    final subId = s['id'].toString();
+                    final count = _unitCounts[subId] ?? 0;
+                    final sharedCount = _bridgeLinks
+                        .where((b) => b['id']?.toString() == subId)
+                        .map((b) => b['specialty_id']?.toString())
+                        .toSet()
+                        .length;
+                    final isShared = sharedCount > 1;
                     return Container(
                       margin: const EdgeInsets.only(bottom: 10),
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
                         color: Colors.white,
-                        borderRadius: BorderRadius.circular(16),
+                        borderRadius: BorderRadius.circular(18),
                         border: Border.all(
                           color: active
                               ? _gold.withValues(alpha: 0.45)
-                              : _crimson.withValues(alpha: 0.4),
+                              : _crimson.withValues(alpha: 0.35),
                         ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.03),
+                            blurRadius: 10,
+                            offset: const Offset(0, 4),
+                          ),
+                        ],
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text(
-                                      (s['name_ar'] ?? '').toString(),
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w900,
-                                        fontSize: 14.5,
-                                        color: active
-                                            ? _navyDark
-                                            : Colors.grey.shade600,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Container(
+                                          width: 8,
+                                          height: 8,
+                                          decoration: BoxDecoration(
+                                            color: active ? _emerald : _crimson,
+                                            shape: BoxShape.circle,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 7),
+                                        Expanded(
+                                          child: Text(
+                                            (s['name_ar'] ?? '').toString(),
+                                            style: TextStyle(
+                                              fontWeight: FontWeight.w900,
+                                              fontSize: 14.5,
+                                              color: active
+                                                  ? _navyDark
+                                                  : Colors.grey.shade600,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      'مستوى ${s['level_number']} • ترم ${s['semester_number']} • ${s['credit_hours']} ساعات • $count محاضرة',
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF475569)),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      children: [
+                                        _adminMiniTag(
+                                          'م${s['level_number']} • ت${s['semester_number']}',
+                                          const Color(0xFFEFF6FF),
+                                          const Color(0xFF1D4ED8),
+                                        ),
+                                        _adminMiniTag(
+                                          '📚 $count محاضرة',
+                                          const Color(0xFFECFDF5),
+                                          const Color(0xFF047857),
+                                        ),
+                                        if (isShared)
+                                          _adminMiniTag(
+                                            '🔗 مشترك في $sharedCount تخصصات',
+                                            const Color(0xFFFFFBEB),
+                                            const Color(0xFFB45309),
+                                          ),
+                                      ],
                                     ),
                                   ],
                                 ),
                               ),
-                              Switch(
-                                value: active,
-                                activeColor: _emerald,
-                                onChanged: (v) => _toggleSubject(s, v),
+                              PopupMenuButton<String>(
+                                icon: const Icon(Icons.more_vert_rounded,
+                                    color: _navyDark),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
+                                onSelected: (action) {
+                                  if (action == 'toggle') {
+                                    _toggleSubject(s, !active);
+                                  } else if (action == 'unlink') {
+                                    _unlinkSubjectFromSpecialty(s);
+                                  } else if (action == 'delete') {
+                                    _deleteSubject(s);
+                                  }
+                                },
+                                itemBuilder: (_) => [
+                                  PopupMenuItem(
+                                    value: 'toggle',
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          active
+                                              ? Icons.visibility_off_rounded
+                                              : Icons.visibility_rounded,
+                                          size: 18,
+                                          color: _navyDark,
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Text(active
+                                            ? 'إيقاف المادة في هذا التخصص'
+                                            : 'تفعيل المادة في هذا التخصص'),
+                                      ],
+                                    ),
+                                  ),
+                                  if (s['bridge_id'] != null)
+                                    const PopupMenuItem(
+                                      value: 'unlink',
+                                      child: Row(
+                                        children: [
+                                          Icon(Icons.link_off_rounded,
+                                              size: 18,
+                                              color: Color(0xFFB45309)),
+                                          SizedBox(width: 8),
+                                          Text('فك الربط من هذا التخصص فقط'),
+                                        ],
+                                      ),
+                                    ),
+                                  const PopupMenuItem(
+                                    value: 'delete',
+                                    child: Row(
+                                      children: [
+                                        Icon(Icons.delete_outline_rounded,
+                                            size: 18, color: _crimson),
+                                        SizedBox(width: 8),
+                                        Text('حذف المادة نهائياً',
+                                            style: TextStyle(color: _crimson)),
+                                      ],
+                                    ),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                          const Divider(height: 16),
-                          Row(
-                            children: [
-                              Expanded(
-                                child: ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: _navyDark,
-                                    foregroundColor: _goldSoft,
-                                    shape: RoundedRectangleBorder(
-                                        borderRadius:
-                                            BorderRadius.circular(10)),
-                                  ),
-                                  onPressed: () => _addLectureDialog(s),
-                                  icon: const Icon(Icons.add_rounded, size: 18),
-                                  label: const Text('إضافة محاضرة',
-                                      style: TextStyle(
-                                          fontWeight: FontWeight.w800)),
-                                ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: _navyDark,
+                                foregroundColor: _goldSoft,
+                                elevation: 0,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12)),
                               ),
-                              const SizedBox(width: 8),
-                              OutlinedButton.icon(
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: _crimson,
-                                  side: const BorderSide(color: _crimson),
-                                  shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(10)),
-                                ),
-                                onPressed: () => _deleteSubject(s),
-                                icon: const Icon(Icons.delete_outline_rounded,
-                                    size: 18),
-                                label: const Text('حذف',
-                                    style:
-                                        TextStyle(fontWeight: FontWeight.w800)),
-                              ),
-                            ],
+                              onPressed: () => _addLectureDialog(s),
+                              icon: const Icon(Icons.add_rounded, size: 18),
+                              label: const Text('إضافة محاضرة جامعية',
+                                  style: TextStyle(
+                                      fontWeight: FontWeight.w800,
+                                      fontSize: 13)),
+                            ),
                           ),
                         ],
                       ),
@@ -3279,6 +3421,73 @@ class _AdminAcademicCurriculaPageState
               ],
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _unlinkSubjectFromSpecialty(Map<String, dynamic> sub) async {
+    final bridgeId = sub['bridge_id'];
+    if (bridgeId == null) return;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => Directionality(
+        textDirection: TextDirection.rtl,
+        child: AlertDialog(
+          title: const Text('فك ربط المادة من هذا التخصص'),
+          content: Text(
+              'هل تريد إزالة «${sub['name_ar']}» من هذا التخصص فقط؟ ستبقى المادة ومحاضراتها محفوظة في التخصصات الأخرى.'),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('إلغاء')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFB45309),
+                  foregroundColor: Colors.white),
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('فك الربط'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (ok != true) return;
+    try {
+      await Supabase.instance.client
+          .from('academic_specialty_subjects')
+          .delete()
+          .eq('id', bridgeId);
+      await _load();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: _emerald,
+            content: Text('تم فك ربط المادة من التخصص بنجاح دون حذفها'),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('خطأ: $e')));
+      }
+    }
+  }
+
+  Widget _adminMiniTag(String text, Color bg, Color fg) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: fg,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
