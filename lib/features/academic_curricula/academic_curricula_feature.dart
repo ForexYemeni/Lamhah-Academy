@@ -67,7 +67,7 @@ class _AcademicCurriculaPortalPageState
       final list = List<Map<String, dynamic>>.from(rows as List);
 
       Map<String, dynamic>? profile;
-      bool needsAdmission = false;
+      bool needsAdmission = true;
       final uid = client.auth.currentUser?.id;
       if (uid != null) {
         try {
@@ -76,9 +76,10 @@ class _AcademicCurriculaPortalPageState
               .select()
               .eq('user_id', uid)
               .maybeSingle();
-          needsAdmission = profile == null || profile['entrance_exam_passed'] != true;
+          needsAdmission =
+              profile == null || profile['entrance_exam_passed'] != true;
         } catch (_) {
-          needsAdmission = false;
+          needsAdmission = true;
         }
       }
 

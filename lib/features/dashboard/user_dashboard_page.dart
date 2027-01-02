@@ -1965,7 +1965,7 @@ class _UserDashboardState extends State<UserDashboard> {
           ),
           _AdminSection(
             id: 'admin_academic_curricula',
-            title: 'إدارة المناهج الجامعية 🎓',
+            title: 'إدارة كلية لمحة الطبية 🏛️',
             subtitle: 'إدارة التخصصات والمستويات والأترام والمواد الجامعية وإضافة المحاضرات والملخصات',
             icon: Icons.account_balance_rounded,
             accent: const Color(0xFF1D4ED8),
@@ -3251,11 +3251,11 @@ class _UserDashboardState extends State<UserDashboard> {
           ),
           PremiumSectionData(
             id: 'academic_curricula_portal',
-            title: 'المناهج الجامعية (صنعاء) 🎓',
-            subtitle: 'تخصصات كليات ومعاهد صنعاء (دبلوم وبكالوريوس) مرتبة بالمستويات والأترام ومربوطة بالدورات التفاعلية',
+            title: 'كلية لمحة الطبية 🏛️',
+            subtitle: 'سجّل في تخصصك الطبي واجتز اختبار القبول واحصل على بطاقتك الجامعية — المستوى الأول مجاني 100%',
             icon: Icons.account_balance_rounded,
             accent: const Color(0xFF1D4ED8),
-            countLabel: '45 مادة تمريض',
+            countLabel: '5 تخصصات طبية',
             onTap: () => _openAndRefreshSync(const AcademicCurriculaPortalPage()),
           ),
         ],
